@@ -1,0 +1,16 @@
+[gd_scene load_steps=2 format=3 uid="uid://bq0lhup21qvld"]
+
+[ext_resource type="Script" path="res://tests/scenes/proto_b_dual_sprite2d.gd" id="1_7dsjl"]
+
+[node name="ProtoBDualSprite2D" type="AnimatedSprite2D"]
+script = ExtResource("1_7dsjl")
+scale = Vector2(3, 3)
+modulate = Color(1, 1, 1, 0.2)
+
+[node name="BodySprite" type="Sprite2D" parent="."]
+centered = true
+z_index = 0
+
+[node name="CoatSprite" type="Sprite2D" parent="."]
+centered = false
+z_index = 1

@@ -1,0 +1,18 @@
+# Godot 4
+.godot/
+*.translation
+*.tscn~
+*.tmp
+*.backup
+*.godot~
+
+# IDE
+.idea/
+.vscode/
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Logs
+err.txt
