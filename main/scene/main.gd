@@ -8,7 +8,7 @@ const COLOR_CARD_HOVER := Color(0.25, 0.25, 0.35)
 const COLOR_CARD_SELECTED := Color(0.3, 0.5, 0.8)
 const COLOR_TEXT := Color(0.9, 0.9, 0.95)
 
-var _characters: Array[Dictionary] = []
+var _characters: Array = []
 var _cards: Dictionary = {}       # id → Button
 var _selected_id: String = ""
 var _start_btn: Button = null
@@ -67,20 +67,22 @@ func _build_character_select() -> void:
 	# 加载角色数据
 	_load_characters()
 
-	# 角色卡片容器
-	var card_container := HBoxContainer.new()
-	var card_area_w := 900
-	var card_area_h := 320
-	card_container.size = Vector2(card_area_w, card_area_h)
-	card_container.position = Vector2(
-		screen_size.x / 2 - card_area_w / 2,
-		screen_size.y / 2 - card_area_h / 2 - 30
-	)
-	card_container.add_theme_constant_override("separation", 30)
+	# 角色卡片容器（手动定位，避免 HBoxContainer 布局重叠）
+	var card_container := Node.new()
+	card_container.name = "cardContainer"
 	add_child(card_container)
 
-	for data in _characters:
+	var card_w := 240
+	var card_h := 300
+	var card_spacing := 30
+	var total_w := _characters.size() * card_w + (_characters.size() - 1) * card_spacing
+	var start_x := screen_size.x / 2 - total_w / 2
+	var start_y := screen_size.y / 2 - card_h / 2 - 30
+
+	for i in _characters.size():
+		var data = _characters[i]
 		var card := _create_card(data)
+		card.position = Vector2(start_x + i * (card_w + card_spacing), start_y)
 		card_container.add_child(card)
 
 	# 角色描述
