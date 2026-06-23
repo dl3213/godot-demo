@@ -24,7 +24,7 @@ var _bgm_tween: Tween = null
 var _audio_map: Dictionary = {}
 
 # --- 闊虫晥鏂囦欢鍩虹璺緞 ---
-const SFX_BASE_PATH: String = "res://static/dnf/swordman/sound/"
+const SFX_BASE_PATH: String = "res://assets/static/dnf/swordman/sound/"
 
 
 static func _initialize(root: Node) -> void:

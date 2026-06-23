@@ -86,8 +86,8 @@ var coat_coords: Array[Dictionary] = []
 var body_texture_cache: Dictionary = {}  # int actual_idx 鈫?Texture2D
 var coat_texture_cache: Dictionary = {}  # int actual_idx 鈫?Texture2D
 var anim_start_frames: Dictionary = {}   # String anim_name 鈫?int start_frame
-const COAT_FRAMES_DIR: String = "res://static/dnf/swordman/equipment/coat/frames/"
-const COAT_COORDS_PATH: String = "res://static/dnf/swordman/equipment/coat/coords.json"
+const COAT_FRAMES_DIR: String = "res://assets/static/dnf/swordman/equipment/coat/frames/"
+const COAT_COORDS_PATH: String = "res://assets/static/dnf/swordman/equipment/coat/coords.json"
 
 # 鈹€鈹€ 鏀诲嚮 HitBox 鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€
 var attack_frame_config: Dictionary = {}          # 鏀诲嚮甯ф縺娲婚厤缃?(JSON)
@@ -584,7 +584,7 @@ func _get_just_pressed_dir() -> Vector2:
 # 鈹€鈹€ 鍧愭爣鍔犺浇 鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€
 func _load_coords() -> void:
 	# 韬綋鍧愭爣
-	var file := FileAccess.open("res://static/dnf/swordman/data/body_coords.json", FileAccess.READ)
+	var file := FileAccess.open("res://assets/static/dnf/swordman/data/body_coords.json", FileAccess.READ)
 	if file:
 		var json := JSON.new()
 		var err := json.parse(file.get_as_text())
@@ -637,7 +637,7 @@ func _load_coat_textures() -> void:
 
 # 鈹€鈹€ SpriteFrames 鏋勫缓 鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€
 func _build_sprite_frames() -> void:
-	var json_path: String = "res://static/dnf/swordman/data/anim_clips.json"
+	var json_path: String = "res://assets/static/dnf/swordman/data/anim_clips.json"
 	var file := FileAccess.open(json_path, FileAccess.READ)
 	if not file:
 		push_error("鏃犳硶璇诲彇鍔ㄧ敾閰嶇疆: " + json_path)
@@ -655,7 +655,7 @@ func _build_sprite_frames() -> void:
 
 	for anim_name: String in clips.keys():
 		var clip: Dictionary = clips[anim_name]
-		var dir_path: String = "res://static/dnf/swordman/animation/" + clip["dir"]
+		var dir_path: String = "res://assets/static/dnf/swordman/animation/" + clip["dir"]
 		var fps: float = clip.get("fps", 8.0)
 		var loop: bool = clip.get("loop", false)
 		var start_frame: int = clip.get("start", 0)

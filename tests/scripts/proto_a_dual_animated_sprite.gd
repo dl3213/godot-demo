@@ -4,9 +4,9 @@ extends Node2D
 ## 两个 AnimatedSprite2D 共享同一 SpriteFrames 资源
 ## body_sprite 驱动动画/帧变化，coat_sprite 通过信号同步跟随
 
-const ANIM_CLIPS_PATH: String = "res://static/dnf/swordman/data/anim_clips.json"
-const BODY_ANIM_DIR: String = "res://static/dnf/swordman/animation/basic/Stay"
-const COAT_ANIM_DIR: String = "res://static/dnf/swordman/equipment/coat/frames"
+const ANIM_CLIPS_PATH: String = "res://assets/static/dnf/swordman/data/anim_clips.json"
+const BODY_ANIM_DIR: String = "res://assets/static/dnf/swordman/animation/basic/Stay"
+const COAT_ANIM_DIR: String = "res://assets/static/dnf/swordman/equipment/coat/frames"
 
 @onready var body_sprite: AnimatedSprite2D = $BodySprite
 @onready var coat_sprite: AnimatedSprite2D = $CoatSprite

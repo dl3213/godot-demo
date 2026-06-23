@@ -25,10 +25,10 @@ var body_textures: Dictionary = {}   # int actual_idx → Texture2D
 var coat_textures: Dictionary = {}   # int actual_idx → Texture2D
 
 # ── 路径配置 ──────────────────────────────────────────────
-const BODY_ANIM_DIR: String = "res://static/dnf/swordman/animation/basic/Stay/"
-const COAT_FRAMES_DIR: String = "res://static/dnf/swordman/equipment/coat/frames/"
-const BODY_COORDS_PATH: String = "res://static/dnf/swordman/data/body_coords.json"
-const COAT_COORDS_PATH: String = "res://static/dnf/swordman/equipment/coat/coords.json"
+const BODY_ANIM_DIR: String = "res://assets/static/dnf/swordman/animation/basic/Stay/"
+const COAT_FRAMES_DIR: String = "res://assets/static/dnf/swordman/equipment/coat/frames/"
+const BODY_COORDS_PATH: String = "res://assets/static/dnf/swordman/data/body_coords.json"
+const COAT_COORDS_PATH: String = "res://assets/static/dnf/swordman/equipment/coat/coords.json"
 
 # Stay 动画帧范围 (对应 body_coords.json 中的索引)
 const STAY_START_IDX: int = 90

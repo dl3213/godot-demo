@@ -12,7 +12,7 @@ func _ready() -> void:
 	log.info("Screen Resolution: {} x {}", screen_size.x, screen_size.y)
 
 	Global._initialize(self)
-	Global.instance.bgmPlay(preload("res://static/hotlineMiami/The Green Kingdom - Untitled.mp3"))
+	Global.instance.bgmPlay(preload("res://assets/static/hotlineMiami/The Green Kingdom - Untitled.mp3"))
 	UI._initialize()
 	UI.instance.loadMenu(self)
 	GameWindow._initialize()
