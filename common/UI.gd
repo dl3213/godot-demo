@@ -245,23 +245,7 @@ func _on_button_pressed():
 
 
 func _on_start_button_pressed(btn: Button):
-	btn.text = "Loading..."
-	btn.disabled = true
-
-	var path := "res://main/npc/Nancy Lee/Nancy Lee.tscn"
-	ResourceLoader.load_threaded_request(path)
-
-	# 等待异步加载完成
-	while ResourceLoader.load_threaded_get_status(path) == ResourceLoader.ThreadLoadStatus.THREAD_LOAD_IN_PROGRESS:
-		await Global.instance.get_tree().process_frame
-
-	var scene = ResourceLoader.load_threaded_get(path) as PackedScene
-	if scene:
-		Global.instance.get_tree().change_scene_to_packed(scene)
-	else:
-		push_error("Start: 场景加载失败 ", path)
-		btn.text = "start"
-		btn.disabled = false
+	CharacterSelect.show()
 
 
 func _on_quit_pressed():
