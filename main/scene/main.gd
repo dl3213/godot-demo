@@ -3,9 +3,6 @@ extends Node
 # ── 角色选择常量 ──
 const CHAR_CONFIG_PATH := "res://config/selectable_characters.json"
 const COLOR_BG := Color(0.08, 0.08, 0.12)
-const COLOR_CARD_NORMAL := Color(0.15, 0.15, 0.2)
-const COLOR_CARD_HOVER := Color(0.25, 0.25, 0.35)
-const COLOR_CARD_SELECTED := Color(0.3, 0.5, 0.8)
 const COLOR_TEXT := Color(0.9, 0.9, 0.95)
 
 var _characters: Array = []
@@ -76,8 +73,8 @@ func _build_character_select() -> void:
 	var card_h := 300
 	var card_spacing := 30
 	var total_w := _characters.size() * card_w + (_characters.size() - 1) * card_spacing
-	var start_x := screen_size.x / 2 - total_w / 2
-	var start_y := screen_size.y / 2 - card_h / 2 - 30
+	var start_x: float = screen_size.x / 2 - total_w / 2
+	var start_y: float = screen_size.y / 2 - card_h / 2 - 30
 
 	for i in _characters.size():
 		var data = _characters[i]
@@ -137,15 +134,16 @@ func _create_card(data: Dictionary) -> Button:
 	card.text = ""
 	card.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 
+	# Button 背景透明
+	var empty := StyleBoxEmpty.new()
+	card.add_theme_stylebox_override("normal", empty)
+	card.add_theme_stylebox_override("hover", empty)
+	card.add_theme_stylebox_override("pressed", empty)
+	card.add_theme_stylebox_override("disabled", empty)
+	card.add_theme_stylebox_override("focus", empty)
+
 	if is_available:
 		card.pressed.connect(_on_card_pressed.bind(data.id))
-		var card_bg := ColorRect.new()
-		card_bg.name = "cardBg"
-		card_bg.color = COLOR_CARD_NORMAL
-		card_bg.size = card.size
-		card_bg.position = Vector2(0, 0)
-		card_bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		card.add_child(card_bg)
 
 		# 角色头像
 		var icon_tex := _load_tex(data.get("icon", ""))
@@ -184,14 +182,6 @@ func _create_card(data: Dictionary) -> Button:
 		card.mouse_exited.connect(_on_card_unhover.bind(card))
 	else:
 		card.disabled = true
-		var card_bg := ColorRect.new()
-		card_bg.name = "cardBg"
-		card_bg.color = Color(0.1, 0.1, 0.12)
-		card_bg.size = card.size
-		card_bg.position = Vector2(0, 0)
-		card_bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		card.add_child(card_bg)
-
 		var name_label := Label.new()
 		name_label.text = data.name
 		name_label.add_theme_font_size_override("font_size", 18)
@@ -207,19 +197,17 @@ func _create_card(data: Dictionary) -> Button:
 
 func _on_card_pressed(id: String) -> void:
 	_selected_id = id
+	# 重置所有卡片
 	for cid in _cards:
 		var card: Button = _cards[cid]
 		if card.disabled:
 			continue
-		var bg := card.get_node("cardBg") as ColorRect
-		if bg:
-			bg.color = COLOR_CARD_NORMAL
+		card.modulate = Color.WHITE
 
+	# 高亮选中卡片
 	var selected_card := _cards.get(id) as Button
 	if selected_card:
-		var bg := selected_card.get_node("cardBg") as ColorRect
-		if bg:
-			bg.color = COLOR_CARD_SELECTED
+		selected_card.modulate = Color(0.7, 0.9, 1.0, 1.0)
 
 	for data in _characters:
 		if data.id == id:
@@ -233,19 +221,15 @@ func _on_card_pressed(id: String) -> void:
 func _on_card_hover(card: Button) -> void:
 	if card.disabled:
 		return
-	if _cards.values().has(card) && card != _cards.get(_selected_id):
-		var bg := card.get_node("cardBg") as ColorRect
-		if bg && bg.color == COLOR_CARD_NORMAL:
-			bg.color = COLOR_CARD_HOVER
+	if card != _cards.get(_selected_id):
+		card.modulate = Color(0.9, 0.9, 1.0, 1.0)
 
 
 func _on_card_unhover(card: Button) -> void:
 	if card.disabled:
 		return
-	if _cards.values().has(card) && card != _cards.get(_selected_id):
-		var bg := card.get_node("cardBg") as ColorRect
-		if bg && bg.color == COLOR_CARD_HOVER:
-			bg.color = COLOR_CARD_NORMAL
+	if card != _cards.get(_selected_id):
+		card.modulate = Color.WHITE
 
 
 func _on_start_pressed() -> void:
