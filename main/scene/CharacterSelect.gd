@@ -9,30 +9,10 @@ var _start_btn: Button = null
 var _desc_label: Label = null
 var _card_container: HBoxContainer = null
 
-# 角色数据
-var _characters: Array[Dictionary] = [
-	{
-		id = "swordman",
-		name = "剑魂",
-		desc = "鬼剑士。使用剑术的极致。",
-		available = true,
-		scene = "res://main/scene/level_01.tscn",
-	},
-	{
-		id = "ninja_slayer",
-		name = "忍者杀手",
-		desc = "Coming Soon",
-		available = false,
-		scene = "",
-	},
-	{
-		id = "unknown",
-		name = "???",
-		desc = "Coming Soon",
-		available = false,
-		scene = "",
-	},
-]
+# 角色数据（从 JSON 加载）
+var _characters: Array[Dictionary] = []
+
+const CHAR_CONFIG_PATH := "res://config/selectable_characters.json"
 
 # 颜色常量
 const COLOR_BG := Color(0.08, 0.08, 0.12)
@@ -60,7 +40,32 @@ static func show() -> void:
 	instance._build_ui()
 
 
+func _load_characters() -> void:
+	var file := FileAccess.open(CHAR_CONFIG_PATH, FileAccess.READ)
+	if file == null:
+		push_error("CharacterSelect: 无法读取角色配置 ", CHAR_CONFIG_PATH)
+		return
+	var json := JSON.new()
+	if json.parse(file.get_as_text()) != OK:
+		push_error("CharacterSelect: JSON 解析失败")
+		return
+	file.close()
+	var root: Dictionary = json.get_data()
+	_characters = root.get("characters", [])
+
+
+static func _load_icon(path: String) -> Texture2D:
+	if path.is_empty():
+		return null
+	var img := Image.new()
+	if img.load(path) == OK:
+		return ImageTexture.create_from_image(img)
+	push_error("CharacterSelect: 图标加载失败 ", path)
+	return null
+
+
 func _build_ui() -> void:
+	_load_characters()
 	_parent = Node.new()
 	_parent.name = "characterSelectBox"
 
@@ -136,7 +141,7 @@ func _build_ui() -> void:
 
 func _create_card(data: Dictionary) -> Button:
 	var card := Button.new()
-	var is_available := data.available
+	var is_available: bool = data.available
 
 	card.size = Vector2(240, 300)
 	card.text = ""
@@ -144,7 +149,6 @@ func _create_card(data: Dictionary) -> Button:
 
 	if is_available:
 		card.pressed.connect(_on_card_pressed.bind(data.id))
-		# 样式 — 用 ColorRect 子节点模拟背景
 		var card_bg := ColorRect.new()
 		card_bg.name = "cardBg"
 		card_bg.color = COLOR_CARD_NORMAL
@@ -153,15 +157,26 @@ func _create_card(data: Dictionary) -> Button:
 		card_bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		card.add_child(card_bg)
 
+		# 角色头像
+		var icon_tex := _load_icon(data.get("icon", ""))
+		if icon_tex:
+			var icon_rect := TextureRect.new()
+			icon_rect.texture = icon_tex
+			icon_rect.stretch_mode = TextureRect.STRETCH_KEEP_CENTERED
+			icon_rect.size = Vector2(240, 180)
+			icon_rect.position = Vector2(0, 10)
+			icon_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			card.add_child(icon_rect)
+
 		# 角色名
 		var name_label := Label.new()
 		name_label.text = data.name
 		name_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		name_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-		name_label.add_theme_font_size_override("font_size", 24)
+		name_label.add_theme_font_size_override("font_size", 20)
 		name_label.add_theme_color_override("font_color", COLOR_TEXT)
-		name_label.size = Vector2(240, 300)
-		name_label.position = Vector2(0, 0)
+		name_label.size = Vector2(240, 40)
+		name_label.position = Vector2(0, 200)
 		name_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		card.add_child(name_label)
 
