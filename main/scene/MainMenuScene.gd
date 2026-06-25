@@ -109,11 +109,15 @@ static func _make_btn_style(bg: Color) -> StyleBoxFlat:
 func _start_bgm() -> void:
 	var bgm := load("res://assets/static/hotlineMiami/The Green Kingdom - Untitled.mp3")
 	if bgm:
-		Global.instance.bgmPlay(bgm)
+		Global.instance.bgmPlayFade(bgm)
 
 
 func _on_start_pressed() -> void:
-	preload("res://main/scene/LoadingScene.gd").goto(preload("res://main/scene/CharacterSelectScene.gd").new(), "character_select")
+	Global.instance.bgmFadeOut(0.5)
+	preload("res://main/scene/LoadingScene.gd").goto(
+		preload("res://main/scene/CharacterSelectScene.gd").new(),
+		"character_select"
+	)
 
 
 func _on_options_pressed() -> void:
@@ -121,6 +125,9 @@ func _on_options_pressed() -> void:
 
 
 func _on_quit_pressed() -> void:
+	var tween := Global.instance.bgmFadeOut(0.3)
+	if tween:
+		await tween.finished
 	get_tree().quit()
 
 

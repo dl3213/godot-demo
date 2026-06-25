@@ -77,12 +77,29 @@ func configSave(data: Dictionary):
 	write_json(configFilePath, data)
 	pass
 
-func bgmPlay(resource: Resource): 
+func bgmPlay(resource: Resource):
 	bgm_player.stream = resource
 	# 确保设置循环模式
-	bgm_player.stream.loop = true 
+	bgm_player.stream.loop = true
 	bgm_player.play()
 	pass
+
+## BGM 淡入播放
+func bgmPlayFade(resource: Resource, fade_in_time: float = 2.0) -> void:
+	bgm_player.stream = resource
+	bgm_player.stream.loop = true
+	bgm_player.volume_db = -80.0
+	bgm_player.play()
+	var tween: Tween = bgm_player.create_tween()
+	tween.tween_property(bgm_player, "volume_db", 0.0, fade_in_time).set_ease(Tween.EASE_OUT)
+
+## BGM 淡出，返回 Tween 可 await
+func bgmFadeOut(fade_out_time: float = 1.0) -> Tween:
+	if not bgm_player or not bgm_player.playing:
+		return null
+	var tween: Tween = bgm_player.create_tween()
+	tween.tween_property(bgm_player, "volume_db", -80.0, fade_out_time).set_ease(Tween.EASE_IN)
+	return tween
 
 func systemQuit(): 
 	main.get_tree().quit()
