@@ -125,7 +125,7 @@ func _on_options_pressed() -> void:
 
 
 func _on_quit_pressed() -> void:
-	var tween := Global.instance.bgmFadeOut(0.3)
+	var tween: Tween = Global.instance.bgmFadeOut(0.3)
 	if tween:
 		await tween.finished
 	get_tree().quit()

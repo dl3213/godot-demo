@@ -103,6 +103,7 @@ func _ready() -> void:
 	_build_ui()
 
 	if _characters.size() > 0:
+	call_deferred("_start_bgm")
 		_select_character(_characters[0].id)
 
 
@@ -521,6 +522,14 @@ func _build_version_label() -> void:
 # ═══════════════════════════════════════════════════════
 # 角色选择
 # ═══════════════════════════════════════════════════════
+n## 切换 BGM：淡出当前 → 淡入角色选择 BGM
+func _start_bgm() -> void:
+	var tween: Tween = Global.instance.bgmFadeOut(0.4)
+	if tween:
+		await tween.finished
+	var bgm := load("res://assets/static/a2_triple_laser03.wav")
+	if bgm:
+		Global.instance.bgmPlayFade(bgm, 1.5)
 
 func _select_character(id: String) -> void:
 	_selected_id = id

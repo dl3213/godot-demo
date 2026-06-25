@@ -15,6 +15,7 @@ func _ready() -> void:
 	UI._initialize()
 	GameWindow._initialize()
 	SceneManager._initialize(self)
+t	EventBus._initialize()
 
 	GameWindow.instance.size(1920, 1080)
 	var screen_size := DisplayServer.screen_get_size()
