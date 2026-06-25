@@ -60,8 +60,6 @@ func goto(scene_node: Node, scene_id: String = "") -> void:
 	current_scene_id = scene_id
 
 	log.info("SceneManager: 切换到场景 [{}]", scene_id)
-		if EventBus.instance:
-			EventBus.instance.scene_changed.emit(scene_id)
 
 
 ## 压入叠层场景（保留当前场景，在它上面叠加显示）
