@@ -5,6 +5,9 @@ static var instance: Global = null
 var main = null
 var bgm_player = null
 
+## 当前选中的角色 ID（场景间传递）
+var current_character_id: String = ""
+
 static var configFilePath = "res://config/config.json"
 var config = null
 
@@ -14,7 +17,7 @@ static func _initialize(root: Node) -> void:
 	instance.main = root
 	var bgm_player = AudioStreamPlayer.new() 
 	instance.bgm_player = bgm_player
-	instance.main.add_child(bgm_player)
+	root.get_tree().root.call_deferred("add_child", bgm_player)
 	instance.config = instance.read_json(configFilePath)
 
 func get_tree() -> SceneTree:
