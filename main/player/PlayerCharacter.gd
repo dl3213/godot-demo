@@ -1,14 +1,11 @@
-class_name PlayerCharacter extends CharacterBody2D
+﻿class_name PlayerCharacter extends CharacterBody2D
 
-# ── 导出变量 ──────────────────────────────────────────────
 @export var stats: BaseStats
 @export var character_id: String
-@export var grow_type: int = 0  # 0=基础, 1=力量型, 2=敏捷型, 3=智力型（预留）
+@export var grow_type: int = 0
 
-# ── 状态变量 ──────────────────────────────────────────────
 var facing_right: bool = true
 
-# ── 信号 ──────────────────────────────────────────────────
 signal hp_changed(old_value: float, new_value: float, max_value: float)
 signal mp_changed(old_value: float, new_value: float, max_value: float)
 signal sp_changed(old_value: float, new_value: float, max_value: float)
@@ -17,7 +14,6 @@ signal skill_used(skill_id: String)
 signal level_up(level: int)
 signal died()
 
-# ── 公共方法 ──────────────────────────────────────────────
 func take_damage(damage: float, source = null) -> void:
 	var old_hp := stats.hp
 	stats.hp = max(0.0, stats.hp - damage)

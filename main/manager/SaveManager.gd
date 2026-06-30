@@ -1,4 +1,4 @@
-class_name SaveManager
+﻿class_name SaveManager
 
 const SAVE_PATH: String = "user://savedata.tres"
 
@@ -10,7 +10,6 @@ static func _initialize() -> void:
 	instance = SaveManager.new()
 
 
-## 保存游戏数据到 user://savedata.tres
 func save(data: SaveData) -> void:
 	var err := ResourceSaver.save(data, SAVE_PATH)
 	if err != OK:
@@ -19,7 +18,6 @@ func save(data: SaveData) -> void:
 	log.info("SaveManager: 保存成功 -> ", SAVE_PATH)
 
 
-## 从 user://savedata.tres 加载存档，返回 SaveData 或 null
 func load_save() -> SaveData:
 	if not has_save():
 		log.info("SaveManager: 没有存档可加载")
@@ -34,12 +32,10 @@ func load_save() -> SaveData:
 	return data
 
 
-## 检查存档文件是否存在
 func has_save() -> bool:
 	return FileAccess.file_exists(SAVE_PATH)
 
 
-## 删除存档文件
 func delete_save() -> void:
 	if not has_save():
 		log.info("SaveManager: 没有存档可删除")

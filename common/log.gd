@@ -1,6 +1,6 @@
-@tool
+﻿@tool
 extends Object
-class_name log # todo 异步写入文件
+class_name log
 
 static func debug(...items: Array) -> void:
 	var templateStr = """{datetime} INFO --- [color=#197994][b][{className}-{methodName}-{line}[/b][/color]: {msg}""" 

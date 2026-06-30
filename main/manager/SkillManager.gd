@@ -1,10 +1,9 @@
-class_name SkillManager
+﻿class_name SkillManager
 
 static var instance: SkillManager = null
 
-var _cooldowns: Dictionary = {}  # skill_id 鈫?remaining cooldown (seconds)
+var _cooldowns: Dictionary = {}
 
-# 鈹€鈹€ 淇″彿 鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€
 signal skill_unlocked(skill_id: String)
 
 
@@ -36,11 +35,9 @@ func start_cooldown(skill_id: String, duration: float) -> void:
 		_cooldowns[skill_id] = duration
 
 
-## 瑙ｉ攣鎶€鑳藉苟鑷姩瀛樻。
 func unlock_skill(skill_id: String) -> void:
 	skill_unlocked.emit(skill_id)
 
-	# 鏋勫缓瀛樻。鏁版嵁
 	var data := SaveData.new()
 	var existing := SaveManager.instance.load_save()
 	if existing:
@@ -51,7 +48,6 @@ func unlock_skill(skill_id: String) -> void:
 
 	SaveManager.instance.save(data)
 
-	# 鏄剧ず淇濆瓨鎻愮ず
 	var scene: Node = Engine.get_main_loop().current_scene if Engine.get_main_loop() else null
 	if scene:
 		SaveIndicator.show_save(scene)

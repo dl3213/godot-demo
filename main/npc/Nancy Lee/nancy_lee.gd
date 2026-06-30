@@ -1,4 +1,4 @@
-
+﻿
 extends CharacterBody2D
 
 
@@ -14,7 +14,7 @@ func _process(delta: float) -> void:
 	get_input()
 	update_amimation()
 	
-	var collision = get_last_slide_collision() #最后一次碰撞体积
+	var collision = get_last_slide_collision()
 	if(collision):
 		pass
 		

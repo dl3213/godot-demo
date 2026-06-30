@@ -1,4 +1,4 @@
-@tool
+﻿@tool
 class_name r
 
 const title = "godot test"
@@ -34,7 +34,6 @@ static func playAudio(node: Node ,resource: Resource) -> void:
 	if(resource is AudioStream):
 		var audio_player = AudioStreamPlayer.new()
 		audio_player.stream = resource
-		# 确保设置循环模式
 		audio_player.stream.loop = true
 		node.add_child(audio_player)
 		audio_player.play()

@@ -1,4 +1,4 @@
-class_name FloatingText extends CanvasLayer
+﻿class_name FloatingText extends CanvasLayer
 
 # Digit textures (DNF)
 const DIGIT_TEX: Dictionary = {
@@ -23,8 +23,6 @@ const FLOAT_DISTANCE: float = -80.0
 const DURATION: float = 0.5
 
 
-## 在 world_pos 对应的屏幕位置弹出数字
-## parent：FloatingText 的父节点（通常为当前场景根节点）
 static func show_at(world_pos: Vector2, amount: int, is_critical: bool, parent: Node) -> void:
 	var inst := FloatingText.new()
 	parent.add_child(inst)

@@ -1,9 +1,7 @@
 ﻿class_name Swordman extends PlayerCharacter
 
-# ── 全局单例 ──
 static var instance: Swordman
 
-## 初始化全局单例，挂到持久节点（tree.root），保持隐藏
 static func _initialize(parent: Node) -> void:
 	if instance == null:
 		instance = Swordman.new()
@@ -26,8 +24,8 @@ enum State {
 	ATTACK_3,
 	JUMP,
 	JUMP_ATTACK,
-	SKILL_1,       # 拔刀斩
-	SKILL_2,       # 暴风式
+	SKILL_1,
+	SKILL_2,
 	DAMAGE,
 	DOWN,
 	SKILL_ACTIVE,  # Skill cast (N skill system)
@@ -35,7 +33,7 @@ enum State {
 }
 
 # Config params
-var SPEED: float = 320.0  # 在 _ready() 中从 stats 赋值
+var SPEED: float = 320.0
 const DASH_SPEED: float = 600.0
 const JUMP_HEIGHT: float = 80.0
 const JUMP_DURATION: float = 0.6
@@ -46,7 +44,6 @@ const DOUBLE_TAP_WINDOW: float = 0.25
 const RUN_SPEED_MULTIPLIER: float = 1.6
 const RUN_STOP_DELAY: float = 0.1
 
-# Node refs（在 _build_nodes() 中创建或赋值）
 var animated_sprite: AnimatedSprite2D
 var body_sprite: Sprite2D
 var coat_sprite: Sprite2D
@@ -69,13 +66,13 @@ var is_jumping: bool = false
 
 # Skills
 var skill_playing: bool = false
-var equipped_skills: Array[SkillData] = []  # 6 槽位 (ASDFGH)
-var current_skill_data: SkillData = null    # 当前正在释放的技能数据
+var equipped_skills: Array[SkillData] = []
+var current_skill_data: SkillData = null
 # Run
 var running: bool = false
-var last_dir_press_time: float = 0.0   # 上次方向键按下时间(秒)
-var last_dir_pressed: Vector2 = Vector2.ZERO  # 上次按下的方向
-var running_stop_timer: float = 0.0    # 松开方向后的停止计时
+var last_dir_press_time: float = 0.0
+var last_dir_pressed: Vector2 = Vector2.ZERO
+var running_stop_timer: float = 0.0
 
 # Hit
 var hit_timer: float = 0.0
@@ -108,10 +105,8 @@ const HITBOX_OFFSET: Vector2 = Vector2(45, -30)
 
 # Lifecycle
 
-## 纯代码构建节点树（无 tscn）
 func _build_nodes() -> void:
 	if has_node("AnimatedSprite2D"):
-		# 节点已存在（例如 SwordmanDemo.tscn 中），直接获取引用
 		animated_sprite = $AnimatedSprite2D
 		body_sprite = $AnimatedSprite2D/BodySprite
 		coat_sprite = $AnimatedSprite2D/CoatSprite
@@ -124,26 +119,23 @@ func _build_nodes() -> void:
 	animated_sprite = AnimatedSprite2D.new()
 	animated_sprite.centered = true
 	animated_sprite.offset = Vector2(0, -40)
+	animated_sprite.visible = false
 	add_child(animated_sprite)
 
-	# ── BodySprite ──
 	body_sprite = Sprite2D.new()
 	body_sprite.centered = true
-	animated_sprite.add_child(body_sprite)
+	add_child(body_sprite)
 
-	# ── CoatSprite ──
 	coat_sprite = Sprite2D.new()
 	coat_sprite.centered = false
-	animated_sprite.add_child(coat_sprite)
+	add_child(coat_sprite)
 
-	# ── CollisionShape2D（根节点）──
 	var collision := CollisionShape2D.new()
 	var rect := RectangleShape2D.new()
 	rect.size = Vector2(32, 64)
 	collision.shape = rect
 	add_child(collision)
 
-	# ── AttackHitBox（纯 Area2D，不挂脚本）──
 	attack_hit_box = Area2D.new()
 	attack_hit_box.collision_layer = 4
 	attack_hit_box.collision_mask = 64
@@ -162,7 +154,6 @@ func _build_nodes() -> void:
 	shadow.modulate = Color(0, 0, 0, 0.25)
 	add_child(shadow)
 
-	# ── HurtBox（挂 HurtBox.gd 脚本）──
 	hurt_box = HurtBox.new()
 	hurt_box.collision_layer = 32
 	hurt_box.collision_mask = 8
@@ -174,6 +165,16 @@ func _build_nodes() -> void:
 	hurt_collision.shape = hurt_rect
 	hurt_box.add_child(hurt_collision)
 	add_child(hurt_box)
+
+
+func _fix_dual_render() -> void:
+	if body_sprite and body_sprite.get_parent() == animated_sprite:
+		animated_sprite.remove_child(body_sprite)
+		add_child(body_sprite)
+	if coat_sprite and coat_sprite.get_parent() == animated_sprite:
+		animated_sprite.remove_child(coat_sprite)
+		add_child(coat_sprite)
+	animated_sprite.visible = false
 
 
 func _ready() -> void:
@@ -190,6 +191,7 @@ func _ready() -> void:
 	_on_animated_frame_changed()  # Initial frame sync
 	shadow.scale = Vector2(0.6, 0.3)
 	shadow.modulate = Color(0, 0, 0, 0.3)
+	coat_sprite.visible = false
 	# Damage number popup
 	damage_taken.connect(_on_damage_taken)
 
@@ -201,19 +203,19 @@ func _ready() -> void:
 		SkillManager._initialize()
 	equipped_skills.resize(6)
 
-	# 升级时自动存档
 	level_up.connect(_on_level_up)
 
-## 切换激活状态：显示/隐藏，启用/禁用输入处理
 func set_active(active: bool) -> void:
 	visible = active
 	process_mode = PROCESS_MODE_INHERIT if active else PROCESS_MODE_DISABLED
 
 
 func _process(delta: float) -> void:
-	# 跑步停止计时（独立于状态运行，保证在任何状态下都能停止跑步）
 	if running:
-		var dir := Input.get_vector("left", "right", "up", "down")
+		var dir := Vector2(
+			(1.0 if Input.is_key_pressed(KEY_RIGHT) else 0.0) - (1.0 if Input.is_key_pressed(KEY_LEFT) else 0.0),
+			(1.0 if Input.is_key_pressed(KEY_DOWN) else 0.0) - (1.0 if Input.is_key_pressed(KEY_UP) else 0.0)
+		)
 		if dir.length() <= 0.1:
 			running_stop_timer += delta
 			if running_stop_timer >= RUN_STOP_DELAY:
@@ -235,6 +237,8 @@ func _process(delta: float) -> void:
 		if jump_z <= 0:
 			jump_z = 0
 			is_jumping = false
+			if current_state == State.JUMP:
+				_change_state(State.IDLE)
 		animated_sprite.position.y = -jump_z
 
 	# Combo window timer
@@ -279,7 +283,6 @@ func _process(delta: float) -> void:
 		_change_state(State.IDLE)
 		return
 
-	# 姝讳骸璁℃椂
 	if current_state == State.DEAD:
 		death_timer -= delta
 		if death_timer <= 0:
@@ -325,9 +328,7 @@ func _handle_input() -> void:
 		_change_state(State.DASH)
 		return
 
-	# ── 移动 ──
 	if current_state in [State.IDLE, State.MOVE]:
-		# 双击方向检测（跑步触发）
 		if not running:
 			var just_pressed_dir := _get_just_pressed_dir()
 			if just_pressed_dir != Vector2.ZERO:
@@ -336,29 +337,37 @@ func _handle_input() -> void:
 					running = true
 					running_stop_timer = 0.0
 					run_started.emit()
-					# 如果已在 MOVE 状态，刷新动画为 Dash
 					if current_state == State.MOVE:
 						_play_animation(current_state)
 				last_dir_press_time = now
 				last_dir_pressed = just_pressed_dir
 
-		var dir := Input.get_vector("left", "right", "up", "down")
+		var dir := Vector2(
+			(1.0 if Input.is_key_pressed(KEY_RIGHT) else 0.0) - (1.0 if Input.is_key_pressed(KEY_LEFT) else 0.0),
+			(1.0 if Input.is_key_pressed(KEY_DOWN) else 0.0) - (1.0 if Input.is_key_pressed(KEY_UP) else 0.0)
+		)
 		if dir.length() > 0.1:
 			var current_speed: float = SPEED * (RUN_SPEED_MULTIPLIER if running else 1.0)
 			velocity = dir * current_speed
 			facing_right = dir.x >= 0
 			animated_sprite.flip_h = not facing_right
+			body_sprite.flip_h = not facing_right
+			coat_sprite.flip_h = not facing_right
 			if current_state != State.MOVE:
 				_change_state(State.MOVE)
 		else:
+			velocity = Vector2.ZERO
 			if current_state != State.IDLE:
 				_change_state(State.IDLE)
 		move_and_slide()
+		# Demo area boundary: keep character inside viewport
+		var _vp := get_viewport_rect().size
+		if _vp.x > 0 and _vp.y > 0:
+			position = position.clamp(Vector2(40, 40), _vp - Vector2(40, 40))
 
 
 # Skill cast
 func _try_use_skill(slot: int) -> void:
-	## 尝试释放指定槽位的技能
 	if slot < 0 or slot >= equipped_skills.size():
 		return
 	var skill: SkillData = equipped_skills[slot]
@@ -467,7 +476,6 @@ func _cleanup_damage_state() -> void:
 
 # Death / Respawn
 func _on_died() -> void:
-	## 尝试释放指定槽位的技能
 	if current_state == State.DEAD:
 		return
 	_change_state(State.DEAD)
@@ -480,7 +488,6 @@ func _on_died() -> void:
 
 
 func _show_death_overlay() -> void:
-	## 尝试释放指定槽位的技能
 	death_overlay = CanvasLayer.new()
 	death_overlay.layer = 100
 
@@ -504,7 +511,6 @@ func _show_death_overlay() -> void:
 
 
 func _on_death_timer_end() -> void:
-	## 尝试释放指定槽位的技能
 	if death_overlay:
 		death_overlay.queue_free()
 		death_overlay = null
@@ -516,7 +522,6 @@ func _on_death_timer_end() -> void:
 
 
 func _respawn_from_save() -> void:
-	## 尝试释放指定槽位的技能
 	var data: SaveData = SaveManager.instance.load_save()
 	if data:
 		var old_hp := stats.hp
@@ -541,7 +546,6 @@ func _respawn_from_save() -> void:
 
 
 func _return_to_main_menu() -> void:
-	## 尝试释放指定槽位的技能
 	get_tree().change_scene_to_file("res://main/scene/main.tscn")
 
 
@@ -569,8 +573,8 @@ func _play_animation(state: State) -> void:
 		animated_sprite.play(anim_name)
 			# Reset HitBox hit tracking on attack
 		if state in [State.ATTACK_1, State.ATTACK_2, State.ATTACK_3]:
-			attack_hit_box.reset_hits()
-		# 非循环动画播放完后停在最后一帧
+			if attack_hit_box.has_method(&"reset_hits"):
+				attack_hit_box.reset_hits()
 		if state in [State.ATTACK_1, State.ATTACK_2, State.ATTACK_3, State.SKILL_1, State.SKILL_2, State.SKILL_ACTIVE, State.DAMAGE, State.DOWN, State.DEAD]:
 			animated_sprite.animation_finished.connect(_on_anim_finished.bind(state), CONNECT_ONE_SHOT)
 		if state in [State.SKILL_1, State.SKILL_2, State.SKILL_ACTIVE]:
@@ -630,12 +634,10 @@ func _on_animated_frame_changed() -> void:
 	var start_frame: int = anim_start_frames.get(anim_name, 0)
 	var actual_idx := start_frame + local_frame
 
-	# ── 攻击 HitBox 激活控制 ──
 	if anim_name in attack_frame_config:
 		var frame_range: Array = attack_frame_config[anim_name]
 		var active: bool = local_frame >= frame_range[0] and local_frame <= frame_range[1]
 		attack_hit_box.monitoring = active
-		# HitBox 定位到武器前方（根据朝向翻转）
 		var facing_sign: float = 1.0 if not animated_sprite.flip_h else -1.0
 		attack_hit_box.position = Vector2(HITBOX_OFFSET.x * facing_sign, HITBOX_OFFSET.y)
 	else:
@@ -653,12 +655,11 @@ func _on_animated_frame_changed() -> void:
 		var b: Dictionary = body_coords[actual_idx]
 
 		coat_sprite.texture = coat_texture_cache[actual_idx]
-		coat_sprite.centered = false
+		coat_sprite.centered = true
 
-		# Offset formula: offset = (coat.x - body.x) - body.w/2
 		var offset_x: float = (float(c.x) - float(b.x)) - float(b.w) / 2.0
 		var offset_y: float = (float(c.y) - float(b.y)) - float(b.h) / 2.0
-		coat_sprite.position = Vector2(offset_x, offset_y)
+		coat_sprite.position = Vector2(offset_x if facing_right else -offset_x, offset_y)
 	else:
 		# Non-Stay or missing frame -> hide coat
 		coat_sprite.texture = null
@@ -760,13 +761,11 @@ func _build_sprite_frames() -> void:
 
 		anim_start_frames[anim_name] = start_frame
 
-		# 加载目录下所有 PNG 帧
 		var dir := DirAccess.open(dir_path)
 		if not dir:
 			push_warning("动画目录不存在: " + dir_path)
 			continue
 
-		# 读取并按文件名排序
 		var png_files: Array[String] = []
 		dir.list_dir_begin()
 		var f_name := dir.get_next()
@@ -781,7 +780,6 @@ func _build_sprite_frames() -> void:
 			push_warning("鐩綍鏃?PNG 鏂囦欢: " + dir_path)
 			continue
 
-		# 鎸夊抚鍙疯繃婊わ細浠庢枃浠跺悕涓彁鍙栨暟瀛楋紝鍖归厤 [start_frame, start_frame + count)
 		var loaded_count: int = 0
 		for png_name in png_files:
 			var frame_num := int(png_name.get_basename())

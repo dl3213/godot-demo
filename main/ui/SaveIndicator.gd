@@ -1,6 +1,5 @@
-class_name SaveIndicator extends CanvasLayer
+﻿class_name SaveIndicator extends CanvasLayer
 
-# ── 配置 ──────────────────────────────────────────────────
 const SAVE_TEXT: String = "已保存"
 const FADE_DURATION: float = 0.3
 const DISPLAY_DURATION: float = 1.5
@@ -11,8 +10,6 @@ var _label: Label
 var _timer: Timer
 
 
-## 在屏幕中央偏上位置显示 "已保存" 提示
-## 动画：淡入 → 停留 1.5s → 淡出 → 自动销毁
 static func show_save(parent: Node) -> void:
 	var inst := SaveIndicator.new()
 	parent.add_child(inst)

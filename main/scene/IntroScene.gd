@@ -1,10 +1,7 @@
-class_name IntroScene
+﻿class_name IntroScene
 extends Node
 
-## 标题过场场景
 ##
-## 过场 + 渐入渐出 + 缩放：Godot → DNF → 进入首页
-## 按任意键跳过（延迟 0.5s 防误触）
 
 const FONT_SIZE_TITLE := 48
 const FONT_SIZE_SUB := 20
@@ -15,10 +12,8 @@ const COLOR_GODOT := Color(0.4, 0.6, 0.9)
 const COLOR_DNF := Color(0.95, 0.45, 0.15)
 const COLOR_DNF_SUB := Color(0.6, 0.6, 0.65)
 
-# 缩放
 const SCALE_INIT := 0.0
 
-# 时序（秒）
 const TIME_FADE := 1.2
 const TIME_SCALE := 1.2
 const TIME_GODOT_SHOW := 2.5
@@ -38,12 +33,10 @@ func _ready() -> void:
 	_cover.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_cover)
 
-	# 跳过提示始终在最上层（CanvasLayer）
 	_show_hint()
 
 	_run_sequence()
 
-	# 延迟允许跳过
 	await get_tree().create_timer(0.5).timeout
 	_can_skip = true
 
@@ -80,7 +73,6 @@ func _run_sequence() -> void:
 	_go_next()
 
 
-## 第 1 屏：Godot
 func _build_godot() -> void:
 	_current_phase = Phase.GODOT
 	var screen := r.windowSize()
@@ -118,7 +110,6 @@ func _build_godot() -> void:
 	add_child(sub)
 
 
-## 第 2 屏：DNF
 func _build_dnf() -> void:
 	_current_phase = Phase.DNF
 	var screen := r.windowSize()
@@ -156,7 +147,6 @@ func _build_dnf() -> void:
 	add_child(sub)
 
 
-## 从小放大动画
 func _animate_scale(name_main: String, name_sub: String) -> void:
 	var tween := create_tween().set_parallel(true)
 	tween.set_ease(Tween.EASE_OUT)
@@ -170,7 +160,6 @@ func _animate_scale(name_main: String, name_sub: String) -> void:
 		tween.tween_property(b, "scale", Vector2(1.0, 1.0), TIME_SCALE)
 
 
-## 跳过提示 - 用 CanvasLayer 确保在最上层
 func _show_hint() -> void:
 	var screen := r.windowSize()
 	var layer := CanvasLayer.new()

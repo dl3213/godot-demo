@@ -1,10 +1,6 @@
-extends Node
+﻿extends Node
 
-## 游戏入口
 ##
-## main.tscn 的唯一挂载脚本。职责：
-## 1. 初始化所有单例
-## 2. 启动第一个场景
 
 func _ready() -> void:
 	log.info("game = {}", self)
@@ -27,7 +23,6 @@ func _ready() -> void:
 	log.info("config = {}", Global.instance.config)
 	Global.instance.configSave({"debug": true, "statime": r.now()})
 
-	# 延迟启动过场（_ready 中不能直接切换场景）
 	call_deferred("_start_intro")
 
 func _start_intro() -> void:

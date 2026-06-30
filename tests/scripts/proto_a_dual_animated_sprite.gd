@@ -1,8 +1,5 @@
-extends Node2D
+﻿extends Node2D
 
-## 原型 A — 双 AnimatedSprite2D 动画轨道同步测试
-## 两个 AnimatedSprite2D 共享同一 SpriteFrames 资源
-## body_sprite 驱动动画/帧变化，coat_sprite 通过信号同步跟随
 
 const ANIM_CLIPS_PATH: String = "res://assets/static/dnf/swordman/data/anim_clips.json"
 const BODY_ANIM_DIR: String = "res://assets/static/dnf/swordman/animation/basic/Stay"
@@ -11,7 +8,6 @@ const COAT_ANIM_DIR: String = "res://assets/static/dnf/swordman/equipment/coat/f
 @onready var body_sprite: AnimatedSprite2D = $BodySprite
 @onready var coat_sprite: AnimatedSprite2D = $CoatSprite
 
-# ── 生命周期 ──────────────────────────────────────────────
 
 func _ready() -> void:
 	var sf: SpriteFrames = _build_shared_sprite_frames()
@@ -19,16 +15,13 @@ func _ready() -> void:
 		push_error("SpriteFrames 构建失败")
 		return
 
-	# 两个精灵共享同一 SpriteFrames 资源
 	body_sprite.sprite_frames = sf
 	coat_sprite.sprite_frames = sf
 
-	# 连接信号：body → coat 同步
 	body_sprite.frame_changed.connect(_on_body_frame_changed)
 	if body_sprite.has_signal("animation_changed"):
 		body_sprite.animation_changed.connect(_on_body_animation_changed)
 
-	# 启动动画
 	body_sprite.play("body_stay")
 	coat_sprite.play("coat_stay")
 
@@ -38,32 +31,26 @@ func _ready() -> void:
 	print("  FPS: ", sf.get_animation_speed("body_stay"))
 	print("  Loop: ", sf.get_animation_loop("body_stay"))
 
-# ── 信号回调：帧同步 ──────────────────────────────────────
 
 func _on_body_frame_changed() -> void:
 	coat_sprite.frame = body_sprite.frame
 
-# ── 信号回调：动画同步 ─────────────────────────────────────
 
 func _on_body_animation_changed(anim_name: String) -> void:
-	# coat 动画名映射：body_stay → coat_stay
 	var coat_anim: String = anim_name.replace("body_", "coat_")
 	if coat_sprite.sprite_frames.has_animation(coat_anim):
 		coat_sprite.play(coat_anim)
 	else:
 		coat_sprite.stop()
 
-# ── SpriteFrames 构建 ─────────────────────────────────────
 
 func _build_shared_sprite_frames() -> SpriteFrames:
 	var sf := SpriteFrames.new()
 
-	# 1. 构建 body_stay 动画
 	var body_ok := _build_body_animation(sf)
 	if not body_ok:
 		return null
 
-	# 2. 构建 coat_stay 动画
 	_build_coat_animation(sf)
 
 	return sf
@@ -110,7 +97,6 @@ func _build_coat_animation(sf: SpriteFrames) -> void:
 		push_warning("上衣帧目录不存在，测试缺帧降级模式: " + COAT_ANIM_DIR)
 		return
 
-	# 按文件名排序
 	dir.list_dir_begin()
 	var files: Array[String] = []
 	var f_name := dir.get_next()

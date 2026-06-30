@@ -1,7 +1,5 @@
-class_name State_Alert extends AIState
+﻿class_name State_Alert extends AIState
 
-## 警戒状态
-## 检测到玩家后停顿 0.5 秒，然后切换到 CHASE
 
 var _timer: float = 0.0
 

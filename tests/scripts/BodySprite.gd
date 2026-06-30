@@ -1,6 +1,5 @@
-extends AnimatedSprite2D
+﻿extends AnimatedSprite2D
 
-## 自定义信号：当动画名称改变时发出
 signal animation_changed(anim_name: String)
 
 func play(anim_name: String = "", custom_speed: float = 1.0, from_end: bool = false) -> void:

@@ -1,7 +1,5 @@
 ﻿class_name DarkSlayer extends BaseEnemy
 
-## 黑暗杀手 — 精英敌人
-## 高 HP（200）、高伤害（30）、长攻击冷却（1.5s）
 
 @export var attack_range: float = 100.0
 @export var detection_range: float = 400.0

@@ -1,4 +1,4 @@
-class_name AudioManager
+﻿class_name AudioManager
 
 static var instance: AudioManager = null
 
@@ -13,7 +13,6 @@ const BUS_VOICE := "Voice"
 # --- SFX Pool ---
 const SFX_POOL_SIZE := 16
 
-# --- SFX 姹?---
 var _sfx_players: Array[AudioStreamPlayer] = []
 
 # --- BGM Player ---
@@ -80,7 +79,6 @@ func _load_audio_map() -> void:
 		push_error("AudioManager: parse audio_map.json failed: ", json.get_error_message())
 
 
-## 根据动作名播放随机音效
 func play_sfx_for_action(action_name: String, character: String = "swordman") -> void:
 	var char_map: Dictionary = _audio_map.get(character, {})
 	var actions: Dictionary = char_map.get("actions", {})
@@ -99,7 +97,6 @@ func play_sfx(stream: AudioStream, volume_db: float = 0.0) -> void:
 		push_error("AudioManager.play_sfx: stream is null")
 		return
 
-	# 找空闲的 SFX 播放器
 	for player in _sfx_players:
 		if not player.playing:
 			player.stream = stream
@@ -107,7 +104,6 @@ func play_sfx(stream: AudioStream, volume_db: float = 0.0) -> void:
 			player.play()
 			return
 
-	# 池满时覆盖第一个（最旧的播放）
 	var player = _sfx_players[0]
 	player.stop()
 	player.stream = stream
@@ -154,7 +150,6 @@ func _start_bgm_fade(target_db: float, duration: float, stop_on_complete: bool =
 		_bgm_tween.finished.connect(_bgm_player.stop)
 
 
-## 设置指定 AudioBus 的音量（dB）
 func set_volume(bus_name: String, volume_db: float) -> void:
 	var idx = AudioServer.get_bus_index(bus_name)
 	if idx == -1:

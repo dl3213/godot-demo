@@ -1,4 +1,4 @@
-class_name Arson extends BaseEnemy
+﻿class_name Arson extends BaseEnemy
 
 ## Arson - Basic enemy | stats: hp=80, attack=15, move_speed=120, attack_range=80, detection_range=300
 
@@ -60,10 +60,8 @@ func _setup_breathing_animation() -> void:
 
 func die() -> void:
 	super.die()
-	# 播放死亡音效
 	if audio_player and audio_player.stream:
 		audio_player.play()
-	# 延迟移除敌人（等待死亡音效播放完毕）
 	await get_tree().create_timer(1.5).timeout
 	queue_free()
 

@@ -1,8 +1,6 @@
-extends Node
+﻿extends Node
 
-## 加载过渡场景
 ##
-## 在场景切换之间显示加载画面，短暂停留后跳转。
 
 const LOAD_TIME := 0.3
 
@@ -32,7 +30,6 @@ func _build_ui() -> void:
 	bg.size = screen
 	add_child(bg)
 
-	# 加载图标 — 居中
 	var tex := _make_tex("res://assets/ui/nowloading_png/0000.png")
 	if tex:
 		tex.size = tex.texture.get_size()
@@ -40,7 +37,6 @@ func _build_ui() -> void:
 		tex.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		add_child(tex)
 
-	# 加载图标 — 右下角
 	var tex2 := _make_tex("res://assets/ui/nowloading_png/0003.png")
 	if tex2:
 		tex2.position = Vector2(screen.x - 190, screen.y - 50)
