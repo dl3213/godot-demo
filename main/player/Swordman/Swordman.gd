@@ -1,10 +1,22 @@
-﻿extends PlayerCharacter
+﻿class_name Swordman extends PlayerCharacter
 
-# 鈹€鈹€ 淇″彿 鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€
+# ── 全局单例 ──
+static var instance: Swordman
+
+## 初始化全局单例，挂到持久节点（tree.root），保持隐藏
+static func _initialize(parent: Node) -> void:
+	if instance == null:
+		instance = Swordman.new()
+		instance.name = "Swordman"
+		instance.visible = false
+		parent.add_child(instance)
+		log.info("Swordman 单例初始化完成")
+
+# Signals
 signal run_started()
 signal run_stopped()
 
-# 鈹€鈹€ 鐘舵€佹灇涓?鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€
+# State enum
 enum State {
 	IDLE,
 	MOVE,
@@ -18,105 +30,185 @@ enum State {
 	SKILL_2,       # 暴风式
 	DAMAGE,
 	DOWN,
-	SKILL_ACTIVE,  # 閫氱敤鎶€鑳介噴鏀撅紙N 鎶€鑳界郴缁燂級
-	DEAD,          # 姝讳骸
+	SKILL_ACTIVE,  # Skill cast (N skill system)
+	DEAD,
 }
 
-# ── 配置参数 ──
-@onready var SPEED: float = stats.move_speed
+# Config params
+var SPEED: float = 320.0  # 在 _ready() 中从 stats 赋值
 const DASH_SPEED: float = 600.0
 const JUMP_HEIGHT: float = 80.0
 const JUMP_DURATION: float = 0.6
-const ATTACK_COMBO_WINDOW: float = 0.3  # 杩炲嚮杈撳叆绐楀彛(绉?
+const ATTACK_COMBO_WINDOW: float = 0.3
 
-# 璺戞鍙傛暟
-const DOUBLE_TAP_WINDOW: float = 0.25   # 鍙屽嚮妫€娴嬬獥鍙?绉?
-const RUN_SPEED_MULTIPLIER: float = 1.6 # 璺戞閫熷害鍊嶇巼
-const RUN_STOP_DELAY: float = 0.1       # 鏉惧紑鏂瑰悜鍚庡仠姝㈣窇姝ュ欢杩?绉?
+# Run params
+const DOUBLE_TAP_WINDOW: float = 0.25
+const RUN_SPEED_MULTIPLIER: float = 1.6
+const RUN_STOP_DELAY: float = 0.1
 
-# 鈹€鈹€ 鑺傜偣寮曠敤 鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€
-@onready var animated_sprite: AnimatedSprite2D = $AnimatedSprite2D
-@onready var body_sprite: Sprite2D = $AnimatedSprite2D/BodySprite
-@onready var coat_sprite: Sprite2D = $AnimatedSprite2D/CoatSprite
-@onready var shadow: Sprite2D = $Shadow
-@onready var attack_hit_box: Area2D = $AttackHitBox
-@onready var hurt_box: HurtBox = $HurtBox
+# Node refs（在 _build_nodes() 中创建或赋值）
+var animated_sprite: AnimatedSprite2D
+var body_sprite: Sprite2D
+var coat_sprite: Sprite2D
+var shadow: Sprite2D
+var attack_hit_box: Area2D
+var hurt_box: HurtBox
 
-# 鈹€鈹€ 鐘舵€佸彉閲?鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€
+# State variables
 var current_state: State = State.IDLE
 var previous_state: State = State.IDLE
-# 鏀诲嚮杩炲嚮
-var combo_step: int = 0           # 0=鏃? 1=Attack1, 2=Attack2, 3=Attack3
+# Combo
+var combo_step: int = 0           # 0=none, 1=Attack1, 2=Attack2, 3=Attack3
 var combo_timer: float = 0.0
 
-# 璺宠穬 (2.5D Z杞?
+# Jump (2.5D Z-axis)
 var jump_z: float = 0.0
 var jump_velocity: float = 0.0
 var jump_gravity: float = 0.0
 var is_jumping: bool = false
 
-# 技能
+# Skills
 var skill_playing: bool = false
 var equipped_skills: Array[SkillData] = []  # 6 槽位 (ASDFGH)
 var current_skill_data: SkillData = null    # 当前正在释放的技能数据
-# 跑步
+# Run
 var running: bool = false
 var last_dir_press_time: float = 0.0   # 上次方向键按下时间(秒)
 var last_dir_pressed: Vector2 = Vector2.ZERO  # 上次按下的方向
 var running_stop_timer: float = 0.0    # 松开方向后的停止计时
 
-# 鍙楀嚮
+# Hit
 var hit_timer: float = 0.0
 
-# 姝讳骸
+# Death
 var death_timer: float = 0.0
 var death_overlay: CanvasLayer = null
 const DEATH_WAIT_TIME: float = 3.0
 
-# 帧动画
+# Frame animation
 var anim_fps: float = 8.0
 var anim_timer: float = 0.0
 var anim_frame: int = 0
 var anim_frames_count: int = 1
 var animation_locked: bool = false
 
-# 鍙屽眰娓叉煋锛圫prite2D 甯у悓姝ワ級
+# Dual-layer rendering (Sprite2D frame sync)
 var body_coords: Array[Dictionary] = []
 var coat_coords: Array[Dictionary] = []
-var body_texture_cache: Dictionary = {}  # int actual_idx 鈫?Texture2D
-var coat_texture_cache: Dictionary = {}  # int actual_idx 鈫?Texture2D
-var anim_start_frames: Dictionary = {}   # String anim_name 鈫?int start_frame
+var body_texture_cache: Dictionary = {}  # int actual_idx -> Texture2D
+var coat_texture_cache: Dictionary = {}  # int actual_idx -> Texture2D
+var anim_start_frames: Dictionary = {}   # String anim_name -> int start_frame
 const COAT_FRAMES_DIR: String = "res://assets/static/dnf/swordman/equipment/coat/frames/"
 const COAT_COORDS_PATH: String = "res://assets/static/dnf/swordman/equipment/coat/coords.json"
 
-# 鈹€鈹€ 鏀诲嚮 HitBox 鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€
-var attack_frame_config: Dictionary = {}          # 鏀诲嚮甯ф縺娲婚厤缃?(JSON)
+# Attack HitBox
+var attack_frame_config: Dictionary = {}
 const ATTACK_FRAME_CONFIG_PATH: String = "res://config/swordman_attack_frames.json"
-const HITBOX_OFFSET: Vector2 = Vector2(45, -30)   # 姝﹀櫒鍓嶆柟鍋忕Щ
+const HITBOX_OFFSET: Vector2 = Vector2(45, -30)
 
-# 鈹€鈹€ 鐢熷懡鍛ㄦ湡 鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€
+# Lifecycle
+
+## 纯代码构建节点树（无 tscn）
+func _build_nodes() -> void:
+	if has_node("AnimatedSprite2D"):
+		# 节点已存在（例如 SwordmanDemo.tscn 中），直接获取引用
+		animated_sprite = $AnimatedSprite2D
+		body_sprite = $AnimatedSprite2D/BodySprite
+		coat_sprite = $AnimatedSprite2D/CoatSprite
+		shadow = $Shadow
+		attack_hit_box = $AttackHitBox
+		hurt_box = $HurtBox
+		return
+
+	# ── AnimatedSprite2D ──
+	animated_sprite = AnimatedSprite2D.new()
+	animated_sprite.centered = true
+	animated_sprite.offset = Vector2(0, -40)
+	add_child(animated_sprite)
+
+	# ── BodySprite ──
+	body_sprite = Sprite2D.new()
+	body_sprite.centered = true
+	animated_sprite.add_child(body_sprite)
+
+	# ── CoatSprite ──
+	coat_sprite = Sprite2D.new()
+	coat_sprite.centered = false
+	animated_sprite.add_child(coat_sprite)
+
+	# ── CollisionShape2D（根节点）──
+	var collision := CollisionShape2D.new()
+	var rect := RectangleShape2D.new()
+	rect.size = Vector2(32, 64)
+	collision.shape = rect
+	add_child(collision)
+
+	# ── AttackHitBox（纯 Area2D，不挂脚本）──
+	attack_hit_box = Area2D.new()
+	attack_hit_box.collision_layer = 4
+	attack_hit_box.collision_mask = 64
+	attack_hit_box.monitoring = false
+	var hit_rect := RectangleShape2D.new()
+	hit_rect.size = Vector2(60, 40)
+	var hit_collision := CollisionShape2D.new()
+	hit_collision.shape = hit_rect
+	attack_hit_box.add_child(hit_collision)
+	add_child(attack_hit_box)
+
+	# ── Shadow ──
+	shadow = Sprite2D.new()
+	shadow.position = Vector2(0, 16)
+	shadow.scale = Vector2(0.6, 0.3)
+	shadow.modulate = Color(0, 0, 0, 0.25)
+	add_child(shadow)
+
+	# ── HurtBox（挂 HurtBox.gd 脚本）──
+	hurt_box = HurtBox.new()
+	hurt_box.collision_layer = 32
+	hurt_box.collision_mask = 8
+	if stats:
+		hurt_box.owner_stats = stats
+	var hurt_rect := RectangleShape2D.new()
+	hurt_rect.size = Vector2(32, 64)
+	var hurt_collision := CollisionShape2D.new()
+	hurt_collision.shape = hurt_rect
+	hurt_box.add_child(hurt_collision)
+	add_child(hurt_box)
+
+
 func _ready() -> void:
+	_build_nodes()
+	if not stats:
+		stats = preload("res://config/stats/swordman_base.tres")
+	SPEED = stats.move_speed
 	_load_coords()
 	_load_coat_textures()
 	_build_sprite_frames()
 	_load_attack_frame_config()
 	animated_sprite.frame_changed.connect(_on_animated_frame_changed)
 	_change_state(State.IDLE)
-	_on_animated_frame_changed()  # 鍒濆甯у悓姝?	shadow.scale = Vector2(0.6, 0.3)
+	_on_animated_frame_changed()  # Initial frame sync
+	shadow.scale = Vector2(0.6, 0.3)
 	shadow.modulate = Color(0, 0, 0, 0.3)
-	# 鍙楀嚮寮瑰嚭浼ゅ鏁板瓧
+	# Damage number popup
 	damage_taken.connect(_on_damage_taken)
 
-	# 姝讳骸澶勭悊
+	# Death handling
 	died.connect(_on_died)
 
-	# 鍒濆鍖栨妧鑳界郴缁?
+	# Init skill system
 	if not SkillManager.instance:
 		SkillManager._initialize()
 	equipped_skills.resize(6)
 
 	# 升级时自动存档
 	level_up.connect(_on_level_up)
+
+## 切换激活状态：显示/隐藏，启用/禁用输入处理
+func set_active(active: bool) -> void:
+	visible = active
+	process_mode = PROCESS_MODE_INHERIT if active else PROCESS_MODE_DISABLED
+
 
 func _process(delta: float) -> void:
 	# 跑步停止计时（独立于状态运行，保证在任何状态下都能停止跑步）
@@ -132,11 +224,11 @@ func _process(delta: float) -> void:
 		else:
 			running_stop_timer = 0.0
 
-	# 鏇存柊鎶€鑳藉喎鍗?
+	# Update skill cooldowns
 	if SkillManager.instance:
 		SkillManager.instance._update(delta)
 
-	# 璺宠穬Z杞磋瑙夋洿鏂?
+	# Jump Z-axis visual
 	if is_jumping:
 		jump_velocity += jump_gravity * delta
 		jump_z += jump_velocity * delta
@@ -145,18 +237,18 @@ func _process(delta: float) -> void:
 			is_jumping = false
 		animated_sprite.position.y = -jump_z
 
-	# 杩炲嚮绐楀彛璁℃椂
+	# Combo window timer
 	if combo_timer > 0:
 		combo_timer -= delta
 
-	# 鍙楀嚮璁℃椂
+	# Hit timer
 	if current_state == State.DAMAGE:
 		hit_timer -= delta
 		if hit_timer <= 0:
 			_change_state(State.JUMP if is_jumping else State.IDLE)
 		return
 
-	# 鎶€鑳芥挱鏀句腑锛岀姝㈡墦鏂?
+	# Skill playing - block interrupts
 	if skill_playing:
 		if !animated_sprite.is_playing():
 			skill_playing = false
@@ -164,7 +256,7 @@ func _process(delta: float) -> void:
 			_change_state(State.IDLE)
 		return
 
-	# 鏀诲嚮鐘舵€佽嚜鍔ㄧ粨鏉?
+	# Attack auto-end
 	if current_state in [State.ATTACK_1, State.ATTACK_2, State.ATTACK_3]:
 		if !animated_sprite.is_playing():
 			combo_step = 0
@@ -176,13 +268,13 @@ func _process(delta: float) -> void:
 			_change_state(State.JUMP if is_jumping else State.IDLE)
 		return
 
-	# 鍐插埡鐘舵€佽嚜鍔ㄧ粨鏉?
+	# Dash auto-end
 	if current_state == State.DASH:
 		if !animated_sprite.is_playing():
 			_change_state(State.IDLE)
 		return
 
-	# SKILL_ACTIVE 鏃犲姩鐢绘椂鐨勮嚜鍔ㄦ竻鐞?
+	# SKILL_ACTIVE cleanup
 	if current_state == State.SKILL_ACTIVE and !skill_playing:
 		_change_state(State.IDLE)
 		return
@@ -194,12 +286,12 @@ func _process(delta: float) -> void:
 			_on_death_timer_end()
 		return
 
-	# 杈撳叆澶勭悊锛堜粎鍦ㄩ潪鏀诲嚮/闈炴妧鑳?闈炲啿鍒?闈炴浜＄姸鎬佷笅锛?
+	# Input: only in non-attack/skill/dash/dead states
 	if current_state not in [State.ATTACK_1, State.ATTACK_2, State.ATTACK_3, State.SKILL_1, State.SKILL_2, State.SKILL_ACTIVE, State.DASH, State.DEAD]:
 		_handle_input()
 
 func _handle_input() -> void:
-	# 鈹€鈹€ 鏀诲嚮杩炲嚮 (J) 鈹€鈹€
+	# Attack combo (J)
 	if Input.is_action_just_pressed("attack"):
 		if current_state in [State.IDLE, State.MOVE]:
 			combo_step = 1
@@ -213,21 +305,22 @@ func _handle_input() -> void:
 			combo_step = 3
 			_change_state(State.ATTACK_3)
 		elif current_state == State.ATTACK_3:
-			pass # 绗?娈典笉鍙户缁繛鍑?		return
+			pass # No further combo
+		return
 
-	# 鈹€鈹€ 璺宠穬 (K) 鈹€鈹€
+	# Jump (K)
 	if Input.is_action_just_pressed("jump") and not is_jumping:
 		_start_jump()
 		return
 
-	# 鈹€鈹€ N 鎶€鑳介噴鏀?(A/S/D/F/G/H 鈫?skill1~6) 鈹€鈹€
+	# Skill cast (A/S/D/F/G/H -> skill1~6)
 	var skill_actions := ["skill1", "skill2", "skill3", "skill4", "skill5", "skill6"]
 	for i in range(6):
 		if Input.is_action_just_pressed(skill_actions[i]):
 			_try_use_skill(i)
 			return
 
-	# 鈹€鈹€ 鍐插埡 (Space) 鈹€鈹€
+	# Dash (Space)
 	if Input.is_action_just_pressed("dash") and current_state in [State.IDLE, State.MOVE]:
 		_change_state(State.DASH)
 		return
@@ -263,7 +356,7 @@ func _handle_input() -> void:
 		move_and_slide()
 
 
-# ── 技能释放 ──────────────────────────────────────────────────
+# Skill cast
 func _try_use_skill(slot: int) -> void:
 	## 尝试释放指定槽位的技能
 	if slot < 0 or slot >= equipped_skills.size():
@@ -274,30 +367,31 @@ func _try_use_skill(slot: int) -> void:
 	if current_state not in [State.IDLE, State.MOVE]:
 		return
 
-	# MP 妫€鏌?
+	# MP check
 	if stats.mp < skill.mp_cost:
 		return
 
-	# 鍐峰嵈妫€鏌ワ紙浣跨敤 SkillManager锛?
+	# Cooldown check
 	if SkillManager.instance and SkillManager.instance.is_on_cooldown(skill.skill_id):
 		return
 
-	# 娑堣€?MP
+	# Consume MP
 	var old_mp := stats.mp
 	stats.mp -= skill.mp_cost
 	mp_changed.emit(old_mp, stats.mp, stats.mp_max)
 
-	# 寮€濮嬪喎鍗?
+	# Start cooldown
 	if SkillManager.instance:
 		SkillManager.instance.start_cooldown(skill.skill_id, skill.cooldown)
 
-	# 淇濆瓨鎶€鑳芥暟鎹苟杩涘叆閲婃斁鐘舵€?	current_skill_data = skill
+	# Set skill data and enter cast state
+	current_skill_data = skill
 	skill_playing = true
 	_change_state(State.SKILL_ACTIVE)
 	skill_used.emit(skill.skill_id)
 
 
-# 鈹€鈹€ 璺宠穬 鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€
+# Jump
 func _start_jump() -> void:
 	is_jumping = true
 	jump_z = 0.0
@@ -305,21 +399,21 @@ func _start_jump() -> void:
 	jump_gravity = -jump_velocity * 2.0 / JUMP_DURATION
 	_change_state(State.JUMP)
 
-# 鈹€鈹€ 鐘舵€佸垏鎹?鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€
+# State switch
 func _change_state(new_state: State) -> void:
 	if current_state == new_state and new_state not in [State.ATTACK_1, State.ATTACK_2, State.ATTACK_3]:
 		return
-	# 绂诲紑 DAMAGE 鐘舵€佹椂鎭㈠ modulate 鍜?monitoring
+	# Reset modulate and monitoring when leaving DAMAGE
 	if current_state == State.DAMAGE:
 		_cleanup_damage_state()
 	previous_state = current_state
 	current_state = new_state
 	_play_animation(new_state)
-	# 鐘舵€佸垏鎹㈡椂瑙﹀彂瀵瑰簲闊虫晥
+	# Play state SFX
 	_play_state_sfx(new_state)
 
 
-## 鏍规嵁鐘舵€佽繑鍥炲搴旂殑 audio_map 鍔ㄤ綔鍚嶏紝鏃犻煶鏁堝垯杩斿洖绌哄瓧绗︿覆
+## Map state to audio_map action name
 func _state_to_audio_action(state: State) -> String:
 	match state:
 		State.ATTACK_1:    return "Attack1"
@@ -334,7 +428,7 @@ func _state_to_audio_action(state: State) -> String:
 			return ""
 
 
-## 鎾斁褰撳墠鐘舵€佸搴旂殑闊虫晥
+## Play current state SFX
 func _play_state_sfx(state: State) -> void:
 	var action := _state_to_audio_action(state)
 	if action.is_empty():
@@ -342,7 +436,7 @@ func _play_state_sfx(state: State) -> void:
 	if AudioManager.instance:
 		AudioManager.instance.play_sfx_for_action(action)
 
-# 鈹€鈹€ 鍙楀嚮澶勭悊 鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€
+# Damage handling
 func _on_damage_received(damage: float, knockback: Vector2) -> void:
 	if current_state == State.DAMAGE:
 		return
@@ -354,7 +448,7 @@ func _on_damage_received(damage: float, knockback: Vector2) -> void:
 	_start_hurt_effects()
 
 func _start_hurt_effects() -> void:
-	## 鍙楀嚮闂儊 + 鐭殏鏃犳晫
+	## Hit flash + brief invincibility
 	hurt_box.monitoring = false
 	var tween := create_tween().set_loops(3)
 	tween.tween_property(animated_sprite, "modulate", Color.RED, stats.hit_stun_duration / 6)
@@ -366,21 +460,22 @@ func _on_hurt_effects_end() -> void:
 	hurt_box.monitoring = true
 
 func _cleanup_damage_state() -> void:
-	## 绂诲紑 DAMAGE 鐘舵€佹椂鎭㈠ modulate 鍜?monitoring
+	## Cleanup damage state
 	animated_sprite.modulate = Color.WHITE
 	hurt_box.monitoring = true
 
 
-# 鈹€鈹€ 姝讳骸 / 閲嶇敓 鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€
+# Death / Respawn
 func _on_died() -> void:
 	## 尝试释放指定槽位的技能
 	if current_state == State.DEAD:
 		return
 	_change_state(State.DEAD)
-	# 鍋滄绉诲姩 & 绂佺敤 HurtBox
+	# Stop movement & disable HurtBox
 	velocity = Vector2.ZERO
 	hurt_box.monitoring = false
-	# 鏄剧ず姝讳骸瑕嗙洊灞?	_show_death_overlay()
+	# Show death overlay
+	_show_death_overlay()
 	death_timer = DEATH_WAIT_TIME
 
 
@@ -431,14 +526,16 @@ func _respawn_from_save() -> void:
 		hp_changed.emit(old_hp, stats.hp, stats.hp_max)
 		mp_changed.emit(old_mp, stats.mp, stats.mp_max)
 
-	# 閲嶇疆浣嶇疆鍒板嚭鐢熺偣
+	# Reset position to spawn point
 	global_position = Vector2(960, 500)
 	velocity = Vector2.ZERO
 
-	# 閲嶇疆璺宠穬鐘舵€?	is_jumping = false
+	# Reset jump state
+	is_jumping = false
 	jump_z = 0.0
 
-	# 鎭㈠纰版挒涓庣姸鎬?	hurt_box.monitoring = true
+	# Restore collision & state
+	hurt_box.monitoring = true
 	animated_sprite.modulate = Color.WHITE
 	_change_state(State.IDLE)
 
@@ -448,7 +545,7 @@ func _return_to_main_menu() -> void:
 	get_tree().change_scene_to_file("res://main/scene/main.tscn")
 
 
-# 鈹€鈹€ 鍔ㄧ敾鎾斁 鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€
+# Animation playback
 func _play_animation(state: State) -> void:
 	var anim_name: String
 	match state:
@@ -470,7 +567,7 @@ func _play_animation(state: State) -> void:
 
 	if animated_sprite.sprite_frames and animated_sprite.sprite_frames.has_animation(anim_name):
 		animated_sprite.play(anim_name)
-		# 杩涘叆鏀诲嚮鐘舵€佹椂閲嶇疆 HitBox 鍛戒腑璁板綍
+			# Reset HitBox hit tracking on attack
 		if state in [State.ATTACK_1, State.ATTACK_2, State.ATTACK_3]:
 			attack_hit_box.reset_hits()
 		# 非循环动画播放完后停在最后一帧
@@ -484,7 +581,7 @@ func _play_animation(state: State) -> void:
 			combo_timer = ATTACK_COMBO_WINDOW
 
 func _on_anim_finished(_state: State) -> void:
-	# 鏀诲嚮杩炲嚮妫€娴?
+	# Combo chain check
 	if _state == State.ATTACK_1 and combo_step >= 2:
 		_change_state(State.ATTACK_2)
 		return
@@ -506,13 +603,13 @@ func _on_anim_finished(_state: State) -> void:
 	elif _state == State.DAMAGE:
 		_change_state(State.JUMP if is_jumping else State.IDLE)
 
-# 鈹€鈹€ 鍙楀嚮鍙嶉 鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€
+# Damage feedback
 func _on_damage_taken(amount: float, _source) -> void:
-	var pos := global_position + Vector2(0, -80)  # 澶撮《涓婃柟
+	var pos := global_position + Vector2(0, -80)
 	FloatingText.show_at(pos, int(amount), false, self)
 
 
-# 鈹€鈹€ 鍗囩骇鑷姩瀛樻。 鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€
+# Level up auto-save
 func _on_level_up(new_level: int) -> void:
 	var data := SaveData.new()
 	data.current_level = new_level
@@ -526,7 +623,7 @@ func _on_level_up(new_level: int) -> void:
 		SaveIndicator.show_save(scene)
 
 
-# 鈹€鈹€ 甯у悓姝ュ鐞嗭紙鍙屽眰娓叉煋锛夆攢鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€
+# Frame sync (dual-layer rendering)
 func _on_animated_frame_changed() -> void:
 	var anim_name := animated_sprite.animation
 	var local_frame := animated_sprite.frame
@@ -544,12 +641,12 @@ func _on_animated_frame_changed() -> void:
 	else:
 		attack_hit_box.monitoring = false
 
-	# 鈹€鈹€ 鏇存柊韬綋 Sprite2D 鈹€鈹€
+	# Update body Sprite2D
 	if body_texture_cache.has(actual_idx):
 		body_sprite.texture = body_texture_cache[actual_idx]
 		body_sprite.centered = true
 
-	# 鈹€鈹€ 鏇存柊涓婅。 Sprite2D锛堜粎 Stay 鍔ㄧ敾鏄剧ず涓婅。锛夆攢鈹€
+	# Update coat Sprite2D (only show on Stay animation)
 	if anim_name == "Stay" and coat_texture_cache.has(actual_idx) \
 			and actual_idx < coat_coords.size() and actual_idx < body_coords.size():
 		var c: Dictionary = coat_coords[actual_idx]
@@ -558,19 +655,19 @@ func _on_animated_frame_changed() -> void:
 		coat_sprite.texture = coat_texture_cache[actual_idx]
 		coat_sprite.centered = false
 
-		# 鍋忕Щ鍏紡: offset = (coat.x - body.x) - body.w/2
+		# Offset formula: offset = (coat.x - body.x) - body.w/2
 		var offset_x: float = (float(c.x) - float(b.x)) - float(b.w) / 2.0
 		var offset_y: float = (float(c.y) - float(b.y)) - float(b.h) / 2.0
 		coat_sprite.position = Vector2(offset_x, offset_y)
 	else:
-		# 闈?Stay 鐘舵€佹垨缂哄抚 鈫?涓婅。閫忔槑
+		# Non-Stay or missing frame -> hide coat
 		coat_sprite.texture = null
 		coat_sprite.position = Vector2.ZERO
 
 
-# 鈹€鈹€ 鍙屽嚮鏂瑰悜妫€娴?鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€
+# Double-tap direction detection
 func _get_just_pressed_dir() -> Vector2:
-	## 杩斿洖褰撳墠甯у垰鎸変笅鐨勬柟鍚戯紝浼樺厛 left > right > up > down
+	## Return just-pressed direction, priority left > right > up > down
 	if Input.is_action_just_pressed("left"):
 		return Vector2.LEFT
 	if Input.is_action_just_pressed("right"):
@@ -581,9 +678,9 @@ func _get_just_pressed_dir() -> Vector2:
 		return Vector2.DOWN
 	return Vector2.ZERO
 
-# 鈹€鈹€ 鍧愭爣鍔犺浇 鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€
+# Coord loading
 func _load_coords() -> void:
-	# 韬綋鍧愭爣
+	# Body coords
 	var file := FileAccess.open("res://assets/static/dnf/swordman/data/body_coords.json", FileAccess.READ)
 	if file:
 		var json := JSON.new()
@@ -596,7 +693,7 @@ func _load_coords() -> void:
 	else:
 		push_error("鏃犳硶鎵撳紑 body_coords.json")
 
-	# 涓婅。鍧愭爣
+	# Coat coords
 	file = FileAccess.open(COAT_COORDS_PATH, FileAccess.READ)
 	if file:
 		var json := JSON.new()
@@ -610,7 +707,7 @@ func _load_coords() -> void:
 		push_error("鏃犳硶鎵撳紑 coat/coords.json")
 
 
-# 鈹€鈹€ 鏀诲嚮甯ч厤缃姞杞?鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€
+# Attack frame config loading
 func _load_attack_frame_config() -> void:
 	var file := FileAccess.open(ATTACK_FRAME_CONFIG_PATH, FileAccess.READ)
 	if not file:
@@ -625,17 +722,17 @@ func _load_attack_frame_config() -> void:
 		push_error("瑙ｆ瀽鏀诲嚮甯ч厤缃け璐? ", json.get_error_message())
 
 
-# 鈹€鈹€ 涓婅。绾圭悊棰勫姞杞斤紙浠?Stay 甯?90~95锛夆攢鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€
+# Coat texture preload (Stay frames 90~95)
 func _load_coat_textures() -> void:
 	for i in range(90, 96):  # 0090~0095.png
 		var path := COAT_FRAMES_DIR.path_join("%04d.png" % i)
 		var tex: Texture2D = load(path) as Texture2D
 		if tex:
 			coat_texture_cache[i] = tex
-		# 缂哄抚涓嶆姤閿?鈫?coat_sprite.texture = null 閫忔槑鏄剧ず
+		# missing frame -> transparent coat
 
 
-# 鈹€鈹€ SpriteFrames 鏋勫缓 鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€
+# SpriteFrames building
 func _build_sprite_frames() -> void:
 	var json_path: String = "res://assets/static/dnf/swordman/data/anim_clips.json"
 	var file := FileAccess.open(json_path, FileAccess.READ)

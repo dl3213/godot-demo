@@ -1,6 +1,6 @@
 class_name Arson extends BaseEnemy
 
-## Arson 閺佸奔姹?- 娴ｈ法鏁?2 鐢冩嚑閸氱濮╅悽?## stats: hp=80, attack=15, move_speed=120, attack_range=80, detection_range=300
+## Arson - Basic enemy | stats: hp=80, attack=15, move_speed=120, attack_range=80, detection_range=300
 
 @export var attack_range: float = 80.0
 
@@ -8,7 +8,7 @@ class_name Arson extends BaseEnemy
 
 
 func _ready() -> void:
-	# 閸掓稑缂撻獮鍫曞帳缂冾喖鐫橀幀褏鍋ｉ敍鍫濇躬 super._ready() 閸撳秷顔曠純顕嗙礉绾喕绻氶悩鑸碘偓浣规簚閸欘垵顔栭梻顕嗙礆
+	# Set base stats before super._ready()
 	stats = BaseStats.new()
 	stats.hp = 80
 	stats.hp_max = 80
@@ -17,14 +17,17 @@ func _ready() -> void:
 
 	super._ready()
 
-	# 鐠佸墽鐤?HurtBox 閹枫儲婀侀懓鍛潣閹嶇礄閻劋绨?HitBox 鐠侊紕鐣婚惄顔界垼閹躲倗鏁抽敍?	hurt_box.owner_stats = stats
+	# Set stats for HurtBox damage calculation
+	hurt_box.owner_stats = stats
 
-	# 绾扮増鎸掔仦鍌︾窗閺佸奔姹夐張顑跨秼
+	# Set collision layer
 	collision_layer = 2
 
-	# 閸掓稑缂?SpriteFrames閿涙氨鏁?2 瀵?PNG 閸嬫艾鎳犻崥绋跨础閸斻劎鏁鹃敍?.5s/鐢?= 2fps閿?	_setup_breathing_animation()
+	# Build 2-frame SpriteFrames (0.5s/frame = 2fps)
+	_setup_breathing_animation()
 
-	# 濞夈劌鍞?7 娑?AI 閻樿埖鈧緤绱欓幐?StateType 閺嬫矮濡囨い鍝勭碍閿?	ai_state_machine.add_state(AIStateMachine.StateType.IDLE, State_Idle.new())
+	# Register 7 states for AI state machine
+	ai_state_machine.add_state(AIStateMachine.StateType.IDLE, State_Idle.new())
 	ai_state_machine.add_state(AIStateMachine.StateType.PATROL, State_Patrol.new())
 	ai_state_machine.add_state(AIStateMachine.StateType.CHASE, State_Chase.new())
 	ai_state_machine.add_state(AIStateMachine.StateType.ATTACK, State_Attack.new())
@@ -32,12 +35,12 @@ func _ready() -> void:
 	ai_state_machine.add_state(AIStateMachine.StateType.DEATH, State_Death.new())
 	ai_state_machine.add_state(AIStateMachine.StateType.ALERT, State_Alert.new())
 
-	# 閸掑洦宕查崚鏉跨窡閺堣櫣濮搁幀?	ai_state_machine.switch_state(AIStateMachine.StateType.IDLE)
+	# Start with IDLE
+	ai_state_machine.switch_state(AIStateMachine.StateType.IDLE)
 
 
 func _setup_breathing_animation() -> void:
-	## 閻?2 瀵?PNG 閸掓稑缂?SpriteFrames
-	## 閹碘偓閺堝濮╅悽璇叉綆娑?2fps閿涘牊鐦＄敮?0.5s閿涘绱濊ぐ銏″灇閸涚厧鎯涢弫鍫熺亯
+	## Build 2-frame SpriteFrames at 2fps
 	var tex1: Texture2D = preload("res://main/enemy/Arson/frame_1.png")
 	var tex2: Texture2D = preload("res://main/enemy/Arson/frame_2.png")
 

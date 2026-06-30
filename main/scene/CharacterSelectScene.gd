@@ -87,10 +87,12 @@ var _hbox_container: HBoxContainer # 放置卡片的水平容器
 # 下半区
 var _left_portrait: TextureRect
 var _left_name: Label
-var _center_demo: TextureRect
+var _center_demo: SubViewportContainer
+var _demo_viewport: SubViewport
 var _start_btn: Button
 var _stat_fills: Dictionary[String, ColorRect] = {}   # stat_name → ColorRect (用于更新宽度)
 var _desc_label: Label
+
 
 # ═══════════════════════════════════════════════════════
 # 生命周期
@@ -101,6 +103,9 @@ func _ready() -> void:
 	size = r.windowSize()
 	_load_characters()
 	_build_ui()
+
+	# 场景退出时将 Swordman 单例退回根节点，避免被释放
+	tree_exiting.connect(_on_before_exit)
 
 	if _characters.size() > 0:
 		call_deferred("_start_bgm")
@@ -371,14 +376,18 @@ func _build_bottom_section() -> void:
 	center.size = Vector2(cw, bh)
 	add_child(center)
 
-	# 演示区
-	_center_demo = TextureRect.new()
+	# 演示区（SubViewportContainer 用于嵌入 Node2D 角色实例）
+	_center_demo = SubViewportContainer.new()
 	_center_demo.position = Vector2(cw * 0.05, bh * 0.05)
 	_center_demo.size = Vector2(cw * 0.9, bh * 0.75)
-	_center_demo.stretch_mode = TextureRect.STRETCH_KEEP_CENTERED
-	_center_demo.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	_center_demo.mouse_filter = MOUSE_FILTER_IGNORE
+	_center_demo.stretch = true
 	center.add_child(_center_demo)
+
+	_demo_viewport = SubViewport.new()
+	_demo_viewport.size = _center_demo.size
+	_demo_viewport.transparent_bg = true
+	_center_demo.add_child(_demo_viewport)
 
 	# 开始游戏按钮（居中）
 	_start_btn = Button.new()
@@ -525,12 +534,7 @@ func _build_version_label() -> void:
 
 ## 切换到角色选择时播放 BGM（先淡出旧的，再淡入新的）
 func _start_bgm() -> void:
-	var tween: Tween = Global.instance.bgmFadeOut(0.4)
-	if tween:
-		await tween.finished
-	var bgm := load("res://assets/static/a2_triple_laser03.wav")
-	if bgm:
-		Global.instance.bgmPlayFade(bgm, 1.5)
+	EventBus.instance.bgm_play.emit("res://assets/dnf/Dungeon and Fighter - 登录界面音乐(大转移前) - character select stage.mp3", 1.5)
 
 
 func _select_character(id: String) -> void:
@@ -575,12 +579,7 @@ func _update_detail(data: Dictionary) -> void:
 	_left_name.text = data.get("name", "")
 
 	# ── 中：角色演示 ──
-	# 优先用 preview 字段，没有则用角色第一个 Stay 帧
-	var preview_path: String = data.get("preview", "")
-	if preview_path.is_empty():
-		# 尝试从角色动画目录加载站姿帧
-		preview_path = "res://assets/character/%s/animation/Stay/0090.png" % data.get("id", "")
-	_center_demo.texture = _load_tex(preview_path)
+	_setup_demo(data)
 
 	# ── 右：四维属性 ──
 	_update_stats(data.get("stats", {}))
@@ -591,6 +590,85 @@ func _update_detail(data: Dictionary) -> void:
 	# ── 开始按钮 ──
 	_start_btn.disabled = false
 	_start_btn.text = "开始游戏"
+
+
+## 场景退出前将 Swordman 单例退回根节点，避免被释放
+func _on_before_exit() -> void:
+	_reparent_swordman_to_root(false)
+
+
+## 将 Swordman 单例移回 tree.root（保持隐藏）
+func _reparent_swordman_to_root(make_invisible: bool = true) -> void:
+	if not is_instance_valid(Swordman.instance):
+		return
+	var cur := Swordman.instance.get_parent()
+	if cur == _demo_viewport:
+		cur.remove_child(Swordman.instance)
+		get_tree().root.add_child(Swordman.instance)
+		if make_invisible:
+			Swordman.instance.set_active(false)
+
+
+## 设置中列角色演示
+## swordman → 展示全局单例实例（实时动画）
+## 其他角色 → 回退到静态图片
+func _setup_demo(data: Dictionary) -> void:
+	# 清除旧视口内容（相机等非 Swordman 节点）
+	for child in _demo_viewport.get_children():
+		if child != Swordman.instance:
+			child.queue_free()
+
+	var cid: String = data.get("id", "")
+
+	if cid == "swordman":
+		# 首次选择时初始化 Swordman 单例
+		if not is_instance_valid(Swordman.instance):
+			Swordman._initialize(get_tree().root)
+
+		if not is_instance_valid(Swordman.instance):
+			push_error("Swordman 单例初始化失败")
+			return
+
+		# 将 Swordman 单例从 root 移到视口
+		var cur := Swordman.instance.get_parent()
+		if cur != _demo_viewport:
+			if cur:
+				cur.remove_child(Swordman.instance)
+
+			# 初始化 stats
+			if not Swordman.instance.stats:
+				Swordman.instance.stats = preload("res://config/stats/swordman_base.tres")
+
+			# 定位到视口中央偏下
+			var vp_size := _demo_viewport.size
+			var char_pos := Vector2(vp_size.x / 2.0, vp_size.y * 0.72)
+			Swordman.instance.position = char_pos
+
+			var camera := Camera2D.new()
+			camera.enabled = true
+			camera.position = char_pos
+			_demo_viewport.add_child(camera)
+			_demo_viewport.add_child(Swordman.instance)
+
+		# 可见，启用输入（可在演示区操作角色）
+		Swordman.instance.set_active(true)
+	else:
+		# 退回 Swordman 单例到 root
+		_reparent_swordman_to_root()
+
+		# 回退到静态图片
+		var preview_path: String = data.get("preview", "")
+		if preview_path.is_empty():
+			preview_path = "res://assets/character/%s/animation/Stay/0090.png" % cid
+		var tex := _load_tex(preview_path)
+		if tex:
+			var tex_rect := TextureRect.new()
+			tex_rect.texture = tex
+			tex_rect.stretch_mode = TextureRect.STRETCH_KEEP_CENTERED
+			tex_rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+			tex_rect.size = _demo_viewport.size
+			tex_rect.mouse_filter = MOUSE_FILTER_IGNORE
+			_demo_viewport.add_child(tex_rect)
 
 
 func _update_stats(stats: Dictionary) -> void:

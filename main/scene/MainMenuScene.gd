@@ -20,10 +20,41 @@ const BTN_COLOR := Color(0.15, 0.15, 0.2, 0.8)
 const BTN_COLOR_HOVER := Color(0.25, 0.3, 0.4, 0.9)
 const BTN_COLOR_CLICK := Color(0.2, 0.25, 0.35, 0.9)
 
+# 弧形标题参数
+const TITLE_TEXT := "DNF Demo"
+const CHAR_SPACING := 42           # 字符间距
+const ARC_HEIGHT := 30             # 弧高度（向上拱）
+const FLOAT_AMP := 6.0             # 浮动振幅
+const FLOAT_SPEED := 1.5           # 浮动速度
+
+var _chars: Array[Label] = []
+var _float_time: float = 0.0
+
 
 func _ready() -> void:
 	_build_ui()
 	_start_bgm()
+
+
+func _process(delta: float) -> void:
+	_float_time += delta
+	var phase := _float_time * FLOAT_SPEED
+	var cx := r.windowSize().x / 2
+	var n := _chars.size()
+	# 整体基线 Y（屏幕中心偏上）
+	var base_y := r.windowSize().y / 2 - 220
+
+	for i in n:
+		var t := float(i) / (n - 1) if n > 1 else 0.5
+		var angle_rad := t * PI                     # 0→PI
+		var x := cx - (n - 1) * CHAR_SPACING / 2.0 + i * CHAR_SPACING
+		var y := base_y - sin(angle_rad) * ARC_HEIGHT
+		# 每个字符加一点相位偏移，产生波浪感
+		y += sin(phase + i * 0.5) * FLOAT_AMP
+		_chars[i].position = Vector2(x, y)
+		# 沿弧线切线旋转
+		var tangent := -cos(angle_rad) * ARC_HEIGHT / (CHAR_SPACING * (n - 1) / PI) if n > 1 else 0.0
+		_chars[i].rotation = atan(tangent)
 
 
 func _build_ui() -> void:
@@ -47,17 +78,19 @@ func _build_ui() -> void:
 	dim.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(dim)
 
-	# 游戏标题
-	var title := Label.new()
-	title.text = "DNF Demo"
-	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	title.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	title.add_theme_font_size_override("font_size", FONT_SIZE_TITLE)
-	title.add_theme_color_override("font_color", FONT_COLOR)
-	title.size = Vector2(screen.x, 80)
-	title.position = Vector2(0, cy - 220)
-	title.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(title)
+	# 弧形标题（每个字符独立 Label，沿弧线排列）
+	var n := TITLE_TEXT.length()
+	for i in n:
+		var ch := Label.new()
+		ch.text = TITLE_TEXT[i]
+		ch.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		ch.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		ch.add_theme_font_size_override("font_size", FONT_SIZE_TITLE)
+		ch.add_theme_color_override("font_color", FONT_COLOR)
+		ch.size = Vector2(CHAR_SPACING, 80)
+		ch.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		add_child(ch)
+		_chars.append(ch)
 
 	# 按钮组
 	_add_button("开始游戏", cx, cy - 40, _on_start_pressed)
@@ -107,9 +140,7 @@ static func _make_btn_style(bg: Color) -> StyleBoxFlat:
 
 
 func _start_bgm() -> void:
-	var bgm := load("res://assets/static/hotlineMiami/The Green Kingdom - Untitled.mp3")
-	if bgm:
-		Global.instance.bgmPlayFade(bgm)
+	EventBus.instance.bgm_play.emit("res://assets/dnf/Dungeon and Fighter - 登录界面音乐(大转移前) - character select stage.mp3", 2.0)
 
 
 func _on_start_pressed() -> void:
@@ -125,7 +156,7 @@ func _on_options_pressed() -> void:
 
 
 func _on_quit_pressed() -> void:
-	var tween := Global.instance.bgmFadeOut(0.3)
+	var tween := BgmManager.instance.stop(0.3)
 	if tween:
 		await tween.finished
 	get_tree().quit()

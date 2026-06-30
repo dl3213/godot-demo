@@ -1,6 +1,6 @@
 class_name FloatingText extends CanvasLayer
 
-# 鈹€鈹€ 鏁板瓧绾圭悊 (DNF 瑙ｅ寘) 鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€
+# Digit textures (DNF)
 const DIGIT_TEX: Dictionary = {
 	0: preload("res://assets/static/dnf/ui/digital_number/0000.png"),
 	1: preload("res://assets/static/dnf/ui/digital_number/0001.png"),
@@ -14,13 +14,13 @@ const DIGIT_TEX: Dictionary = {
 	9: preload("res://assets/static/dnf/ui/digital_number/0009.png"),
 }
 
-# 鈹€鈹€ 棰滆壊閰嶇疆 鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€
+# Color config
 const COLOR_NORMAL: Color = Color.WHITE
 const COLOR_CRITICAL: Color = Color(1.0, 0.2, 0.1)
 
-# 鈹€鈹€ Tween 鍙傛暟 鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€
-const FLOAT_DISTANCE: float = -80.0  # 涓婇鍍忕礌
-const DURATION: float = 0.5          # 鍔ㄧ敾鏃堕暱(绉?
+# Tween params
+const FLOAT_DISTANCE: float = -80.0
+const DURATION: float = 0.5
 
 
 ## 在 world_pos 对应的屏幕位置弹出数字
@@ -32,14 +32,14 @@ static func show_at(world_pos: Vector2, amount: int, is_critical: bool, parent: 
 
 
 func _setup(world_pos: Vector2, amount: int, is_critical: bool) -> void:
-	layer = 128  # 楂樺眰绾х‘淇濇樉绀哄湪鏈€鍓嶉潰
+	layer = 128
 
-	# 鈹€鈹€ 鏍?Control锛堢敤浜庡畾浣嶅拰娓愬彉锛?鈹€鈹€
+	# Control root for positioning and fade
 	var ctrl := Control.new()
 	ctrl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(ctrl)
 
-	# 鈹€鈹€ 涓栫晫鍧愭爣 鈫?灞忓箷鍧愭爣 鈹€鈹€
+	# World pos to screen pos
 	var camera := get_viewport().get_camera_2d()
 	if camera:
 		var screen_center := get_viewport().get_visible_rect().size / 2.0
@@ -48,7 +48,7 @@ func _setup(world_pos: Vector2, amount: int, is_critical: bool) -> void:
 	else:
 		ctrl.position = world_pos
 
-	# 鈹€鈹€ HBoxContainer 鎺掑垪鏁板瓧绾圭悊 鈹€鈹€
+	# HBox for digit layout
 	var hbox := HBoxContainer.new()
 	hbox.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	ctrl.add_child(hbox)
@@ -63,7 +63,7 @@ func _setup(world_pos: Vector2, amount: int, is_critical: bool) -> void:
 		tex_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		hbox.add_child(tex_rect)
 
-	# 鈹€鈹€ Tween 鍔ㄧ敾锛氫笂椋?+ 娓愰殣 鈹€鈹€
+	# Tween: float up + fade out
 	var tween := create_tween()
 	tween.set_parallel(true)
 	tween.tween_property(ctrl, "position:y", ctrl.position.y + FLOAT_DISTANCE, DURATION) \
@@ -73,7 +73,7 @@ func _setup(world_pos: Vector2, amount: int, is_critical: bool) -> void:
 	tween.finished.connect(queue_free)
 
 
-## 灏嗘暣鏁版媶鍒嗕负涓綅鏁板瓧鏁扮粍锛屼緥濡?123 鈫?[1, 2, 3]
+## Split integer into digit array, e.g. 123 -> [1, 2, 3]
 static func _split_digits(amount: int) -> Array[int]:
 	if amount <= 0:
 		return [0]

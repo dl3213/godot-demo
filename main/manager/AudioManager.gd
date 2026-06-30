@@ -4,26 +4,26 @@ static var instance: AudioManager = null
 
 var main: Node = null
 
-# --- AudioBus 鍚嶇О甯搁噺 ---
+# --- AudioBus ---
 const BUS_MASTER := "Master"
 const BUS_SFX := "SFX"
 const BUS_BGM := "BGM"
 const BUS_VOICE := "Voice"
 
-# --- SFX 姹犲ぇ灏?---
+# --- SFX Pool ---
 const SFX_POOL_SIZE := 16
 
 # --- SFX 姹?---
 var _sfx_players: Array[AudioStreamPlayer] = []
 
-# --- BGM 鎾斁鍣?---
+# --- BGM Player ---
 var _bgm_player: AudioStreamPlayer = null
 var _bgm_tween: Tween = null
 
-# --- 闊虫晥鏄犲皠缂撳瓨 ---
+# --- Audio Map Cache ---
 var _audio_map: Dictionary = {}
 
-# --- 闊虫晥鏂囦欢鍩虹璺緞 ---
+# --- SFX Base Path ---
 const SFX_BASE_PATH: String = "res://assets/static/dnf/swordman/sound/"
 
 
@@ -37,7 +37,7 @@ static func _initialize(root: Node) -> void:
 	instance._load_audio_map()
 
 
-## 妫€鏌ュ苟鍒涘缓鎵€闇€鐨?AudioBus
+## Setup AudioBus
 func _setup_buses() -> void:
 	for bus_name in [BUS_MASTER, BUS_SFX, BUS_BGM, BUS_VOICE]:
 		var idx = AudioServer.get_bus_index(bus_name)
@@ -48,7 +48,8 @@ func _setup_buses() -> void:
 			AudioServer.set_bus_volume_db(new_idx, 0.0)
 
 
-## 鍒涘缓 SFX 鎾斁姹?func _create_sfx_pool() -> void:
+## Create SFX pool
+func _create_sfx_pool() -> void:
 	for i in range(SFX_POOL_SIZE):
 		var player = AudioStreamPlayer.new()
 		player.name = "SFX_%02d" % i
@@ -57,24 +58,26 @@ func _setup_buses() -> void:
 		_sfx_players.append(player)
 
 
-## 鍒涘缓 BGM 鎾斁鍣?func _create_bgm_player() -> void:
+## Create BGM player
+func _create_bgm_player() -> void:
 	_bgm_player = AudioStreamPlayer.new()
 	_bgm_player.name = "BGM_Player"
 	_bgm_player.bus = BUS_BGM
 	main.add_child(_bgm_player)
 
 
-## 鍔犺浇 audio_map.json 骞剁紦瀛?func _load_audio_map() -> void:
+## Load audio_map.json
+func _load_audio_map() -> void:
 	var file := FileAccess.open("res://config/audio_map.json", FileAccess.READ)
 	if not file:
-		push_error("AudioManager: 鏃犳硶璇诲彇 audio_map.json")
+		push_error("AudioManager: cannot read audio_map.json")
 		return
 	var json := JSON.new()
 	var err := json.parse(file.get_as_text())
 	if err == OK:
 		_audio_map = json.data
 	else:
-		push_error("AudioManager: 瑙ｆ瀽 audio_map.json 澶辫触: ", json.get_error_message())
+		push_error("AudioManager: parse audio_map.json failed: ", json.get_error_message())
 
 
 ## 根据动作名播放随机音效
@@ -90,10 +93,10 @@ func play_sfx_for_action(action_name: String, character: String = "swordman") ->
 		play_sfx(stream)
 
 
-## 鎾斁闊虫晥锛岃嚜鍔ㄤ粠姹犱腑鎵剧┖闂叉挱鏀惧櫒
+## Play SFX
 func play_sfx(stream: AudioStream, volume_db: float = 0.0) -> void:
 	if not stream:
-		push_error("AudioManager.play_sfx: stream 涓?null")
+		push_error("AudioManager.play_sfx: stream is null")
 		return
 
 	# 找空闲的 SFX 播放器
@@ -112,10 +115,10 @@ func play_sfx(stream: AudioStream, volume_db: float = 0.0) -> void:
 	player.play()
 
 
-## 鎾斁鑳屾櫙闊充箰锛屽彲閫夋贰鍏ユ椂闀匡紙绉掞級
+## Play BGM with optional fade-in
 func play_bgm(stream: AudioStream, fade_in: float = 0.0) -> void:
 	if not stream:
-		push_error("AudioManager.play_bgm: stream 涓?null")
+		push_error("AudioManager.play_bgm: stream is null")
 		return
 
 	_bgm_player.stream = stream
@@ -129,7 +132,7 @@ func play_bgm(stream: AudioStream, fade_in: float = 0.0) -> void:
 		_bgm_player.play()
 
 
-## 鍋滄鑳屾櫙闊充箰锛屽彲閫夋贰鍑烘椂闀匡紙绉掞級
+## Stop BGM with optional fade-out
 func stop_bgm(fade_out: float = 0.0) -> void:
 	if not _bgm_player.playing:
 		return
@@ -140,7 +143,7 @@ func stop_bgm(fade_out: float = 0.0) -> void:
 		_bgm_player.stop()
 
 
-## BGM 闊抽噺娓愬彉
+## BGM volume fade
 func _start_bgm_fade(target_db: float, duration: float, stop_on_complete: bool = false) -> void:
 	if _bgm_tween and _bgm_tween.is_valid():
 		_bgm_tween.kill()
