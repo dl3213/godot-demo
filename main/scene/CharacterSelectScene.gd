@@ -42,9 +42,9 @@ const COLOR_BTN_HOVER := Color(0.3, 0.4, 0.55, 0.95)
 const COLOR_BTN_DISABLED := Color(0.12, 0.12, 0.15, 0.8)
 
 const TOP_RATIO: float = 0.5
-const CARD_TITLE_RATIO: float = 0.22
-const CARD_AREA_TOP: float = 0.22
-const CARD_AREA_BOTTOM: float = 0.92
+const CARD_TITLE_RATIO: float = 0.15
+const CARD_AREA_TOP: float = 0.15
+const CARD_AREA_BOTTOM: float = 0.95
 const LEFT_COL_R: float = 0.22
 const CENTER_COL_L: float = 0.22
 const CENTER_COL_R: float = 0.72
@@ -52,6 +52,8 @@ const CENTER_COL_R: float = 0.72
 const CARD_W: float = 160.0
 const CARD_H: float = 200.0
 const CARD_GAP: float = 24.0
+
+var CLASS_MAP: Dictionary = {}
 
 # ═══════════════════════════════════════════════════════
 # ═══════════════════════════════════════════════════════
@@ -61,7 +63,7 @@ var _cards: Dictionary[String, Button] = {}        # id → Button
 var _selected_id: String = ""
 
 var _card_container: Control
-var _hbox_container: HBoxContainer
+var _grid_container: GridContainer
 
 var _left_portrait: TextureRect
 var _left_name: Label
@@ -76,6 +78,19 @@ var _desc_label: Label
 # ═══════════════════════════════════════════════════════
 
 func _ready() -> void:
+	CLASS_MAP = {
+		"swordman":  {"class": Swordman, "stats": "res://config/stats/swordman_base.tres"},
+		"f_swordman":{"class": F_Swordman, "stats": "res://config/stats/f_swordman_base.tres"},
+		"f_gunner":  {"class": F_Gunner, "stats": "res://config/stats/f_gunner_base.tres"},
+		"atpriest":  {"class": F_Priest, "stats": "res://config/stats/atpriest_base.tres"},
+		"fighter":   {"class": Fighter, "stats": "res://config/stats/fighter_base.tres"},
+		"atfighter": {"class": AtFighter, "stats": "res://config/stats/atfighter_base.tres"},
+		"gunner":    {"class": Gunner, "stats": "res://config/stats/gunner_base.tres"},
+		"mage":      {"class": Mage, "stats": "res://config/stats/mage_base.tres"},
+		"atmage":    {"class": AtMage, "stats": "res://config/stats/atmage_base.tres"},
+		"priest":    {"class": Priest, "stats": "res://config/stats/priest_base.tres"},
+		"thief":     {"class": Thief, "stats": "res://config/stats/thief_base.tres"},
+	}
 	mouse_filter = MOUSE_FILTER_STOP
 	size = r.windowSize()
 	_load_characters()
@@ -169,31 +184,52 @@ func _build_top_section() -> void:
 	_card_container.position = Vector2(screen.x * 0.08, sec_h * CARD_AREA_TOP)
 	add_child(_card_container)
 
-	_hbox_container = HBoxContainer.new()
-	_hbox_container.size = _card_container.size
-	_hbox_container.position = Vector2(0, 0)
-	_hbox_container.alignment = BoxContainer.ALIGNMENT_CENTER
-	_hbox_container.mouse_filter = MOUSE_FILTER_STOP
-	_card_container.add_child(_hbox_container)
+	# Find optimal column count that maximizes card size
+	var area_w := screen.x * 0.84
+	var area_h := sec_h * (CARD_AREA_BOTTOM - CARD_AREA_TOP)
+	var char_count := _characters.size()
+	var cols: int = 1
+	var best_cols: int = 1
+	var best_card_w: float = 0.0
+	while cols <= char_count:
+		var g_rows := int(ceil(float(char_count) / cols))
+		var cw_w := (area_w - (cols - 1) * CARD_GAP) / cols
+		var cw_h := ((area_h - (g_rows - 1) * CARD_GAP) / g_rows) * CARD_W / CARD_H
+		var cw := minf(cw_w, cw_h)
+		if cw > best_card_w:
+			best_card_w = cw
+			best_cols = cols
+		cols += 1
+	cols = best_cols
+	_grid_container = GridContainer.new()
+	_grid_container.columns = cols
+	_grid_container.mouse_filter = MOUSE_FILTER_STOP
+	_card_container.add_child(_grid_container)
 
 	for data: Dictionary in _characters:
 		var card := _create_card(data)
 		_cards[data.id] = card
-		_hbox_container.add_child(card)
+		_grid_container.add_child(card)
 
 	_card_container.resized.connect(_on_card_area_resized)
+	_on_card_area_resized()
 
 func _on_card_area_resized() -> void:
 	var area_w := _card_container.size.x
-	var count := _hbox_container.get_child_count()
+	var area_h := _card_container.size.y
+	var count := _grid_container.get_child_count()
 	if count == 0:
 		return
+	var cols: int = _grid_container.columns
+	var rows: int = int(ceil(float(count) / cols))
 
-	var ideal_w := (area_w - (count - 1) * CARD_GAP) / count
-	var card_w := clampf(ideal_w, 120.0, 180.0)
+	# Calculate card size to fit grid both horizontally and vertically
+	var card_w_from_w: float = (area_w - (cols - 1) * CARD_GAP) / cols
+	var card_w_from_h: float = ((area_h - (rows - 1) * CARD_GAP) / rows) * CARD_W / CARD_H
+	var card_w := clampf(min(card_w_from_w, card_w_from_h), 100.0, 180.0)
 	var card_h := card_w * CARD_H / CARD_W
 
-	for child in _hbox_container.get_children():
+	for child in _grid_container.get_children():
 		var card := child as Button
 		if not card:
 			continue
@@ -217,6 +253,12 @@ func _on_card_area_resized() -> void:
 		if name_label:
 			name_label.size = Vector2(card_w, 28)
 			name_label.position = Vector2(0, card_h * 0.65 + 12)
+
+	# Center the grid within the card area
+	var grid_w := cols * card_w + (cols - 1) * CARD_GAP
+	var grid_h := rows * card_h + (rows - 1) * CARD_GAP
+	_grid_container.size = Vector2(grid_w, grid_h)
+	_grid_container.position = Vector2(maxf(0.0, (area_w - grid_w) * 0.5), maxf(0.0, (area_h - grid_h) * 0.5))
 
 
 
@@ -540,69 +582,101 @@ func _update_detail(data: Dictionary) -> void:
 
 
 func _on_before_exit() -> void:
-	_reparent_swordman_to_root(false)
+	_reparent_all_to_root(true)
 
 
-func _reparent_swordman_to_root(make_invisible: bool = true) -> void:
-	if not is_instance_valid(Swordman.instance):
-		return
-	var cur := Swordman.instance.get_parent()
-	if cur == _demo_viewport:
-		cur.remove_child(Swordman.instance)
-		get_tree().root.add_child(Swordman.instance)
-		if make_invisible:
-			Swordman.instance.set_active(false)
+func _clear_demo_characters() -> void:
+	for child in _demo_viewport.get_children():
+		child.queue_free()
+
+
+func _reparent_all_to_root(make_invisible: bool = true) -> void:
+	var all_classes := [
+		Swordman,
+		F_Swordman,
+		F_Gunner,
+		F_Priest,
+		Fighter,
+		AtFighter,
+		Gunner,
+		Mage,
+		AtMage,
+		Priest,
+		Thief,
+	]
+	for CharClass in all_classes:
+		if is_instance_valid(CharClass.instance):
+			var cur: Node = CharClass.instance.get_parent()
+			if cur == _demo_viewport:
+				cur.remove_child(CharClass.instance)
+				get_tree().root.add_child(CharClass.instance)
+				if make_invisible:
+					CharClass.instance.set_active(false)
 
 
 func _setup_demo(data: Dictionary) -> void:
-	for child in _demo_viewport.get_children():
-		if child != Swordman.instance:
-			child.queue_free()
-
 	var cid: String = data.get("id", "")
+	log.info("setup_demo cid={}", cid)
+	_reparent_all_to_root(true)
+	_clear_demo_characters()
 
-	if cid == "swordman":
-		if not is_instance_valid(Swordman.instance):
-			Swordman._initialize(get_tree().root)
+	if cid in CLASS_MAP:
+		var entry: Dictionary = CLASS_MAP[cid]
+		var CharClass = entry["class"]
+		var stats_path: String = entry["stats"]
+		_setup_character_instance(CharClass, stats_path, cid)
+	else:
+		_setup_preview_image(data)
 
-		if not is_instance_valid(Swordman.instance):
-			push_error("Swordman 单例初始化失败")
+
+func _setup_character_instance(CharClass, stats_path: String, cid: String = "") -> void:
+	log.info("setup_character cid={} inst_valid={} vp_size={}",
+		cid, is_instance_valid(CharClass.instance), _demo_viewport.size)
+
+	if not is_instance_valid(CharClass.instance):
+		CharClass._initialize(get_tree().root)
+
+	if not is_instance_valid(CharClass.instance):
+		push_error("%s 单例初始化失败" % CharClass)
+		return
+
+	var char_instance: Node = CharClass.instance
+
+	if not char_instance.stats:
+		char_instance.stats = load(stats_path)
+		if not char_instance.stats:
+			push_error("stats load failed: " + stats_path)
 			return
 
-		var cur := Swordman.instance.get_parent()
-		if cur != _demo_viewport:
-			if cur:
-				cur.remove_child(Swordman.instance)
+	var vp_size := _demo_viewport.size
+	var char_pos := Vector2(vp_size.x / 2.0, vp_size.y * 0.72)
+	char_instance.position = char_pos
+	log.info("char cid={} pos={} vp={}", cid, char_pos, vp_size)
 
-			if not Swordman.instance.stats:
-				Swordman.instance.stats = preload("res://config/stats/swordman_base.tres")
+	var camera := Camera2D.new()
+	camera.enabled = true
+	camera.position = char_pos
+	_demo_viewport.add_child(camera)
+	char_instance.reparent(_demo_viewport)
 
-			var vp_size := _demo_viewport.size
-			var char_pos := Vector2(vp_size.x / 2.0, vp_size.y * 0.72)
-			Swordman.instance.position = char_pos
+	log.info("char parent={} vp_child_count={}", char_instance.get_parent().name, _demo_viewport.get_child_count())
+	char_instance.set_active(true)
 
-			var camera := Camera2D.new()
-			camera.enabled = true
-			camera.position = char_pos
-			_demo_viewport.add_child(camera)
-			_demo_viewport.add_child(Swordman.instance)
 
-		Swordman.instance.set_active(true)
-	else:
-		_reparent_swordman_to_root()
-
-		var preview_path: String = data.get("preview", "")
-		if preview_path.is_empty():
-			preview_path = "res://assets/character/%s/animation/Stay/0090.png" % cid
-		var tex := _load_tex(preview_path)
-		if tex:
-			var tex_rect := TextureRect.new()
-			tex_rect.texture = tex
-			tex_rect.stretch_mode = TextureRect.STRETCH_KEEP_CENTERED
-			tex_rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-			tex_rect.size = _demo_viewport.size
-			tex_rect.mouse_filter = MOUSE_FILTER_IGNORE
-			_demo_viewport.add_child(tex_rect)
+func _setup_preview_image(data: Dictionary) -> void:
+	var cid: String = data.get("id", "")
+	var preview_path: String = data.get("preview", "")
+	if preview_path.is_empty():
+		preview_path = "res://assets/character/%s/animation/Stay/0090.png" % cid
+	var tex := _load_tex(preview_path)
+	if tex:
+		var tex_rect := TextureRect.new()
+		tex_rect.texture = tex
+		tex_rect.stretch_mode = TextureRect.STRETCH_KEEP_CENTERED
+		tex_rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		tex_rect.size = _demo_viewport.size
+		tex_rect.mouse_filter = MOUSE_FILTER_IGNORE
+		_demo_viewport.add_child(tex_rect)
 
 
 func _update_stats(stats: Dictionary) -> void:
@@ -688,7 +762,10 @@ func _on_start_pressed() -> void:
 func _switch_by_scene_id(scene_id: String) -> void:
 	log.info("CharacterSelect: 切换到场景 [{}]，角色 [{}]", scene_id, _selected_id)
 
-	if scene_id == "serias_room":
+	if scene_id == "arena":
+		var arena := preload("res://main/scene/arena.tscn").instantiate()
+		SceneManager.instance.goto(arena, scene_id)
+	elif scene_id == "serias_room":
 		var placeholder := _build_placeholder("赛利亚房间")
 		SceneManager.instance.goto(placeholder, scene_id)
 	else:
