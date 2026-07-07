@@ -18,14 +18,4 @@ Thumbs.db
 err.txt
 
 # Binary assets (too large for git, excluded from version control)
-assets/**/*.png
-assets/**/*.jpg
-assets/**/*.jpeg
-assets/**/*.wav
-assets/**/*.ogg
-assets/**/*.mp3
-assets/**/*.ttf
-assets/**/*.import
-assets/**/*.npk
-assets/**/*.NPK
-assets/**/*.img
+assets/
