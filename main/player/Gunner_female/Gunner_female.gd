@@ -1,14 +1,14 @@
-class_name F_Gunner extends PlayerCharacter
+class_name Gunner_female extends PlayerCharacter
 
-static var instance: F_Gunner
+static var instance: Gunner_female
 
 static func _initialize(parent: Node) -> void:
 	if instance == null:
-		instance = load("res://main/player/F_Gunner/F_Gunner.gd").new()
-		instance.name = "F_Gunner"
+		instance = load("res://main/player/Gunner_female/Gunner_female.gd").new()
+		instance.name = "Gunner_female"
 		instance.visible = false
 		parent.add_child(instance)
-		log.info("F_Gunner 单例初始化完成")
+		log.info("Gunner_female 单例初始化完成")
 
 # Signals
 signal run_started()

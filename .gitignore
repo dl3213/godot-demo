@@ -16,6 +16,13 @@ Thumbs.db
 
 # Logs
 err.txt
+logs/
+
+# Playwright MCP cache
+.playwright-mcp/
+
+# Godot auto-generated UID files
+*.gd.uid
 
 # Binary assets (too large for git, excluded from version control)
 assets/

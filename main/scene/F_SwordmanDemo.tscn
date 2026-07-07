@@ -1,7 +1,7 @@
 [gd_scene load_steps=6 format=3]
 
 [ext_resource type="Script" path="res://main/scene/F_SwordmanDemo.gd" id="1"]
-[ext_resource type="Script" path="res://main/player/F_Swordman/F_Swordman.gd" id="2"]
+[ext_resource type="Script" path="res://main/player/GhostKnight_female/GhostKnight_female.gd" id="2"]
 [ext_resource type="Script" path="res://main/combat/HurtBox.gd" id="4"]
 
 [sub_resource type="RectangleShape2D" id="1"]
@@ -29,28 +29,28 @@ color = Color(0.5, 0.45, 0.55, 1)
 size = Vector2(5000, 4)
 z_index = 0
 
-[node name="F_Swordman" type="CharacterBody2D" parent="."]
+[node name="GhostKnight_female" type="CharacterBody2D" parent="."]
 position = Vector2(960, 500)
 z_index = 1
 script = ExtResource("2")
 stats = null
 
-[node name="AnimatedSprite2D" type="AnimatedSprite2D" parent="F_Swordman"]
+[node name="AnimatedSprite2D" type="AnimatedSprite2D" parent="GhostKnight_female"]
 centered = true
 offset = Vector2(0, -40)
 
-[node name="BodySprite" type="Sprite2D" parent="F_Swordman/AnimatedSprite2D"]
+[node name="BodySprite" type="Sprite2D" parent="GhostKnight_female/AnimatedSprite2D"]
 
-[node name="CollisionShape2D" type="CollisionShape2D" parent="F_Swordman"]
+[node name="CollisionShape2D" type="CollisionShape2D" parent="GhostKnight_female"]
 
-[node name="AttackHitBox" type="Area2D" parent="F_Swordman"]
+[node name="AttackHitBox" type="Area2D" parent="GhostKnight_female"]
 collision_layer = 4
 collision_mask = 64
 monitoring = false
 
-[node name="CollisionShape2D" type="CollisionShape2D" parent="F_Swordman/AttackHitBox"]
+[node name="CollisionShape2D" type="CollisionShape2D" parent="GhostKnight_female/AttackHitBox"]
 
-[node name="HurtBox" type="Area2D" parent="F_Swordman"]
+[node name="HurtBox" type="Area2D" parent="GhostKnight_female"]
 script = ExtResource("4")
 collision_layer = 32
 collision_mask = 8

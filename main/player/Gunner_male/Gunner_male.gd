@@ -1,14 +1,14 @@
-class_name Gunner extends BasePlayerCharacter
+class_name Gunner_male extends BasePlayerCharacter
 
-static var instance: Gunner
+static var instance: Gunner_male
 
 static func _initialize(parent: Node) -> void:
 	if instance == null:
-		instance = Gunner.new()
-		instance.name = "Gunner"
+		instance = Gunner_male.new()
+		instance.name = "Gunner_male"
 		instance.visible = false
 		parent.add_child(instance)
-		log.info("Gunner 单例初始化完成")
+		log.info("Gunner_male 单例初始化完成")
 
 func _get_class_config() -> Dictionary:
 	return {

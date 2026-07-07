@@ -15,11 +15,11 @@ func _spawn_player() -> void:
 	# Map character_id to their singleton class
 	match cid:
 		"swordman":
-			_setup_swordman()
+			_setup_ghostknight_male()
 		"f_swordman":
-			_setup_f_swordman()
+			_setup_ghostknight_female()
 		"f_gunner":
-			_setup_f_gunner()
+			_setup_gunner_female()
 		"atpriest":
 			_setup_f_priest()
 		"fighter":
@@ -27,7 +27,7 @@ func _spawn_player() -> void:
 		"atfighter":
 			_setup_base_player("AtFighter", AtFighter, "res://config/stats/atfighter_base.tres")
 		"gunner":
-			_setup_base_player("Gunner", Gunner, "res://config/stats/gunner_base.tres")
+			_setup_base_player("Gunner_male", Gunner_male, "res://config/stats/gunner_base.tres")
 		"mage":
 			_setup_base_player("Mage", Mage, "res://config/stats/mage_base.tres")
 		"atmage":
@@ -38,13 +38,13 @@ func _spawn_player() -> void:
 			_setup_base_player("Thief", Thief, "res://config/stats/thief_base.tres")
 		_:
 			push_warning("Arena: unknown character '%s', using swordman" % cid)
-			_setup_swordman()
+			_setup_ghostknight_male()
 
 # Existing character singleton pattern (extends PlayerCharacter)
-func _setup_swordman() -> void:
-	if not is_instance_valid(Swordman.instance):
-		Swordman._initialize(get_tree().root)
-	var char_instance = Swordman.instance
+func _setup_ghostknight_male() -> void:
+	if not is_instance_valid(GhostKnight_male.instance):
+		GhostKnight_male._initialize(get_tree().root)
+	var char_instance = GhostKnight_male.instance
 	var cur = char_instance.get_parent()
 	if cur and cur != self:
 		cur.remove_child(char_instance)
@@ -55,10 +55,10 @@ func _setup_swordman() -> void:
 		add_child(char_instance)
 	char_instance.set_active(true)
 
-func _setup_f_swordman() -> void:
-	if not is_instance_valid(F_Swordman.instance):
-		F_Swordman._initialize(get_tree().root)
-	var char_instance = F_Swordman.instance
+func _setup_ghostknight_female() -> void:
+	if not is_instance_valid(GhostKnight_female.instance):
+		GhostKnight_female._initialize(get_tree().root)
+	var char_instance = GhostKnight_female.instance
 	var cur = char_instance.get_parent()
 	if cur and cur != self:
 		cur.remove_child(char_instance)
@@ -69,10 +69,10 @@ func _setup_f_swordman() -> void:
 		add_child(char_instance)
 	char_instance.set_active(true)
 
-func _setup_f_gunner() -> void:
-	if not is_instance_valid(F_Gunner.instance):
-		F_Gunner._initialize(get_tree().root)
-	var char_instance = F_Gunner.instance
+func _setup_gunner_female() -> void:
+	if not is_instance_valid(Gunner_female.instance):
+		Gunner_female._initialize(get_tree().root)
+	var char_instance = Gunner_female.instance
 	var cur = char_instance.get_parent()
 	if cur and cur != self:
 		cur.remove_child(char_instance)

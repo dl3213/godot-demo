@@ -3,27 +3,28 @@ extends Node
 
 ##
 
+const DNF_ASSETS := "res://assets/dnf/"
+
 const FONT_SIZE_TITLE := 48
 const FONT_SIZE_SUB := 20
 const FONT_SIZE_HINT := 18
-const FONT_SIZE_DNF := 56
-const FONT_SIZE_DNF_SUB := 24
 const COLOR_GODOT := Color(0.4, 0.6, 0.9)
-const COLOR_DNF := Color(0.95, 0.45, 0.15)
-const COLOR_DNF_SUB := Color(0.6, 0.6, 0.65)
 
 const SCALE_INIT := 0.0
 
 const TIME_FADE := 1.2
 const TIME_SCALE := 1.2
 const TIME_GODOT_SHOW := 2.5
-const TIME_LOGO_SHOW := 2.5
+const TIME_LOADING_SHOW := 2.5
 
 enum Phase { GODOT, DNF, DONE }
 
 var _current_phase := Phase.GODOT
 var _can_skip := false
 var _cover: ColorRect = null
+
+var _loading_paths: Array[String] = []
+var _loading_loaded := false
 
 
 func _ready() -> void:
@@ -33,8 +34,10 @@ func _ready() -> void:
 	_cover.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_cover)
 
-	_show_hint()
+	# Collect loading screen paths in background
+	_collect_loading_screens()
 
+	_show_hint()
 	_run_sequence()
 
 	await get_tree().create_timer(0.5).timeout
@@ -52,6 +55,58 @@ func _input(event: InputEvent) -> void:
 		_go_next()
 
 
+# ═══════════════════════════════════════════════════════
+# Loading screen collection
+# ═══════════════════════════════════════════════════════
+
+func _collect_loading_screens() -> void:
+	var dir := DirAccess.open(DNF_ASSETS)
+	if not dir:
+		push_warning("Intro: 无法打开 " + DNF_ASSETS)
+		return
+
+	# Find the subdirectory containing "loading" (e.g. "历代版本loading登陆图")
+	var loading_dir := ""
+	dir.list_dir_begin()
+	var f := dir.get_next()
+	while f != "":
+		if dir.current_is_dir() and f.to_lower().contains("loading"):
+			loading_dir = DNF_ASSETS.path_join(f) + "/"
+			break
+		f = dir.get_next()
+	dir.list_dir_end()
+
+	if loading_dir.is_empty():
+		push_warning("Intro: 未找到loading图目录，尝试扫描所有子目录")
+		# Fallback: scan all subdirectories recursively
+		_walk_dir(DNF_ASSETS, _loading_paths)
+	else:
+		_walk_dir(loading_dir, _loading_paths)
+
+	_loading_loaded = true
+	print("Intro: 收集到 ", _loading_paths.size(), " 张历代版本 loading 图")
+
+
+func _walk_dir(path: String, result: Array[String]) -> void:
+	var dir := DirAccess.open(path)
+	if not dir:
+		return
+	dir.list_dir_begin()
+	var entry := dir.get_next()
+	while entry != "":
+		var full := path.path_join(entry)
+		if dir.current_is_dir():
+			_walk_dir(full + "/", result)
+		elif entry.ends_with(".png") or entry.ends_with(".jpg"):
+			result.append(full)
+		entry = dir.get_next()
+	dir.list_dir_end()
+
+
+# ═══════════════════════════════════════════════════════
+# Sequence
+# ═══════════════════════════════════════════════════════
+
 func _run_sequence() -> void:
 	# ── Godot Engine ──
 	_build_godot()
@@ -63,15 +118,19 @@ func _run_sequence() -> void:
 	if _current_phase == Phase.DONE:
 		return
 
-	# ── DNF ──
+	# ── DNF Loading Screen ──
 	_clear()
-	_build_dnf()
+	_build_loading()
 	await _fade_from_black()
-	_animate_scale("dnf_title", "dnf_sub")
-	await get_tree().create_timer(TIME_LOGO_SHOW).timeout
+	# Static display — no animation, same duration as before
+	await get_tree().create_timer(TIME_LOADING_SHOW).timeout
 
 	_go_next()
 
+
+# ═══════════════════════════════════════════════════════
+# Phase builders
+# ═══════════════════════════════════════════════════════
 
 func _build_godot() -> void:
 	_current_phase = Phase.GODOT
@@ -84,9 +143,13 @@ func _build_godot() -> void:
 	bg.size = screen
 	add_child(bg)
 
+	var engine_ver: String = ProjectSettings.get_setting("application/config/version", "")
+	if engine_ver.is_empty():
+		engine_ver = Engine.get_version_info().string
+
 	var label := Label.new()
 	label.name = "godot_title"
-	label.text = "Godot Engine 4.6"
+	label.text = "Godot Engine " + engine_ver
 	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	label.add_theme_font_size_override("font_size", FONT_SIZE_TITLE)
@@ -110,42 +173,39 @@ func _build_godot() -> void:
 	add_child(sub)
 
 
-func _build_dnf() -> void:
+func _build_loading() -> void:
 	_current_phase = Phase.DNF
 	var screen := r.windowSize()
-	var cx := screen.x / 2
-	var cy := screen.y / 2
 
-	var bg := ColorRect.new()
-	bg.color = Color(0, 0, 0)
-	bg.size = screen
-	add_child(bg)
+	# Pick a random loading screen
+	var path := _pick_random_loading()
+	var img := Image.new()
+	if path.is_empty() or img.load(path) != OK:
+		# Fallback: solid black
+		var bg := ColorRect.new()
+		bg.color = Color(0, 0, 0)
+		bg.size = screen
+		add_child(bg)
+		return
 
-	var title := Label.new()
-	title.name = "dnf_title"
-	title.text = "DNF"
-	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	title.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	title.add_theme_font_size_override("font_size", FONT_SIZE_DNF)
-	title.add_theme_color_override("font_color", COLOR_DNF)
-	title.size = screen
-	title.pivot_offset = Vector2(cx, cy)
-	title.scale = Vector2(SCALE_INIT, SCALE_INIT)
-	add_child(title)
+	var tex := ImageTexture.create_from_image(img)
 
-	var sub := Label.new()
-	sub.name = "dnf_sub"
-	sub.text = "Dungeon & Fighter"
-	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	sub.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	sub.add_theme_font_size_override("font_size", FONT_SIZE_DNF_SUB)
-	sub.add_theme_color_override("font_color", COLOR_DNF_SUB)
-	sub.size = Vector2(screen.x, 40)
-	sub.position = Vector2(0, cy + 60)
-	sub.pivot_offset = Vector2(cx, 20)
-	sub.scale = Vector2(SCALE_INIT, SCALE_INIT)
-	add_child(sub)
+	var spr := Sprite2D.new()
+	spr.texture = tex
+	spr.centered = true
+	spr.position = screen / 2
+	add_child(spr)
 
+
+func _pick_random_loading() -> String:
+	if _loading_paths.is_empty():
+		return ""
+	return _loading_paths[randi() % _loading_paths.size()]
+
+
+# ═══════════════════════════════════════════════════════
+# Shared helpers
+# ═══════════════════════════════════════════════════════
 
 func _animate_scale(name_main: String, name_sub: String) -> void:
 	var tween := create_tween().set_parallel(true)
