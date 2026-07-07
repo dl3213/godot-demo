@@ -97,12 +97,29 @@ var anim_frame: int = 0
 var anim_frames_count: int = 1
 var animation_locked: bool = false
 
-# Single-layer rendering (no coat)
+# Body frame data
 var body_texture_cache: Dictionary = {}
+var body_coords: Array[Dictionary] = []
 var anim_start_frames: Dictionary = {}
+
+# Coat (dual-layer rendering, optional)
+var coat_sprite: Sprite2D = null
+var coat_coords: Array[Dictionary] = []
+var coat_texture_cache: Dictionary = {}
 
 # Attack frame config
 var attack_frame_config: Dictionary = {}
+
+# Nested config (from CharacterConfig JSON)
+var _state_animations: Dictionary = {}
+var _state_audio: Dictionary = {}
+var _use_dual_layer: bool = false
+var _coat_config: Dictionary = {}
+var _shadow_scale: Vector2 = Vector2(0.55, 0.25)
+var _shadow_modulate: Color = Color(0, 0, 0, 0.3)
+
+# 是否启用视口边界 clamp（SeriasRoom 等场景可禁用，用物理墙壁替代）
+var _use_viewport_clamp: bool = true
 
 # ============================================================================
 # Config helpers (overridden by subclass)
@@ -123,23 +140,37 @@ func _get_class_config() -> Dictionary:
 ## Apply config from _get_class_config() into member variables.
 func _apply_config() -> void:
 	config = _get_class_config()
-	ASSET_DIR = config.asset_dir
-	ANIM_DIR = ASSET_DIR + "animation/"
-	DATA_DIR = ASSET_DIR
-	ANIM_CLIPS_PATH = DATA_DIR + "anim_clips.json"
-	ATTACK_FRAME_CONFIG_PATH = config.attack_frame_config_path
-	STATS_PATH = config.stats_path
-	HITBOX_OFFSET = config.hitbox_offset
+
+	# 平铺字段（来自 _get_class_config() 或 CharacterConfig.to_flat()）
+	ASSET_DIR = config.get("asset_dir", "")
+	ANIM_DIR = config.get("anim_dir", ASSET_DIR + "animation/")
+	ANIM_CLIPS_PATH = config.get("anim_clips_path", ASSET_DIR + "anim_clips.json")
+	ATTACK_FRAME_CONFIG_PATH = config.get("attack_frame_config_path", "")
+	STATS_PATH = config.get("stats_path", "")
+	HITBOX_OFFSET = config.get("hitbox_offset", Vector2(40, -30))
 	HITBOX_SIZE = config.get("hitbox_size", Vector2(55, 38))
 	COLLISION_SIZE = config.get("collision_size", Vector2(28, 64))
-	SPEED = config.speed
-	DASH_SPEED = config.dash_speed
-	JUMP_HEIGHT = config.jump_height
-	JUMP_DURATION = config.jump_duration
-	ATTACK_COMBO_WINDOW = config.attack_combo_window
+	SPEED = config.get("speed", 340.0)
+	DASH_SPEED = config.get("dash_speed", 620.0)
+	JUMP_HEIGHT = config.get("jump_height", 85.0)
+	JUMP_DURATION = config.get("jump_duration", 0.55)
+	ATTACK_COMBO_WINDOW = config.get("attack_combo_window", 0.3)
 	RUN_SPEED_MULTIPLIER = config.get("run_speed_multiplier", 1.6)
 	ANIM_SPRITE_OFFSET = config.get("animated_sprite_offset", Vector2(0, -40))
 	character_id = config.get("character_id", "")
+	DOUBLE_TAP_WINDOW = config.get("double_tap_window", 0.25)
+	RUN_STOP_DELAY = config.get("run_stop_delay", 0.1)
+	DEATH_WAIT_TIME = config.get("death_wait_time", 3.0)
+
+	# 嵌套配置（以 _ 前缀存储，供 _play_animation / coat 等使用）
+	_state_animations = config.get("_state_animations", {})
+	_state_audio = config.get("_state_audio", {})
+	_use_dual_layer = config.get("_use_dual_layer", false)
+	_coat_config = config.get("_coat", {})
+
+	# 视觉参数
+	_shadow_scale = config.get("shadow_scale", Vector2(0.55, 0.25))
+	_shadow_modulate = config.get("shadow_modulate", Color(0, 0, 0, 0.3))
 
 ## Return max combo steps (2, 3, or 4).
 func _get_max_combo() -> int:
@@ -175,18 +206,32 @@ func _get_step_for_state(state: State) -> int:
 # ============================================================================
 
 func _ready() -> void:
+	log.info("BasePC._ready() IN  name={} class={}", name, get_class())
 	_apply_config()
+	log.info("BasePC  ANIM_DIR={}  ANIM_CLIPS={}  STATS={}  ATK_CFG={}", ANIM_DIR, ANIM_CLIPS_PATH, STATS_PATH, ATTACK_FRAME_CONFIG_PATH)
 	_build_nodes()
 	if not stats:
 		stats = load(STATS_PATH)
-	SPEED = stats.move_speed
+		log.info("BasePC  stats loaded: {}", stats)
+	if stats:
+		SPEED = stats.move_speed
+	else:
+		push_error("BasePC  stats 加载失败!")
 	_build_sprite_frames()
 	_load_attack_frame_config()
 	animated_sprite.frame_changed.connect(_on_animated_frame_changed)
 	_change_state(State.IDLE)
 	_on_animated_frame_changed()
-	shadow.scale = Vector2(0.55, 0.25)
-	shadow.modulate = Color(0, 0, 0, 0.3)
+	shadow.scale = _shadow_scale
+	shadow.modulate = _shadow_modulate
+
+	# 加载双层渲染数据（可选）
+	if _use_dual_layer:
+		log.info("BasePC  loading dual layer data...")
+		_load_dual_layer_data()
+		coat_sprite.visible = false
+
+	log.info("BasePC._ready() DONE  name={}", name)
 
 	# Damage number popup
 	damage_taken.connect(_on_damage_taken)
@@ -206,6 +251,7 @@ func _build_nodes() -> void:
 	if has_node("AnimatedSprite2D"):
 		animated_sprite = $AnimatedSprite2D
 		body_sprite = $AnimatedSprite2D/BodySprite
+		coat_sprite = $AnimatedSprite2D/CoatSprite if has_node("AnimatedSprite2D/CoatSprite") else null
 		shadow = $Shadow
 		attack_hit_box = $AttackHitBox
 		hurt_box = $HurtBox
@@ -218,10 +264,16 @@ func _build_nodes() -> void:
 	animated_sprite.visible = false
 	add_child(animated_sprite)
 
-	# Body sprite (single layer, no coat)
+	# Body sprite (single layer)
 	body_sprite = Sprite2D.new()
 	body_sprite.centered = true
 	add_child(body_sprite)
+
+	# Coat sprite (dual-layer rendering, optional)
+	if _use_dual_layer:
+		coat_sprite = Sprite2D.new()
+		coat_sprite.centered = false
+		add_child(coat_sprite)
 
 	# Collision
 	var collision := CollisionShape2D.new()
@@ -422,6 +474,8 @@ func _handle_input() -> void:
 			facing_right = dir.x >= 0
 			animated_sprite.flip_h = not facing_right
 			body_sprite.flip_h = not facing_right
+			if _use_dual_layer and is_instance_valid(coat_sprite):
+				coat_sprite.flip_h = not facing_right
 			if current_state != State.MOVE:
 				_change_state(State.MOVE)
 		else:
@@ -512,7 +566,10 @@ func _state_to_audio_action(state: State) -> String:
 		State.DAMAGE:      return "Hit"
 		State.DASH:        return "Dash"
 		_:
-			return ""
+			# SKILL_1/SKILL_2 等自定义状态从配置读取
+			var keys := State.keys()
+			var idx := int(state)
+			return _state_audio.get(keys[idx] if idx >= 0 and idx < keys.size() else "", "")
 
 
 ## Play current state SFX
@@ -638,7 +695,7 @@ func _play_animation(state: State) -> void:
 	var anim_name: String
 	match state:
 		State.IDLE:        anim_name = "Stay"
-		State.MOVE:        anim_name = "Dash" if running else "Move"
+		State.MOVE:        anim_name = _state_animations.get("MOVE_RUNNING", "Dash") if running else _state_animations.get("MOVE", "Move")
 		State.DASH:        anim_name = "Dash"
 		State.ATTACK_1:    anim_name = "Attack1"
 		State.ATTACK_2:    anim_name = "Attack2"
@@ -650,7 +707,11 @@ func _play_animation(state: State) -> void:
 		State.DAMAGE:      anim_name = "Damage1"
 		State.DOWN:        anim_name = "Down"
 		State.DEAD:        anim_name = "Down"
-		_:                 anim_name = "Stay"
+		_:
+			# SKILL_1/SKILL_2 等自定义状态从配置读取
+			var keys := State.keys()
+			var idx := int(state)
+			anim_name = _state_animations.get(keys[idx] if idx >= 0 and idx < keys.size() else "", "Stay")
 
 	if animated_sprite.sprite_frames and animated_sprite.sprite_frames.has_animation(anim_name):
 		animated_sprite.play(anim_name)
@@ -743,6 +804,21 @@ func _on_animated_frame_changed() -> void:
 	else:
 		body_sprite.texture = null
 
+	# Update coat Sprite2D (only on Stay animation, when dual-layer enabled)
+	if _use_dual_layer and is_instance_valid(coat_sprite):
+		if anim_name == "Stay" and coat_texture_cache.has(actual_idx) \
+				and actual_idx < coat_coords.size() and actual_idx < body_coords.size():
+			var c: Dictionary = coat_coords[actual_idx]
+			var b: Dictionary = body_coords[actual_idx]
+			coat_sprite.texture = coat_texture_cache[actual_idx]
+			coat_sprite.centered = true
+			var offset_x: float = (float(c.x) - float(b.x)) - float(b.w) / 2.0
+			var offset_y: float = (float(c.y) - float(b.y)) - float(b.h) / 2.0
+			coat_sprite.position = Vector2(offset_x if not animated_sprite.flip_h else -offset_x, offset_y)
+		else:
+			coat_sprite.texture = null
+			coat_sprite.position = Vector2.ZERO
+
 
 # ============================================================================
 # Double-tap direction detection
@@ -778,10 +854,46 @@ func _load_attack_frame_config() -> void:
 
 
 # ============================================================================
+# Dual-layer rendering (coat)
+# ============================================================================
+
+func _load_dual_layer_data() -> void:
+	# 加载 body_coords（用于 coat 偏移计算）
+	var body_path: String = _coat_config.get("body_coords_path", "")
+	if not body_path.is_empty():
+		var f := FileAccess.open(body_path, FileAccess.READ)
+		if f:
+			var j := JSON.new()
+			if j.parse(f.get_as_text()) == OK:
+				var d: Dictionary = j.data
+				body_coords.assign(d.get("frames", []) as Array)
+
+	# 加载 coat_coords
+	var coat_path: String = _coat_config.get("coords_path", "")
+	if not coat_path.is_empty():
+		var f := FileAccess.open(coat_path, FileAccess.READ)
+		if f:
+			var j := JSON.new()
+			if j.parse(f.get_as_text()) == OK:
+				var d: Dictionary = j.data
+				coat_coords.assign(d.get("frames", []) as Array)
+
+	# 加载 coat 纹理（Stay 帧 90~95）
+	var frames_dir: String = _coat_config.get("frames_dir", "")
+	if not frames_dir.is_empty():
+		for i in range(90, 96):
+			var tex_path := frames_dir.path_join("%04d.png" % i)
+			var tex: Texture2D = load(tex_path) as Texture2D
+			if tex:
+				coat_texture_cache[i] = tex
+
+
+# ============================================================================
 # SpriteFrames building
 # ============================================================================
 
 func _build_sprite_frames() -> void:
+	log.info("_build_sprite_frames IN  path={}", ANIM_CLIPS_PATH)
 	var file := FileAccess.open(ANIM_CLIPS_PATH, FileAccess.READ)
 	if not file:
 		push_error("无法读取动画配置: " + ANIM_CLIPS_PATH)
@@ -795,6 +907,7 @@ func _build_sprite_frames() -> void:
 		return
 
 	var clips: Dictionary = json.data
+	log.info("_build_sprite_frames  clips keys count={}", clips.size())
 	var sf := SpriteFrames.new()
 
 	for anim_name: String in clips.keys():
@@ -844,6 +957,7 @@ func _build_sprite_frames() -> void:
 		if loaded_count == 0:
 			push_warning("动画 %s: 未加载到任何帧 (start=%d, count=%d)" % [anim_name, start_frame, frame_count])
 
+	log.info("_build_sprite_frames DONE  anim_count={}  frame_total={}", sf.get_animation_names().size(), sf.get_frame_count("Stay") if sf.has_animation("Stay") else 0)
 	animated_sprite.sprite_frames = sf
 	animated_sprite.animation = "Stay"
 	animated_sprite.play()

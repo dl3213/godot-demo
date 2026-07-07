@@ -1,0 +1,18 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://main/scene/SeriasRoom.gd" id="2_4sr2v"]
+
+[node name="SeriasRoom" type="Node2D"]
+script = ExtResource("2_4sr2v")
+
+[node name="Bg" type="Sprite2D" parent="."]
+texture = null
+centered = true
+position = Vector2(533, 322)
+
+[node name="PlayerContainer" type="Node2D" parent="."]
+
+[node name="Camera2D" type="Camera2D" parent="."]
+current = true
+position_smoothing_enabled = true
+position_smoothing_speed = 8.0

@@ -79,13 +79,13 @@ var _desc_label: Label
 
 func _ready() -> void:
 	CLASS_MAP = {
-		"swordman":  {"class": Swordman, "stats": "res://config/stats/swordman_base.tres"},
-		"f_swordman":{"class": F_Swordman, "stats": "res://config/stats/f_swordman_base.tres"},
-		"f_gunner":  {"class": F_Gunner, "stats": "res://config/stats/f_gunner_base.tres"},
+		"swordman":  {"class": GhostKnight_male, "stats": "res://config/stats/swordman_base.tres"},
+		"f_swordman":{"class": GhostKnight_female, "stats": "res://config/stats/f_swordman_base.tres"},
+		"f_gunner":  {"class": Gunner_female, "stats": "res://config/stats/f_gunner_base.tres"},
 		"atpriest":  {"class": F_Priest, "stats": "res://config/stats/atpriest_base.tres"},
 		"fighter":   {"class": Fighter, "stats": "res://config/stats/fighter_base.tres"},
 		"atfighter": {"class": AtFighter, "stats": "res://config/stats/atfighter_base.tres"},
-		"gunner":    {"class": Gunner, "stats": "res://config/stats/gunner_base.tres"},
+		"gunner":    {"class": Gunner_male, "stats": "res://config/stats/gunner_base.tres"},
 		"mage":      {"class": Mage, "stats": "res://config/stats/mage_base.tres"},
 		"atmage":    {"class": AtMage, "stats": "res://config/stats/atmage_base.tres"},
 		"priest":    {"class": Priest, "stats": "res://config/stats/priest_base.tres"},
@@ -592,13 +592,13 @@ func _clear_demo_characters() -> void:
 
 func _reparent_all_to_root(make_invisible: bool = true) -> void:
 	var all_classes := [
-		Swordman,
-		F_Swordman,
-		F_Gunner,
+		GhostKnight_male,
+		GhostKnight_female,
+		Gunner_female,
 		F_Priest,
 		Fighter,
 		AtFighter,
-		Gunner,
+		Gunner_male,
 		Mage,
 		AtMage,
 		Priest,
@@ -649,18 +649,47 @@ func _setup_character_instance(CharClass, stats_path: String, cid: String = "") 
 			return
 
 	var vp_size := _demo_viewport.size
-	var char_pos := Vector2(vp_size.x / 2.0, vp_size.y * 0.72)
+
+	# 计算角色高度，垂直居中，确保头不过顶、脚不过底
+	var char_height := _get_char_demo_height(char_instance)
+	var half_h := maxf(char_height / 2.0, 1.0)
+	var center_y := vp_size.y / 2.0
+	center_y = maxf(center_y, half_h)                    # 头顶不过顶
+	center_y = minf(center_y, vp_size.y - half_h)        # 脚底不过底
+
+	var char_pos := Vector2(vp_size.x / 2.0, center_y)
+
+	# 从旧父节点移除，再以 demo_viewport 坐标系设置位置
+	var cur_parent := char_instance.get_parent()
+	if cur_parent:
+		cur_parent.remove_child(char_instance)
 	char_instance.position = char_pos
-	log.info("char cid={} pos={} vp={}", cid, char_pos, vp_size)
+	_demo_viewport.add_child(char_instance)
+
+	log.info("char cid={} pos={} vp={} height={}", cid, char_pos, vp_size, char_height)
 
 	var camera := Camera2D.new()
 	camera.enabled = true
 	camera.position = char_pos
 	_demo_viewport.add_child(camera)
-	char_instance.reparent(_demo_viewport)
 
 	log.info("char parent={} vp_child_count={}", char_instance.get_parent().name, _demo_viewport.get_child_count())
 	char_instance.set_active(true)
+
+
+func _get_char_demo_height(char_instance) -> float:
+	# 优先用 body_sprite 当前帧纹理高度（最贴近实际渲染尺寸）
+	if "body_sprite" in char_instance:
+		var spr = char_instance.body_sprite
+		if is_instance_valid(spr) and spr.texture:
+			return spr.texture.get_size().y
+
+	# 后备：COLLISION_SIZE（碰撞盒高度）
+	if "COLLISION_SIZE" in char_instance:
+		return char_instance.COLLISION_SIZE.y
+
+	# 默认高度
+	return 80.0
 
 
 func _setup_preview_image(data: Dictionary) -> void:
@@ -766,8 +795,8 @@ func _switch_by_scene_id(scene_id: String) -> void:
 		var arena := preload("res://main/scene/arena.tscn").instantiate()
 		SceneManager.instance.goto(arena, scene_id)
 	elif scene_id == "serias_room":
-		var placeholder := _build_placeholder("赛利亚房间")
-		SceneManager.instance.goto(placeholder, scene_id)
+		var room := preload("res://main/scene/SeriasRoom.tscn").instantiate()
+		SceneManager.instance.goto(room, scene_id)
 	else:
 		var placeholder := _build_placeholder(scene_id)
 		SceneManager.instance.goto(placeholder, scene_id)
