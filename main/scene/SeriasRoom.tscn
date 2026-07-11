@@ -1,18 +1,22 @@
-[gd_scene load_steps=2 format=3]
+[gd_scene format=3 uid="uid://bbh6apds70ryu"]
 
-[ext_resource type="Script" path="res://main/scene/SeriasRoom.gd" id="2_4sr2v"]
+[ext_resource type="Script" uid="uid://b85n5jbrq4r7x" path="res://main/scene/SeriasRoom.gd" id="1"]
+[ext_resource type="PackedScene" uid="uid://0xglrl2miv7c" path="res://main/npc/Seria/Seria.tscn" id="3"]
 
-[node name="SeriasRoom" type="Node2D"]
-script = ExtResource("2_4sr2v")
+[node name="SeriasRoom" type="Node2D" unique_id=578698180]
+script = ExtResource("1")
 
-[node name="Bg" type="Sprite2D" parent="."]
-texture = null
-centered = true
+[node name="BG" type="Sprite2D" parent="." unique_id=720546768]
 position = Vector2(533, 322)
+texture = null
 
-[node name="PlayerContainer" type="Node2D" parent="."]
+[node name="PlayerContainer" type="Node2D" parent="." unique_id=2044505357]
 
-[node name="Camera2D" type="Camera2D" parent="."]
+[node name="Camera2D" type="Camera2D" parent="." unique_id=1561243477]
+position = Vector2(533, 322)
 current = true
 position_smoothing_enabled = true
 position_smoothing_speed = 8.0
+
+[node name="Seria" parent="." unique_id=1208042730 instance=ExtResource("3")]
+position = Vector2(537, 295)
