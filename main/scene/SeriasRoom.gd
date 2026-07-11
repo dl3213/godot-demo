@@ -3,129 +3,151 @@ extends Node2D
 ## 赛利亚房间场景
 ## 背景图居中固定，角色在背景图范围内自由移动
 
-@onready var _player_container: Node2D = $PlayerContainer
-@onready var _camera: Camera2D = $Camera2D
-
-# 背景图实际尺寸（1066x644）
 const BG_W: float = 1066.0
 const BG_H: float = 644.0
-const MARGIN: float = 40.0  # 角色移动边距
+const MARGIN: float = 40.0
+## 行走上边界 Y（玩家不能移动到 Y < 此值）
+const WALK_BOUNDARY_Y: float = 350.0
 
+const BGM_LIST: Array[String] = [
+	"res://assets/dnf/serias_room/bgm/Dungeon and Fighter - 赛丽亚的旅馆(ACT.1-ACT.4) - gate.mp3",
+	"res://assets/dnf/serias_room/bgm/Dungeon and Fighter - 赛丽亚的旅馆(ACT.5-大转移前) - gate new.mp3",
+	"res://assets/dnf/serias_room/bgm/Dungeon and Fighter - 赛丽亚的旅馆(大转移) - seria gate.mp3",
+]
 
+@onready var _player_container: Node2D = $PlayerContainer
+@onready var _camera: Camera2D = $Camera2D
 var _player_instance: Node = null
+var _exit_triggered := false
 
 
 func _ready() -> void:
-	# 摄像机固定在背景图中心，不跟随角色
-	_camera.position = Vector2(BG_W / 2.0, BG_H / 2.0)
+	log.info("SeriasRoom._ready: 开始, 子节点={}", get_child_count())
+
+	# 显式激活相机
+	_camera.make_current()
+	log.info("SeriasRoom: 相机已激活")
+
 	_spawn_player()
-	_setup_bounds()
+	log.info("SeriasRoom: 玩家已生成 _player_instance={} 父节点={}",
+		_player_instance.name if is_instance_valid(_player_instance) else "null",
+		_player_instance.get_parent().name if is_instance_valid(_player_instance) and _player_instance.get_parent() else "null")
 
-	# 播放赛利亚房间 BGM（循环）
-	if EventBus.instance:
-		EventBus.instance.bgm_play.emit(
-			"res://assets/dnf/Dungeon and Fighter - 赛丽亚的旅馆(ACT.5-大转移前) - gate new.mp3",
-			1.5
-		)
-
-	# 场景退出时停止 BGM
+	_setup_exit()
+	_start_bgm()
 	tree_exiting.connect(_on_before_exit)
+	add_child(TownMenu.new())
+	add_child(TownMap.new())
+	log.info("SeriasRoom._ready: 完成, 子节点={}", get_child_count())
+
+
+func _start_bgm() -> void:
+	"""启动 BGM 循环播放"""
+	# 从上次退出的下一首开始
+	var last_idx := -1
+	var cfg := FileAccess.open("res://serias_bgm.cfg", FileAccess.READ)
+	if cfg:
+		var raw := cfg.get_as_text().strip_edges()
+		last_idx = int(raw) if raw.is_valid_int() else -1
+		cfg.close()
+	var start_idx := 0
+	if last_idx >= 0:
+		start_idx = (last_idx + 1) % BGM_LIST.size()
+	BgmManager.start_playlist(BGM_LIST, 1.5, start_idx)
 
 
 func _on_before_exit() -> void:
-	if EventBus.instance:
-		EventBus.instance.bgm_stop.emit(0.5)
+	var idx := BgmManager.get_playlist_index()
+	var cf := FileAccess.open("res://serias_bgm.cfg", FileAccess.WRITE)
+	if cf:
+		cf.store_string(str(idx))
+		cf.close()
+	BgmManager.stop_playlist(0.5)
 
 
 func _process(_delta: float) -> void:
-	# 限制角色在背景图范围内移动（物理墙壁+位置clamp双重保障）
 	if is_instance_valid(_player_instance):
 		_player_instance.position = _player_instance.position.clamp(
-			Vector2(MARGIN, MARGIN),
+			Vector2(MARGIN, WALK_BOUNDARY_Y),
 			Vector2(BG_W - MARGIN, BG_H - MARGIN)
 		)
+		if not _exit_triggered and _player_instance.position.y >= BG_H - MARGIN - 10:
+			_exit_to_elvengard()
 
 
 func _spawn_player() -> void:
 	var cid := ""
 	if Engine.get_main_loop() and Engine.get_main_loop().current_scene:
-		cid = Global.instance.current_character_id
-
+		cid = Global.current_character_id
 	if cid.is_empty():
-		push_warning("SeriasRoom: no character selected, using swordman")
 		cid = "swordman"
-
 	match cid:
-		"swordman":
-			_setup_character(GhostKnight_male, "res://config/stats/swordman_base.tres")
-		"f_swordman":
-			_setup_character(GhostKnight_female, "res://config/stats/f_swordman_base.tres")
-		"f_gunner":
-			_setup_character(Gunner_female, "res://config/stats/f_gunner_base.tres")
-		"atpriest":
-			_setup_character(F_Priest, "res://config/stats/atpriest_base.tres")
-		"fighter":
-			_setup_character(Fighter, "res://config/stats/fighter_base.tres")
-		"atfighter":
-			_setup_character(AtFighter, "res://config/stats/atfighter_base.tres")
-		"gunner":
-			_setup_character(Gunner_male, "res://config/stats/gunner_base.tres")
-		"mage":
-			_setup_character(Mage, "res://config/stats/mage_base.tres")
-		"atmage":
-			_setup_character(AtMage, "res://config/stats/atmage_base.tres")
-		"priest":
-			_setup_character(Priest, "res://config/stats/priest_base.tres")
-		"thief":
-			_setup_character(Thief, "res://config/stats/thief_base.tres")
-		_:
-			push_warning("SeriasRoom: unknown character '%s', using swordman" % cid)
-			_setup_character(GhostKnight_male, "res://config/stats/swordman_base.tres")
+		"swordman": _setup_char(GhostKnight_male, "res://config/stats/swordman_base.tres")
+		"f_swordman": _setup_char(GhostKnight_female, "res://config/stats/f_swordman_base.tres")
+		"f_gunner": _setup_char(Gunner_female, "res://config/stats/f_gunner_base.tres")
+		"atpriest": _setup_char(F_Priest, "res://config/stats/atpriest_base.tres")
+		"fighter": _setup_char(Fighter, "res://config/stats/fighter_base.tres")
+		"atfighter": _setup_char(AtFighter, "res://config/stats/atfighter_base.tres")
+		"gunner": _setup_char(Gunner_male, "res://config/stats/gunner_base.tres")
+		"mage": _setup_char(Mage, "res://config/stats/mage_base.tres")
+		"atmage": _setup_char(AtMage, "res://config/stats/atmage_base.tres")
+		"priest": _setup_char(Priest, "res://config/stats/priest_base.tres")
+		"thief": _setup_char(Thief, "res://config/stats/thief_base.tres")
+		_: _setup_char(GhostKnight_male, "res://config/stats/swordman_base.tres")
 
 
-func _setup_character(CharClass, stats_path: String) -> void:
+func _setup_char(CharClass, stats_path: String) -> void:
 	if not is_instance_valid(CharClass.instance):
+		log.info("SeriasRoom._setup_char: 玩家无效, 重新创建")
+		CharClass.instance = null
 		CharClass._initialize(get_tree().root)
-
-	var char_instance = CharClass.instance
-
-	# 从旧父节点移除
-	var cur = char_instance.get_parent()
-	if cur and cur != self and cur != _player_container:
-		cur.remove_child(char_instance)
-
-	if not char_instance.stats:
-		char_instance.stats = load(stats_path)
-
-	# 角色初始位置在背景图中央偏下
-	char_instance.position = Vector2(BG_W / 2.0, BG_H * 0.75)
-
-	# 添加到场景
-	if char_instance.get_parent() != _player_container:
-		_player_container.add_child(char_instance)
-
-	char_instance.set_active(true)
-	_player_instance = char_instance
+	var ci = CharClass.instance
+	var p = ci.get_parent()
+	log.info("SeriasRoom._setup_char: 玩家={} 旧父节点={}", ci.name, p.name if p else "null")
+	if p and p != self and p != _player_container:
+		p.remove_child(ci)
+		log.info("SeriasRoom._setup_char: 从 [{}] 移除玩家", p.name)
+	if not ci.stats:
+		ci.stats = load(stats_path)
+		log.info("SeriasRoom._setup_char: 加载属性 {}", stats_path)
+	ci.position = Vector2(BG_W / 2.0, BG_H * 0.75)
+	if ci.get_parent() != _player_container:
+		_player_container.add_child(ci)
+		log.info("SeriasRoom._setup_char: 玩家加入新 PlayerContainer")
+	ci.set_active(true)
+	_player_instance = ci
+	log.info("SeriasRoom._setup_char: 完成, 玩家位置={}", ci.position)
 
 
-func _setup_bounds() -> void:
-	# 四面物理墙壁，限制角色在背景图范围内
-	var walls := StaticBody2D.new()
-	walls.name = "RoomBounds"
 
-	var wall_data := [
-		{ "pos": Vector2(BG_W / 2.0, -MARGIN), "size": Vector2(BG_W, MARGIN * 2) },
-		{ "pos": Vector2(BG_W / 2.0, BG_H + MARGIN), "size": Vector2(BG_W, MARGIN * 2) },
-		{ "pos": Vector2(-MARGIN, BG_H / 2.0), "size": Vector2(MARGIN * 2, BG_H) },
-		{ "pos": Vector2(BG_W + MARGIN, BG_H / 2.0), "size": Vector2(MARGIN * 2, BG_H) },
-	]
+func _setup_exit() -> void:
+	var label := Label.new()
+	label.text = "▼ 艾尔文防线"
+	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	label.add_theme_font_size_override("font_size", 16)
+	label.add_theme_color_override("font_color", Color(1, 1, 1, 0.8))
+	label.size = Vector2(200, 30)
+	label.position = Vector2(BG_W / 2.0 - 100, BG_H - MARGIN - 30)
+	add_child(label)
 
-	for w in wall_data:
-		var wall := CollisionShape2D.new()
-		var shape := RectangleShape2D.new()
-		shape.size = w["size"]
-		wall.shape = shape
-		wall.position = w["pos"]
-		walls.add_child(wall)
 
-	add_child(walls)
+func _exit_to_elvengard() -> void:
+	if _exit_triggered:
+		return
+	_exit_triggered = true
+	log.info("SeriasRoom: 返回艾尔文防线, 玩家位置={}", _player_instance.position if is_instance_valid(_player_instance) else "null")
+	# 从赛利亚房间返回时出生在房门口正下方
+	# EntranceArea 中心 (877, 295), Y 用地面行走边界
+	Global.player_spawn_override = Vector2(877, 328)
+	# 绕过缓存重新加载场景
+	var packed = ResourceLoader.load("res://main/scene/Elvengard.tscn", "PackedScene", ResourceLoader.CACHE_MODE_IGNORE) as PackedScene
+	if packed == null:
+		push_error("SeriasRoom: 加载 Elvengard.tscn 失败!")
+		return
+	var elvengard = packed.instantiate()
+	if elvengard == null:
+		push_error("SeriasRoom: 实例化 Elvengard.tscn 失败! 返回 null")
+		return
+	BgmManager.stop_playlist(0.5)
+	await get_tree().create_timer(0.55).timeout
+	SceneManager.goto(elvengard, "elvengard")
