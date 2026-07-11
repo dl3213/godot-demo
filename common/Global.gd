@@ -1,26 +1,20 @@
-﻿class_name Global
+﻿extends Node
 
-static var instance: Global = null
-
-var main = null
-var bgm_player = null
+var bgm_player: AudioStreamPlayer = null
 
 var current_character_id: String = ""
+var serias_bgm_index: int = -1  # 赛利亚房间上次退出时的 BGM 索引
+var player_spawn_override: Vector2 = Vector2(-1, -1)  # 覆盖玩家出生点（用于跨场景返回）
 
 static var configFilePath = "res://config/config.json"
 var config = null
 
-static func _initialize(root: Node) -> void: 
-	log.info("Global 初始化完成") 
-	instance = Global.new()
-	instance.main = root
-	var bgm_player = AudioStreamPlayer.new() 
-	instance.bgm_player = bgm_player
-	root.get_tree().root.call_deferred("add_child", bgm_player)
-	instance.config = instance.read_json(configFilePath)
-
-func get_tree() -> SceneTree:
-	return main.get_tree()
+func _ready() -> void:
+	log.info("Global 初始化完成")
+	bgm_player = AudioStreamPlayer.new()
+	bgm_player.name = "BGMPlayer"
+	add_child(bgm_player)
+	config = read_json(configFilePath)
 
 func write_json(file_path: String, data: Dictionary) -> bool:
 	var json_string = JSON.stringify(data, "\t")
@@ -88,5 +82,4 @@ func bgmFadeOut(fade_out_time: float = 1.0) -> Tween:
 	return tween
 
 func systemQuit(): 
-	main.get_tree().quit()
-	pass
+	get_tree().quit()
