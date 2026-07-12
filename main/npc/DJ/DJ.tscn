@@ -1,0 +1,11 @@
+[gd_scene format=3 uid="uid://j715pt8r3uyy"]
+
+[ext_resource type="Script" path="res://main/npc/DJ/DJ.gd" id="1"]
+[node name="DJ" type="Node2D" unique_id=1967262902]
+script = ExtResource("1")
+
+[node name="AnimatedSprite2D" type="AnimatedSprite2D" parent="." unique_id=2094654979]
+centered = true
+scale = Vector2(1, 1)
+sprite_frames = null
+animation = &"idle"
