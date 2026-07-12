@@ -6,7 +6,7 @@ func _ready() -> void:
 func _spawn_player() -> void:
 	var cid := ""
 	if Engine.get_main_loop() and Engine.get_main_loop().current_scene:
-		cid = Global.instance.current_character_id
+		cid = Global.current_character_id
 
 	if cid.is_empty():
 		push_warning("Arena: no character selected, using swordman")
@@ -42,59 +42,39 @@ func _spawn_player() -> void:
 
 # Existing character singleton pattern (extends PlayerCharacter)
 func _setup_ghostknight_male() -> void:
-	if not is_instance_valid(GhostKnight_male.instance):
-		GhostKnight_male._initialize(get_tree().root)
-	var char_instance = GhostKnight_male.instance
-	var cur = char_instance.get_parent()
-	if cur and cur != self:
-		cur.remove_child(char_instance)
+	var scene = load("res://main/player/GhostKnight_male/GhostKnight_male.tscn") as PackedScene
+	var char_instance = scene.instantiate()
 	if not char_instance.stats:
 		char_instance.stats = preload("res://config/stats/swordman_base.tres")
 	char_instance.position = Vector2(960, 500)
-	if char_instance.get_parent() != self:
-		add_child(char_instance)
+	add_child(char_instance)
 	char_instance.set_active(true)
 
 func _setup_ghostknight_female() -> void:
-	if not is_instance_valid(GhostKnight_female.instance):
-		GhostKnight_female._initialize(get_tree().root)
-	var char_instance = GhostKnight_female.instance
-	var cur = char_instance.get_parent()
-	if cur and cur != self:
-		cur.remove_child(char_instance)
+	var scene = load("res://main/player/GhostKnight_female/GhostKnight_female.tscn") as PackedScene
+	var char_instance = scene.instantiate()
 	if not char_instance.stats:
 		char_instance.stats = preload("res://config/stats/f_swordman_base.tres")
 	char_instance.position = Vector2(960, 500)
-	if char_instance.get_parent() != self:
-		add_child(char_instance)
+	add_child(char_instance)
 	char_instance.set_active(true)
 
 func _setup_gunner_female() -> void:
-	if not is_instance_valid(Gunner_female.instance):
-		Gunner_female._initialize(get_tree().root)
-	var char_instance = Gunner_female.instance
-	var cur = char_instance.get_parent()
-	if cur and cur != self:
-		cur.remove_child(char_instance)
+	var scene = load("res://main/player/Gunner_female/Gunner_female.tscn") as PackedScene
+	var char_instance = scene.instantiate()
 	if not char_instance.stats:
 		char_instance.stats = preload("res://config/stats/f_gunner_base.tres")
 	char_instance.position = Vector2(960, 500)
-	if char_instance.get_parent() != self:
-		add_child(char_instance)
+	add_child(char_instance)
 	char_instance.set_active(true)
 
 func _setup_f_priest() -> void:
-	if not is_instance_valid(F_Priest.instance):
-		F_Priest._initialize(get_tree().root)
-	var char_instance = F_Priest.instance
-	var cur = char_instance.get_parent()
-	if cur and cur != self:
-		cur.remove_child(char_instance)
+	var scene = load("res://main/player/F_Priest/F_Priest.tscn") as PackedScene
+	var char_instance = scene.instantiate()
 	if not char_instance.stats:
 		char_instance.stats = preload("res://config/stats/atpriest_base.tres")
 	char_instance.position = Vector2(960, 500)
-	if char_instance.get_parent() != self:
-		add_child(char_instance)
+	add_child(char_instance)
 	char_instance.set_active(true)
 
 # BasePlayerCharacter subclass singleton pattern (future classes)

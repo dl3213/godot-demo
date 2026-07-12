@@ -40,9 +40,9 @@ func _ready() -> void:
 		_player_instance.name if is_instance_valid(_player_instance) else "null",
 		_player_instance.get_parent().name if is_instance_valid(_player_instance) and _player_instance.get_parent() else "null")
 
-	# 摄像机水平跟随边界（垂直方向固定，不跟随）
-	_camera.limit_left = int(SCENE_LEFT)
-	_camera.limit_right = int(SCENE_RIGHT)
+	# 摄像机水平跟随，无硬边界限制（物理墙壁已在场景中布置）
+	_camera.limit_left = -100000
+	_camera.limit_right = 100000
 
 	# 赛利亚房间入口（延迟 0.15 秒连接，避免从赛利亚房返回时原地触发）
 	get_tree().create_timer(0.15).timeout.connect(_connect_entrance, CONNECT_ONE_SHOT)
@@ -104,45 +104,75 @@ func _spawn_player() -> void:
 		cid = Global.current_character_id
 	if cid.is_empty():
 		cid = "swordman"
+
+	var scene_path: String
+	var stats_path: String
+
 	match cid:
-		"swordman": _setup(GhostKnight_male, "res://config/stats/swordman_base.tres")
-		"f_swordman": _setup(GhostKnight_female, "res://config/stats/f_swordman_base.tres")
-		"f_gunner": _setup(Gunner_female, "res://config/stats/f_gunner_base.tres")
-		"atpriest": _setup(F_Priest, "res://config/stats/atpriest_base.tres")
-		"fighter": _setup(Fighter, "res://config/stats/fighter_base.tres")
-		"atfighter": _setup(AtFighter, "res://config/stats/atfighter_base.tres")
-		"gunner": _setup(Gunner_male, "res://config/stats/gunner_base.tres")
-		"mage": _setup(Mage, "res://config/stats/mage_base.tres")
-		"atmage": _setup(AtMage, "res://config/stats/atmage_base.tres")
-		"priest": _setup(Priest, "res://config/stats/priest_base.tres")
-		"thief": _setup(Thief, "res://config/stats/thief_base.tres")
-		_: _setup(GhostKnight_male, "res://config/stats/swordman_base.tres")
+		"swordman":
+			scene_path = "res://main/player/GhostKnight_male/GhostKnight_male.tscn"
+			stats_path = "res://config/stats/swordman_base.tres"
+		"f_swordman":
+			scene_path = "res://main/player/GhostKnight_female/GhostKnight_female.tscn"
+			stats_path = "res://config/stats/f_swordman_base.tres"
+		"f_gunner":
+			scene_path = "res://main/player/Gunner_female/Gunner_female.tscn"
+			stats_path = "res://config/stats/f_gunner_base.tres"
+		"atpriest":
+			scene_path = "res://main/player/F_Priest/F_Priest.tscn"
+			stats_path = "res://config/stats/atpriest_base.tres"
+		"fighter":
+			scene_path = "res://main/player/Fighter/Fighter.tscn"
+			stats_path = "res://config/stats/fighter_base.tres"
+		"atfighter":
+			scene_path = "res://main/player/AtFighter/AtFighter.tscn"
+			stats_path = "res://config/stats/atfighter_base.tres"
+		"gunner":
+			scene_path = "res://main/player/Gunner_male/Gunner_male.tscn"
+			stats_path = "res://config/stats/gunner_base.tres"
+		"mage":
+			scene_path = "res://main/player/Mage/Mage.tscn"
+			stats_path = "res://config/stats/mage_base.tres"
+		"atmage":
+			scene_path = "res://main/player/AtMage/AtMage.tscn"
+			stats_path = "res://config/stats/atmage_base.tres"
+		"priest":
+			scene_path = "res://main/player/Priest/Priest.tscn"
+			stats_path = "res://config/stats/priest_base.tres"
+		"thief":
+			scene_path = "res://main/player/Thief/Thief.tscn"
+			stats_path = "res://config/stats/thief_base.tres"
+		_:
+			scene_path = "res://main/player/GhostKnight_male/GhostKnight_male.tscn"
+			stats_path = "res://config/stats/swordman_base.tres"
+
+	_setup(scene_path, stats_path)
 
 
-func _setup(CharClass, stats_path: String) -> void:
-	if not is_instance_valid(CharClass.instance):
-		log.info("Elvengard._setup: 玩家无效, 重新创建")
-		CharClass.instance = null
-		CharClass._initialize(get_tree().root)
-	var ci = CharClass.instance
-	var p = ci.get_parent()
-	log.info("Elvengard._setup: 玩家={} 旧父节点={}", ci.name, p.name if p else "null")
-	if p and p != self and p != _player_container:
-		p.remove_child(ci)
-		log.info("Elvengard._setup: 从 [{}] 移除玩家", p.name)
-	if not ci.stats:
-		ci.stats = load(stats_path)
-		log.info("Elvengard._setup: 加载属性 {}", stats_path)
+func _setup(scene_path: String, stats_path: String) -> void:
+	var packed := load(scene_path) as PackedScene
+	if not packed:
+		push_error("Elvengard._setup: 加载场景失败 " + scene_path)
+		return
+
+	var ci: Node = packed.instantiate()
+	if not ci:
+		push_error("Elvengard._setup: 实例化场景失败 " + scene_path)
+		return
+
+	ci.stats = load(stats_path)
+	log.info("Elvengard._setup: 玩家={} 加载属性 {}", ci.name, stats_path)
+
 	# 使用覆盖出生点（从赛利亚房间返回时在房门口）
 	if Global.player_spawn_override != Vector2(-1, -1):
 		ci.position = Global.player_spawn_override
 		Global.player_spawn_override = Vector2(-1, -1)
 	else:
 		ci.position = Vector2(533, WALK_BOUNDARY_Y)
+
 	ci._use_viewport_clamp = false
-	if ci.get_parent() != _player_container:
-		_player_container.add_child(ci)
-		log.info("Elvengard._setup: 玩家加入新 PlayerContainer")
-	ci.set_active(true)
+	_player_container.add_child(ci)
+	if ci.has_method("set_active"):
+		ci.set_active(true)
 	_player_instance = ci
 	log.info("Elvengard._setup: 完成, 玩家位置={}", ci.position)

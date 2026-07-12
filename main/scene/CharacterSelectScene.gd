@@ -79,17 +79,10 @@ var _desc_label: Label
 
 func _ready() -> void:
 	CLASS_MAP = {
-		"swordman":  {"class": GhostKnight_male, "stats": "res://config/stats/swordman_base.tres"},
-		"f_swordman":{"class": GhostKnight_female, "stats": "res://config/stats/f_swordman_base.tres"},
-		"f_gunner":  {"class": Gunner_female, "stats": "res://config/stats/f_gunner_base.tres"},
-		"atpriest":  {"class": F_Priest, "stats": "res://config/stats/atpriest_base.tres"},
-		"fighter":   {"class": Fighter, "stats": "res://config/stats/fighter_base.tres"},
-		"atfighter": {"class": AtFighter, "stats": "res://config/stats/atfighter_base.tres"},
-		"gunner":    {"class": Gunner_male, "stats": "res://config/stats/gunner_base.tres"},
-		"mage":      {"class": Mage, "stats": "res://config/stats/mage_base.tres"},
-		"atmage":    {"class": AtMage, "stats": "res://config/stats/atmage_base.tres"},
-		"priest":    {"class": Priest, "stats": "res://config/stats/priest_base.tres"},
-		"thief":     {"class": Thief, "stats": "res://config/stats/thief_base.tres"},
+		"swordman":  {"scene": "res://main/player/GhostKnight_male/GhostKnight_male.tscn", "stats": "res://config/stats/swordman_base.tres"},
+		"f_swordman":{"scene": "res://main/player/GhostKnight_female/GhostKnight_female.tscn", "stats": "res://config/stats/f_swordman_base.tres"},
+		"f_gunner":  {"scene": "res://main/player/Gunner_female/Gunner_female.tscn", "stats": "res://config/stats/f_gunner_base.tres"},
+		"atpriest":  {"scene": "res://main/player/F_Priest/F_Priest.tscn", "stats": "res://config/stats/atpriest_base.tres"},
 	}
 	mouse_filter = MOUSE_FILTER_STOP
 	size = r.windowSize()
@@ -531,7 +524,7 @@ func _build_version_label() -> void:
 # ═══════════════════════════════════════════════════════
 
 func _start_bgm() -> void:
-	EventBus.instance.bgm_play.emit("res://assets/dnf/Dungeon and Fighter - 登录界面音乐(大转移前) - character select stage.mp3", 1.5)
+	EventBus.bgm_play.emit("res://assets/dnf/Dungeon and Fighter - 登录界面音乐(大转移前) - character select stage.mp3", 1.5)
 
 
 func _select_character(id: String) -> void:
@@ -582,7 +575,7 @@ func _update_detail(data: Dictionary) -> void:
 
 
 func _on_before_exit() -> void:
-	_reparent_all_to_root(true)
+	_clear_demo_characters()
 
 
 func _clear_demo_characters() -> void:
@@ -590,57 +583,30 @@ func _clear_demo_characters() -> void:
 		child.queue_free()
 
 
-func _reparent_all_to_root(make_invisible: bool = true) -> void:
-	var all_classes := [
-		GhostKnight_male,
-		GhostKnight_female,
-		Gunner_female,
-		F_Priest,
-		Fighter,
-		AtFighter,
-		Gunner_male,
-		Mage,
-		AtMage,
-		Priest,
-		Thief,
-	]
-	for CharClass in all_classes:
-		if is_instance_valid(CharClass.instance):
-			var cur: Node = CharClass.instance.get_parent()
-			if cur == _demo_viewport:
-				cur.remove_child(CharClass.instance)
-				get_tree().root.add_child(CharClass.instance)
-				if make_invisible:
-					CharClass.instance.set_active(false)
-
-
 func _setup_demo(data: Dictionary) -> void:
 	var cid: String = data.get("id", "")
 	log.info("setup_demo cid={}", cid)
-	_reparent_all_to_root(true)
 	_clear_demo_characters()
 
 	if cid in CLASS_MAP:
 		var entry: Dictionary = CLASS_MAP[cid]
-		var CharClass = entry["class"]
+		var CharClass = entry["scene"]
 		var stats_path: String = entry["stats"]
 		_setup_character_instance(CharClass, stats_path, cid)
 	else:
 		_setup_preview_image(data)
 
 
-func _setup_character_instance(CharClass, stats_path: String, cid: String = "") -> void:
-	log.info("setup_character cid={} inst_valid={} vp_size={}",
-		cid, is_instance_valid(CharClass.instance), _demo_viewport.size)
+func _setup_character_instance(scene_path: String, stats_path: String, cid: String = "") -> void:
+	log.info("setup_character cid={} scene={} vp_size={}",
+		cid, scene_path, _demo_viewport.size)
 
-	if not is_instance_valid(CharClass.instance):
-		CharClass._initialize(get_tree().root)
-
-	if not is_instance_valid(CharClass.instance):
-		push_error("%s 单例初始化失败" % CharClass)
+	var scene := load(scene_path) as PackedScene
+	if scene == null:
+		push_error("场景加载失败: " + scene_path)
 		return
 
-	var char_instance: Node = CharClass.instance
+	var char_instance: Node = scene.instantiate()
 
 	if not char_instance.stats:
 		char_instance.stats = load(stats_path)
@@ -776,7 +742,7 @@ func _on_start_pressed() -> void:
 		push_error("角色 %s 未配置目标场景" % _selected_id)
 		return
 
-	Global.instance.current_character_id = _selected_id
+	Global.current_character_id = _selected_id
 	_start_btn.text = "Loading..."
 	_start_btn.disabled = true
 
@@ -793,13 +759,13 @@ func _switch_by_scene_id(scene_id: String) -> void:
 
 	if scene_id == "arena":
 		var arena := preload("res://main/scene/arena.tscn").instantiate()
-		SceneManager.instance.goto(arena, scene_id)
+		SceneManager.goto(arena, scene_id)
 	elif scene_id == "serias_room":
 		var room := preload("res://main/scene/SeriasRoom.tscn").instantiate()
-		SceneManager.instance.goto(room, scene_id)
+		SceneManager.goto(room, scene_id)
 	else:
-		var placeholder := _build_placeholder(scene_id)
-		SceneManager.instance.goto(placeholder, scene_id)
+			var placeholder := _build_placeholder(scene_id)
+			SceneManager.goto(placeholder, scene_id)
 
 
 func _build_placeholder(title: String) -> Node:
@@ -829,11 +795,11 @@ func _load_tscn(path: String) -> void:
 	ResourceLoader.load_threaded_request(path)
 
 	while ResourceLoader.load_threaded_get_status(path) == ResourceLoader.ThreadLoadStatus.THREAD_LOAD_IN_PROGRESS:
-		await Global.instance.get_tree().process_frame
+		await Global.get_tree().process_frame
 
 	var scene = ResourceLoader.load_threaded_get(path) as PackedScene
 	if scene:
-		Global.instance.get_tree().change_scene_to_packed(scene)
+		Global.get_tree().change_scene_to_packed(scene)
 	else:
 		push_error("场景加载失败 ", path)
 		_start_btn.text = "开始游戏"

@@ -9,7 +9,7 @@ static func goto(target: Node, target_id: String) -> void:
 	var loading := new()
 	loading._target = target
 	loading._target_id = target_id
-	SceneManager.instance.goto(loading, "loading")
+	SceneManager.goto(loading, "loading")
 
 
 var _target: Node = null
@@ -46,7 +46,7 @@ func _build_ui() -> void:
 
 func _finish() -> void:
 	if _target:
-		SceneManager.instance.goto(_target, _target_id)
+		SceneManager.goto(_target, _target_id)
 
 
 static func _make_tex(path: String) -> TextureRect:

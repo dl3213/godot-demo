@@ -262,7 +262,7 @@ func _go_next() -> void:
 		return
 	_current_phase = Phase.DONE
 
-	SceneManager.instance.goto(preload("res://main/scene/MainMenuScene.gd").new(), "main_menu")
+	SceneManager.goto(preload("res://main/scene/MainMenuScene.gd").new(), "main_menu")
 
 
 func _clear() -> void:

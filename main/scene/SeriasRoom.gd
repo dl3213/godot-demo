@@ -57,7 +57,7 @@ func _start_bgm() -> void:
 
 
 func _on_before_exit() -> void:
-	var idx := BgmManager.get_playlist_index()
+	var idx: int = BgmManager.get_playlist_index()
 	var cf := FileAccess.open("res://serias_bgm.cfg", FileAccess.WRITE)
 	if cf:
 		cf.store_string(str(idx))
@@ -82,10 +82,10 @@ func _spawn_player() -> void:
 	if cid.is_empty():
 		cid = "swordman"
 	match cid:
-		"swordman": _setup_char(GhostKnight_male, "res://config/stats/swordman_base.tres")
-		"f_swordman": _setup_char(GhostKnight_female, "res://config/stats/f_swordman_base.tres")
-		"f_gunner": _setup_char(Gunner_female, "res://config/stats/f_gunner_base.tres")
-		"atpriest": _setup_char(F_Priest, "res://config/stats/atpriest_base.tres")
+		"swordman": _setup_char_from_scene("res://main/player/GhostKnight_male/GhostKnight_male.tscn", "res://config/stats/swordman_base.tres")
+		"f_swordman": _setup_char_from_scene("res://main/player/GhostKnight_female/GhostKnight_female.tscn", "res://config/stats/f_swordman_base.tres")
+		"f_gunner": _setup_char_from_scene("res://main/player/Gunner_female/Gunner_female.tscn", "res://config/stats/f_gunner_base.tres")
+		"atpriest": _setup_char_from_scene("res://main/player/F_Priest/F_Priest.tscn", "res://config/stats/atpriest_base.tres")
 		"fighter": _setup_char(Fighter, "res://config/stats/fighter_base.tres")
 		"atfighter": _setup_char(AtFighter, "res://config/stats/atfighter_base.tres")
 		"gunner": _setup_char(Gunner_male, "res://config/stats/gunner_base.tres")
@@ -93,7 +93,7 @@ func _spawn_player() -> void:
 		"atmage": _setup_char(AtMage, "res://config/stats/atmage_base.tres")
 		"priest": _setup_char(Priest, "res://config/stats/priest_base.tres")
 		"thief": _setup_char(Thief, "res://config/stats/thief_base.tres")
-		_: _setup_char(GhostKnight_male, "res://config/stats/swordman_base.tres")
+		_: _setup_char_from_scene("res://main/player/GhostKnight_male/GhostKnight_male.tscn", "res://config/stats/swordman_base.tres")
 
 
 func _setup_char(CharClass, stats_path: String) -> void:
@@ -118,6 +118,21 @@ func _setup_char(CharClass, stats_path: String) -> void:
 	_player_instance = ci
 	log.info("SeriasRoom._setup_char: 完成, 玩家位置={}", ci.position)
 
+
+func _setup_char_from_scene(tscn_path: String, stats_path: String) -> void:
+	var scene = load(tscn_path) as PackedScene
+	if scene == null:
+		push_error("SeriasRoom: 加载场景失败: " + tscn_path)
+		return
+	var ci = scene.instantiate()
+	if not ci.stats:
+		ci.stats = load(stats_path)
+		log.info("SeriasRoom._setup_char_from_scene: 加载属性 {}", stats_path)
+	ci.position = Vector2(BG_W / 2.0, BG_H * 0.75)
+	_player_container.add_child(ci)
+	ci.set_active(true)
+	_player_instance = ci
+	log.info("SeriasRoom._setup_char_from_scene: 完成, 玩家={} 位置={}", ci.name, ci.position)
 
 
 func _setup_exit() -> void:

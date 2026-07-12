@@ -126,11 +126,11 @@ static func _make_btn_style(bg: Color) -> StyleBoxFlat:
 
 
 func _start_bgm() -> void:
-	EventBus.instance.bgm_play.emit("res://assets/dnf/Dungeon and Fighter - 登录界面音乐(大转移前) - character select stage.mp3", 2.0)
+	EventBus.bgm_play.emit("res://assets/dnf/Dungeon and Fighter - 登录界面音乐(大转移前) - character select stage.mp3", 2.0)
 
 
 func _on_start_pressed() -> void:
-	Global.instance.bgmFadeOut(0.5)
+	Global.bgmFadeOut(0.5)
 	preload("res://main/scene/LoadingScene.gd").goto(
 		preload("res://main/scene/CharacterSelectScene.gd").new(),
 		"character_select"
@@ -142,7 +142,7 @@ func _on_options_pressed() -> void:
 
 
 func _on_quit_pressed() -> void:
-	var tween := BgmManager.instance.stop(0.3)
+	var tween := BgmManager.stop(0.3)
 	if tween:
 		await tween.finished
 	get_tree().quit()
