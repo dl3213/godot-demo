@@ -1,28 +1,19 @@
-﻿class_name BgmManager
 extends Node
-
-##
-##
-##   EventBus.instance.bgm_play.emit("res://...mp3", 2.0)
-##   EventBus.instance.bgm_stop.emit(0.4)
-##
-##   var t := BgmManager.instance.stop(0.3)
-##   if t: await t.finished
-
-static var instance: BgmManager = null
 
 var _player: AudioStreamPlayer
 var _current_path: String = ""
+var _playlist: Array[String] = []
+var _playlist_index: int = -1
+var _playlist_fade_in: float = 2.0
 
 
-static func _initialize(root: Node) -> void:
-	if instance == null:
-		instance = BgmManager.new()
-		instance._player = AudioStreamPlayer.new()
-		root.get_tree().root.call_deferred("add_child", instance._player)
-		EventBus.instance.bgm_play.connect(instance._on_bgm_play)
-		EventBus.instance.bgm_stop.connect(instance._on_bgm_stop)
-		log.info("BgmManager 初始化完成")
+func _ready() -> void:
+	_player = AudioStreamPlayer.new()
+	add_child(_player)
+	_player.finished.connect(_on_playlist_finished)
+	EventBus.bgm_play.connect(_on_bgm_play)
+	EventBus.bgm_stop.connect(_on_bgm_stop)
+	log.info("BgmManager 初始化完成")
 
 
 func stop(fade_out: float = 1.0) -> Tween:
@@ -55,6 +46,43 @@ func _on_bgm_play(path: String, fade_in: float = 2.0) -> void:
 
 func _on_bgm_stop(fade_out: float) -> void:
 	stop(fade_out)
+
+
+func get_playlist_index() -> int:
+	"""返回当前播放列表中的索引"""
+	return _playlist_index
+
+
+func start_playlist(list: Array[String], fade_in: float = 2.0, start_idx: int = 0) -> void:
+	"""启动 BGM 播放列表轮播"""
+	if list.is_empty():
+		return
+	_playlist = list
+	_playlist_index = start_idx
+	_playlist_fade_in = fade_in
+	_play_current()
+
+
+func _play_current() -> void:
+	"""播放当前索引的曲目"""
+	if _playlist.is_empty() or _playlist_index < 0 or _playlist_index >= _playlist.size():
+		return
+	_on_bgm_play(_playlist[_playlist_index], _playlist_fade_in)
+
+
+func _on_playlist_finished() -> void:
+	"""当前曲目结束后自动播放下一个"""
+	if _playlist.is_empty():
+		return
+	_playlist_index = (_playlist_index + 1) % _playlist.size()
+	_play_current()
+
+
+func stop_playlist(fade_out: float = 1.0) -> void:
+	"""停止播放列表"""
+	stop(fade_out)
+	_playlist = []
+	_playlist_index = -1
 
 
 func _load_mp3(path: String) -> AudioStreamMP3:

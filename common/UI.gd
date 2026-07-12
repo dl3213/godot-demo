@@ -1,4 +1,4 @@
-class_name UI
+extends Node
 
 static var instance: UI = null
 
