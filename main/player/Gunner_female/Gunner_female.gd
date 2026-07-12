@@ -111,8 +111,8 @@ func _build_nodes() -> void:
 		animated_sprite = $AnimatedSprite2D
 		body_sprite = $AnimatedSprite2D/BodySprite
 		shadow = $Shadow
-		attack_hit_box = $AttackHitBox
-		hurt_box = $HurtBox
+		attack_hit_box = $AttackHitBox if has_node("AttackHitBox") else null
+		hurt_box = $HurtBox if has_node("HurtBox") else null
 		return
 
 	# AnimatedSprite2D
@@ -165,6 +165,8 @@ func _build_nodes() -> void:
 	hurt_collision.shape = hurt_rect
 	hurt_box.add_child(hurt_collision)
 	add_child(hurt_box)
+
+	_fix_dual_render()
 
 
 func _fix_dual_render() -> void:
@@ -626,11 +628,13 @@ func _on_animated_frame_changed() -> void:
 	if anim_name in attack_frame_config:
 		var frame_range: Array = attack_frame_config[anim_name]
 		var active: bool = local_frame >= frame_range[0] and local_frame <= frame_range[1]
-		attack_hit_box.monitoring = active
-		var facing_sign: float = 1.0 if not animated_sprite.flip_h else -1.0
-		attack_hit_box.position = Vector2(HITBOX_OFFSET.x * facing_sign, HITBOX_OFFSET.y)
+		if attack_hit_box:
+			attack_hit_box.monitoring = active
+			var facing_sign: float = 1.0 if not animated_sprite.flip_h else -1.0
+			attack_hit_box.position = Vector2(HITBOX_OFFSET.x * facing_sign, HITBOX_OFFSET.y)
 	else:
-		attack_hit_box.monitoring = false
+		if attack_hit_box:
+			attack_hit_box.monitoring = false
 
 	# Update body Sprite2D
 	if body_texture_cache.has(actual_idx):

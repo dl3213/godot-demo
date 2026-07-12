@@ -252,9 +252,10 @@ func _build_nodes() -> void:
 		animated_sprite = $AnimatedSprite2D
 		body_sprite = $AnimatedSprite2D/BodySprite
 		coat_sprite = $AnimatedSprite2D/CoatSprite if has_node("AnimatedSprite2D/CoatSprite") else null
+		_fix_dual_render()
 		shadow = $Shadow
-		attack_hit_box = $AttackHitBox
-		hurt_box = $HurtBox
+		attack_hit_box = $AttackHitBox if has_node("AttackHitBox") else null
+		hurt_box = $HurtBox if has_node("HurtBox") else null
 		return
 
 	# AnimatedSprite2D
@@ -483,10 +484,11 @@ func _handle_input() -> void:
 			if current_state != State.IDLE:
 				_change_state(State.IDLE)
 		move_and_slide()
-		# Demo area boundary
-		var _vp := get_viewport_rect().size
-		if _vp.x > 0 and _vp.y > 0:
-			position = position.clamp(Vector2(40, 40), _vp - Vector2(40, 40))
+		# Scene boundary (可在场景脚本中置 false 以使用自定义边界)
+		if _use_viewport_clamp:
+			var _vp := get_viewport_rect().size
+			if _vp.x > 0 and _vp.y > 0:
+				position = position.clamp(Vector2(40, 40), _vp - Vector2(40, 40))
 
 
 # ============================================================================
@@ -791,10 +793,12 @@ func _on_animated_frame_changed() -> void:
 	if anim_name in attack_frame_config:
 		var frame_range: Array = attack_frame_config[anim_name]
 		var active: bool = local_frame >= frame_range[0] and local_frame <= frame_range[1]
-		attack_hit_box.monitoring = active
+		if attack_hit_box:
+			attack_hit_box.monitoring = active
 		var facing_sign: float = 1.0 if not animated_sprite.flip_h else -1.0
-		attack_hit_box.position = Vector2(HITBOX_OFFSET.x * facing_sign, HITBOX_OFFSET.y)
-	else:
+		if attack_hit_box:
+			attack_hit_box.position = Vector2(HITBOX_OFFSET.x * facing_sign, HITBOX_OFFSET.y)
+	elif attack_hit_box:
 		attack_hit_box.monitoring = false
 
 	# Update body Sprite2D
