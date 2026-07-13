@@ -3,6 +3,15 @@
 [ext_resource type="Script" uid="uid://b85n5jbrq4r7x" path="res://main/scene/SeriasRoom.gd" id="1"]
 [ext_resource type="PackedScene" uid="uid://0xglrl2miv7c" path="res://main/npc/Seria/Seria.tscn" id="3"]
 
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_upper"]
+size = Vector2(1066, 353)
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_lower"]
+size = Vector2(1066, 290)
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_exit"]
+size = Vector2(253, 80)
+
 [node name="SeriasRoom" type="Node2D" unique_id=578698180]
 script = ExtResource("1")
 
@@ -14,9 +23,26 @@ texture = null
 
 [node name="Camera2D" type="Camera2D" parent="." unique_id=1561243477]
 position = Vector2(533, 322)
-current = true
 position_smoothing_enabled = true
 position_smoothing_speed = 8.0
+
+[node name="UpperZone" type="Area2D" parent="." unique_id=1568846668]
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="UpperZone" unique_id=275279212]
+position = Vector2(533, 176.5)
+shape = SubResource("RectangleShape2D_upper")
+
+[node name="LowerZone" type="Area2D" parent="." unique_id=2034213876]
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="LowerZone" unique_id=445947570]
+position = Vector2(533, 499)
+shape = SubResource("RectangleShape2D_lower")
+
+[node name="ExitArea" type="Area2D" parent="." unique_id=2034804944]
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="ExitArea" unique_id=528734815]
+position = Vector2(534.5, 590)
+shape = SubResource("RectangleShape2D_exit")
 
 [node name="Seria" parent="." unique_id=1208042730 instance=ExtResource("3")]
 position = Vector2(537, 295)

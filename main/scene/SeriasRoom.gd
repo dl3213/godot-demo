@@ -6,8 +6,9 @@ extends Node2D
 const BG_W: float = 1066.0
 const BG_H: float = 644.0
 const MARGIN: float = 40.0
-## 行走上边界 Y（玩家不能移动到 Y < 此值）
-const WALK_BOUNDARY_Y: float = 350.0
+## LowerZone 顶部/底部 Y（从碰撞箱动态读取）
+var _lower_zone_top: float
+var _lower_zone_bottom: float
 
 const BGM_LIST: Array[String] = [
 	"res://assets/dnf/serias_room/bgm/Dungeon and Fighter - 赛丽亚的旅馆(ACT.1-ACT.4) - gate.mp3",
@@ -17,8 +18,16 @@ const BGM_LIST: Array[String] = [
 
 @onready var _player_container: Node2D = $PlayerContainer
 @onready var _camera: Camera2D = $Camera2D
+@onready var _upper_zone: Area2D = $UpperZone
+@onready var _lower_zone: Area2D = $LowerZone
+@onready var _exit_area: Area2D = $ExitArea
+## 玩家 Legs 碰撞箱在 CharacterBody2D 本地坐标中的偏移和半宽
+const LEGS_LOCAL: Vector2 = Vector2(4.5, -14.5)
+const LEGS_HALF: Vector2 = Vector2(22.5, 24.5)  # size 45×49 的一半
+
 var _player_instance: Node = null
 var _exit_triggered := false
+var _player_in_exit_zone := false
 
 
 func _ready() -> void:
@@ -35,6 +44,14 @@ func _ready() -> void:
 
 	_setup_exit()
 	_start_bgm()
+	# 从 LowerZone 碰撞箱读取行走边界
+	_setup_lower_zone_bounds()
+	# 上下屏碰撞区信号
+	_upper_zone.body_entered.connect(_on_upper_zone_entered)
+	_lower_zone.body_entered.connect(_on_lower_zone_entered)
+	# 出口碰撞检测 - Legs 完整进入才触发
+	_exit_area.body_entered.connect(_on_exit_area_entered)
+	_exit_area.body_exited.connect(_on_exit_area_exited)
 	tree_exiting.connect(_on_before_exit)
 	add_child(TownMenu.new())
 	add_child(TownMap.new())
@@ -68,10 +85,11 @@ func _on_before_exit() -> void:
 func _process(_delta: float) -> void:
 	if is_instance_valid(_player_instance):
 		_player_instance.position = _player_instance.position.clamp(
-			Vector2(MARGIN, WALK_BOUNDARY_Y),
-			Vector2(BG_W - MARGIN, BG_H - MARGIN)
+			Vector2(MARGIN, _lower_zone_top),
+			Vector2(BG_W - MARGIN, _lower_zone_bottom - MARGIN)
 		)
-		if not _exit_triggered and _player_instance.position.y >= BG_H - MARGIN - 10:
+		# Legs 碰撞箱完全进入 ExitArea 时才切换场景
+		if _player_in_exit_zone and not _exit_triggered and _is_legs_fully_in_exit():
 			_exit_to_elvengard()
 
 
@@ -144,6 +162,55 @@ func _setup_exit() -> void:
 	label.size = Vector2(200, 30)
 	label.position = Vector2(BG_W / 2.0 - 100, BG_H - MARGIN - 30)
 	add_child(label)
+
+
+func _setup_lower_zone_bounds() -> void:
+	"""从 LowerZone 的碰撞箱动态读取行走边界"""
+	var shape_node: CollisionShape2D = _lower_zone.get_node("CollisionShape2D")
+	var rect: RectangleShape2D = shape_node.shape as RectangleShape2D
+	var center: Vector2 = shape_node.position
+	_lower_zone_top = center.y - rect.size.y / 2.0
+	_lower_zone_bottom = center.y + rect.size.y / 2.0
+
+
+func _on_upper_zone_entered(body: Node) -> void:
+	if body is PlayerCharacter:
+		log.info("SeriasRoom: 玩家进入上半屏")
+
+
+func _on_lower_zone_entered(body: Node) -> void:
+	if body is PlayerCharacter:
+		log.info("SeriasRoom: 玩家进入下半屏")
+
+
+func _on_exit_area_entered(body: Node) -> void:
+	if body is PlayerCharacter:
+		_player_in_exit_zone = true
+
+
+func _on_exit_area_exited(body: Node) -> void:
+	if body is PlayerCharacter:
+		_player_in_exit_zone = false
+
+
+func _is_legs_fully_in_exit() -> bool:
+	"""检测 Legs 碰撞箱是否完全在 ExitArea 内部"""
+	var exit_node: CollisionShape2D = _exit_area.get_node("CollisionShape2D")
+	var exit_rect: RectangleShape2D = exit_node.shape as RectangleShape2D
+	var exit_center: Vector2 = exit_node.global_position
+	var exit_left: float = exit_center.x - exit_rect.size.x / 2.0
+	var exit_top: float = exit_center.y - exit_rect.size.y / 2.0
+	var exit_right: float = exit_center.x + exit_rect.size.x / 2.0
+	var exit_bottom: float = exit_center.y + exit_rect.size.y / 2.0
+
+	var legs_center: Vector2 = _player_instance.global_position + LEGS_LOCAL
+	var legs_left: float = legs_center.x - LEGS_HALF.x
+	var legs_top: float = legs_center.y - LEGS_HALF.y
+	var legs_right: float = legs_center.x + LEGS_HALF.x
+	var legs_bottom: float = legs_center.y + LEGS_HALF.y
+
+	return (legs_left >= exit_left and legs_top >= exit_top
+		and legs_right <= exit_right and legs_bottom <= exit_bottom)
 
 
 func _exit_to_elvengard() -> void:
