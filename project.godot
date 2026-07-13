@@ -21,6 +21,15 @@ boot_splash/show_image=false
 boot_splash/stretch_mode=0
 boot_splash/use_filter=false
 
+[autoload]
+
+Global="*res://common/Global.gd"
+EventBus="*res://common/EventBus.gd"
+BgmManager="*res://common/BgmManager.gd"
+SceneManager="*res://common/SceneManager.gd"
+GameWindow="*res://common/GameWindow.gd"
+UI="*res://common/UI.gd"
+
 [display]
 
 window/size/viewport_width=1066
@@ -31,15 +40,6 @@ window/stretch/aspect="expand"
 [editor_plugins]
 
 enabled=PackedStringArray()
-
-[autoload]
-
-Global="*res://common/Global.gd"
-EventBus="*res://common/EventBus.gd"
-BgmManager="*res://common/BgmManager.gd"
-SceneManager="*res://common/SceneManager.gd"
-GameWindow="*res://common/GameWindow.gd"
-UI="*res://common/UI.gd"
 
 [gdscript]
 

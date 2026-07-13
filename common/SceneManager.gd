@@ -40,7 +40,7 @@ func goto(scene_node: Node, scene_id: String = "") -> void:
 	log.info("SceneManager.goto: 切换完成, 场景树 current_scene=[{}]", tree.current_scene.name)
 
 	# 打印场景树结构
-	_dump_tree(tree.root, 0)
+	# _dump_tree(tree.root, 0)
 
 
 func _dump_tree(node: Node, depth: int) -> void:
@@ -52,7 +52,7 @@ func _dump_tree(node: Node, depth: int) -> void:
 		info += " [Camera2D]"
 	if node is CanvasLayer:
 		info += " [CanvasLayer]"
-	log.info("{}├─ {} [{}]", indent, info, node.get_class())
+	#log.info("{}├─ {} [{}]", indent, info, node.get_class())
 	for child in node.get_children():
 		_dump_tree(child, depth + 1)
 

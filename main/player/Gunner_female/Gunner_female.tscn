@@ -9,7 +9,7 @@ size = Vector2(32, 126)
 size = Vector2(9.5, 12.75)
 
 [sub_resource type="RectangleShape2D" id="4"]
-size = Vector2(16, 38)
+size = Vector2(19, 39)
 
 [sub_resource type="RectangleShape2D" id="5"]
 size = Vector2(17.5, 67.25)
@@ -21,12 +21,10 @@ stats = null
 [node name="AnimatedSprite2D" type="AnimatedSprite2D" parent="." unique_id=1270172934]
 sprite_frames = null
 animation = &"Stay"
-offset = Vector2(0, -40)
 
 [node name="BodySprite" type="Sprite2D" parent="AnimatedSprite2D" unique_id=1245924988]
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="." unique_id=950862876]
-position = Vector2(0, -40)
 shape = SubResource("1")
 
 [node name="HurtBox" type="Area2D" parent="." unique_id=336138963]
@@ -35,15 +33,15 @@ collision_mask = 8
 script = ExtResource("3")
 
 [node name="Head" type="CollisionShape2D" parent="HurtBox" unique_id=940375360]
-position = Vector2(2.25, -94.375)
+position = Vector2(3, -55)
 shape = SubResource("3")
 
 [node name="Torso" type="CollisionShape2D" parent="HurtBox" unique_id=911805804]
-position = Vector2(1, -66)
+position = Vector2(2.5, -27.5)
 shape = SubResource("4")
 
 [node name="Legs" type="CollisionShape2D" parent="HurtBox" unique_id=714574499]
-position = Vector2(0.25, -15.625)
+position = Vector2(1, 26)
 shape = SubResource("5")
 
 [node name="Shadow" type="Sprite2D" parent="." unique_id=821318119]
