@@ -14,10 +14,9 @@ var coat_coords: Array[Dictionary] = []
 var body_textures: Dictionary = {}   # int actual_idx → Texture2D
 var coat_textures: Dictionary = {}   # int actual_idx → Texture2D
 
-const BODY_ANIM_DIR: String = "res://assets/static/dnf/swordman/animation/basic/Stay/"
-const COAT_FRAMES_DIR: String = "res://assets/static/dnf/swordman/equipment/coat/frames/"
-const BODY_COORDS_PATH: String = "res://assets/static/dnf/swordman/data/body_coords.json"
-const COAT_COORDS_PATH: String = "res://assets/static/dnf/swordman/equipment/coat/coords.json"
+const BODY_ANIM_DIR: String = "res://assets/dnf/GhostKnight_male/animation/basic/Stay/"
+const COAT_FRAMES_DIR: String = "res://assets/dnf/GhostKnight_male/equipment/coat/frames/"
+const MASTER_JSON_PATH: String = "res://main/player/GhostKnight_male/GhostKnight_male.json"
 
 const STAY_START_IDX: int = 90
 const STAY_FRAME_COUNT: int = 6
@@ -36,29 +35,26 @@ func _ready() -> void:
 
 
 func _load_coords_json() -> void:
-	var file := FileAccess.open(BODY_COORDS_PATH, FileAccess.READ)
-	if file:
-		var json := JSON.new()
-		var err := json.parse(file.get_as_text())
-		if err == OK:
-			var data: Dictionary = json.data
-			body_coords.assign(data["frames"] as Array)
-		else:
-			push_error("解析 body_coords.json 失败: ", json.get_error_message())
+	var file := FileAccess.open(MASTER_JSON_PATH, FileAccess.READ)
+	if not file:
+		push_error("无法打开 GhostKnight_male.json")
+		return
+
+	var json := JSON.new()
+	var err := json.parse(file.get_as_text())
+	if err != OK:
+		push_error("解析 GhostKnight_male.json 失败: ", json.get_error_message())
+		return
+
+	var data: Dictionary = json.data
+	if data.has("body_coords"):
+		body_coords.assign(data["body_coords"] as Array)
 	else:
-		push_error("无法打开 body_coords.json")
-	
-	file = FileAccess.open(COAT_COORDS_PATH, FileAccess.READ)
-	if file:
-		var json := JSON.new()
-		var err := json.parse(file.get_as_text())
-		if err == OK:
-			var data: Dictionary = json.data
-			coat_coords.assign(data["frames"] as Array)
-		else:
-			push_error("解析 coat/coords.json 失败: ", json.get_error_message())
+		push_error("GhostKnight_male.json 缺少 body_coords")
+	if data.has("coat_coords"):
+		coat_coords.assign(data["coat_coords"] as Array)
 	else:
-		push_error("无法打开 coat/coords.json")
+		push_error("GhostKnight_male.json 缺少 coat_coords")
 
 
 func _load_textures() -> void:

@@ -1,9 +1,9 @@
 ﻿extends Node2D
 
 
-const ANIM_CLIPS_PATH: String = "res://assets/static/dnf/swordman/data/anim_clips.json"
-const BODY_ANIM_DIR: String = "res://assets/static/dnf/swordman/animation/basic/Stay"
-const COAT_ANIM_DIR: String = "res://assets/static/dnf/swordman/equipment/coat/frames"
+const ANIM_CLIPS_PATH: String = "res://main/player/GhostKnight_male/GhostKnight_male.json"
+const BODY_ANIM_DIR: String = "res://assets/dnf/GhostKnight_male/animation/basic/Stay"
+const COAT_ANIM_DIR: String = "res://assets/dnf/GhostKnight_male/equipment/coat/frames"
 
 @onready var body_sprite: AnimatedSprite2D = $BodySprite
 @onready var coat_sprite: AnimatedSprite2D = $CoatSprite
@@ -125,7 +125,7 @@ func _build_coat_animation(sf: SpriteFrames) -> void:
 
 
 func _load_stay_clip() -> Dictionary:
-	"""从 anim_clips.json 读取 Stay 动画配置"""
+	"""从 GhostKnight_male.json 读取 Stay 动画配置"""
 	var file := FileAccess.open(ANIM_CLIPS_PATH, FileAccess.READ)
 	if not file:
 		push_error("无法读取动画配置: " + ANIM_CLIPS_PATH)
@@ -135,12 +135,13 @@ func _load_stay_clip() -> Dictionary:
 	var json := JSON.new()
 	var parse_err := json.parse(json_text)
 	if parse_err != OK:
-		push_error("解析 anim_clips.json 失败: " + json.get_error_message())
+		push_error("解析 GhostKnight_male.json 失败: " + json.get_error_message())
 		return {}
 
-	var clips: Dictionary = json.data
+	var data: Dictionary = json.data
+	var clips: Dictionary = data.get("anim_clips", {})
 	if not clips.has("Stay"):
-		push_error("anim_clips.json 缺少 Stay 配置")
+		push_error("GhostKnight_male.json 的 anim_clips 缺少 Stay 配置")
 		return {}
 
 	return clips["Stay"] as Dictionary
