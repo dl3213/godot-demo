@@ -37,6 +37,9 @@ func _ready() -> void:
 	_camera.make_current()
 	log.info("SeriasRoom: 相机已激活")
 
+	# 强制重启所有的 AnimatedSprite2D 动画（解决外部创建 .tres 可能不被缓存识别的问题）
+	_force_restart_animations()
+
 	_spawn_player()
 	log.info("SeriasRoom: 玩家已生成 _player_instance={} 父节点={}",
 		_player_instance.name if is_instance_valid(_player_instance) else "null",
@@ -56,6 +59,23 @@ func _ready() -> void:
 	add_child(TownMenu.new())
 	add_child(TownMap.new())
 	log.info("SeriasRoom._ready: 完成, 子节点={}", get_child_count())
+
+
+func _force_restart_animations() -> void:
+	"""强制重启所有 AnimatedSprite2D 动画，解决 .tres 资源加载后动画可能不自动播放的问题"""
+	for child in find_children("*", "AnimatedSprite2D"):
+		var spr := child as AnimatedSprite2D
+		if not spr:
+			continue
+		if not spr.sprite_frames:
+			push_warning("SeriasRoom: AnimatedSprite2D " + spr.name + " 没有 sprite_frames")
+			continue
+		if spr.sprite_frames.has_animation("idle"):
+			spr.stop()
+			spr.play("idle")
+			log.info("SeriasRoom: 重启动画 {}", spr.name)
+		else:
+			push_warning("SeriasRoom: " + spr.name + " 没有 idle 动画, 可用=" + str(spr.sprite_frames.get_animation_list()))
 
 
 func _start_bgm() -> void:
