@@ -83,6 +83,7 @@ static func to_flat(cfg: Dictionary) -> Dictionary:
 	r["animated_sprite_offset"] = vec2(v.get("animated_sprite_offset"), Vector2(0, -40))
 	r["shadow_position"] = vec2(v.get("shadow_position"), Vector2(0, 16))
 	r["shadow_scale"] = vec2(v.get("shadow_scale"), Vector2(0.55, 0.25))
+	r["body_dir"] = v.get("body_dir", "")
 	var sm: Array = v.get("shadow_modulate", [0, 0, 0, 0.25])
 	r["shadow_modulate"] = Color(sm[0], sm[1], sm[2], sm[3]) if sm.size() >= 4 else Color(0, 0, 0, 0.25)
 
@@ -91,6 +92,14 @@ static func to_flat(cfg: Dictionary) -> Dictionary:
 	r["_state_audio"] = cfg.get("state_audio", {})
 	r["_use_dual_layer"] = cfg.get("use_dual_layer", false)
 	r["_coat"] = cfg.get("coat", {})
+	r["_use_weapon"] = cfg.get("use_weapon", false)
+	r["_weapon"] = cfg.get("weapon", {})
+	r["_anim_clips_data"] = cfg.get("anim_clips", {})
+	r["_attack_frames_data"] = cfg.get("attack_frames", {})
+	r["_body_coords_data"] = cfg.get("body_coords", [])
+	r["_coat_coords_data"] = cfg.get("coat_coords", [])
+	r["_weapon_coords_data"] = cfg.get("weapon_coords", [])
+	r["_weapon_b_coords_data"] = cfg.get("weapon_b_coords", [])
 
 	return r
 
