@@ -104,7 +104,38 @@ const HITBOX_OFFSET: Vector2 = Vector2(50, -30)
 # Attack frame config
 var attack_frame_config: Dictionary = {}
 
+# Inline animation data (from Gunner_female.json)
+var _anim_clips_data: Dictionary = {}
+var _attack_frames_data: Dictionary = {}
+var _body_coords_data: Array = []
+var body_dir: String = ""
+
+# Body frame data (for inline system - body_texture_cache/anim_start_frames 已在第92-93行声明)
+
 # Lifecycle
+
+func _load_inline_data() -> void:
+	var json_path: String = get_script().resource_path.get_base_dir().path_join("Gunner_female.json")
+	var file: FileAccess = FileAccess.open(json_path, FileAccess.READ)
+	if not file:
+		push_error("Gunner_female: 无法读取 " + json_path)
+		return
+	var json_text: String = file.get_as_text()
+	if json_text.length() > 0 and json_text.unicode_at(0) == 0xFEFF:
+		json_text = json_text.substr(1)
+	var json_data: Variant = JSON.parse_string(json_text)
+	if json_data is Dictionary:
+		if json_data.has("anim_clips"):
+			_anim_clips_data = json_data["anim_clips"]
+		if json_data.has("attack_frames"):
+			_attack_frames_data = json_data["attack_frames"]
+		if json_data.has("body_coords"):
+			_body_coords_data = json_data["body_coords"]
+	file.close()
+	body_dir = "res://assets/dnf/Gunner_female/body/"
+	log.info("Gunner_female inline data loaded: anim_clips={} attack_frames={} body_coords={}",
+		_anim_clips_data.size(), _attack_frames_data.size(), _body_coords_data.size())
+
 
 func _build_nodes() -> void:
 	if has_node("AnimatedSprite2D"):
@@ -178,6 +209,7 @@ func _fix_dual_render() -> void:
 
 func _ready() -> void:
 	_build_nodes()
+	_load_inline_data()
 	if not stats:
 		stats = preload(STATS_PATH)
 	SPEED = stats.move_speed
@@ -659,6 +691,9 @@ func _get_just_pressed_dir() -> Vector2:
 
 # Attack frame config loading
 func _load_attack_frame_config() -> void:
+	if not _attack_frames_data.is_empty():
+		attack_frame_config = _attack_frames_data
+		return
 	var file := FileAccess.open(ATTACK_FRAME_CONFIG_PATH, FileAccess.READ)
 	if not file:
 		push_error("无法读取攻击帧配置: " + ATTACK_FRAME_CONFIG_PATH)
@@ -673,6 +708,73 @@ func _load_attack_frame_config() -> void:
 
 # SpriteFrames building
 func _build_sprite_frames() -> void:
+	# 优先使用内联数据
+	if not _anim_clips_data.is_empty():
+		_build_sprite_frames_from_inline()
+		return
+
+	# fallback: 从文件读取
+	_build_sprite_frames_from_file()
+
+
+func _preload_body_textures() -> void:
+	if body_dir.is_empty():
+		push_error("body_dir 未配置")
+		return
+	var dir := DirAccess.open(body_dir)
+	if not dir:
+		push_error("body_dir 不存在: " + body_dir)
+		return
+	dir.list_dir_begin()
+	var f_name := dir.get_next()
+	while f_name != "":
+		if f_name.ends_with(".png"):
+			var idx := int(f_name.get_basename())
+			var tex: Texture2D = load(body_dir.path_join(f_name)) as Texture2D
+			if tex:
+				body_texture_cache[idx] = tex
+		f_name = dir.get_next()
+	dir.list_dir_end()
+	log.info("Gunner_female _preload_body_textures loaded {} textures", body_texture_cache.size())
+
+
+func _build_sprite_frames_from_inline() -> void:
+	log.info("Gunner_female _build_sprite_frames_from_inline clips={}", _anim_clips_data.size())
+	_preload_body_textures()
+
+	var sf := SpriteFrames.new()
+	for anim_name: String in _anim_clips_data.keys():
+		var clip: Dictionary = _anim_clips_data[anim_name]
+		var fps: float = clip.get("fps", 8.0)
+		var loop: bool = clip.get("loop", false)
+		var start_frame: int = clip.get("start", 0)
+		var frame_count: int = clip.get("count", 0)
+		anim_start_frames[anim_name] = start_frame
+
+		if frame_count <= 0:
+			continue
+
+		var loaded_count: int = 0
+		for i in range(frame_count):
+			var frame_idx: int = start_frame + i
+			if body_texture_cache.has(frame_idx):
+				if loaded_count == 0:
+					sf.add_animation(anim_name)
+					sf.set_animation_speed(anim_name, fps)
+					sf.set_animation_loop(anim_name, loop)
+				sf.add_frame(anim_name, body_texture_cache[frame_idx])
+				loaded_count += 1
+
+		if loaded_count == 0:
+			push_warning("动画 %s: 未加载到任何帧 (start=%d, count=%d)" % [anim_name, start_frame, frame_count])
+
+	log.info("Gunner_female inline DONE anim_count={}", sf.get_animation_names().size())
+	animated_sprite.sprite_frames = sf
+	animated_sprite.animation = "Stay"
+	animated_sprite.play()
+
+
+func _build_sprite_frames_from_file() -> void:
 	var file := FileAccess.open(ANIM_CLIPS_PATH, FileAccess.READ)
 	if not file:
 		push_error("无法读取动画配置: " + ANIM_CLIPS_PATH)
