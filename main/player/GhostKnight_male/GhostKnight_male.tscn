@@ -50,3 +50,15 @@ shape = SubResource("5")
 modulate = Color(0, 0, 0, 0.3)
 position = Vector2(0, 16)
 scale = Vector2(0.6, 0.3)
+
+[node name="WeaponSprite" type="Sprite2D" parent="." unique_id=1557736458]
+centered = true
+z_index = 1
+position = Vector2(9, 20)
+texture = null
+
+[node name="WeaponSpriteB" type="Sprite2D" parent="." unique_id=1317589285]
+centered = true
+z_index = 1
+position = Vector2(-34, -22)
+texture = null

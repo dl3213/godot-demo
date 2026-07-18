@@ -1,4 +1,4 @@
-﻿class_name GhostKnight_male extends BasePlayerCharacter
+class_name GhostKnight_male extends BasePlayerCharacter
 
 static var instance: GhostKnight_male
 
@@ -10,5 +10,28 @@ static func _initialize(parent: Node) -> void:
 		parent.add_child(instance)
 		log.info("GhostKnight_male 单例初始化完成")
 
+# GhostKnight_male.json 注入到 cfg 的字段列表
+const _INJECT_KEYS: Array[String] = [
+	"anim_clips", "attack_frames",
+	"body_coords", "coat_coords", "weapon_coords", "weapon_b_coords",
+]
+
 func _get_class_config() -> Dictionary:
-	return CharacterConfig.to_flat(CharacterConfig.load("swordman"))
+	var cfg: Dictionary = CharacterConfig.load("swordman")
+
+	# 从同目录 GhostKnight_male.json 读取数据注入配置（覆盖 swordman.json 的同名字段）
+	var json_path: String = get_script().resource_path.get_base_dir().path_join("GhostKnight_male.json")
+	var file: FileAccess = FileAccess.open(json_path, FileAccess.READ)
+	if file:
+		var json_text: String = file.get_as_text()
+		# Strip UTF-8 BOM if present
+		if json_text.length() > 0 and json_text.unicode_at(0) == 0xFEFF:
+			json_text = json_text.substr(1)
+		var json_data: Variant = JSON.parse_string(json_text)
+		if json_data is Dictionary:
+			for key: String in _INJECT_KEYS:
+				if json_data.has(key):
+					cfg[key] = json_data[key]
+		file.close()
+
+	return CharacterConfig.to_flat(cfg)
