@@ -107,6 +107,14 @@ var coat_sprite: Sprite2D = null
 var coat_coords: Array[Dictionary] = []
 var coat_texture_cache: Dictionary = {}
 
+# Weapon (optional, renders on all animations)
+var weapon_sprite: Sprite2D = null        # c-layer: blade
+var weapon_sprite_b: Sprite2D = null      # b-layer: handle/glow
+var weapon_coords: Array[Dictionary] = []
+var weapon_b_coords: Array[Dictionary] = []
+var weapon_texture_cache: Dictionary = {}
+var weapon_b_texture_cache: Dictionary = {}
+
 # Attack frame config
 var attack_frame_config: Dictionary = {}
 
@@ -115,8 +123,19 @@ var _state_animations: Dictionary = {}
 var _state_audio: Dictionary = {}
 var _use_dual_layer: bool = false
 var _coat_config: Dictionary = {}
+var _use_weapon: bool = false
+var _weapon_config: Dictionary = {}
 var _shadow_scale: Vector2 = Vector2(0.55, 0.25)
 var _shadow_modulate: Color = Color(0, 0, 0, 0.3)
+
+# Inline animation data (from class JSON config, e.g. GhostKnight_male.json)
+var _anim_clips_data: Dictionary = {}
+var _attack_frames_data: Dictionary = {}
+var _body_coords_data: Array = []
+var _coat_coords_data: Array = []
+var _weapon_coords_data: Array = []
+var _weapon_b_coords_data: Array = []
+var body_dir: String = ""
 
 # 是否启用视口边界 clamp（SeriasRoom 等场景可禁用，用物理墙壁替代）
 var _use_viewport_clamp: bool = true
@@ -167,10 +186,21 @@ func _apply_config() -> void:
 	_state_audio = config.get("_state_audio", {})
 	_use_dual_layer = config.get("_use_dual_layer", false)
 	_coat_config = config.get("_coat", {})
+	_use_weapon = config.get("_use_weapon", false)
+	_weapon_config = config.get("_weapon", {})
 
 	# 视觉参数
 	_shadow_scale = config.get("shadow_scale", Vector2(0.55, 0.25))
 	_shadow_modulate = config.get("shadow_modulate", Color(0, 0, 0, 0.3))
+
+	# 内联动画数据
+	body_dir = config.get("body_dir", "")
+	_anim_clips_data = config.get("_anim_clips_data", {})
+	_attack_frames_data = config.get("_attack_frames_data", {})
+	_body_coords_data = config.get("_body_coords_data", [])
+	_coat_coords_data = config.get("_coat_coords_data", [])
+	_weapon_coords_data = config.get("_weapon_coords_data", [])
+	_weapon_b_coords_data = config.get("_weapon_b_coords_data", [])
 
 ## Return max combo steps (2, 3, or 4).
 func _get_max_combo() -> int:
@@ -231,6 +261,12 @@ func _ready() -> void:
 		_load_dual_layer_data()
 		coat_sprite.visible = false
 
+	# 加载武器渲染数据（可选）
+	if _use_weapon:
+		log.info("BasePC  loading weapon data...")
+		_load_weapon_data()
+		# visible 由 _on_animated_frame_changed 控制
+
 	log.info("BasePC._ready() DONE  name={}", name)
 
 	# Damage number popup
@@ -252,11 +288,26 @@ func _build_nodes() -> void:
 		animated_sprite = $AnimatedSprite2D
 		body_sprite = $AnimatedSprite2D/BodySprite
 		coat_sprite = $AnimatedSprite2D/CoatSprite if has_node("AnimatedSprite2D/CoatSprite") else null
-		_fix_dual_render()
+		weapon_sprite = $WeaponSprite if has_node("WeaponSprite") else $AnimatedSprite2D/WeaponSprite if has_node("AnimatedSprite2D/WeaponSprite") else null
+		weapon_sprite_b = $WeaponSpriteB if has_node("WeaponSpriteB") else null
 		shadow = $Shadow
-		attack_hit_box = $AttackHitBox if has_node("AttackHitBox") else null
 		hurt_box = $HurtBox if has_node("HurtBox") else null
-		return
+		attack_hit_box = $AttackHitBox if has_node("AttackHitBox") else null
+		_fix_dual_render()
+		# 补充武器节点（场景可能缺少）
+		if _use_weapon and not is_instance_valid(weapon_sprite):
+			weapon_sprite = Sprite2D.new()
+			weapon_sprite.centered = true
+			weapon_sprite.z_index = 1
+			weapon_sprite.name = "WeaponSprite"
+			add_child(weapon_sprite)
+		if _use_weapon and not is_instance_valid(weapon_sprite_b):
+			weapon_sprite_b = Sprite2D.new()
+			weapon_sprite_b.centered = true
+			weapon_sprite_b.z_index = 1
+			weapon_sprite_b.name = "WeaponSpriteB"
+			add_child(weapon_sprite_b)
+		return  # 场景已提供基础节点，跳过下方全构造
 
 	# AnimatedSprite2D
 	animated_sprite = AnimatedSprite2D.new()
@@ -275,6 +326,12 @@ func _build_nodes() -> void:
 		coat_sprite = Sprite2D.new()
 		coat_sprite.centered = false
 		add_child(coat_sprite)
+
+	# Weapon sprite (optional)
+	if _use_weapon:
+		weapon_sprite = Sprite2D.new()
+		weapon_sprite.centered = true
+		add_child(weapon_sprite)
 
 	# Collision
 	var collision := CollisionShape2D.new()
@@ -823,6 +880,52 @@ func _on_animated_frame_changed() -> void:
 			coat_sprite.texture = null
 			coat_sprite.position = Vector2.ZERO
 
+	# Update weapon Sprite2D (all animations, show only when frame > 1x1)
+	if _use_weapon and is_instance_valid(weapon_sprite):
+		if weapon_texture_cache.has(actual_idx) and actual_idx < weapon_coords.size() \
+				and actual_idx < body_coords.size():
+			var w: Dictionary = weapon_coords[actual_idx]
+			var b: Dictionary = body_coords[actual_idx]
+			if w.w > 1 or w.h > 1:
+				weapon_sprite.visible = true
+				weapon_sprite.texture = weapon_texture_cache[actual_idx]
+				weapon_sprite.centered = true
+				weapon_sprite.flip_h = animated_sprite.flip_h
+				var offset_x: float = (float(w.x) - float(b.x)) - float(b.w) / 2.0 + float(w.w) / 2.0
+				var offset_y: float = (float(w.y) - float(b.y)) - float(b.h) / 2.0 + float(w.h) / 2.0
+				weapon_sprite.position = Vector2(offset_x if not animated_sprite.flip_h else -offset_x, offset_y)
+			else:
+				weapon_sprite.visible = false
+				weapon_sprite.texture = null
+				weapon_sprite.position = Vector2.ZERO
+		else:
+			weapon_sprite.visible = false
+			weapon_sprite.texture = null
+			weapon_sprite.position = Vector2.ZERO
+
+	# Update weapon b-layer (handle/glow, behind blade)
+	if _use_weapon and is_instance_valid(weapon_sprite_b):
+		if weapon_b_texture_cache.has(actual_idx) and actual_idx < weapon_b_coords.size() \
+				and actual_idx < body_coords.size():
+			var wb: Dictionary = weapon_b_coords[actual_idx]
+			var b: Dictionary = body_coords[actual_idx]
+			if wb.w > 1 or wb.h > 1:
+				weapon_sprite_b.visible = true
+				weapon_sprite_b.texture = weapon_b_texture_cache[actual_idx]
+				weapon_sprite_b.centered = true
+				weapon_sprite_b.flip_h = animated_sprite.flip_h
+				var offset_x: float = (float(wb.x) - float(b.x)) - float(b.w) / 2.0 + float(wb.w) / 2.0
+				var offset_y: float = (float(wb.y) - float(b.y)) - float(b.h) / 2.0 + float(wb.h) / 2.0
+				weapon_sprite_b.position = Vector2(offset_x if not animated_sprite.flip_h else -offset_x, offset_y)
+			else:
+				weapon_sprite_b.visible = false
+				weapon_sprite_b.texture = null
+				weapon_sprite_b.position = Vector2.ZERO
+		else:
+			weapon_sprite_b.visible = false
+			weapon_sprite_b.texture = null
+			weapon_sprite_b.position = Vector2.ZERO
+
 
 # ============================================================================
 # Double-tap direction detection
@@ -845,6 +948,10 @@ func _get_just_pressed_dir() -> Vector2:
 # ============================================================================
 
 func _load_attack_frame_config() -> void:
+	if not _attack_frames_data.is_empty():
+		attack_frame_config = _attack_frames_data
+		return
+	# fallback: 从文件读取
 	var file := FileAccess.open(ATTACK_FRAME_CONFIG_PATH, FileAccess.READ)
 	if not file:
 		push_error("无法读取攻击帧配置: " + ATTACK_FRAME_CONFIG_PATH)
@@ -862,27 +969,34 @@ func _load_attack_frame_config() -> void:
 # ============================================================================
 
 func _load_dual_layer_data() -> void:
-	# 加载 body_coords（用于 coat 偏移计算）
-	var body_path: String = _coat_config.get("body_coords_path", "")
-	if not body_path.is_empty():
-		var f := FileAccess.open(body_path, FileAccess.READ)
-		if f:
-			var j := JSON.new()
-			if j.parse(f.get_as_text()) == OK:
-				var d: Dictionary = j.data
-				body_coords.assign(d.get("frames", []) as Array)
+	# 优先使用内联坐标数据
+	if not _body_coords_data.is_empty():
+		body_coords.assign(_body_coords_data)
+	if not _coat_coords_data.is_empty():
+		coat_coords.assign(_coat_coords_data)
 
-	# 加载 coat_coords
-	var coat_path: String = _coat_config.get("coords_path", "")
-	if not coat_path.is_empty():
-		var f := FileAccess.open(coat_path, FileAccess.READ)
-		if f:
-			var j := JSON.new()
-			if j.parse(f.get_as_text()) == OK:
-				var d: Dictionary = j.data
-				coat_coords.assign(d.get("frames", []) as Array)
+	# fallback: 从文件读取坐标
+	if body_coords.is_empty():
+		var body_path: String = _coat_config.get("body_coords_path", "")
+		if not body_path.is_empty():
+			var f := FileAccess.open(body_path, FileAccess.READ)
+			if f:
+				var j := JSON.new()
+				if j.parse(f.get_as_text()) == OK:
+					var d: Dictionary = j.data
+					body_coords.assign(d.get("frames", []) as Array)
 
-	# 加载 coat 纹理（Stay 帧 90~95）
+	if coat_coords.is_empty():
+		var coat_path: String = _coat_config.get("coords_path", "")
+		if not coat_path.is_empty():
+			var f := FileAccess.open(coat_path, FileAccess.READ)
+			if f:
+				var j := JSON.new()
+				if j.parse(f.get_as_text()) == OK:
+					var d: Dictionary = j.data
+					coat_coords.assign(d.get("frames", []) as Array)
+
+	# 加载 coat 纹理（Stay 帧 90~95），始终需要文件路径
 	var frames_dir: String = _coat_config.get("frames_dir", "")
 	if not frames_dir.is_empty():
 		for i in range(90, 96):
@@ -893,11 +1007,155 @@ func _load_dual_layer_data() -> void:
 
 
 # ============================================================================
+# Weapon rendering data
+# ============================================================================
+
+func _load_weapon_data() -> void:
+	# 优先使用内联坐标数据
+	if not _body_coords_data.is_empty():
+		body_coords.assign(_body_coords_data)
+	if not _weapon_coords_data.is_empty():
+		weapon_coords.assign(_weapon_coords_data)
+	if not _weapon_b_coords_data.is_empty():
+		weapon_b_coords.assign(_weapon_b_coords_data)
+
+	# fallback: 从文件读取坐标
+	if body_coords.is_empty():
+		var body_path: String = _weapon_config.get("body_coords_path", "")
+		if not body_path.is_empty():
+			var f := FileAccess.open(body_path, FileAccess.READ)
+			if f:
+				var j := JSON.new()
+				if j.parse(f.get_as_text()) == OK:
+					var d: Dictionary = j.data
+					body_coords.assign(d.get("frames", []) as Array)
+
+	if weapon_coords.is_empty():
+		var weapon_path: String = _weapon_config.get("coords_path", "")
+		if not weapon_path.is_empty():
+			var f := FileAccess.open(weapon_path, FileAccess.READ)
+			if f:
+				var j := JSON.new()
+				if j.parse(f.get_as_text()) == OK:
+					var d: Dictionary = j.data
+					weapon_coords.assign(d.get("frames", []) as Array)
+
+	if weapon_b_coords.is_empty():
+		var weapon_b_path: String = _weapon_config.get("b_coords_path", "")
+		if not weapon_b_path.is_empty():
+			var f := FileAccess.open(weapon_b_path, FileAccess.READ)
+			if f:
+				var j := JSON.new()
+				if j.parse(f.get_as_text()) == OK:
+					var d: Dictionary = j.data
+					weapon_b_coords.assign(d.get("frames", []) as Array)
+
+	# 加载武器纹理 c-层（刀身，全部帧）
+	var frames_dir: String = _weapon_config.get("frames_dir", "")
+	if not frames_dir.is_empty():
+		var dir := DirAccess.open(frames_dir)
+		if dir:
+			dir.list_dir_begin()
+			var f_name := dir.get_next()
+			while f_name != "":
+				if f_name.ends_with(".png"):
+					var idx := int(f_name.get_basename())
+					var tex: Texture2D = load(frames_dir.path_join(f_name)) as Texture2D
+					if tex:
+						weapon_texture_cache[idx] = tex
+				f_name = dir.get_next()
+			dir.list_dir_end()
+
+	# 加载武器纹理 b-层（刀把/特效，全部帧）
+	var b_frames_dir: String = _weapon_config.get("b_frames_dir", "")
+	if not b_frames_dir.is_empty():
+		var dir := DirAccess.open(b_frames_dir)
+		if dir:
+			dir.list_dir_begin()
+			var f_name := dir.get_next()
+			while f_name != "":
+				if f_name.ends_with(".png"):
+					var idx := int(f_name.get_basename())
+					var tex: Texture2D = load(b_frames_dir.path_join(f_name)) as Texture2D
+					if tex:
+						weapon_b_texture_cache[idx] = tex
+				f_name = dir.get_next()
+			dir.list_dir_end()
+
+
+# ============================================================================
 # SpriteFrames building
 # ============================================================================
 
+func _preload_body_textures() -> void:
+	if body_dir.is_empty():
+		push_error("body_dir 未配置")
+		return
+	var dir := DirAccess.open(body_dir)
+	if not dir:
+		push_error("body_dir 不存在: " + body_dir)
+		return
+	dir.list_dir_begin()
+	var f_name := dir.get_next()
+	while f_name != "":
+		if f_name.ends_with(".png"):
+			var idx := int(f_name.get_basename())
+			var tex: Texture2D = load(body_dir.path_join(f_name)) as Texture2D
+			if tex:
+				body_texture_cache[idx] = tex
+		f_name = dir.get_next()
+	dir.list_dir_end()
+	log.info("_preload_body_textures  loaded {} textures", body_texture_cache.size())
+
+
 func _build_sprite_frames() -> void:
-	log.info("_build_sprite_frames IN  path={}", ANIM_CLIPS_PATH)
+	# 优先使用内联动画数据（GhostKnight_male 等新系统）
+	if not _anim_clips_data.is_empty():
+		_build_sprite_frames_from_inline()
+		return
+
+	# fallback: 从 ANIM_CLIPS_PATH 读取文件（旧系统，各子类兼容）
+	_build_sprite_frames_from_file()
+
+
+func _build_sprite_frames_from_inline() -> void:
+	log.info("_build_sprite_frames_from_inline  clips_count={}", _anim_clips_data.size())
+	_preload_body_textures()
+
+	var sf := SpriteFrames.new()
+	for anim_name: String in _anim_clips_data.keys():
+		var clip: Dictionary = _anim_clips_data[anim_name]
+		var fps: float = clip.get("fps", 8.0)
+		var loop: bool = clip.get("loop", false)
+		var start_frame: int = clip.get("start", 0)
+		var frame_count: int = clip.get("count", 0)
+		anim_start_frames[anim_name] = start_frame
+
+		if frame_count <= 0:
+			continue
+
+		var loaded_count: int = 0
+		for i in range(frame_count):
+			var frame_idx: int = start_frame + i
+			if body_texture_cache.has(frame_idx):
+				if loaded_count == 0:
+					sf.add_animation(anim_name)
+					sf.set_animation_speed(anim_name, fps)
+					sf.set_animation_loop(anim_name, loop)
+				sf.add_frame(anim_name, body_texture_cache[frame_idx])
+				loaded_count += 1
+
+		if loaded_count == 0:
+			push_warning("动画 %s: 未加载到任何帧 (start=%d, count=%d)" % [anim_name, start_frame, frame_count])
+
+	log.info("_build_sprite_frames_from_inline DONE  anim_count={}", sf.get_animation_names().size())
+	animated_sprite.sprite_frames = sf
+	animated_sprite.animation = "Stay"
+	animated_sprite.play()
+
+
+func _build_sprite_frames_from_file() -> void:
+	log.info("_build_sprite_frames_from_file  path={}", ANIM_CLIPS_PATH)
 	var file := FileAccess.open(ANIM_CLIPS_PATH, FileAccess.READ)
 	if not file:
 		push_error("无法读取动画配置: " + ANIM_CLIPS_PATH)
@@ -911,7 +1169,7 @@ func _build_sprite_frames() -> void:
 		return
 
 	var clips: Dictionary = json.data
-	log.info("_build_sprite_frames  clips keys count={}", clips.size())
+	log.info("_build_sprite_frames_from_file  clips keys count={}", clips.size())
 	var sf := SpriteFrames.new()
 
 	for anim_name: String in clips.keys():
@@ -961,7 +1219,7 @@ func _build_sprite_frames() -> void:
 		if loaded_count == 0:
 			push_warning("动画 %s: 未加载到任何帧 (start=%d, count=%d)" % [anim_name, start_frame, frame_count])
 
-	log.info("_build_sprite_frames DONE  anim_count={}  frame_total={}", sf.get_animation_names().size(), sf.get_frame_count("Stay") if sf.has_animation("Stay") else 0)
+	log.info("_build_sprite_frames_from_file DONE  anim_count={}  frame_total={}", sf.get_animation_names().size(), sf.get_frame_count("Stay") if sf.has_animation("Stay") else 0)
 	animated_sprite.sprite_frames = sf
 	animated_sprite.animation = "Stay"
 	animated_sprite.play()
