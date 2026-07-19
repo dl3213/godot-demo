@@ -22,9 +22,40 @@ stats = null
 sprite_frames = null
 animation = &"Stay"
 
-[node name="BodySprite" type="Sprite2D" parent="AnimatedSprite2D" unique_id=1297824353]
+[node name="BodySprite" type="Sprite2D" parent="."]
+centered = true
 
-[node name="CoatSprite" type="Sprite2D" parent="AnimatedSprite2D" unique_id=513700278]
+[node name="Equip_Coat" type="Sprite2D" parent="."]
+centered = true
+z_index = 1
+
+[node name="Equip_Cap" type="Sprite2D" parent="."]
+centered = true
+z_index = 1
+
+[node name="Equip_Hair" type="Sprite2D" parent="."]
+centered = true
+z_index = 1
+
+[node name="Equip_Face" type="Sprite2D" parent="."]
+centered = true
+z_index = 2
+
+[node name="Equip_Neck" type="Sprite2D" parent="."]
+centered = true
+z_index = 1
+
+[node name="Equip_Pants" type="Sprite2D" parent="."]
+centered = true
+z_index = 0
+
+[node name="Equip_Belt" type="Sprite2D" parent="."]
+centered = true
+z_index = 0
+
+[node name="Equip_Shoes" type="Sprite2D" parent="."]
+centered = true
+z_index = 0
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="." unique_id=411086864]
 shape = SubResource("1")

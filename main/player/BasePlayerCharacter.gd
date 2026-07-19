@@ -270,10 +270,7 @@ func _ready() -> void:
 		# load equipment textures & coords
 		if _use_equip:
 			_load_equipment_data()
-		# reparent body_sprite to root, hide AnimatedSprite2D (prevents double-render)
-		if body_sprite and body_sprite.get_parent() == animated_sprite:
-			animated_sprite.remove_child(body_sprite)
-			add_child(body_sprite)
+		# hide AnimatedSprite2D (prevents double-render, body/equip rendered by Sprites)
 		animated_sprite.visible = false
 		# init editor animation state
 		_editor_anim_name = "Stay"
@@ -340,8 +337,8 @@ func _ready() -> void:
 func _build_nodes() -> void:
 	if has_node("AnimatedSprite2D"):
 		animated_sprite = $AnimatedSprite2D
-		body_sprite = $AnimatedSprite2D/BodySprite
-		coat_sprite = $AnimatedSprite2D/CoatSprite if has_node("AnimatedSprite2D/CoatSprite") else null
+		body_sprite = $BodySprite if has_node("BodySprite") else null
+		# coat 已移交 equipment 系统; coat_sprite 保持 null
 		weapon_sprite = $WeaponSprite if has_node("WeaponSprite") else $AnimatedSprite2D/WeaponSprite if has_node("AnimatedSprite2D/WeaponSprite") else null
 		weapon_sprite_b = $WeaponSpriteB if has_node("WeaponSpriteB") else null
 		shadow = $Shadow
