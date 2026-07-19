@@ -253,15 +253,17 @@ func _get_step_for_state(state: State) -> int:
 # ============================================================================
 
 func _ready() -> void:
-	# Editor preview: real-time animation with all parts visible
 	if Engine.is_editor_hint():
+		print("========== BasePC._ready() EDITOR MODE ==========")
+		print("  GhostKnight_male @tool 脚本已执行")
 		_apply_config()
+		print("  _apply_config done, body_dir=", body_dir)
+		print("  _anim_clips_data keys=", _anim_clips_data.keys())
 		_build_nodes()
-		# populate body_coords for offset calculation
 		if not _body_coords_data.is_empty():
 			body_coords.assign(_body_coords_data)
-		# load all textures + build full SpriteFrames for AnimatedSprite2D (all anims visible)
 		_build_sprite_frames()
+		print("  body_texture_cache size=", body_texture_cache.size())
 		# load weapon data
 		if _use_weapon:
 			_load_weapon_data()
