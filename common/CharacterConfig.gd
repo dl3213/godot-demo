@@ -12,8 +12,12 @@ static func load(id: String) -> Dictionary:
 	if _cache.has(id):
 		return _cache[id]
 
-	var base := _read_json(base_path.path_join("base.json"))
-	var role_path := base_path.path_join("%s.json" % id)
+	# @tool 编辑器下 static var 可能未初始化, 兜底
+	var bp: String = base_path
+	if bp.is_empty():
+		bp = "res://config/characters/"
+	var base := _read_json(bp.path_join("base.json"))
+	var role_path := bp.path_join("%s.json" % id)
 	if FileAccess.file_exists(role_path):
 		var role := _read_json(role_path)
 		var merged := _deep_merge(base, role)
