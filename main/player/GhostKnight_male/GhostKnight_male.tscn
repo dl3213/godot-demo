@@ -22,40 +22,28 @@ stats = null
 sprite_frames = null
 animation = &"Stay"
 
-[node name="BodySprite" type="Sprite2D" parent="."]
-centered = true
+[node name="BodySprite" type="Sprite2D" parent="." unique_id=143584257]
 
-[node name="Equip_Coat" type="Sprite2D" parent="."]
-centered = true
+[node name="Equip_Coat" type="Sprite2D" parent="." unique_id=359060375]
 z_index = 1
 
-[node name="Equip_Cap" type="Sprite2D" parent="."]
-centered = true
+[node name="Equip_Cap" type="Sprite2D" parent="." unique_id=905396733]
 z_index = 1
 
-[node name="Equip_Hair" type="Sprite2D" parent="."]
-centered = true
+[node name="Equip_Hair" type="Sprite2D" parent="." unique_id=262803876]
 z_index = 1
 
-[node name="Equip_Face" type="Sprite2D" parent="."]
-centered = true
+[node name="Equip_Face" type="Sprite2D" parent="." unique_id=2122522083]
 z_index = 2
 
-[node name="Equip_Neck" type="Sprite2D" parent="."]
-centered = true
+[node name="Equip_Neck" type="Sprite2D" parent="." unique_id=269565423]
 z_index = 1
 
-[node name="Equip_Pants" type="Sprite2D" parent="."]
-centered = true
-z_index = 0
+[node name="Equip_Pants" type="Sprite2D" parent="." unique_id=1576310662]
 
-[node name="Equip_Belt" type="Sprite2D" parent="."]
-centered = true
-z_index = 0
+[node name="Equip_Belt" type="Sprite2D" parent="." unique_id=397389798]
 
-[node name="Equip_Shoes" type="Sprite2D" parent="."]
-centered = true
-z_index = 0
+[node name="Equip_Shoes" type="Sprite2D" parent="." unique_id=1795348341]
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="." unique_id=411086864]
 shape = SubResource("1")
@@ -83,13 +71,11 @@ position = Vector2(0, 16)
 scale = Vector2(0.6, 0.3)
 
 [node name="WeaponSprite" type="Sprite2D" parent="." unique_id=1557736458]
-centered = true
 z_index = 1
 position = Vector2(9, 20)
 texture = null
 
 [node name="WeaponSpriteB" type="Sprite2D" parent="." unique_id=1317589285]
-centered = true
 z_index = 1
 position = Vector2(-34, -22)
 texture = null

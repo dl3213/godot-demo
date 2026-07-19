@@ -260,10 +260,8 @@ func _ready() -> void:
 		# populate body_coords for offset calculation
 		if not _body_coords_data.is_empty():
 			body_coords.assign(_body_coords_data)
-		# load all body textures (all 242 frames from body_dir)
-		_preload_body_textures()
-		# build anim_start_frames from inline anim_clips data
-		_build_anim_start_frames()
+		# load all textures + build full SpriteFrames for AnimatedSprite2D (all anims visible)
+		_build_sprite_frames()
 		# load weapon data
 		if _use_weapon:
 			_load_weapon_data()
@@ -1395,7 +1393,8 @@ func _build_sprite_frames_from_inline() -> void:
 	log.info("_build_sprite_frames_from_inline DONE  anim_count={}", sf.get_animation_names().size())
 	animated_sprite.sprite_frames = sf
 	animated_sprite.animation = "Stay"
-	animated_sprite.play()
+	if not Engine.is_editor_hint():
+		animated_sprite.play()
 
 
 func _build_sprite_frames_from_file() -> void:

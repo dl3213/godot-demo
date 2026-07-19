@@ -1,3 +1,4 @@
+@tool
 class_name GhostKnight_male extends BasePlayerCharacter
 
 static var instance: GhostKnight_male
