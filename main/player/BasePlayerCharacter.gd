@@ -305,7 +305,8 @@ func _ready() -> void:
 	if _use_dual_layer:
 		log.info("BasePC  loading dual layer data...")
 		_load_dual_layer_data()
-		coat_sprite.visible = false
+		if is_instance_valid(coat_sprite):
+			coat_sprite.visible = false
 
 	# 加载武器渲染数据（可选）
 	if _use_weapon:
