@@ -589,7 +589,16 @@ func _process(delta: float) -> void:
 # ============================================================================
 
 func _editor_animate(delta: float) -> void:
-	var clip: Dictionary = _anim_clips_data.get(_editor_anim_name, {})
+	# 跟随用户在 AnimatedSprite2D inspector 中选择的动画
+	var current_anim := animated_sprite.animation
+
+	# 动画切换时重置帧状态
+	if current_anim != _editor_anim_name:
+		_editor_anim_name = current_anim
+		_editor_anim_frame = 0
+		_editor_anim_timer = 0.0
+
+	var clip: Dictionary = _anim_clips_data.get(current_anim, {})
 	if clip.is_empty():
 		return
 	var fps: float = clip.get("fps", 8.0)
@@ -602,7 +611,6 @@ func _editor_animate(delta: float) -> void:
 	if _editor_anim_timer >= frame_duration:
 		_editor_anim_timer -= frame_duration
 		_editor_anim_frame = (_editor_anim_frame + 1) % frame_count
-		animated_sprite.animation = _editor_anim_name
 		animated_sprite.frame = _editor_anim_frame
 		_on_animated_frame_changed()
 
