@@ -94,6 +94,8 @@ static func to_flat(cfg: Dictionary) -> Dictionary:
 	r["_coat"] = cfg.get("coat", {})
 	r["_use_weapon"] = cfg.get("use_weapon", false)
 	r["_weapon"] = cfg.get("weapon", {})
+	r["_use_equip"] = cfg.get("use_equip", false)
+	r["_equipment"] = cfg.get("equipment", {})
 	r["_anim_clips_data"] = cfg.get("anim_clips", {})
 	r["_attack_frames_data"] = cfg.get("attack_frames", {})
 	r["_body_coords_data"] = cfg.get("body_coords", [])

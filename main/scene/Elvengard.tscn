@@ -251,3 +251,77 @@ position_smoothing_enabled = true
 stream = null
 volume_db = -10.0
 autoplay = true
+
+[node name="Decorations" type="Node2D" parent="."]
+
+[node name="BlacksmithAnvil" type="AnimatedSprite2D" parent="Decorations"]
+z_index = -1
+position = Vector2(500, 291)
+sprite_frames = null
+animation = &"idle"
+playing = true
+
+[node name="Sign" type="AnimatedSprite2D" parent="Decorations"]
+z_index = -1
+position = Vector2(1600, 244)
+sprite_frames = null
+animation = &"idle"
+playing = true
+
+[node name="ElvenPath" type="AnimatedSprite2D" parent="Decorations"]
+z_index = -1
+position = Vector2(800, 283)
+sprite_frames = null
+animation = &"idle"
+playing = true
+
+[node name="ElvenLight" type="AnimatedSprite2D" parent="Decorations"]
+position = Vector2(700, 180)
+sprite_frames = null
+animation = &"idle"
+playing = true
+
+[node name="ElvenRdg" type="Sprite2D" parent="Decorations"]
+z_index = -2
+position = Vector2(0, 375)
+centered = false
+texture = null
+
+[node name="ElvenRtw" type="Sprite2D" parent="Decorations"]
+	z_index = -2
+	position = Vector2(1856, 375)
+	centered = false
+	texture = null
+
+[node name="Campfire" type="AnimatedSprite2D" parent="Decorations"]
+	z_index = -1
+	position = Vector2(530, 302)
+	sprite_frames = null
+	animation = &"idle"
+	playing = true
+
+[node name="Store" type="Sprite2D" parent="Decorations"]
+	z_index = 0
+	position = Vector2(160, 305)
+	texture = null
+	centered = false
+
+[node name="GateGuild" type="AnimatedSprite2D" parent="Decorations"]
+	z_index = 0
+	position = Vector2(1740, 200)
+	sprite_frames = null
+	animation = &"idle"
+	playing = true
+
+[node name="Garland" type="AnimatedSprite2D" parent="Decorations"]
+	z_index = -1
+	position = Vector2(700, 160)
+	sprite_frames = null
+	animation = &"idle"
+	playing = true
+
+[node name="ElvenGate" type="Sprite2D" parent="Decorations"]
+	z_index = 1
+	position = Vector2(1710, 282)
+	texture = null
+	centered = false

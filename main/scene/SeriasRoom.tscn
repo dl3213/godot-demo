@@ -3,10 +3,10 @@
 [ext_resource type="Script" uid="uid://b85n5jbrq4r7x" path="res://main/scene/SeriasRoom.gd" id="1"]
 [ext_resource type="PackedScene" uid="uid://0xglrl2miv7c" path="res://main/npc/Seria/Seria.tscn" id="3"]
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_upper"]
-size = Vector2(1069, 347)
+size = Vector2(1066, 322)
 
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_lower"]
-size = Vector2(1066, 298)
+size = Vector2(1066, 322)
 
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_exit"]
 size = Vector2(253, 80)
@@ -22,7 +22,6 @@ texture = null
 position = Vector2(533, 322)
 sprite_frames = null
 animation = &"idle"
-playing = true
 
 [node name="LeftDoor" type="Sprite2D" parent="." unique_id=1617221490]
 position = Vector2(65, 366)
@@ -36,34 +35,29 @@ texture = null
 position = Vector2(220, 200)
 sprite_frames = null
 animation = &"idle"
-playing = true
 
 [node name="Flower2" type="AnimatedSprite2D" parent="." unique_id=1312759279]
 position = Vector2(780, 200)
 sprite_frames = null
 animation = &"idle"
-playing = true
 
 [node name="Leaf1" type="AnimatedSprite2D" parent="." unique_id=205932107]
 z_index = 10
 position = Vector2(150, 100)
 sprite_frames = null
 animation = &"idle"
-playing = true
 
 [node name="Leaf2" type="AnimatedSprite2D" parent="." unique_id=1251013193]
 z_index = 10
 position = Vector2(500, 80)
 sprite_frames = null
 animation = &"idle"
-playing = true
 
 [node name="Leaf3" type="AnimatedSprite2D" parent="." unique_id=203305151]
 z_index = 10
 position = Vector2(850, 100)
 sprite_frames = null
 animation = &"idle"
-playing = true
 
 [node name="VendingMachine" type="AnimatedSprite2D" parent="." unique_id=599965183]
 visible = false
@@ -76,13 +70,11 @@ z_index = 1
 position = Vector2(1006, 375)
 sprite_frames = null
 animation = &"idle"
-playing = true
 
 [node name="Wave01" type="AnimatedSprite2D" parent="." unique_id=1428403518]
 position = Vector2(1003, 365)
 sprite_frames = null
 animation = &"idle"
-playing = true
 
 [node name="PlayerContainer" type="Node2D" parent="." unique_id=2044505357]
 
@@ -94,13 +86,13 @@ position_smoothing_speed = 8.0
 [node name="UpperZone" type="Area2D" parent="." unique_id=1568846668]
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="UpperZone" unique_id=275279212]
-position = Vector2(535.5, 173.5)
+position = Vector2(533, 161)
 shape = SubResource("RectangleShape2D_upper")
 
 [node name="LowerZone" type="Area2D" parent="." unique_id=2034213876]
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="LowerZone" unique_id=445947570]
-position = Vector2(536, 496)
+position = Vector2(533, 483)
 shape = SubResource("RectangleShape2D_lower")
 
 [node name="ExitArea" type="Area2D" parent="." unique_id=2034804944]

@@ -1,3 +1,4 @@
+@tool
 class_name BasePlayerCharacter extends PlayerCharacter
 
 # Signals
@@ -115,6 +116,13 @@ var weapon_b_coords: Array[Dictionary] = []
 var weapon_texture_cache: Dictionary = {}
 var weapon_b_texture_cache: Dictionary = {}
 
+# Equipment system (data-driven, optional)
+var _equip_textures: Dictionary = {}
+var _equip_coords: Dictionary = {}
+var _equip_sprites: Dictionary = {}
+var _use_equip: bool = false
+var _equipment_config: Dictionary = {}
+
 # Attack frame config
 var attack_frame_config: Dictionary = {}
 
@@ -188,6 +196,8 @@ func _apply_config() -> void:
 	_coat_config = config.get("_coat", {})
 	_use_weapon = config.get("_use_weapon", false)
 	_weapon_config = config.get("_weapon", {})
+	_use_equip = config.get("_use_equip", false)
+	_equipment_config = config.get("_equipment", {})
 
 	# 视觉参数
 	_shadow_scale = config.get("shadow_scale", Vector2(0.55, 0.25))
@@ -236,6 +246,21 @@ func _get_step_for_state(state: State) -> int:
 # ============================================================================
 
 func _ready() -> void:
+	# Editor preview: show equipment sprites without runtime logic
+	if Engine.is_editor_hint():
+		_apply_config()
+		_build_nodes()
+		# populate body_coords for offset calculation
+		if not _body_coords_data.is_empty():
+			body_coords.assign(_body_coords_data)
+		# load equipment textures & coords (coat now included via equipment system)
+		if _use_equip:
+			_load_equipment_data()
+		# render once (frame 0 by default)
+		if _use_equip:
+			_on_animated_frame_changed()
+		return
+
 	log.info("BasePC._ready() IN  name={} class={}", name, get_class())
 	_apply_config()
 	log.info("BasePC  ANIM_DIR={}  ANIM_CLIPS={}  STATS={}  ATK_CFG={}", ANIM_DIR, ANIM_CLIPS_PATH, STATS_PATH, ATTACK_FRAME_CONFIG_PATH)
@@ -267,6 +292,11 @@ func _ready() -> void:
 		_load_weapon_data()
 		# visible 由 _on_animated_frame_changed 控制
 
+	# 加载装备渲染数据（可选）
+	if _use_equip:
+		log.info("BasePC  loading equipment data...")
+		_load_equipment_data()
+
 	log.info("BasePC._ready() DONE  name={}", name)
 
 	# Damage number popup
@@ -293,7 +323,8 @@ func _build_nodes() -> void:
 		shadow = $Shadow
 		hurt_box = $HurtBox if has_node("HurtBox") else null
 		attack_hit_box = $AttackHitBox if has_node("AttackHitBox") else null
-		_fix_dual_render()
+		if not Engine.is_editor_hint():
+			_fix_dual_render()
 		# 补充武器节点（场景可能缺少）
 		if _use_weapon and not is_instance_valid(weapon_sprite):
 			weapon_sprite = Sprite2D.new()
@@ -307,6 +338,22 @@ func _build_nodes() -> void:
 			weapon_sprite_b.z_index = 1
 			weapon_sprite_b.name = "WeaponSpriteB"
 			add_child(weapon_sprite_b)
+		# 动态创建装备节点（如场景已有同名节点则复用）
+		if _use_equip:
+			for part_name: String in _equipment_config:
+				var node_name := "Equip_%s" % part_name.capitalize()
+				var spr: Sprite2D = get_node_or_null(node_name) as Sprite2D
+				if not is_instance_valid(spr):
+					spr = Sprite2D.new()
+					spr.name = node_name
+					spr.centered = true
+					var z: int = 1  # cap/hair/neck @ z=1, face @ z=2
+					match part_name:
+						"pants", "shoes", "belt": z = 0
+						"face": z = 2
+					spr.z_index = z
+					add_child(spr)
+				_equip_sprites[part_name] = spr
 		return  # 场景已提供基础节点，跳过下方全构造
 
 	# AnimatedSprite2D
@@ -332,6 +379,20 @@ func _build_nodes() -> void:
 		weapon_sprite = Sprite2D.new()
 		weapon_sprite.centered = true
 		add_child(weapon_sprite)
+
+	# Equipment sprites (optional)
+	if _use_equip:
+		for part_name: String in _equipment_config:
+			var spr := Sprite2D.new()
+			spr.name = "Equip_%s" % part_name.capitalize()
+			spr.centered = true
+			var z: int = 1
+			match part_name:
+				"pants", "shoes", "belt": z = 0
+				"face": z = 2
+			spr.z_index = z
+			add_child(spr)
+			_equip_sprites[part_name] = spr
 
 	# Collision
 	var collision := CollisionShape2D.new()
@@ -377,6 +438,9 @@ func _fix_dual_render() -> void:
 	if body_sprite and body_sprite.get_parent() == animated_sprite:
 		animated_sprite.remove_child(body_sprite)
 		add_child(body_sprite)
+	if _use_dual_layer and is_instance_valid(coat_sprite) and coat_sprite.get_parent() == animated_sprite:
+		animated_sprite.remove_child(coat_sprite)
+		add_child(coat_sprite)
 	animated_sprite.visible = false
 
 
@@ -390,6 +454,8 @@ func set_active(active: bool) -> void:
 # ============================================================================
 
 func _process(delta: float) -> void:
+	if Engine.is_editor_hint():
+		return
 	if running:
 		var dir := Vector2(
 			(1.0 if Input.is_key_pressed(KEY_RIGHT) else 0.0) - (1.0 if Input.is_key_pressed(KEY_LEFT) else 0.0),
@@ -865,20 +931,10 @@ func _on_animated_frame_changed() -> void:
 	else:
 		body_sprite.texture = null
 
-	# Update coat Sprite2D (only on Stay animation, when dual-layer enabled)
+	# Coat 已移交 equipment 系统渲染（Equip_Coat 节点），此处不再重复渲染
 	if _use_dual_layer and is_instance_valid(coat_sprite):
-		if anim_name == "Stay" and coat_texture_cache.has(actual_idx) \
-				and actual_idx < coat_coords.size() and actual_idx < body_coords.size():
-			var c: Dictionary = coat_coords[actual_idx]
-			var b: Dictionary = body_coords[actual_idx]
-			coat_sprite.texture = coat_texture_cache[actual_idx]
-			coat_sprite.centered = true
-			var offset_x: float = (float(c.x) - float(b.x)) - float(b.w) / 2.0
-			var offset_y: float = (float(c.y) - float(b.y)) - float(b.h) / 2.0
-			coat_sprite.position = Vector2(offset_x if not animated_sprite.flip_h else -offset_x, offset_y)
-		else:
-			coat_sprite.texture = null
-			coat_sprite.position = Vector2.ZERO
+		coat_sprite.visible = false
+		coat_sprite.texture = null
 
 	# Update weapon Sprite2D (all animations, show only when frame > 1x1)
 	if _use_weapon and is_instance_valid(weapon_sprite):
@@ -925,6 +981,29 @@ func _on_animated_frame_changed() -> void:
 			weapon_sprite_b.visible = false
 			weapon_sprite_b.texture = null
 			weapon_sprite_b.position = Vector2.ZERO
+
+	# Update equipment sprites (cap/hair/face/neck/pants/belt/shoes)
+	if _use_equip:
+		for part_name: String in _equip_sprites:
+			var spr: Sprite2D = _equip_sprites[part_name]
+			if not is_instance_valid(spr):
+				continue
+			var coords: Array = _equip_coords.get(part_name, [])
+			var textures: Dictionary = _equip_textures.get(part_name, {})
+			if textures.has(actual_idx) and actual_idx < coords.size() and actual_idx < body_coords.size():
+				var e: Dictionary = coords[actual_idx]
+				var b: Dictionary = body_coords[actual_idx]
+				spr.visible = true
+				spr.texture = textures[actual_idx]
+				spr.centered = true
+				spr.flip_h = animated_sprite.flip_h
+				var offset_x: float = (float(e.x) - float(b.x)) - float(b.w) / 2.0 + float(e.w) / 2.0
+				var offset_y: float = (float(e.y) - float(b.y)) - float(b.h) / 2.0 + float(e.h) / 2.0
+				spr.position = Vector2(offset_x if not animated_sprite.flip_h else -offset_x, offset_y)
+			else:
+				spr.visible = false
+				spr.texture = null
+				spr.position = Vector2.ZERO
 
 
 # ============================================================================
@@ -986,19 +1065,36 @@ func _load_dual_layer_data() -> void:
 					var d: Dictionary = j.data
 					body_coords.assign(d.get("frames", []) as Array)
 
-	if coat_coords.is_empty():
-		var coat_path: String = _coat_config.get("coords_path", "")
-		if not coat_path.is_empty():
-			var f := FileAccess.open(coat_path, FileAccess.READ)
-			if f:
-				var j := JSON.new()
-				if j.parse(f.get_as_text()) == OK:
-					var d: Dictionary = j.data
-					coat_coords.assign(d.get("frames", []) as Array)
+	# 优先使用 config 中的 coords_path 覆盖内联坐标（确保和装备系统使用同一份文件）
+	var coat_path: String = _coat_config.get("coords_path", "")
+	if not coat_path.is_empty():
+		var f := FileAccess.open(coat_path, FileAccess.READ)
+		if f:
+			var j := JSON.new()
+			if j.parse(f.get_as_text()) == OK:
+				var d: Dictionary = j.data
+				coat_coords.assign(d.get("frames", []) as Array)
+	elif coat_coords.is_empty():
+		push_warning("BasePC  coat_coords 无数据，请检查 coat.coords_path 配置")
 
-	# 加载 coat 纹理（Stay 帧 90~95），始终需要文件路径
+	# 加载 coat 纹理：优先使用 full_frames_dir（全部 242 帧）
 	var frames_dir: String = _coat_config.get("frames_dir", "")
-	if not frames_dir.is_empty():
+	var full_dir: String = _coat_config.get("full_frames_dir", "")
+	if not full_dir.is_empty():
+		var d := DirAccess.open(full_dir)
+		if d:
+			d.list_dir_begin()
+			var fn := d.get_next()
+			while fn != "":
+				if fn.ends_with(".png"):
+					var idx := int(fn.get_basename())
+					var tex: Texture2D = load(full_dir.path_join(fn)) as Texture2D
+					if tex:
+						coat_texture_cache[idx] = tex
+				fn = d.get_next()
+			d.list_dir_end()
+	elif not frames_dir.is_empty():
+		# 旧方式：只加载 Stay 帧 90~95（向后兼容）
 		for i in range(90, 96):
 			var tex_path := frames_dir.path_join("%04d.png" % i)
 			var tex: Texture2D = load(tex_path) as Texture2D
@@ -1081,6 +1177,41 @@ func _load_weapon_data() -> void:
 						weapon_b_texture_cache[idx] = tex
 				f_name = dir.get_next()
 			dir.list_dir_end()
+
+
+func _load_equipment_data() -> void:
+	## 加载可选装备（cap/hair/face/neck/pants/belt/shoes）的纹理和坐标。
+	## 遵循 weapon 模式：centered=true, 计算相对 body 偏移。
+	for part_name: String in _equipment_config:
+		var cfg: Dictionary = _equipment_config[part_name] as Dictionary
+
+		# 加载坐标文件
+		var coords_path: String = cfg.get("coords_path", "")
+		if not coords_path.is_empty():
+			var f := FileAccess.open(coords_path, FileAccess.READ)
+			if f:
+				var j := JSON.new()
+				if j.parse(f.get_as_text()) == OK:
+					var d: Dictionary = j.data
+					_equip_coords[part_name] = d.get("frames", [])
+
+		# 加载纹理
+		var frames_dir: String = cfg.get("frames_dir", "")
+		if not frames_dir.is_empty():
+			var dir := DirAccess.open(frames_dir)
+			if dir:
+				var textures: Dictionary = {}
+				dir.list_dir_begin()
+				var f_name := dir.get_next()
+				while f_name != "":
+					if f_name.ends_with(".png"):
+						var idx := int(f_name.get_basename())
+						var tex: Texture2D = load(frames_dir.path_join(f_name)) as Texture2D
+						if tex:
+							textures[idx] = tex
+					f_name = dir.get_next()
+				dir.list_dir_end()
+				_equip_textures[part_name] = textures
 
 
 # ============================================================================
