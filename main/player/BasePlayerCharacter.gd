@@ -98,6 +98,11 @@ var anim_frame: int = 0
 var anim_frames_count: int = 1
 var animation_locked: bool = false
 
+# Editor animation preview state
+var _editor_anim_name: String = "Stay"
+var _editor_anim_frame: int = 0
+var _editor_anim_timer: float = 0.0
+
 # Body frame data
 var body_texture_cache: Dictionary = {}
 var body_coords: Array[Dictionary] = []
@@ -143,6 +148,7 @@ var _body_coords_data: Array = []
 var _coat_coords_data: Array = []
 var _weapon_coords_data: Array = []
 var _weapon_b_coords_data: Array = []
+var _hitbox_frames_data: Dictionary = {}
 var body_dir: String = ""
 
 # 是否启用视口边界 clamp（SeriasRoom 等场景可禁用，用物理墙壁替代）
@@ -211,6 +217,7 @@ func _apply_config() -> void:
 	_coat_coords_data = config.get("_coat_coords_data", [])
 	_weapon_coords_data = config.get("_weapon_coords_data", [])
 	_weapon_b_coords_data = config.get("_weapon_b_coords_data", [])
+	_hitbox_frames_data = config.get("_hitbox_frames_data", {})
 
 ## Return max combo steps (2, 3, or 4).
 func _get_max_combo() -> int:
@@ -246,19 +253,36 @@ func _get_step_for_state(state: State) -> int:
 # ============================================================================
 
 func _ready() -> void:
-	# Editor preview: show equipment sprites without runtime logic
+	# Editor preview: real-time animation with all parts visible
 	if Engine.is_editor_hint():
 		_apply_config()
 		_build_nodes()
 		# populate body_coords for offset calculation
 		if not _body_coords_data.is_empty():
 			body_coords.assign(_body_coords_data)
-		# load equipment textures & coords (coat now included via equipment system)
+		# load all body textures (all 242 frames from body_dir)
+		_preload_body_textures()
+		# build anim_start_frames from inline anim_clips data
+		_build_anim_start_frames()
+		# load weapon data
+		if _use_weapon:
+			_load_weapon_data()
+		# load equipment textures & coords
 		if _use_equip:
 			_load_equipment_data()
-		# render once (frame 0 by default)
-		if _use_equip:
-			_on_animated_frame_changed()
+		# reparent body_sprite to root, hide AnimatedSprite2D (prevents double-render)
+		if body_sprite and body_sprite.get_parent() == animated_sprite:
+			animated_sprite.remove_child(body_sprite)
+			add_child(body_sprite)
+		animated_sprite.visible = false
+		# init editor animation state
+		_editor_anim_name = "Stay"
+		_editor_anim_frame = 0
+		_editor_anim_timer = 0.0
+		animated_sprite.animation = "Stay"
+		animated_sprite.frame = 0
+		# render initial frame
+		_on_animated_frame_changed()
 		return
 
 	log.info("BasePC._ready() IN  name={} class={}", name, get_class())
@@ -450,11 +474,33 @@ func set_active(active: bool) -> void:
 
 
 # ============================================================================
+# Editor hitbox visualization
+# ============================================================================
+
+func _draw() -> void:
+	if not Engine.is_editor_hint():
+		return
+	if not attack_hit_box:
+		return
+	if not attack_hit_box.monitoring:
+		return
+	var pos := attack_hit_box.position
+	var hit_collision := attack_hit_box.get_child(0) as CollisionShape2D
+	if not hit_collision or not (hit_collision.shape is RectangleShape2D):
+		return
+	var size: Vector2 = hit_collision.shape.size
+	var rect := Rect2(pos - size * 0.5, size)
+	draw_rect(rect, Color(1, 0, 0, 0.25), true)
+	draw_rect(rect, Color(1, 0, 0, 0.6), false, 1.0)
+
+
+# ============================================================================
 # Main loop
 # ============================================================================
 
 func _process(delta: float) -> void:
 	if Engine.is_editor_hint():
+		_editor_animate(delta)
 		return
 	if running:
 		var dir := Vector2(
@@ -538,6 +584,29 @@ func _process(delta: float) -> void:
 	# Input: only in non-action states
 	if current_state not in attack_states + [State.SKILL_1, State.SKILL_2, State.SKILL_ACTIVE, State.DASH, State.DEAD]:
 		_handle_input()
+
+
+# ============================================================================
+# Editor animation (manual timer for @tool preview)
+# ============================================================================
+
+func _editor_animate(delta: float) -> void:
+	var clip: Dictionary = _anim_clips_data.get(_editor_anim_name, {})
+	if clip.is_empty():
+		return
+	var fps: float = clip.get("fps", 8.0)
+	var frame_count: int = clip.get("count", 0)
+	if frame_count <= 0:
+		return
+
+	_editor_anim_timer += delta
+	var frame_duration: float = 1.0 / fps
+	if _editor_anim_timer >= frame_duration:
+		_editor_anim_timer -= frame_duration
+		_editor_anim_frame = (_editor_anim_frame + 1) % frame_count
+		animated_sprite.animation = _editor_anim_name
+		animated_sprite.frame = _editor_anim_frame
+		_on_animated_frame_changed()
 
 
 # ============================================================================
@@ -920,7 +989,7 @@ func _on_animated_frame_changed() -> void:
 			attack_hit_box.monitoring = active
 		var facing_sign: float = 1.0 if not animated_sprite.flip_h else -1.0
 		if attack_hit_box:
-			attack_hit_box.position = Vector2(HITBOX_OFFSET.x * facing_sign, HITBOX_OFFSET.y)
+			_update_hitbox_frame(anim_name, local_frame, facing_sign)
 	elif attack_hit_box:
 		attack_hit_box.monitoring = false
 
@@ -1004,6 +1073,42 @@ func _on_animated_frame_changed() -> void:
 				spr.visible = false
 				spr.texture = null
 				spr.position = Vector2.ZERO
+
+	# Editor hitbox overlay refresh
+	queue_redraw()
+
+
+# ============================================================================
+# Per-frame hitbox update
+# ============================================================================
+
+func _update_hitbox_frame(anim_name: String, local_frame: int, facing_sign: float) -> void:
+	var frame_key := str(local_frame)
+	var use_per_frame: bool = (
+		_hitbox_frames_data.has(anim_name)
+		and _hitbox_frames_data[anim_name] is Dictionary
+		and _hitbox_frames_data[anim_name].has(frame_key)
+	)
+
+	if use_per_frame:
+		var hb: Dictionary = _hitbox_frames_data[anim_name][frame_key]
+		attack_hit_box.position = Vector2(
+			float(hb.get("x", HITBOX_OFFSET.x)) * facing_sign,
+			float(hb.get("y", HITBOX_OFFSET.y))
+		)
+		var hb_size := Vector2(
+			float(hb.get("w", HITBOX_SIZE.x)),
+			float(hb.get("h", HITBOX_SIZE.y))
+		)
+		var hit_collision := attack_hit_box.get_child(0) as CollisionShape2D
+		if hit_collision and hit_collision.shape is RectangleShape2D:
+			hit_collision.shape.size = hb_size
+	else:
+		# Fallback to global config
+		attack_hit_box.position = Vector2(HITBOX_OFFSET.x * facing_sign, HITBOX_OFFSET.y)
+		var hit_collision := attack_hit_box.get_child(0) as CollisionShape2D
+		if hit_collision and hit_collision.shape is RectangleShape2D:
+			hit_collision.shape.size = HITBOX_SIZE
 
 
 # ============================================================================
@@ -1212,6 +1317,17 @@ func _load_equipment_data() -> void:
 					f_name = dir.get_next()
 				dir.list_dir_end()
 				_equip_textures[part_name] = textures
+
+
+# ============================================================================
+# Anim start frames (populated from inline anim_clips for offset calc)
+# ============================================================================
+
+func _build_anim_start_frames() -> void:
+	anim_start_frames.clear()
+	for anim_name: String in _anim_clips_data:
+		var clip: Dictionary = _anim_clips_data[anim_name]
+		anim_start_frames[anim_name] = clip.get("start", 0)
 
 
 # ============================================================================
