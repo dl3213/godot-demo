@@ -17,38 +17,85 @@ size = Vector2(45, 49)
 [node name="GhostKnight_male" type="CharacterBody2D" unique_id=1570965276]
 script = ExtResource("1")
 stats = null
+character_id = "swordman"
 
 [node name="AnimatedSprite2D" type="AnimatedSprite2D" parent="." unique_id=352001365]
+visible = false
 sprite_frames = null
-animation = &"Stay"
+animation = &"ChargeCrashDash"
 
 [node name="BodySprite" type="Sprite2D" parent="." unique_id=143584257]
+texture = null
 
 [node name="Equip_Coat" type="Sprite2D" parent="." unique_id=359060375]
 z_index = 1
+position = Vector2(3, -19.5)
+texture = null
 
 [node name="Equip_Cap" type="Sprite2D" parent="." unique_id=905396733]
 z_index = 1
+position = Vector2(6, -48.5)
+texture = null
 
 [node name="Equip_Hair" type="Sprite2D" parent="." unique_id=262803876]
 z_index = 1
+position = Vector2(2, -52)
+texture = null
 
 [node name="Equip_Face" type="Sprite2D" parent="." unique_id=2122522083]
 z_index = 2
+position = Vector2(4, -47.5)
+texture = null
 
 [node name="Equip_Neck" type="Sprite2D" parent="." unique_id=269565423]
 z_index = 1
+position = Vector2(0.5, -41)
+texture = null
 
 [node name="Equip_Pants" type="Sprite2D" parent="." unique_id=1576310662]
+position = Vector2(5.5, 6.5)
+texture = null
 
 [node name="Equip_Belt" type="Sprite2D" parent="." unique_id=397389798]
+position = Vector2(-10, 4)
+texture = null
 
 [node name="Equip_Shoes" type="Sprite2D" parent="." unique_id=1795348341]
+position = Vector2(3.5, 44)
+texture = null
+
+[node name="Equip_Shoes_B" type="Sprite2D" parent="." unique_id=676499552]
+z_index = 1
+position = Vector2(2.5, 49.5)
+texture = null
+
+[node name="Equip_Coat_B" type="Sprite2D" parent="."]
+z_index = 2
+
+[node name="Equip_Coat_C" type="Sprite2D" parent="."]
+z_index = 2
+
+[node name="Equip_Cap_B" type="Sprite2D" parent="."]
+z_index = 2
+
+[node name="Equip_Hair_D" type="Sprite2D" parent="."]
+z_index = 2
+
+[node name="Equip_Pants_B" type="Sprite2D" parent="."]
+z_index = 1
+
+[node name="Equip_Pants_D" type="Sprite2D" parent="."]
+z_index = 1
+
+[node name="Equip_Belt_C" type="Sprite2D" parent="."]
+z_index = 1
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="." unique_id=411086864]
+visible = false
 shape = SubResource("1")
 
 [node name="HurtBox" type="Area2D" parent="." unique_id=801160209]
+visible = false
 collision_layer = 32
 collision_mask = 8
 script = ExtResource("3")
@@ -72,10 +119,10 @@ scale = Vector2(0.6, 0.3)
 
 [node name="WeaponSprite" type="Sprite2D" parent="." unique_id=1557736458]
 z_index = 1
-position = Vector2(9, 20)
+position = Vector2(21, 36.5)
 texture = null
 
 [node name="WeaponSpriteB" type="Sprite2D" parent="." unique_id=1317589285]
 z_index = 1
-position = Vector2(-34, -22)
+position = Vector2(-21.5, -5)
 texture = null

@@ -43,6 +43,11 @@ offset = Vector2(0, -40)
 
 [node name="CoatSprite" type="Sprite2D" parent="GhostKnight_male/AnimatedSprite2D"]
 
+[node name="Equip_Shoes" type="Sprite2D" parent="GhostKnight_male"]
+
+[node name="Equip_Shoes_B" type="Sprite2D" parent="GhostKnight_male"]
+z_index = 1
+
 [node name="CollisionShape2D" type="CollisionShape2D" parent="GhostKnight_male"]
 
 [node name="AttackHitBox" type="Area2D" parent="GhostKnight_male"]
