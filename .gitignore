@@ -24,5 +24,8 @@ logs/
 # Godot auto-generated UID files
 *.gd.uid
 
+# Godot import metadata (regenerated on project open)
+*.import
+
 # Binary assets (too large for git, excluded from version control)
 assets/
