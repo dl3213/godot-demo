@@ -18,11 +18,10 @@ const _INJECT_KEYS: Array[String] = [
 ]
 
 func _get_class_config() -> Dictionary:
-	var cfg: Dictionary = CharacterConfig.load("swordman")
-
-	# 从同目录 GhostKnight_male.json 读取数据注入配置（覆盖 swordman.json 的同名字段）
+	# 从同目录 GhostKnight_male.json 读取完整配置（config 节 + 根层级数据注入）
 	var json_path: String = get_script().resource_path.get_base_dir().path_join("GhostKnight_male.json")
 	var file: FileAccess = FileAccess.open(json_path, FileAccess.READ)
+	var cfg: Dictionary = {}
 	if file:
 		var json_text: String = file.get_as_text()
 		# Strip UTF-8 BOM if present
@@ -30,6 +29,9 @@ func _get_class_config() -> Dictionary:
 			json_text = json_text.substr(1)
 		var json_data: Variant = JSON.parse_string(json_text)
 		if json_data is Dictionary:
+			# 使用 config 节作为基础配置
+			cfg = json_data.get("config", {})
+			# 注入根层级的动画/坐标数据（覆盖 config 中同名 key）
 			for key: String in _INJECT_KEYS:
 				if json_data.has(key):
 					cfg[key] = json_data[key]
