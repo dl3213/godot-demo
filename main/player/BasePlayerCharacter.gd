@@ -108,13 +108,10 @@ var body_texture_cache: Dictionary = {}
 var body_coords: Array[Dictionary] = []
 var anim_start_frames: Dictionary = {}
 
-# Weapon (optional, renders on all animations)
-var weapon_sprite: Sprite2D = null        # c-layer: blade
-var weapon_sprite_b: Sprite2D = null      # b-layer: handle/glow
-var weapon_coords: Array[Dictionary] = []
-var weapon_b_coords: Array[Dictionary] = []
-var weapon_texture_cache: Dictionary = {}
-var weapon_b_texture_cache: Dictionary = {}
+# Weapon layers (optional, from config.weapon.layers)
+var weapon_sprites: Dictionary = {}        # { layer_id: Sprite2D }
+var weapon_layer_coords: Dictionary = {}   # { layer_id: Array[{x,y,w,h}] }
+var weapon_layer_textures: Dictionary = {} # { layer_id: { idx: Texture2D } }
 
 # Equipment system (data-driven, optional)
 var _equip_textures: Dictionary = {}
@@ -324,30 +321,14 @@ func _build_nodes() -> void:
 	if has_node("AnimatedSprite2D"):
 		animated_sprite = $AnimatedSprite2D
 		body_sprite = $BodySprite if has_node("BodySprite") else null
-		weapon_sprite = $Weapon/WeaponA if has_node("Weapon/WeaponA") else $AnimatedSprite2D/WeaponA if has_node("AnimatedSprite2D/WeaponA") else null
-		weapon_sprite_b = $Weapon/WeaponB if has_node("Weapon/WeaponB") else null
+		weapon_sprites = _find_weapon_nodes($Weapon)
 		shadow = $Shadow
 		hurt_box = $HurtBox if has_node("HurtBox") else null
 		attack_hit_box = $AttackHitBox if has_node("AttackHitBox") else null
 		if not Engine.is_editor_hint():
 			_fix_dual_render()
 		# 补充武器节点（场景可能缺少）
-		if not has_node("Weapon"):
-			var weapon_root := Node2D.new()
-			weapon_root.name = "Weapon"
-			add_child(weapon_root)
-		if _use_weapon and not is_instance_valid(weapon_sprite):
-			weapon_sprite = Sprite2D.new()
-			weapon_sprite.centered = true
-			weapon_sprite.z_index = 2
-			weapon_sprite.name = "WeaponA"
-			$Weapon.add_child(weapon_sprite)
-		if _use_weapon and not is_instance_valid(weapon_sprite_b):
-			weapon_sprite_b = Sprite2D.new()
-			weapon_sprite_b.centered = true
-			weapon_sprite_b.z_index = 2
-			weapon_sprite_b.name = "WeaponB"
-			$Weapon.add_child(weapon_sprite_b)
+		_build_weapon_nodes()
 		# 动态创建装备节点（如场景已有同名节点则复用）
 		if _use_equip:
 			var equip_root: Node2D = $Equipment if has_node("Equipment") else null
@@ -404,21 +385,12 @@ func _build_nodes() -> void:
 	body_sprite.centered = true
 	add_child(body_sprite)
 
-	# Weapon sprite (optional)
+	# Weapon sprite (optional, from config.weapon.layers)
 	if _use_weapon:
 		var weapon_root := Node2D.new()
 		weapon_root.name = "Weapon"
 		add_child(weapon_root)
-		weapon_sprite = Sprite2D.new()
-		weapon_sprite.centered = true
-		weapon_sprite.z_index = 2
-		weapon_sprite.name = "WeaponA"
-		weapon_root.add_child(weapon_sprite)
-		weapon_sprite_b = Sprite2D.new()
-		weapon_sprite_b.centered = true
-		weapon_sprite_b.z_index = 2
-		weapon_sprite_b.name = "WeaponB"
-		weapon_root.add_child(weapon_sprite_b)
+		_build_weapon_nodes_from_config(weapon_root)
 
 	# Equipment sprites (optional)
 	if _use_equip:
@@ -499,6 +471,55 @@ func _fix_dual_render() -> void:
 		animated_sprite.remove_child(body_sprite)
 		add_child(body_sprite)
 	animated_sprite.visible = false
+
+
+## 从场景中查找已有武器层节点，返回 { layer_id: Sprite2D }
+func _find_weapon_nodes(weapon_root: Node2D) -> Dictionary:
+	var result: Dictionary = {}
+	if not _use_weapon:
+		return result
+	for layer_id: String in _weapon_config.get("layers", {}):
+		var node_name := "Weapon%s" % layer_id.to_upper()
+		var spr: Sprite2D = weapon_root.get_node_or_null(node_name) as Sprite2D
+		if spr:
+			result[layer_id] = spr
+	return result
+
+
+## 补充缺失的武器层节点（场景中已有的复用，缺失的创建）
+func _build_weapon_nodes() -> void:
+	if not _use_weapon:
+		return
+	if not has_node("Weapon"):
+		var weapon_root := Node2D.new()
+		weapon_root.name = "Weapon"
+		add_child(weapon_root)
+	var weapon_root: Node2D = $Weapon
+	for layer_id: String in _weapon_config.get("layers", {}):
+		var node_name := "Weapon%s" % layer_id.to_upper()
+		if weapon_sprites.has(layer_id) and is_instance_valid(weapon_sprites[layer_id]):
+			continue
+		if weapon_root.has_node(node_name):
+			weapon_sprites[layer_id] = weapon_root.get_node(node_name) as Sprite2D
+			continue
+		var spr := Sprite2D.new()
+		spr.name = node_name
+		spr.centered = true
+		spr.z_index = 2
+		weapon_root.add_child(spr)
+		weapon_sprites[layer_id] = spr
+
+
+## 全构造模式：从配置动态创建所有武器层节点
+func _build_weapon_nodes_from_config(weapon_root: Node2D) -> void:
+	for layer_id: String in _weapon_config.get("layers", {}):
+		var node_name := "Weapon%s" % layer_id.to_upper()
+		var spr := Sprite2D.new()
+		spr.name = node_name
+		spr.centered = true
+		spr.z_index = 2
+		weapon_root.add_child(spr)
+		weapon_sprites[layer_id] = spr
 
 
 func set_active(active: bool) -> void:
@@ -1039,51 +1060,35 @@ func _on_animated_frame_changed() -> void:
 	else:
 		body_sprite.texture = null
 
-	# Update weapon Sprite2D (all animations, show only when frame > 1x1)
-	if _use_weapon and is_instance_valid(weapon_sprite):
-		if weapon_texture_cache.has(actual_idx) and actual_idx < weapon_coords.size() \
-				and actual_idx < body_coords.size():
-			var w: Dictionary = weapon_coords[actual_idx]
-			var b: Dictionary = body_coords[actual_idx]
-			if w.w > 1 or w.h > 1:
-				weapon_sprite.visible = true
-				weapon_sprite.texture = weapon_texture_cache[actual_idx]
-				weapon_sprite.centered = true
-				weapon_sprite.flip_h = animated_sprite.flip_h
-				var offset_x: float = (float(w.x) - float(b.x)) - float(b.w) / 2.0 + float(w.w) / 2.0
-				var offset_y: float = (float(w.y) - float(b.y)) - float(b.h) / 2.0 + float(w.h) / 2.0
-				weapon_sprite.position = Vector2(offset_x if not animated_sprite.flip_h else -offset_x, offset_y)
+	# Update weapon layers (from config.weapon.layers)
+	if _use_weapon:
+		var flip: bool = animated_sprite.flip_h
+		for layer_id: String in weapon_sprites:
+			var spr: Sprite2D = weapon_sprites[layer_id]
+			if not is_instance_valid(spr):
+				continue
+			var coords: Array = weapon_layer_coords.get(layer_id, [])
+			var textures: Dictionary = weapon_layer_textures.get(layer_id, {})
+			if textures.has(actual_idx) and actual_idx < coords.size() \
+					and actual_idx < body_coords.size():
+				var w: Dictionary = coords[actual_idx] as Dictionary
+				var b: Dictionary = body_coords[actual_idx] as Dictionary
+				if int(w.get("w", 0)) > 1 or int(w.get("h", 0)) > 1:
+					spr.visible = true
+					spr.texture = textures[actual_idx] as Texture2D
+					spr.centered = true
+					spr.flip_h = flip
+					var offset_x: float = (float(w.x) - float(b.x)) - float(b.w) / 2.0 + float(w.w) / 2.0
+					var offset_y: float = (float(w.y) - float(b.y)) - float(b.h) / 2.0 + float(w.h) / 2.0
+					spr.position = Vector2(offset_x if not flip else -offset_x, offset_y)
+				else:
+					spr.visible = false
+					spr.texture = null
+					spr.position = Vector2.ZERO
 			else:
-				weapon_sprite.visible = false
-				weapon_sprite.texture = null
-				weapon_sprite.position = Vector2.ZERO
-		else:
-			weapon_sprite.visible = false
-			weapon_sprite.texture = null
-			weapon_sprite.position = Vector2.ZERO
-
-	# Update weapon b-layer (handle/glow, behind blade)
-	if _use_weapon and is_instance_valid(weapon_sprite_b):
-		if weapon_b_texture_cache.has(actual_idx) and actual_idx < weapon_b_coords.size() \
-				and actual_idx < body_coords.size():
-			var wb: Dictionary = weapon_b_coords[actual_idx]
-			var b: Dictionary = body_coords[actual_idx]
-			if wb.w > 1 or wb.h > 1:
-				weapon_sprite_b.visible = true
-				weapon_sprite_b.texture = weapon_b_texture_cache[actual_idx]
-				weapon_sprite_b.centered = true
-				weapon_sprite_b.flip_h = animated_sprite.flip_h
-				var offset_x: float = (float(wb.x) - float(b.x)) - float(b.w) / 2.0 + float(wb.w) / 2.0
-				var offset_y: float = (float(wb.y) - float(b.y)) - float(b.h) / 2.0 + float(wb.h) / 2.0
-				weapon_sprite_b.position = Vector2(offset_x if not animated_sprite.flip_h else -offset_x, offset_y)
-			else:
-				weapon_sprite_b.visible = false
-				weapon_sprite_b.texture = null
-				weapon_sprite_b.position = Vector2.ZERO
-		else:
-			weapon_sprite_b.visible = false
-			weapon_sprite_b.texture = null
-			weapon_sprite_b.position = Vector2.ZERO
+				spr.visible = false
+				spr.texture = null
+				spr.position = Vector2.ZERO
 
 	# Update equipment sprites (cap/hair/face/neck/pants/belt/shoes)
 	if _use_equip:
@@ -1219,15 +1224,16 @@ func _load_attack_frame_config() -> void:
 # ============================================================================
 
 func _load_weapon_data() -> void:
-	# 优先使用内联坐标数据
+	# 优先使用内联坐标数据（旧格式兼容）
 	if not _body_coords_data.is_empty():
 		body_coords.assign(_body_coords_data)
-	if not _weapon_coords_data.is_empty():
-		weapon_coords.assign(_weapon_coords_data)
-	if not _weapon_b_coords_data.is_empty():
-		weapon_b_coords.assign(_weapon_b_coords_data)
+	if not _weapon_coords_data.is_empty() or not _weapon_b_coords_data.is_empty():
+		# 旧格式：将内联数据填入 layers
+		if not weapon_layer_coords.has("a") and not _weapon_coords_data.is_empty():
+			weapon_layer_coords["a"] = _weapon_coords_data.duplicate()
+		if not weapon_layer_coords.has("b") and not _weapon_b_coords_data.is_empty():
+			weapon_layer_coords["b"] = _weapon_b_coords_data.duplicate()
 
-	# 注意：配置键使用 a_ 前缀（a层=刀身坐标，b层=刀把）
 	if body_coords.is_empty():
 		var body_path: String = _weapon_config.get("body_coords_path", "")
 		if not body_path.is_empty():
@@ -1238,57 +1244,39 @@ func _load_weapon_data() -> void:
 					var d: Dictionary = j.data
 					body_coords.assign(d.get("frames", []) as Array)
 
-	if weapon_coords.is_empty():
-		var weapon_path: String = _weapon_config.get("a_coords_path", _weapon_config.get("coords_path", ""))
-		if not weapon_path.is_empty():
-			var f := FileAccess.open(weapon_path, FileAccess.READ)
-			if f:
-				var j := JSON.new()
-				if j.parse(f.get_as_text()) == OK:
-					var d: Dictionary = j.data
-					weapon_coords.assign(d.get("frames", []) as Array)
+	# 读取 layers 配置
+	var layers: Dictionary = _weapon_config.get("layers", {})
+	for layer_id: String in layers:
+		var layer_cfg: Dictionary = layers[layer_id] as Dictionary
 
-	if weapon_b_coords.is_empty():
-		var weapon_b_path: String = _weapon_config.get("b_coords_path", "")
-		if not weapon_b_path.is_empty():
-			var f := FileAccess.open(weapon_b_path, FileAccess.READ)
-			if f:
-				var j := JSON.new()
-				if j.parse(f.get_as_text()) == OK:
-					var d: Dictionary = j.data
-					weapon_b_coords.assign(d.get("frames", []) as Array)
+		# 加载坐标
+		if not weapon_layer_coords.has(layer_id):
+			var coords_path: String = layer_cfg.get("coords_path", "")
+			if not coords_path.is_empty():
+				var f := FileAccess.open(coords_path, FileAccess.READ)
+				if f:
+					var j := JSON.new()
+					if j.parse(f.get_as_text()) == OK:
+						var d: Dictionary = j.data
+						weapon_layer_coords[layer_id] = d.get("frames", []) as Array
 
-	# 加载武器纹理 a-层（刀身，全部帧）
-	var frames_dir: String = _weapon_config.get("a_frames_dir", _weapon_config.get("frames_dir", ""))
-	if not frames_dir.is_empty():
-		var dir := DirAccess.open(frames_dir)
-		if dir:
-			dir.list_dir_begin()
-			var f_name := dir.get_next()
-			while f_name != "":
-				if f_name.ends_with(".png"):
-					var idx := int(f_name.get_basename())
-					var tex: Texture2D = load(frames_dir.path_join(f_name)) as Texture2D
-					if tex:
-						weapon_texture_cache[idx] = tex
-				f_name = dir.get_next()
-			dir.list_dir_end()
-
-	# 加载武器纹理 b-层（刀把/特效，全部帧）
-	var b_frames_dir: String = _weapon_config.get("b_frames_dir", "")
-	if not b_frames_dir.is_empty():
-		var dir := DirAccess.open(b_frames_dir)
-		if dir:
-			dir.list_dir_begin()
-			var f_name := dir.get_next()
-			while f_name != "":
-				if f_name.ends_with(".png"):
-					var idx := int(f_name.get_basename())
-					var tex: Texture2D = load(b_frames_dir.path_join(f_name)) as Texture2D
-					if tex:
-						weapon_b_texture_cache[idx] = tex
-				f_name = dir.get_next()
-			dir.list_dir_end()
+		# 加载纹理
+		var frames_dir: String = layer_cfg.get("frames_dir", "")
+		if not frames_dir.is_empty():
+			var dir := DirAccess.open(frames_dir)
+			if dir:
+				var tex_cache: Dictionary = {}
+				dir.list_dir_begin()
+				var f_name := dir.get_next()
+				while f_name != "":
+					if f_name.ends_with(".png"):
+						var idx := int(f_name.get_basename())
+						var tex: Texture2D = load(frames_dir.path_join(f_name)) as Texture2D
+						if tex:
+							tex_cache[idx] = tex
+					f_name = dir.get_next()
+				dir.list_dir_end()
+				weapon_layer_textures[layer_id] = tex_cache
 
 
 func _load_equipment_data() -> void:
