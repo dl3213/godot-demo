@@ -1195,7 +1195,7 @@ func _load_weapon_data() -> void:
 	if not _weapon_b_coords_data.is_empty():
 		weapon_b_coords.assign(_weapon_b_coords_data)
 
-	# fallback: 从文件读取坐标
+	# 注意：配置键使用 a_ 前缀（a层=刀身坐标，b层=刀把）
 	if body_coords.is_empty():
 		var body_path: String = _weapon_config.get("body_coords_path", "")
 		if not body_path.is_empty():
@@ -1207,7 +1207,7 @@ func _load_weapon_data() -> void:
 					body_coords.assign(d.get("frames", []) as Array)
 
 	if weapon_coords.is_empty():
-		var weapon_path: String = _weapon_config.get("coords_path", "")
+		var weapon_path: String = _weapon_config.get("a_coords_path", _weapon_config.get("coords_path", ""))
 		if not weapon_path.is_empty():
 			var f := FileAccess.open(weapon_path, FileAccess.READ)
 			if f:
@@ -1226,8 +1226,8 @@ func _load_weapon_data() -> void:
 					var d: Dictionary = j.data
 					weapon_b_coords.assign(d.get("frames", []) as Array)
 
-	# 加载武器纹理 c-层（刀身，全部帧）
-	var frames_dir: String = _weapon_config.get("frames_dir", "")
+	# 加载武器纹理 a-层（刀身，全部帧）
+	var frames_dir: String = _weapon_config.get("a_frames_dir", _weapon_config.get("frames_dir", ""))
 	if not frames_dir.is_empty():
 		var dir := DirAccess.open(frames_dir)
 		if dir:
