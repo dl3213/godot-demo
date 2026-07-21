@@ -2,16 +2,16 @@
 
 # Digit textures (DNF)
 const DIGIT_TEX: Dictionary = {
-	0: preload("res://assets/static/dnf/ui/digital_number/0000.png"),
-	1: preload("res://assets/static/dnf/ui/digital_number/0001.png"),
-	2: preload("res://assets/static/dnf/ui/digital_number/0002.png"),
-	3: preload("res://assets/static/dnf/ui/digital_number/0003.png"),
-	4: preload("res://assets/static/dnf/ui/digital_number/0004.png"),
-	5: preload("res://assets/static/dnf/ui/digital_number/0005.png"),
-	6: preload("res://assets/static/dnf/ui/digital_number/0006.png"),
-	7: preload("res://assets/static/dnf/ui/digital_number/0007.png"),
-	8: preload("res://assets/static/dnf/ui/digital_number/0008.png"),
-	9: preload("res://assets/static/dnf/ui/digital_number/0009.png"),
+	0: preload("res://assets/dnf/ui/digital_number/0000.png"),
+	1: preload("res://assets/dnf/ui/digital_number/0001.png"),
+	2: preload("res://assets/dnf/ui/digital_number/0002.png"),
+	3: preload("res://assets/dnf/ui/digital_number/0003.png"),
+	4: preload("res://assets/dnf/ui/digital_number/0004.png"),
+	5: preload("res://assets/dnf/ui/digital_number/0005.png"),
+	6: preload("res://assets/dnf/ui/digital_number/0006.png"),
+	7: preload("res://assets/dnf/ui/digital_number/0007.png"),
+	8: preload("res://assets/dnf/ui/digital_number/0008.png"),
+	9: preload("res://assets/dnf/ui/digital_number/0009.png"),
 }
 
 # Color config

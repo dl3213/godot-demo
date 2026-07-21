@@ -22,73 +22,83 @@ character_id = "swordman"
 [node name="AnimatedSprite2D" type="AnimatedSprite2D" parent="." unique_id=352001365]
 visible = false
 sprite_frames = null
-animation = &"ChargeCrashDash"
+animation = &"WeaponComboBlunt1"
+frame = 1
 
 [node name="BodySprite" type="Sprite2D" parent="." unique_id=143584257]
 texture = null
 
 [node name="Equip_Coat" type="Sprite2D" parent="." unique_id=359060375]
 z_index = 1
-position = Vector2(3, -19.5)
+position = Vector2(4.5, 2)
 texture = null
 
 [node name="Equip_Cap" type="Sprite2D" parent="." unique_id=905396733]
 z_index = 1
-position = Vector2(6, -48.5)
+position = Vector2(-10, -49)
 texture = null
 
 [node name="Equip_Hair" type="Sprite2D" parent="." unique_id=262803876]
 z_index = 1
-position = Vector2(2, -52)
+position = Vector2(-12.5, -52)
 texture = null
 
 [node name="Equip_Face" type="Sprite2D" parent="." unique_id=2122522083]
 z_index = 2
-position = Vector2(4, -47.5)
+position = Vector2(-12.5, -45.5)
 texture = null
 
 [node name="Equip_Neck" type="Sprite2D" parent="." unique_id=269565423]
 z_index = 1
-position = Vector2(0.5, -41)
+position = Vector2(276, -284)
 texture = null
 
 [node name="Equip_Pants" type="Sprite2D" parent="." unique_id=1576310662]
-position = Vector2(5.5, 6.5)
+position = Vector2(1.5, 6.5)
 texture = null
 
 [node name="Equip_Belt" type="Sprite2D" parent="." unique_id=397389798]
-position = Vector2(-10, 4)
+position = Vector2(13, 1)
 texture = null
 
 [node name="Equip_Shoes" type="Sprite2D" parent="." unique_id=1795348341]
-position = Vector2(3.5, 44)
+position = Vector2(3, 44)
 texture = null
 
 [node name="Equip_Shoes_B" type="Sprite2D" parent="." unique_id=676499552]
+visible = false
 z_index = 1
-position = Vector2(2.5, 49.5)
+
+[node name="Equip_Coat_B" type="Sprite2D" parent="." unique_id=1628154962]
+visible = false
+z_index = 2
+
+[node name="Equip_Coat_C" type="Sprite2D" parent="." unique_id=1439110994]
+z_index = 2
+position = Vector2(-16.5, -38)
 texture = null
 
-[node name="Equip_Coat_B" type="Sprite2D" parent="."]
+[node name="Equip_Cap_B" type="Sprite2D" parent="." unique_id=1144257649]
+visible = false
 z_index = 2
 
-[node name="Equip_Coat_C" type="Sprite2D" parent="."]
+[node name="Equip_Hair_D" type="Sprite2D" parent="." unique_id=1173505890]
+visible = false
 z_index = 2
 
-[node name="Equip_Cap_B" type="Sprite2D" parent="."]
-z_index = 2
-
-[node name="Equip_Hair_D" type="Sprite2D" parent="."]
-z_index = 2
-
-[node name="Equip_Pants_B" type="Sprite2D" parent="."]
+[node name="Equip_Pants_B" type="Sprite2D" parent="." unique_id=72897072]
+visible = false
 z_index = 1
 
-[node name="Equip_Pants_D" type="Sprite2D" parent="."]
+[node name="Equip_Pants_D" type="Sprite2D" parent="." unique_id=1732273265]
 z_index = 1
+position = Vector2(2.5, 35.5)
+texture = null
 
-[node name="Equip_Belt_C" type="Sprite2D" parent="."]
+[node name="Equip_Belt_C" type="Sprite2D" parent="." unique_id=1994654170]
 z_index = 1
+position = Vector2(15, 5.5)
+texture = null
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="." unique_id=411086864]
 visible = false
@@ -118,11 +128,10 @@ position = Vector2(0, 16)
 scale = Vector2(0.6, 0.3)
 
 [node name="WeaponSprite" type="Sprite2D" parent="." unique_id=1557736458]
+visible = false
 z_index = 1
-position = Vector2(21, 36.5)
-texture = null
 
 [node name="WeaponSpriteB" type="Sprite2D" parent="." unique_id=1317589285]
 z_index = 1
-position = Vector2(-21.5, -5)
+position = Vector2(-48.5, -12.5)
 texture = null
