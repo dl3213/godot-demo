@@ -324,31 +324,46 @@ func _build_nodes() -> void:
 	if has_node("AnimatedSprite2D"):
 		animated_sprite = $AnimatedSprite2D
 		body_sprite = $BodySprite if has_node("BodySprite") else null
-		weapon_sprite = $WeaponSprite if has_node("WeaponSprite") else $AnimatedSprite2D/WeaponSprite if has_node("AnimatedSprite2D/WeaponSprite") else null
-		weapon_sprite_b = $WeaponSpriteB if has_node("WeaponSpriteB") else null
+		weapon_sprite = $Weapon/WeaponA if has_node("Weapon/WeaponA") else $AnimatedSprite2D/WeaponA if has_node("AnimatedSprite2D/WeaponA") else null
+		weapon_sprite_b = $Weapon/WeaponB if has_node("Weapon/WeaponB") else null
 		shadow = $Shadow
 		hurt_box = $HurtBox if has_node("HurtBox") else null
 		attack_hit_box = $AttackHitBox if has_node("AttackHitBox") else null
 		if not Engine.is_editor_hint():
 			_fix_dual_render()
 		# 补充武器节点（场景可能缺少）
+		if not has_node("Weapon"):
+			var weapon_root := Node2D.new()
+			weapon_root.name = "Weapon"
+			add_child(weapon_root)
 		if _use_weapon and not is_instance_valid(weapon_sprite):
 			weapon_sprite = Sprite2D.new()
 			weapon_sprite.centered = true
-			weapon_sprite.z_index = 1
-			weapon_sprite.name = "WeaponSprite"
-			add_child(weapon_sprite)
+			weapon_sprite.z_index = 2
+			weapon_sprite.name = "WeaponA"
+			$Weapon.add_child(weapon_sprite)
 		if _use_weapon and not is_instance_valid(weapon_sprite_b):
 			weapon_sprite_b = Sprite2D.new()
 			weapon_sprite_b.centered = true
-			weapon_sprite_b.z_index = 1
-			weapon_sprite_b.name = "WeaponSpriteB"
-			add_child(weapon_sprite_b)
+			weapon_sprite_b.z_index = 2
+			weapon_sprite_b.name = "WeaponB"
+			$Weapon.add_child(weapon_sprite_b)
 		# 动态创建装备节点（如场景已有同名节点则复用）
 		if _use_equip:
+			var equip_root: Node2D = $Equipment if has_node("Equipment") else null
+			if not equip_root:
+				equip_root = Node2D.new()
+				equip_root.name = "Equipment"
+				add_child(equip_root)
 			for part_name: String in _equipment_config:
-				var node_name := "Equip_%s" % part_name.capitalize()
-				var spr: Sprite2D = get_node_or_null(node_name) as Sprite2D
+				var part_node_name := part_name.capitalize()
+				var part_container: Node2D = equip_root.get_node_or_null(part_node_name) as Node2D
+				if not part_container:
+					part_container = Node2D.new()
+					part_container.name = part_node_name
+					equip_root.add_child(part_container)
+				var node_name := "Equip_%s" % part_node_name
+				var spr: Sprite2D = part_container.get_node_or_null(node_name) as Sprite2D
 				var z: int = 1  # cap/hair/neck @ z=1, face @ z=2
 				match part_name:
 					"pants", "shoes", "belt": z = 0
@@ -358,20 +373,20 @@ func _build_nodes() -> void:
 					spr.name = node_name
 					spr.centered = true
 					spr.z_index = z
-					add_child(spr)
+					part_container.add_child(spr)
 				_equip_sprites[part_name] = spr
 				# 额外层（b/c/d 等）
 				for cfg_key: String in _equipment_config[part_name]:
 					if cfg_key.ends_with("_frames_dir") and cfg_key != "frames_dir":
 						var layer: String = cfg_key.trim_suffix("_frames_dir")
-						var node_name_extra := "Equip_%s_%s" % [part_name.capitalize(), layer.to_upper()]
-						var spr_extra: Sprite2D = get_node_or_null(node_name_extra) as Sprite2D
+						var node_name_extra := "Equip_%s_%s" % [part_node_name, layer.to_upper()]
+						var spr_extra: Sprite2D = part_container.get_node_or_null(node_name_extra) as Sprite2D
 						if not is_instance_valid(spr_extra):
 							spr_extra = Sprite2D.new()
 							spr_extra.name = node_name_extra
 							spr_extra.centered = true
 							spr_extra.z_index = z + 1
-							add_child(spr_extra)
+							part_container.add_child(spr_extra)
 						if not _equip_extra_sprites.has(layer):
 							_equip_extra_sprites[layer] = {}
 						_equip_extra_sprites[layer][part_name] = spr_extra
@@ -391,22 +406,39 @@ func _build_nodes() -> void:
 
 	# Weapon sprite (optional)
 	if _use_weapon:
+		var weapon_root := Node2D.new()
+		weapon_root.name = "Weapon"
+		add_child(weapon_root)
 		weapon_sprite = Sprite2D.new()
 		weapon_sprite.centered = true
-		add_child(weapon_sprite)
+		weapon_sprite.z_index = 2
+		weapon_sprite.name = "WeaponA"
+		weapon_root.add_child(weapon_sprite)
+		weapon_sprite_b = Sprite2D.new()
+		weapon_sprite_b.centered = true
+		weapon_sprite_b.z_index = 2
+		weapon_sprite_b.name = "WeaponB"
+		weapon_root.add_child(weapon_sprite_b)
 
 	# Equipment sprites (optional)
 	if _use_equip:
+		var equip_root := Node2D.new()
+		equip_root.name = "Equipment"
+		add_child(equip_root)
 		for part_name: String in _equipment_config:
+			var part_node_name := part_name.capitalize()
+			var part_container := Node2D.new()
+			part_container.name = part_node_name
+			equip_root.add_child(part_container)
 			var spr := Sprite2D.new()
-			spr.name = "Equip_%s" % part_name.capitalize()
+			spr.name = "Equip_%s" % part_node_name
 			spr.centered = true
 			var z: int = 1
 			match part_name:
 				"pants", "shoes", "belt": z = 0
 				"face": z = 2
 			spr.z_index = z
-			add_child(spr)
+			part_container.add_child(spr)
 			_equip_sprites[part_name] = spr
 			# 额外层（b/c/d 等）
 			var part_cfg: Dictionary = _equipment_config.get(part_name, {})
@@ -414,10 +446,10 @@ func _build_nodes() -> void:
 				if cfg_key.ends_with("_frames_dir") and cfg_key != "frames_dir":
 					var layer: String = cfg_key.trim_suffix("_frames_dir")
 					var spr_extra := Sprite2D.new()
-					spr_extra.name = "Equip_%s_%s" % [part_name.capitalize(), layer.to_upper()]
+					spr_extra.name = "Equip_%s_%s" % [part_node_name, layer.to_upper()]
 					spr_extra.centered = true
 					spr_extra.z_index = z + 1
-					add_child(spr_extra)
+					part_container.add_child(spr_extra)
 					if not _equip_extra_sprites.has(layer):
 						_equip_extra_sprites[layer] = {}
 					_equip_extra_sprites[layer][part_name] = spr_extra
