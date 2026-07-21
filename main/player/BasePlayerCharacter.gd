@@ -114,12 +114,9 @@ var weapon_layer_coords: Dictionary = {}   # { layer_id: Array[{x,y,w,h}] }
 var weapon_layer_textures: Dictionary = {} # { layer_id: { idx: Texture2D } }
 
 # Equipment system (data-driven, optional)
-var _equip_textures: Dictionary = {}
-var _equip_coords: Dictionary = {}          # { part_name: [{x,y,w,h}] }
-var _equip_extra_textures: Dictionary = {}  # { layer: { part: {idx: tex} } }
-var _equip_extra_coords: Dictionary = {}    # { layer: { part: [{x,y,w,h}] } }
-var _equip_sprites: Dictionary = {}
-var _equip_extra_sprites: Dictionary = {}   # { layer: { part: Sprite2D } }
+var _equip_layer_coords: Dictionary = {}     # { part_name: { layer_id: [{x,y,w,h}] } }
+var _equip_layer_textures: Dictionary = {}   # { part_name: { layer_id: {idx: tex} } }
+var _equip_layer_sprites: Dictionary = {}    # { part_name: { layer_id: Sprite2D } }
 var _use_equip: bool = false
 var _equipment_config: Dictionary = {}
 
@@ -343,34 +340,27 @@ func _build_nodes() -> void:
 					part_container = Node2D.new()
 					part_container.name = part_node_name
 					equip_root.add_child(part_container)
-				var node_name := "Equip_%s" % part_node_name
-				var spr: Sprite2D = part_container.get_node_or_null(node_name) as Sprite2D
-				var z: int = 1  # cap/hair/neck @ z=1, face @ z=2
+				var base_z: int = 1
 				match part_name:
-					"pants", "shoes", "belt": z = 0
-					"face": z = 2
-				if not is_instance_valid(spr):
-					spr = Sprite2D.new()
-					spr.name = node_name
-					spr.centered = true
-					spr.z_index = z
-					part_container.add_child(spr)
-				_equip_sprites[part_name] = spr
-				# 额外层（b/c/d 等）
-				for cfg_key: String in _equipment_config[part_name]:
-					if cfg_key.ends_with("_frames_dir") and cfg_key != "frames_dir":
-						var layer: String = cfg_key.trim_suffix("_frames_dir")
-						var node_name_extra := "Equip_%s_%s" % [part_node_name, layer.to_upper()]
-						var spr_extra: Sprite2D = part_container.get_node_or_null(node_name_extra) as Sprite2D
-						if not is_instance_valid(spr_extra):
-							spr_extra = Sprite2D.new()
-							spr_extra.name = node_name_extra
-							spr_extra.centered = true
-							spr_extra.z_index = z + 1
-							part_container.add_child(spr_extra)
-						if not _equip_extra_sprites.has(layer):
-							_equip_extra_sprites[layer] = {}
-						_equip_extra_sprites[layer][part_name] = spr_extra
+					"pants", "shoes", "belt": base_z = 0
+					"face": base_z = 2
+				for layer_id: String in _equipment_config[part_name].get("layers", {}):
+					var node_name: String
+					if layer_id == "a":
+						node_name = "Equip_%s" % part_node_name
+					else:
+						node_name = "Equip_%s_%s" % [part_node_name, layer_id.to_upper()]
+					var spr: Sprite2D = part_container.get_node_or_null(node_name) as Sprite2D
+					var z: int = base_z + (0 if layer_id == "a" else 1)
+					if not is_instance_valid(spr):
+						spr = Sprite2D.new()
+						spr.name = node_name
+						spr.centered = true
+						spr.z_index = z
+						part_container.add_child(spr)
+					if not _equip_layer_sprites.has(part_name):
+						_equip_layer_sprites[part_name] = {}
+					_equip_layer_sprites[part_name][layer_id] = spr
 		return  # 场景已提供基础节点，跳过下方全构造
 
 	# AnimatedSprite2D
@@ -402,29 +392,24 @@ func _build_nodes() -> void:
 			var part_container := Node2D.new()
 			part_container.name = part_node_name
 			equip_root.add_child(part_container)
-			var spr := Sprite2D.new()
-			spr.name = "Equip_%s" % part_node_name
-			spr.centered = true
-			var z: int = 1
+			var base_z: int = 1
 			match part_name:
-				"pants", "shoes", "belt": z = 0
-				"face": z = 2
-			spr.z_index = z
-			part_container.add_child(spr)
-			_equip_sprites[part_name] = spr
-			# 额外层（b/c/d 等）
-			var part_cfg: Dictionary = _equipment_config.get(part_name, {})
-			for cfg_key: String in part_cfg:
-				if cfg_key.ends_with("_frames_dir") and cfg_key != "frames_dir":
-					var layer: String = cfg_key.trim_suffix("_frames_dir")
-					var spr_extra := Sprite2D.new()
-					spr_extra.name = "Equip_%s_%s" % [part_node_name, layer.to_upper()]
-					spr_extra.centered = true
-					spr_extra.z_index = z + 1
-					part_container.add_child(spr_extra)
-					if not _equip_extra_sprites.has(layer):
-						_equip_extra_sprites[layer] = {}
-					_equip_extra_sprites[layer][part_name] = spr_extra
+				"pants", "shoes", "belt": base_z = 0
+				"face": base_z = 2
+			for layer_id: String in _equipment_config[part_name].get("layers", {}):
+				var node_name: String
+				if layer_id == "a":
+					node_name = "Equip_%s" % part_node_name
+				else:
+					node_name = "Equip_%s_%s" % [part_node_name, layer_id.to_upper()]
+				var spr := Sprite2D.new()
+				spr.name = node_name
+				spr.centered = true
+				spr.z_index = base_z + (0 if layer_id == "a" else 1)
+				part_container.add_child(spr)
+				if not _equip_layer_sprites.has(part_name):
+					_equip_layer_sprites[part_name] = {}
+				_equip_layer_sprites[part_name][layer_id] = spr
 
 	# Collision
 	var collision := CollisionShape2D.new()
@@ -1090,51 +1075,28 @@ func _on_animated_frame_changed() -> void:
 				spr.texture = null
 				spr.position = Vector2.ZERO
 
-	# Update equipment sprites (cap/hair/face/neck/pants/belt/shoes)
+	# Update equipment layers (from config.equipment.*.layers)
 	if _use_equip:
-		for part_name: String in _equip_sprites:
-			var spr: Sprite2D = _equip_sprites[part_name]
-			if not is_instance_valid(spr):
-				continue
-			var coords: Array = _equip_coords.get(part_name, [])
-			var textures: Dictionary = _equip_textures.get(part_name, {})
-			if textures.has(actual_idx) and actual_idx < coords.size() and actual_idx < body_coords.size():
-				var e: Dictionary = coords[actual_idx]
-				var b: Dictionary = body_coords[actual_idx]
-				spr.visible = true
-				spr.texture = textures[actual_idx]
-				spr.centered = true
-				spr.flip_h = animated_sprite.flip_h
-				var offset_x: float = (float(e.x) - float(b.x)) - float(b.w) / 2.0 + float(e.w) / 2.0
-				var offset_y: float = (float(e.y) - float(b.y)) - float(b.h) / 2.0 + float(e.h) / 2.0
-				spr.position = Vector2(offset_x if not animated_sprite.flip_h else -offset_x, offset_y)
-			else:
-				spr.visible = false
-				spr.texture = null
-				spr.position = Vector2.ZERO
-
-		# Equipment extra-pass: 渲染额外层（b/c/d 等）
-		for layer: String in _equip_extra_sprites:
-			var layer_coords: Dictionary = _equip_extra_coords.get(layer, {})
-			var layer_textures: Dictionary = _equip_extra_textures.get(layer, {})
-			for part_name: String in _equip_extra_sprites[layer]:
-				var spr: Sprite2D = _equip_extra_sprites[layer][part_name]
+		for part_name: String in _equip_layer_sprites:
+			var part_coords: Dictionary = _equip_layer_coords.get(part_name, {})
+			var part_textures: Dictionary = _equip_layer_textures.get(part_name, {})
+			for layer_id: String in _equip_layer_sprites[part_name]:
+				var spr: Sprite2D = _equip_layer_sprites[part_name][layer_id]
 				if not is_instance_valid(spr):
 					continue
-				# 优先使用该层专用坐标，fallback 到 A 坐标
-				var coords: Array = layer_coords.get(part_name, _equip_coords.get(part_name, []))
-				var textures: Dictionary = layer_textures.get(part_name, {})
+				var coords: Array = part_coords.get(layer_id, [])
+				var textures: Dictionary = part_textures.get(layer_id, {})
 				if textures.has(actual_idx) and actual_idx < coords.size() and actual_idx < body_coords.size():
-					var e: Dictionary = coords[actual_idx]
-					# 1×1 占位帧跳过渲染
-					if int(e.w) <= 1 or int(e.h) <= 1:
+					var e: Dictionary = coords[actual_idx] as Dictionary
+					var b: Dictionary = body_coords[actual_idx] as Dictionary
+					# 1×1 占位帧跳过
+					if int(e.get("w", 0)) <= 1 or int(e.get("h", 0)) <= 1:
 						spr.visible = false
 						spr.texture = null
 						spr.position = Vector2.ZERO
 						continue
-					var b: Dictionary = body_coords[actual_idx]
 					spr.visible = true
-					spr.texture = textures[actual_idx]
+					spr.texture = textures[actual_idx] as Texture2D
 					spr.centered = true
 					spr.flip_h = animated_sprite.flip_h
 					var offset_x: float = (float(e.x) - float(b.x)) - float(b.w) / 2.0 + float(e.w) / 2.0
@@ -1284,69 +1246,41 @@ func _load_equipment_data() -> void:
 	## 遵循 weapon 模式：centered=true, 计算相对 body 偏移。
 	for part_name: String in _equipment_config:
 		var cfg: Dictionary = _equipment_config[part_name] as Dictionary
+		var part_layers: Dictionary = cfg.get("layers", {})
+		for layer_id: String in part_layers:
+			var layer_cfg: Dictionary = part_layers[layer_id] as Dictionary
 
-		# 加载坐标文件
-		var coords_path: String = cfg.get("coords_path", "")
-		if not coords_path.is_empty():
-			var f := FileAccess.open(coords_path, FileAccess.READ)
-			if f:
-				var j := JSON.new()
-				if j.parse(f.get_as_text()) == OK:
-					var d: Dictionary = j.data
-					_equip_coords[part_name] = d.get("frames", [])
+			# 加载坐标文件
+			var coords_path: String = layer_cfg.get("coords_path", "")
+			if not coords_path.is_empty():
+				var f := FileAccess.open(coords_path, FileAccess.READ)
+				if f:
+					var j := JSON.new()
+					if j.parse(f.get_as_text()) == OK:
+						var d: Dictionary = j.data
+						if not _equip_layer_coords.has(part_name):
+							_equip_layer_coords[part_name] = {}
+						_equip_layer_coords[part_name][layer_id] = d.get("frames", [])
 
-		# 加载 A 纹理
-		var frames_dir: String = cfg.get("frames_dir", "")
-		if not frames_dir.is_empty():
-			var dir := DirAccess.open(frames_dir)
-			if dir:
-				var textures: Dictionary = {}
-				dir.list_dir_begin()
-				var f_name := dir.get_next()
-				while f_name != "":
-					if f_name.ends_with(".png"):
-						var idx := int(f_name.get_basename())
-						var tex: Texture2D = load(frames_dir.path_join(f_name)) as Texture2D
-						if tex:
-							textures[idx] = tex
-					f_name = dir.get_next()
-				dir.list_dir_end()
-				_equip_textures[part_name] = textures
-
-		# 加载额外层数据（b/c/d 坐标 + 纹理）
-		for cfg_key: String in cfg:
-			if cfg_key.ends_with("_frames_dir") and cfg_key != "frames_dir":
-				var layer: String = cfg_key.trim_suffix("_frames_dir")
-				var layer_coords_key: String = layer + "_coords_path"
-				var layer_coords_path: String = cfg.get(layer_coords_key, "")
-				if not layer_coords_path.is_empty():
-					var f := FileAccess.open(layer_coords_path, FileAccess.READ)
-					if f:
-						var j := JSON.new()
-						if j.parse(f.get_as_text()) == OK:
-							var d: Dictionary = j.data
-							if not _equip_extra_coords.has(layer):
-								_equip_extra_coords[layer] = {}
-							_equip_extra_coords[layer][part_name] = d.get("frames", [])
-				# 加载纹理
-				var layer_dir: String = cfg[cfg_key]
-				if not layer_dir.is_empty():
-					var ld := DirAccess.open(layer_dir)
-					if ld:
-						var layer_textures: Dictionary = {}
-						ld.list_dir_begin()
-						var fn := ld.get_next()
-						while fn != "":
-							if fn.ends_with(".png"):
-								var idx := int(fn.get_basename())
-								var tex: Texture2D = load(layer_dir.path_join(fn)) as Texture2D
-								if tex:
-									layer_textures[idx] = tex
-							fn = ld.get_next()
-						ld.list_dir_end()
-						if not _equip_extra_textures.has(layer):
-							_equip_extra_textures[layer] = {}
-						_equip_extra_textures[layer][part_name] = layer_textures
+			# 加载纹理
+			var frames_dir: String = layer_cfg.get("frames_dir", "")
+			if not frames_dir.is_empty():
+				var dir := DirAccess.open(frames_dir)
+				if dir:
+					var textures: Dictionary = {}
+					dir.list_dir_begin()
+					var f_name := dir.get_next()
+					while f_name != "":
+						if f_name.ends_with(".png"):
+							var idx := int(f_name.get_basename())
+							var tex: Texture2D = load(frames_dir.path_join(f_name)) as Texture2D
+							if tex:
+								textures[idx] = tex
+						f_name = dir.get_next()
+					dir.list_dir_end()
+					if not _equip_layer_textures.has(part_name):
+						_equip_layer_textures[part_name] = {}
+					_equip_layer_textures[part_name][layer_id] = textures
 
 
 # ============================================================================
