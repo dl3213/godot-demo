@@ -109,6 +109,7 @@ var body_coords: Array[Dictionary] = []
 var anim_start_frames: Dictionary = {}
 
 # Weapon layers (optional, from config.weapon.layers)
+var _current_weapon_id: String = ""
 var weapon_sprites: Dictionary = {}        # { layer_id: Sprite2D }
 var weapon_layer_coords: Dictionary = {}   # { layer_id: Array[{x,y,w,h}] }
 var weapon_layer_textures: Dictionary = {} # { layer_id: { idx: Texture2D } }
@@ -243,6 +244,7 @@ func _ready() -> void:
 		print("========== BasePC._ready() EDITOR MODE ==========")
 		print("  GhostKnight_male @tool 脚本已执行")
 		_apply_config()
+		_resolve_weapon_id()
 		print("  _apply_config done, body_dir=", body_dir)
 		print("  _anim_clips_data keys=", _anim_clips_data.keys())
 		_build_nodes()
@@ -264,12 +266,13 @@ func _ready() -> void:
 		_editor_anim_timer = 0.0
 		animated_sprite.animation = "Stay"
 		animated_sprite.frame = 0
-		# render initial frame
+		animated_sprite.frame_changed.connect(_on_animated_frame_changed) # render initial frame
 		_on_animated_frame_changed()
 		return
 
 	log.info("BasePC._ready() IN  name={} class={}", name, get_class())
 	_apply_config()
+	_resolve_weapon_id()
 	log.info("BasePC  ANIM_DIR={}  ANIM_CLIPS={}  STATS={}  ATK_CFG={}", ANIM_DIR, ANIM_CLIPS_PATH, STATS_PATH, ATTACK_FRAME_CONFIG_PATH)
 	_build_nodes()
 	if not stats:
@@ -493,6 +496,16 @@ func _build_weapon_nodes() -> void:
 		spr.z_index = 2
 		weapon_root.add_child(spr)
 		weapon_sprites[layer_id] = spr
+	# 删除不在当前武器层配置中的旧节点
+	for child in weapon_root.get_children():
+		if child is Sprite2D:
+			var found: bool = false
+			for layer_id: String in weapon_sprites:
+				if weapon_sprites[layer_id] == child:
+					found = true
+					break
+			if not found:
+				child.queue_free()
 
 
 ## 全构造模式：从配置动态创建所有武器层节点
@@ -630,6 +643,8 @@ func _process(delta: float) -> void:
 # ============================================================================
 
 func _editor_animate(delta: float) -> void:
+	# 隐藏 AnimatedSprite2D 自身，由 BodySprite + 各层 Sprite2D 显示
+	animated_sprite.visible = false
 	# 跟随用户在 AnimatedSprite2D inspector 中选择的动画
 	var current_anim := animated_sprite.animation
 
@@ -1038,9 +1053,10 @@ func _on_animated_frame_changed() -> void:
 	elif attack_hit_box:
 		attack_hit_box.monitoring = false
 
-	# Update body Sprite2D
-	if body_texture_cache.has(actual_idx):
-		body_sprite.texture = body_texture_cache[actual_idx]
+	# Update body Sprite2D — 直接从 AnimatedSprite2D 的 SpriteFrames 取当前帧贴图
+	if animated_sprite.sprite_frames and animated_sprite.sprite_frames.has_animation(anim_name):
+		var frame_tex: Texture2D = animated_sprite.sprite_frames.get_frame_texture(anim_name, local_frame)
+		body_sprite.texture = frame_tex
 		body_sprite.centered = true
 	else:
 		body_sprite.texture = null
@@ -1179,6 +1195,62 @@ func _load_attack_frame_config() -> void:
 		attack_frame_config = json.data
 	else:
 		push_error("解析攻击帧配置失败: ", json.get_error_message())
+
+
+# ============================================================================
+# Weapon ID resolver + switching
+# ============================================================================
+
+## 将 _weapon_config.weapon_id 解析为实际的 layers 配置。
+## 必须在 _build_nodes() 之前调用，以便节点创建能读到 layers。
+func _resolve_weapon_id() -> void:
+	if not _use_weapon:
+		return
+	var weapon_id: String = _weapon_config.get("weapon_id", "")
+	if weapon_id.is_empty():
+		return  # 已有内联 layers 或无需武器
+	_current_weapon_id = weapon_id
+	var path := _get_weapon_path(weapon_id)
+	var file := FileAccess.open(path, FileAccess.READ)
+	if not file:
+		push_error("武器配置文件不存在: " + path)
+		_use_weapon = false
+		return
+	var parsed = JSON.parse_string(file.get_as_text())
+	if not (parsed is Dictionary):
+		push_error("武器配置文件解析失败: " + path)
+		_use_weapon = false
+		return
+	_weapon_config = parsed
+	log.info("武器配置已加载: {}  layers={}", weapon_id, _weapon_config.get("layers", {}).keys())
+
+
+## 构造武器 JSON 文件路径：脚本所在目录 weapons/{id}.json
+func _get_weapon_path(weapon_id: String) -> String:
+	var script_path: String = get_script().resource_path
+	return script_path.get_base_dir().path_join("weapons/%s.json" % weapon_id)
+
+
+## 运行时切换武器。重新加载纹理和坐标，立即刷新。
+func switch_weapon(weapon_id: String) -> void:
+	if not _use_weapon:
+		return
+	var path := _get_weapon_path(weapon_id)
+	var file := FileAccess.open(path, FileAccess.READ)
+	if not file:
+		push_error("切换武器失败，文件不存在: " + path)
+		return
+	var parsed = JSON.parse_string(file.get_as_text())
+	if not (parsed is Dictionary):
+		push_error("切换武器失败，JSON 解析错误: " + path)
+		return
+	log.info("切换武器: {} → {}", _current_weapon_id, weapon_id)
+	_current_weapon_id = weapon_id
+	_weapon_config = parsed
+	_build_weapon_nodes()
+	_load_weapon_data()
+	if animated_sprite:
+		_on_animated_frame_changed()
 
 
 # ============================================================================
