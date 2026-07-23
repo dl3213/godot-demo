@@ -108,12 +108,6 @@ var body_texture_cache: Dictionary = {}
 var body_coords: Array[Dictionary] = []
 var anim_start_frames: Dictionary = {}
 
-# Weapon layers (optional, from config.weapon.layers)
-var _current_weapon_id: String = ""
-var weapon_sprites: Dictionary = {}        # { layer_id: Sprite2D }
-var weapon_layer_coords: Dictionary = {}   # { layer_id: Array[{x,y,w,h}] }
-var weapon_layer_textures: Dictionary = {} # { layer_id: { idx: Texture2D } }
-
 # Equipment system (data-driven, optional)
 var _equip_layer_coords: Dictionary = {}     # { part_name: { layer_id: [{x,y,w,h}] } }
 var _equip_layer_textures: Dictionary = {}   # { part_name: { layer_id: {idx: tex} } }
@@ -127,8 +121,6 @@ var attack_frame_config: Dictionary = {}
 # Nested config (from CharacterConfig JSON)
 var _state_animations: Dictionary = {}
 var _state_audio: Dictionary = {}
-var _use_weapon: bool = false
-var _weapon_config: Dictionary = {}
 var _shadow_scale: Vector2 = Vector2(0.55, 0.25)
 var _shadow_modulate: Color = Color(0, 0, 0, 0.3)
 
@@ -136,8 +128,6 @@ var _shadow_modulate: Color = Color(0, 0, 0, 0.3)
 var _anim_clips_data: Dictionary = {}
 var _attack_frames_data: Dictionary = {}
 var _body_coords_data: Array = []
-var _weapon_coords_data: Array = []
-var _weapon_b_coords_data: Array = []
 var _hitbox_frames_data: Dictionary = {}
 var body_dir: String = ""
 
@@ -188,8 +178,6 @@ func _apply_config() -> void:
 	# 嵌套配置（以 _ 前缀存储，供 _play_animation / coat 等使用）
 	_state_animations = config.get("_state_animations", {})
 	_state_audio = config.get("_state_audio", {})
-	_use_weapon = config.get("_use_weapon", false)
-	_weapon_config = config.get("_weapon", {})
 	_use_equip = config.get("_use_equip", false)
 	_equipment_config = config.get("_equipment", {})
 
@@ -202,8 +190,6 @@ func _apply_config() -> void:
 	_anim_clips_data = config.get("_anim_clips_data", {})
 	_attack_frames_data = config.get("_attack_frames_data", {})
 	_body_coords_data = config.get("_body_coords_data", [])
-	_weapon_coords_data = config.get("_weapon_coords_data", [])
-	_weapon_b_coords_data = config.get("_weapon_b_coords_data", [])
 	_hitbox_frames_data = config.get("_hitbox_frames_data", {})
 
 ## Return max combo steps (2, 3, or 4).
@@ -244,7 +230,6 @@ func _ready() -> void:
 		print("========== BasePC._ready() EDITOR MODE ==========")
 		print("  GhostKnight_male @tool 脚本已执行")
 		_apply_config()
-		_resolve_weapon_id()
 		_resolve_equipment_ids()
 		print("  _apply_config done, body_dir=", body_dir)
 		print("  _anim_clips_data keys=", _anim_clips_data.keys())
@@ -253,9 +238,6 @@ func _ready() -> void:
 			body_coords.assign(_body_coords_data)
 		_build_sprite_frames()
 		print("  body_texture_cache size=", body_texture_cache.size())
-		# load weapon data
-		if _use_weapon:
-			_load_weapon_data()
 		# load equipment textures & coords
 		if _use_equip:
 			_load_equipment_data()
@@ -273,7 +255,6 @@ func _ready() -> void:
 
 	log.info("BasePC._ready() IN  name={} class={}", name, get_class())
 	_apply_config()
-	_resolve_weapon_id()
 	_resolve_equipment_ids()
 	log.info("BasePC  ANIM_DIR={}  ANIM_CLIPS={}  STATS={}  ATK_CFG={}", ANIM_DIR, ANIM_CLIPS_PATH, STATS_PATH, ATTACK_FRAME_CONFIG_PATH)
 	_build_nodes()
@@ -291,12 +272,6 @@ func _ready() -> void:
 	_on_animated_frame_changed()
 	shadow.scale = _shadow_scale
 	shadow.modulate = _shadow_modulate
-
-	# 加载武器渲染数据（可选）
-	if _use_weapon:
-		log.info("BasePC  loading weapon data...")
-		_load_weapon_data()
-		# visible 由 _on_animated_frame_changed 控制
 
 	# 加载装备渲染数据（可选）
 	if _use_equip:
@@ -323,14 +298,11 @@ func _build_nodes() -> void:
 	if has_node("AnimatedSprite2D"):
 		animated_sprite = $AnimatedSprite2D
 		body_sprite = $BodySprite if has_node("BodySprite") else null
-		weapon_sprites = _find_weapon_nodes($Weapon)
 		shadow = $Shadow
 		hurt_box = $HurtBox if has_node("HurtBox") else null
 		attack_hit_box = $AttackHitBox if has_node("AttackHitBox") else null
 		if not Engine.is_editor_hint():
 			_fix_dual_render()
-		# 补充武器节点（场景可能缺少）
-		_build_weapon_nodes()
 		# 动态创建装备节点（如场景已有同名节点则复用）
 		if _use_equip:
 			var equip_root: Node2D = $Equipment if has_node("Equipment") else null
@@ -378,13 +350,6 @@ func _build_nodes() -> void:
 	body_sprite = Sprite2D.new()
 	body_sprite.centered = true
 	add_child(body_sprite)
-
-	# Weapon sprite (optional, from config.weapon.layers)
-	if _use_weapon:
-		var weapon_root := Node2D.new()
-		weapon_root.name = "Weapon"
-		add_child(weapon_root)
-		_build_weapon_nodes_from_config(weapon_root)
 
 	# Equipment sprites (optional)
 	if _use_equip:
@@ -461,63 +426,7 @@ func _fix_dual_render() -> void:
 	animated_sprite.visible = false
 
 
-## 从场景中查找已有武器层节点，返回 { layer_id: Sprite2D }
-func _find_weapon_nodes(weapon_root: Node2D) -> Dictionary:
-	var result: Dictionary = {}
-	if not _use_weapon:
-		return result
-	for layer_id: String in _weapon_config.get("layers", {}):
-		var node_name := "Weapon%s" % layer_id.to_upper()
-		var spr: Sprite2D = weapon_root.get_node_or_null(node_name) as Sprite2D
-		if spr:
-			result[layer_id] = spr
-	return result
 
-
-## 补充缺失的武器层节点（场景中已有的复用，缺失的创建）
-func _build_weapon_nodes() -> void:
-	if not _use_weapon:
-		return
-	if not has_node("Weapon"):
-		var weapon_root := Node2D.new()
-		weapon_root.name = "Weapon"
-		add_child(weapon_root)
-	var weapon_root: Node2D = $Weapon
-	for layer_id: String in _weapon_config.get("layers", {}):
-		var node_name := "Weapon%s" % layer_id.to_upper()
-		if weapon_sprites.has(layer_id) and is_instance_valid(weapon_sprites[layer_id]):
-			continue
-		if weapon_root.has_node(node_name):
-			weapon_sprites[layer_id] = weapon_root.get_node(node_name) as Sprite2D
-			continue
-		var spr := Sprite2D.new()
-		spr.name = node_name
-		spr.centered = true
-		spr.z_index = 2
-		weapon_root.add_child(spr)
-		weapon_sprites[layer_id] = spr
-	# 删除不在当前武器层配置中的旧节点
-	for child in weapon_root.get_children():
-		if child is Sprite2D:
-			var found: bool = false
-			for layer_id: String in weapon_sprites:
-				if weapon_sprites[layer_id] == child:
-					found = true
-					break
-			if not found:
-				child.queue_free()
-
-
-## 全构造模式：从配置动态创建所有武器层节点
-func _build_weapon_nodes_from_config(weapon_root: Node2D) -> void:
-	for layer_id: String in _weapon_config.get("layers", {}):
-		var node_name := "Weapon%s" % layer_id.to_upper()
-		var spr := Sprite2D.new()
-		spr.name = node_name
-		spr.centered = true
-		spr.z_index = 2
-		weapon_root.add_child(spr)
-		weapon_sprites[layer_id] = spr
 
 
 func set_active(active: bool) -> void:
@@ -1061,36 +970,6 @@ func _on_animated_frame_changed() -> void:
 	else:
 		body_sprite.texture = null
 
-	# Update weapon layers (from config.weapon.layers)
-	if _use_weapon:
-		var flip: bool = animated_sprite.flip_h
-		for layer_id: String in weapon_sprites:
-			var spr: Sprite2D = weapon_sprites[layer_id]
-			if not is_instance_valid(spr):
-				continue
-			var coords: Array = weapon_layer_coords.get(layer_id, [])
-			var textures: Dictionary = weapon_layer_textures.get(layer_id, {})
-			if textures.has(actual_idx) and actual_idx < coords.size() \
-					and actual_idx < body_coords.size():
-				var w: Dictionary = coords[actual_idx] as Dictionary
-				var b: Dictionary = body_coords[actual_idx] as Dictionary
-				if int(w.get("w", 0)) > 1 or int(w.get("h", 0)) > 1:
-					spr.visible = true
-					spr.texture = textures[actual_idx] as Texture2D
-					spr.centered = true
-					spr.flip_h = flip
-					var offset_x: float = (float(w.x) - float(b.x)) - float(b.w) / 2.0 + float(w.w) / 2.0
-					var offset_y: float = (float(w.y) - float(b.y)) - float(b.h) / 2.0 + float(w.h) / 2.0
-					spr.position = Vector2(offset_x if not flip else -offset_x, offset_y)
-				else:
-					spr.visible = false
-					spr.texture = null
-					spr.position = Vector2.ZERO
-			else:
-				spr.visible = false
-				spr.texture = null
-				spr.position = Vector2.ZERO
-
 	# Update equipment layers (from config.equipment.*.layers)
 	if _use_equip:
 		for part_name: String in _equip_layer_sprites:
@@ -1195,62 +1074,6 @@ func _load_attack_frame_config() -> void:
 		attack_frame_config = json.data
 	else:
 		push_error("解析攻击帧配置失败: ", json.get_error_message())
-
-
-# ============================================================================
-# Weapon ID resolver + switching
-# ============================================================================
-
-## 将 _weapon_config.weapon_id 解析为实际的 layers 配置。
-## 必须在 _build_nodes() 之前调用，以便节点创建能读到 layers。
-func _resolve_weapon_id() -> void:
-	if not _use_weapon:
-		return
-	var weapon_id: String = _weapon_config.get("weapon_id", "")
-	if weapon_id.is_empty():
-		return  # 已有内联 layers 或无需武器
-	_current_weapon_id = weapon_id
-	var path := _get_weapon_path(weapon_id)
-	var file := FileAccess.open(path, FileAccess.READ)
-	if not file:
-		push_error("武器配置文件不存在: " + path)
-		_use_weapon = false
-		return
-	var parsed = JSON.parse_string(file.get_as_text())
-	if not (parsed is Dictionary):
-		push_error("武器配置文件解析失败: " + path)
-		_use_weapon = false
-		return
-	_weapon_config = parsed
-	log.info("武器配置已加载: {}  layers={}", weapon_id, _weapon_config.get("layers", {}).keys())
-
-
-## 构造武器 JSON 文件路径：脚本所在目录 weapons/{id}.json
-func _get_weapon_path(weapon_id: String) -> String:
-	var script_path: String = get_script().resource_path
-	return script_path.get_base_dir().path_join("weapons/%s.json" % weapon_id)
-
-
-## 运行时切换武器。重新加载纹理和坐标，立即刷新。
-func switch_weapon(weapon_id: String) -> void:
-	if not _use_weapon:
-		return
-	var path := _get_weapon_path(weapon_id)
-	var file := FileAccess.open(path, FileAccess.READ)
-	if not file:
-		push_error("切换武器失败，文件不存在: " + path)
-		return
-	var parsed = JSON.parse_string(file.get_as_text())
-	if not (parsed is Dictionary):
-		push_error("切换武器失败，JSON 解析错误: " + path)
-		return
-	log.info("切换武器: {} → {}", _current_weapon_id, weapon_id)
-	_current_weapon_id = weapon_id
-	_weapon_config = parsed
-	_build_weapon_nodes()
-	_load_weapon_data()
-	if animated_sprite:
-		_on_animated_frame_changed()
 
 
 # ============================================================================
@@ -1410,62 +1233,6 @@ func _rebuild_equip_nodes() -> void:
 # ============================================================================
 # Weapon rendering data
 # ============================================================================
-
-func _load_weapon_data() -> void:
-	# 优先使用内联坐标数据（旧格式兼容）
-	if not _body_coords_data.is_empty():
-		body_coords.assign(_body_coords_data)
-	if not _weapon_coords_data.is_empty() or not _weapon_b_coords_data.is_empty():
-		# 旧格式：将内联数据填入 layers
-		if not weapon_layer_coords.has("a") and not _weapon_coords_data.is_empty():
-			weapon_layer_coords["a"] = _weapon_coords_data.duplicate()
-		if not weapon_layer_coords.has("b") and not _weapon_b_coords_data.is_empty():
-			weapon_layer_coords["b"] = _weapon_b_coords_data.duplicate()
-
-	if body_coords.is_empty():
-		var body_path: String = _weapon_config.get("body_coords_path", "")
-		if not body_path.is_empty():
-			var f := FileAccess.open(body_path, FileAccess.READ)
-			if f:
-				var j := JSON.new()
-				if j.parse(f.get_as_text()) == OK:
-					var d: Dictionary = j.data
-					body_coords.assign(d.get("frames", []) as Array)
-
-	# 读取 layers 配置
-	var layers: Dictionary = _weapon_config.get("layers", {})
-	for layer_id: String in layers:
-		var layer_cfg: Dictionary = layers[layer_id] as Dictionary
-
-		# 加载坐标
-		if not weapon_layer_coords.has(layer_id):
-			var coords_path: String = layer_cfg.get("coords_path", "")
-			if not coords_path.is_empty():
-				var f := FileAccess.open(coords_path, FileAccess.READ)
-				if f:
-					var j := JSON.new()
-					if j.parse(f.get_as_text()) == OK:
-						var d: Dictionary = j.data
-						weapon_layer_coords[layer_id] = d.get("frames", []) as Array
-
-		# 加载纹理
-		var frames_dir: String = layer_cfg.get("frames_dir", "")
-		if not frames_dir.is_empty():
-			var dir := DirAccess.open(frames_dir)
-			if dir:
-				var tex_cache: Dictionary = {}
-				dir.list_dir_begin()
-				var f_name := dir.get_next()
-				while f_name != "":
-					if f_name.ends_with(".png"):
-						var idx := int(f_name.get_basename())
-						var tex: Texture2D = load(frames_dir.path_join(f_name)) as Texture2D
-						if tex:
-							tex_cache[idx] = tex
-					f_name = dir.get_next()
-				dir.list_dir_end()
-				weapon_layer_textures[layer_id] = tex_cache
-
 
 func _load_equipment_data() -> void:
 	## 加载可选装备（cap/hair/face/neck/pants/belt/shoes）的纹理和坐标。
