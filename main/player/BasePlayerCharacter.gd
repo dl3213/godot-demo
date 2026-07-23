@@ -267,16 +267,16 @@ func _ready() -> void:
 		push_error("BasePC  stats 加载失败!")
 	_build_sprite_frames()
 	_load_attack_frame_config()
+	# 在第一次渲染前加载装备数据（含 body_coords 填充）
+	if _use_equip:
+		log.info("BasePC  loading equipment data...")
+		_load_equipment_data()
+
 	animated_sprite.frame_changed.connect(_on_animated_frame_changed)
 	_change_state(State.IDLE)
 	_on_animated_frame_changed()
 	shadow.scale = _shadow_scale
 	shadow.modulate = _shadow_modulate
-
-	# 加载装备渲染数据（可选）
-	if _use_equip:
-		log.info("BasePC  loading equipment data...")
-		_load_equipment_data()
 
 	log.info("BasePC._ready() DONE  name={}", name)
 
@@ -1230,13 +1230,13 @@ func _rebuild_equip_nodes() -> void:
 					old_spr.queue_free()
 
 
-# ============================================================================
-# Weapon rendering data
-# ============================================================================
-
 func _load_equipment_data() -> void:
-	## 加载可选装备（cap/hair/face/neck/pants/belt/shoes）的纹理和坐标。
-	## 遵循 weapon 模式：centered=true, 计算相对 body 偏移。
+	## 加载可选装备（cap/hair/face/neck/pants/belt/shoes/weapon）的纹理和坐标。
+	## 计算相对 body 偏移。
+	# 确保 body_coords 已载入（内联数据）
+	if not _body_coords_data.is_empty():
+		body_coords.assign(_body_coords_data)
+
 	for part_name: String in _equipment_config:
 		var cfg: Dictionary = _equipment_config[part_name] as Dictionary
 		var part_layers: Dictionary = cfg.get("layers", {})
