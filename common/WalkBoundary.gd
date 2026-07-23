@@ -23,7 +23,7 @@ func _draw() -> void:
 	var gap := 12.0
 	var x := -half_w
 	while x < half_w:
-		var end := min(x + dash_len, half_w)
+		var end: float = min(x + dash_len, half_w)
 		draw_rect(Rect2(Vector2(x, -bar_h * 0.5 - 6.0), Vector2(end - x, 2.0)), c)
 		x += dash_len + gap
 
