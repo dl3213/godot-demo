@@ -245,6 +245,7 @@ func _ready() -> void:
 		print("  GhostKnight_male @tool 脚本已执行")
 		_apply_config()
 		_resolve_weapon_id()
+		_resolve_equipment_ids()
 		print("  _apply_config done, body_dir=", body_dir)
 		print("  _anim_clips_data keys=", _anim_clips_data.keys())
 		_build_nodes()
@@ -273,6 +274,7 @@ func _ready() -> void:
 	log.info("BasePC._ready() IN  name={} class={}", name, get_class())
 	_apply_config()
 	_resolve_weapon_id()
+	_resolve_equipment_ids()
 	log.info("BasePC  ANIM_DIR={}  ANIM_CLIPS={}  STATS={}  ATK_CFG={}", ANIM_DIR, ANIM_CLIPS_PATH, STATS_PATH, ATTACK_FRAME_CONFIG_PATH)
 	_build_nodes()
 	if not stats:
@@ -347,14 +349,13 @@ func _build_nodes() -> void:
 				match part_name:
 					"pants", "shoes", "belt": base_z = 0
 					"face": base_z = 2
-				for layer_id: String in _equipment_config[part_name].get("layers", {}):
-					var node_name: String
-					if layer_id == "a":
-						node_name = "Equip_%s" % part_node_name
-					else:
-						node_name = "Equip_%s_%s" % [part_node_name, layer_id.to_upper()]
+				var layer_keys: Array = _equipment_config[part_name].get("layers", {}).keys()
+				for i in layer_keys.size():
+					var layer_id: String = layer_keys[i] as String
+					var is_primary: bool = (i == 0)
+					var node_name: String = "Equip_%s" % part_node_name if is_primary else "Equip_%s_%s" % [part_node_name, layer_id.to_upper()]
 					var spr: Sprite2D = part_container.get_node_or_null(node_name) as Sprite2D
-					var z: int = base_z + (0 if layer_id == "a" else 1)
+					var z: int = base_z + (0 if is_primary else 1)
 					if not is_instance_valid(spr):
 						spr = Sprite2D.new()
 						spr.name = node_name
@@ -399,16 +400,15 @@ func _build_nodes() -> void:
 			match part_name:
 				"pants", "shoes", "belt": base_z = 0
 				"face": base_z = 2
-			for layer_id: String in _equipment_config[part_name].get("layers", {}):
-				var node_name: String
-				if layer_id == "a":
-					node_name = "Equip_%s" % part_node_name
-				else:
-					node_name = "Equip_%s_%s" % [part_node_name, layer_id.to_upper()]
+			var layer_keys: Array = _equipment_config[part_name].get("layers", {}).keys()
+			for i in layer_keys.size():
+				var layer_id: String = layer_keys[i] as String
+				var is_primary: bool = (i == 0)
+				var node_name: String = "Equip_%s" % part_node_name if is_primary else "Equip_%s_%s" % [part_node_name, layer_id.to_upper()]
 				var spr := Sprite2D.new()
 				spr.name = node_name
 				spr.centered = true
-				spr.z_index = base_z + (0 if layer_id == "a" else 1)
+				spr.z_index = base_z + (0 if is_primary else 1)
 				part_container.add_child(spr)
 				if not _equip_layer_sprites.has(part_name):
 					_equip_layer_sprites[part_name] = {}
@@ -1251,6 +1251,160 @@ func switch_weapon(weapon_id: String) -> void:
 	_load_weapon_data()
 	if animated_sprite:
 		_on_animated_frame_changed()
+
+
+# ============================================================================
+# Equipment ID resolver (per-part, same pattern as weapon JSON)
+# ============================================================================
+
+## 遍历 _equipment_config 中的每个装扮位，将 String ID 解析为完整配置字典。
+func _resolve_equipment_ids() -> void:
+	if not _use_equip or _equipment_config.is_empty():
+		return
+	# 用 keys() 快照遍历，避免迭代中 erase() 引起问题
+	var part_names: Array = _equipment_config.keys()
+	for part_name: String in part_names:
+		var value = _equipment_config.get(part_name)
+		if value == null:
+			_equipment_config.erase(part_name)
+			continue
+		if (value is String) and (value as String).is_empty():
+			_equipment_config.erase(part_name)  # 空字符串 → 不渲染
+			continue
+		if not (value is String):
+			continue  # 已存在完整内联配置，跳过
+		var equip_id: String = value as String
+		var path := _get_equip_part_path(part_name)
+		var file := FileAccess.open(path, FileAccess.READ)
+		if not file:
+			push_error("装扮部件配置不存在: " + path)
+			_equipment_config.erase(part_name)
+			continue
+		var parsed = JSON.parse_string(file.get_as_text())
+		if not (parsed is Dictionary):
+			push_error("装扮部件配置解析失败: " + path)
+			_equipment_config.erase(part_name)
+			continue
+		var equip_data = parsed.get(equip_id)
+		if not (equip_data is Dictionary):
+			push_error("装扮部件 [{}] 不存在于 {} 中", equip_id, path)
+			_equipment_config.erase(part_name)
+			continue
+		_equipment_config[part_name] = equip_data
+		log.info("装扮部件已加载: {}={}  layers={}", part_name, equip_id, equip_data.get("layers", {}).keys())
+
+
+## 构造装扮部件 JSON 文件路径：脚本所在目录 equip/{part_name}.json
+func _get_equip_part_path(part_name: String) -> String:
+	var script_path: String = get_script().resource_path
+	return script_path.get_base_dir().path_join("equip/%s.json" % part_name)
+
+
+## 运行时切换单个装扮部件。
+func switch_equip_part(part_name: String, equip_id: String) -> void:
+	if not _use_equip:
+		return
+	if not _equipment_config.has(part_name):
+		push_error("不存在的装扮位: " + part_name)
+		return
+	if equip_id.is_empty():
+		_equipment_config.erase(part_name)
+		_rebuild_equip_nodes()
+		return
+	var path := _get_equip_part_path(part_name)
+	var file := FileAccess.open(path, FileAccess.READ)
+	if not file:
+		push_error("切换装扮部件失败，文件不存在: " + path)
+		return
+	var parsed = JSON.parse_string(file.get_as_text())
+	if not (parsed is Dictionary):
+		push_error("切换装扮部件失败，JSON 解析错误: " + path)
+		return
+	var equip_data = parsed.get(equip_id)
+	if not (equip_data is Dictionary):
+		push_error("切换装扮部件失败，[{}] 不存在于 {} 中", equip_id, path)
+		return
+	_equipment_config[part_name] = equip_data
+	log.info("切换装扮部件: {}={}  layers={}", part_name, equip_id, equip_data.get("layers", {}).keys())
+	_rebuild_equip_nodes()
+	_load_equipment_data()
+	if animated_sprite:
+		_on_animated_frame_changed()
+
+
+## 根据当前 _equipment_config 重建所有装扮节点（部件容器 + 层 Sprite）。
+## 新增的部件/层创建，移除的部件/层清理。
+func _rebuild_equip_nodes() -> void:
+	if not _use_equip or _equipment_config.is_empty():
+		return
+	# 确保 Equipment 根节点存在
+	if not has_node("Equipment"):
+		var equip_root := Node2D.new()
+		equip_root.name = "Equipment"
+		add_child(equip_root)
+	var equip_root: Node2D = $Equipment
+
+	# 清空 sprites 字典，后续重新注册
+	var old_sprites: Dictionary = _equip_layer_sprites.duplicate(true)
+	_equip_layer_sprites.clear()
+
+	# 遍历当前配置的每个部件/层
+	for part_name: String in _equipment_config:
+		var part_node_name := part_name.capitalize()
+		var part_container: Node2D = equip_root.get_node_or_null(part_node_name) as Node2D
+		if not part_container:
+			part_container = Node2D.new()
+			part_container.name = part_node_name
+			equip_root.add_child(part_container)
+		var base_z: int = 1
+		match part_name:
+			"pants", "shoes", "belt": base_z = 0
+			"face": base_z = 2
+		var layer_keys: Array = _equipment_config[part_name].get("layers", {}).keys()
+		for i in layer_keys.size():
+			var layer_id: String = layer_keys[i] as String
+			var is_primary: bool = (i == 0)
+			var node_name: String = "Equip_%s" % part_node_name if is_primary else "Equip_%s_%s" % [part_node_name, layer_id.to_upper()]
+			var spr: Sprite2D = part_container.get_node_or_null(node_name) as Sprite2D
+			var z: int = base_z + (0 if is_primary else 1)
+			if not is_instance_valid(spr):
+				spr = Sprite2D.new()
+				spr.name = node_name
+				spr.centered = true
+				spr.z_index = z
+				part_container.add_child(spr)
+			if not _equip_layer_sprites.has(part_name):
+				_equip_layer_sprites[part_name] = {}
+			_equip_layer_sprites[part_name][layer_id] = spr
+
+	# 清理不再需要的部件容器和层节点
+	for child in equip_root.get_children():
+		if not (child is Node2D):
+			continue
+		var child_name_lower: String = child.name.to_lower()
+		if not _equipment_config.has(child_name_lower):
+			# 整个部件被移除
+			child.queue_free()
+		else:
+			# 部件保留，但移除多余的层节点
+			var valid_sprites: Array = []
+			for layer_id: String in _equip_layer_sprites.get(child_name_lower, {}):
+				valid_sprites.append(_equip_layer_sprites[child_name_lower][layer_id])
+			for layer_child in child.get_children():
+				if layer_child is Sprite2D and layer_child not in valid_sprites:
+					layer_child.queue_free()
+
+	# 清理旧 sprites 字典中不再有效的引用
+	for part_name: String in old_sprites:
+		for layer_id: String in old_sprites[part_name]:
+			var old_spr: Sprite2D = old_sprites[part_name][layer_id]
+			if is_instance_valid(old_spr):
+				var found: bool = false
+				if _equip_layer_sprites.has(part_name) and _equip_layer_sprites[part_name].has(layer_id):
+					if _equip_layer_sprites[part_name][layer_id] == old_spr:
+						found = true
+				if not found and is_instance_valid(old_spr):
+					old_spr.queue_free()
 
 
 # ============================================================================
