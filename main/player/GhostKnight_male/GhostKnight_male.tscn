@@ -1,7 +1,7 @@
 [gd_scene format=3 uid="uid://6oydd171auhq"]
 
-[ext_resource type="Script" uid="uid://cmmgyqxjyck2i" path="res://main/player/GhostKnight_male/GhostKnight_male.gd" id="1"]
-[ext_resource type="Script" uid="uid://dr6xctu5px7pe" path="res://main/combat/HurtBox.gd" id="3"]
+[ext_resource type="Script" uid="uid://dqhkqyru8vfdc" path="res://main/player/GhostKnight_male/GhostKnight_male.gd" id="1"]
+[ext_resource type="Script" uid="uid://ctfnc85qhyo1b" path="res://main/combat/HurtBox.gd" id="3"]
 [sub_resource type="RectangleShape2D" id="1"]
 size = Vector2(65, 108)
 
@@ -23,7 +23,7 @@ character_id = "swordman"
 visible = false
 sprite_frames = null
 animation = &"Stay"
-frame = 5
+frame = 3
 
 [node name="BodySprite" type="Sprite2D" parent="." unique_id=143584257]
 texture = null
@@ -34,13 +34,12 @@ texture = null
 
 [node name="Equip_Coat" type="Sprite2D" parent="Equipment/Coat" unique_id=359060375]
 z_index = 1
-position = Vector2(12, -1.5)
+position = Vector2(3.5, -33.5)
 texture = null
 
 [node name="Equip_Coat_B" type="Sprite2D" parent="Equipment/Coat" unique_id=1628154962]
 z_index = 2
-position = Vector2(0.5, 19)
-texture = null
+position = Vector2(-0.5, 19)
 
 [node name="Equip_Coat_C" type="Sprite2D" parent="Equipment/Coat" unique_id=1439110994]
 visible = false
@@ -50,19 +49,18 @@ z_index = 2
 
 [node name="Equip_Cap" type="Sprite2D" parent="Equipment/Cap" unique_id=905396733]
 z_index = 1
-position = Vector2(12, -45.5)
+position = Vector2(12.5, -45)
 texture = null
 
 [node name="Equip_Cap_B" type="Sprite2D" parent="Equipment/Cap" unique_id=1144257649]
 z_index = 2
 position = Vector2(8, -56)
-texture = null
 
 [node name="Hair" type="Node2D" parent="Equipment" unique_id=929231457]
 
 [node name="Equip_Hair" type="Sprite2D" parent="Equipment/Hair" unique_id=262803876]
 z_index = 1
-position = Vector2(8.5, -48.5)
+position = Vector2(8, -48)
 texture = null
 
 [node name="Equip_Hair_D" type="Sprite2D" parent="Equipment/Hair" unique_id=1173505890]
@@ -70,23 +68,25 @@ visible = false
 z_index = 2
 
 [node name="Face" type="Node2D" parent="Equipment" unique_id=51243834]
+visible = false
 
 [node name="Equip_Face" type="Sprite2D" parent="Equipment/Face" unique_id=2122522083]
 z_index = 2
-position = Vector2(10, -44.5)
+position = Vector2(11.5, -41.5)
 texture = null
 
 [node name="Neck" type="Node2D" parent="Equipment" unique_id=1314271232]
+visible = false
 
 [node name="Equip_Neck" type="Sprite2D" parent="Equipment/Neck" unique_id=269565423]
 z_index = 1
-position = Vector2(4.5, -39.5)
+position = Vector2(-13, -7)
 texture = null
 
 [node name="Pants" type="Node2D" parent="Equipment" unique_id=1705164940]
 
 [node name="Equip_Pants" type="Sprite2D" parent="Equipment/Pants" unique_id=1576310662]
-position = Vector2(1.5, 8)
+position = Vector2(1, 12)
 texture = null
 
 [node name="Equip_Pants_B" type="Sprite2D" parent="Equipment/Pants" unique_id=72897072]
@@ -95,19 +95,18 @@ z_index = 1
 
 [node name="Equip_Pants_D" type="Sprite2D" parent="Equipment/Pants" unique_id=1732273265]
 z_index = 1
-position = Vector2(0, 34.5)
-texture = null
+position = Vector2(-1, 35)
 
 [node name="Belt" type="Node2D" parent="Equipment" unique_id=469447403]
+visible = false
 
 [node name="Equip_Belt" type="Sprite2D" parent="Equipment/Belt" unique_id=397389798]
-position = Vector2(-13.5, 4)
+position = Vector2(0.5, 1)
 texture = null
 
 [node name="Equip_Belt_C" type="Sprite2D" parent="Equipment/Belt" unique_id=1994654170]
 z_index = 1
-position = Vector2(-1, 0.5)
-texture = null
+position = Vector2(-1, 0)
 
 [node name="Shoes" type="Node2D" parent="Equipment" unique_id=449270025]
 
@@ -120,16 +119,6 @@ visible = false
 z_index = 1
 
 [node name="Weapon" type="Node2D" parent="." unique_id=132372945]
-
-[node name="WeaponA" type="Sprite2D" parent="Weapon" unique_id=1557736458]
-z_index = 2
-position = Vector2(9, 21)
-texture = null
-
-[node name="WeaponB" type="Sprite2D" parent="Weapon" unique_id=1317589285]
-z_index = 2
-position = Vector2(-34, -20.5)
-texture = null
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="." unique_id=411086864]
 visible = false
