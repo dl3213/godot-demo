@@ -321,6 +321,7 @@ func _build_nodes() -> void:
 				match part_name:
 					"pants", "shoes", "belt": base_z = 0
 					"face": base_z = 2
+					"growtype": base_z = 3
 				var layer_keys: Array = _equipment_config[part_name].get("layers", {}).keys()
 				for i in layer_keys.size():
 					var layer_id: String = layer_keys[i] as String
