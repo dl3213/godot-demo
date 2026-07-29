@@ -319,8 +319,9 @@ func _build_nodes() -> void:
 					equip_root.add_child(part_container)
 				var base_z: int = 1
 				match part_name:
-					"pants", "shoes", "belt": base_z = 0
-					"face": base_z = 2
+					"pants", "shoes": base_z = 0
+					"belt", "neck": base_z = 2
+					"face": base_z = 3
 					"growtype": base_z = 3
 				var layer_keys: Array = _equipment_config[part_name].get("layers", {}).keys()
 				for i in layer_keys.size():
@@ -338,6 +339,13 @@ func _build_nodes() -> void:
 					if not _equip_layer_sprites.has(part_name):
 						_equip_layer_sprites[part_name] = {}
 					_equip_layer_sprites[part_name][layer_id] = spr
+				# 清理该部件容器中多余的精灵节点（旧图层残留）
+				var valid_sprites: Array = []
+				for layer_id: String in _equip_layer_sprites.get(part_name, {}):
+					valid_sprites.append(_equip_layer_sprites[part_name][layer_id])
+				for child in part_container.get_children():
+					if child is Sprite2D and child not in valid_sprites:
+						child.queue_free()
 		return  # 场景已提供基础节点，跳过下方全构造
 
 	# AnimatedSprite2D
@@ -364,8 +372,9 @@ func _build_nodes() -> void:
 			equip_root.add_child(part_container)
 			var base_z: int = 1
 			match part_name:
-				"pants", "shoes", "belt": base_z = 0
-				"face": base_z = 2
+				"pants", "shoes": base_z = 0
+				"belt", "neck": base_z = 2
+				"face": base_z = 3
 			var layer_keys: Array = _equipment_config[part_name].get("layers", {}).keys()
 			for i in layer_keys.size():
 				var layer_id: String = layer_keys[i] as String
@@ -636,9 +645,11 @@ func _handle_input() -> void:
 		if dir.length() > 0.1:
 			var current_speed: float = SPEED * (RUN_SPEED_MULTIPLIER if running else 1.0)
 			velocity = dir * current_speed
-			facing_right = dir.x >= 0
+			if dir.x != 0:
+				facing_right = dir.x >= 0
 			animated_sprite.flip_h = not facing_right
 			body_sprite.flip_h = not facing_right
+			_on_animated_frame_changed()  # 同步装备图层 flip_h/位置，防止裸体闪现
 			if current_state != State.MOVE:
 				_change_state(State.MOVE)
 		else:
@@ -1182,8 +1193,9 @@ func _rebuild_equip_nodes() -> void:
 			equip_root.add_child(part_container)
 		var base_z: int = 1
 		match part_name:
-			"pants", "shoes", "belt": base_z = 0
-			"face": base_z = 2
+			"pants", "shoes": base_z = 0
+			"belt", "neck": base_z = 2
+			"face": base_z = 3
 		var layer_keys: Array = _equipment_config[part_name].get("layers", {}).keys()
 		for i in layer_keys.size():
 			var layer_id: String = layer_keys[i] as String

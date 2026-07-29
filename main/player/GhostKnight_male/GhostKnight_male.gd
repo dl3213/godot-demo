@@ -11,7 +11,7 @@ static func _initialize(parent: Node) -> void:
 		parent.add_child(instance)
 		log.info("GhostKnight_male 单例初始化完成")
 
-# GhostKnight_male.json 注入到 cfg 的字段列表
+# GhostKnight_male.json 注入到 cfg 的字段列表 
 const _INJECT_KEYS: Array[String] = [
 	"anim_clips", "attack_frames", "hitbox_frames",
 	"body_coords", "coat_coords", "weapon_coords", "weapon_b_coords",
