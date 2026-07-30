@@ -10,7 +10,7 @@ character_id = "f_swordman"
 visible = false
 sprite_frames = null
 animation = &"Stay"
-frame = 2
+frame = 1
 offset = Vector2(0, -40)
 
 [node name="BodySprite" type="Sprite2D" parent="." unique_id=1701044012]
@@ -35,8 +35,9 @@ texture = null
 [node name="Shoes" type="Node2D" parent="Equipment" unique_id=758856642]
 
 [node name="Weapon" type="Node2D" parent="Equipment" unique_id=790368969]
+z_index = 10
 
-[node name="Growtype" type="Node2D" parent="Equipment"]
+[node name="Growtype" type="Node2D" parent="Equipment" unique_id=1104236293]
 
 [node name="Shadow" type="Sprite2D" parent="." unique_id=1327167179]
 modulate = Color(0, 0, 0, 0.25)
