@@ -1,19 +1,6 @@
 [gd_scene format=3 uid="uid://6oydd171auhq"]
 
 [ext_resource type="Script" uid="uid://dqhkqyru8vfdc" path="res://main/player/GhostKnight_male/GhostKnight_male.gd" id="1"]
-[ext_resource type="Script" uid="uid://ctfnc85qhyo1b" path="res://main/combat/HurtBox.gd" id="3"]
-[sub_resource type="RectangleShape2D" id="1"]
-size = Vector2(65, 108)
-
-[sub_resource type="RectangleShape2D" id="3"]
-size = Vector2(11.75, 13.125)
-
-[sub_resource type="RectangleShape2D" id="4"]
-size = Vector2(32.25, 40)
-
-[sub_resource type="RectangleShape2D" id="5"]
-size = Vector2(45, 49)
-
 [node name="GhostKnight_male" type="CharacterBody2D" unique_id=1570965276]
 script = ExtResource("1")
 stats = null
@@ -23,6 +10,7 @@ character_id = "swordman"
 visible = false
 sprite_frames = null
 animation = &"Stay"
+frame = 5
 
 [node name="BodySprite" type="Sprite2D" parent="." unique_id=143584257]
 texture = null
@@ -33,46 +21,41 @@ texture = null
 
 [node name="Equip_Coat" type="Sprite2D" parent="Equipment/Coat" unique_id=359060375]
 z_index = 1
-position = Vector2(2.5, -24)
+position = Vector2(3.5, -35)
 texture = null
 
 [node name="Cap" type="Node2D" parent="Equipment" unique_id=480792878]
 
 [node name="Equip_Cap" type="Sprite2D" parent="Equipment/Cap" unique_id=905396733]
 z_index = 1
-position = Vector2(11, -46)
+position = Vector2(12.5, -46)
 texture = null
 
 [node name="Hair" type="Node2D" parent="Equipment" unique_id=929231457]
 
 [node name="Equip_Hair" type="Sprite2D" parent="Equipment/Hair" unique_id=262803876]
 z_index = 1
-position = Vector2(7.5, -50.5)
+position = Vector2(8, -48)
 texture = null
 
 [node name="Face" type="Node2D" parent="Equipment" unique_id=51243834]
 
 [node name="Equip_Face" type="Sprite2D" parent="Equipment/Face" unique_id=2122522083]
 z_index = 2
-position = Vector2(11, -43)
+position = Vector2(11.5, -42.5)
 texture = null
 
 [node name="Neck" type="Node2D" parent="Equipment" unique_id=1314271232]
 
 [node name="Equip_Neck" type="Sprite2D" parent="Equipment/Neck" unique_id=269565423]
 z_index = 1
-position = Vector2(-1.5, -22.5)
+position = Vector2(-6, -6.5)
 texture = null
 
 [node name="Pants" type="Node2D" parent="Equipment" unique_id=1705164940]
 
 [node name="Equip_Pants" type="Sprite2D" parent="Equipment/Pants" unique_id=1576310662]
-position = Vector2(-0.5, 31)
-texture = null
-
-[node name="Equip_Pants_B" type="Sprite2D" parent="Equipment/Pants" unique_id=72897072]
 visible = false
-z_index = 1
 
 [node name="Belt" type="Node2D" parent="Equipment" unique_id=469447403]
 
@@ -84,29 +67,9 @@ visible = false
 [node name="Equip_Shoes" type="Sprite2D" parent="Equipment/Shoes" unique_id=1795348341]
 visible = false
 
-[node name="Weapon" type="Node2D" parent="." unique_id=132372945]
+[node name="Weapon" type="Node2D" parent="Equipment" unique_id=132372945]
 
-[node name="CollisionShape2D" type="CollisionShape2D" parent="." unique_id=411086864]
-visible = false
-shape = SubResource("1")
-
-[node name="HurtBox" type="Area2D" parent="." unique_id=801160209]
-visible = false
-collision_layer = 32
-collision_mask = 8
-script = ExtResource("3")
-
-[node name="Head" type="CollisionShape2D" parent="HurtBox" unique_id=162116508]
-position = Vector2(9.125, -45.5625)
-shape = SubResource("3")
-
-[node name="Torso" type="CollisionShape2D" parent="HurtBox" unique_id=293715663]
-position = Vector2(2.875, -22)
-shape = SubResource("4")
-
-[node name="Legs" type="CollisionShape2D" parent="HurtBox" unique_id=2111248644]
-position = Vector2(1, 24)
-shape = SubResource("5")
+[node name="Growtype" type="Node2D" parent="Equipment"]
 
 [node name="Shadow" type="Sprite2D" parent="." unique_id=2091588237]
 modulate = Color(0, 0, 0, 0.3)
