@@ -323,6 +323,9 @@ func _build_nodes() -> void:
 					"belt", "neck": base_z = 2
 					"face": base_z = 3
 					"growtype": base_z = 3
+				# 武器容器用高 z-index，确保在所有装备之上渲染
+				if part_name == "weapon" or part_name == "growtype":
+					part_container.z_index = 10
 				var layer_keys: Array = _equipment_config[part_name].get("layers", {}).keys()
 				var layer_var: Dictionary = _equipment_config[part_name].get("layer_variation", {})
 				# 按 layer_variation 优先级排序（低→高，低优先渲染在底层）
@@ -382,6 +385,8 @@ func _build_nodes() -> void:
 				"pants", "shoes": base_z = 0
 				"belt", "neck": base_z = 2
 				"face": base_z = 3
+			if part_name == "weapon" or part_name == "growtype":
+				part_container.z_index = 10
 			var layer_keys: Array = _equipment_config[part_name].get("layers", {}).keys()
 			var layer_var: Dictionary = _equipment_config[part_name].get("layer_variation", {})
 			var sorted_layers: Array = layer_keys.duplicate()
@@ -1209,6 +1214,8 @@ func _rebuild_equip_nodes() -> void:
 			"pants", "shoes": base_z = 0
 			"belt", "neck": base_z = 2
 			"face": base_z = 3
+		if part_name == "weapon" or part_name == "growtype":
+			part_container.z_index = 10
 		var layer_keys: Array = _equipment_config[part_name].get("layers", {}).keys()
 		var layer_var: Dictionary = _equipment_config[part_name].get("layer_variation", {})
 		var sorted_layers: Array = layer_keys.duplicate()
