@@ -327,12 +327,12 @@ func _build_nodes() -> void:
 				if part_name == "weapon" or part_name == "growtype":
 					part_container.z_index = 10
 				var layer_keys: Array = _equipment_config[part_name].get("layers", {}).keys()
-				var layer_var: Dictionary = _equipment_config[part_name].get("layer_variation", {})
+				var _layers_dict: Dictionary = _equipment_config[part_name].get("layers", {})
 				# 按 layer_variation 优先级排序（低→高，低优先渲染在底层）
 				var sorted_layers: Array = layer_keys.duplicate()
 				sorted_layers.sort_custom(func(a: String, b: String) -> bool:
-					var pa: int = layer_var.get(part_name + "_" + a, 0)
-					var pb: int = layer_var.get(part_name + "_" + b, 0)
+					var pa: int = _layers_dict.get(a, {}).get("layer_variation", 0) if typeof(_layers_dict.get(a)) == TYPE_DICTIONARY else 0
+					var pb: int = _layers_dict.get(b, {}).get("layer_variation", 0) if typeof(_layers_dict.get(b)) == TYPE_DICTIONARY else 0
 					return pa < pb
 				)
 				for i in sorted_layers.size():
@@ -388,7 +388,7 @@ func _build_nodes() -> void:
 			if part_name == "weapon" or part_name == "growtype":
 				part_container.z_index = 10
 			var layer_keys: Array = _equipment_config[part_name].get("layers", {}).keys()
-			var layer_var: Dictionary = _equipment_config[part_name].get("layer_variation", {})
+			var _layers_dict: Dictionary = _equipment_config[part_name].get("layers", {})
 			var sorted_layers: Array = layer_keys.duplicate()
 			sorted_layers.sort_custom(func(a: String, b: String) -> bool:
 				var pa: int = layer_var.get(part_name + "_" + a, 0)
@@ -1217,7 +1217,7 @@ func _rebuild_equip_nodes() -> void:
 		if part_name == "weapon" or part_name == "growtype":
 			part_container.z_index = 10
 		var layer_keys: Array = _equipment_config[part_name].get("layers", {}).keys()
-		var layer_var: Dictionary = _equipment_config[part_name].get("layer_variation", {})
+		var _layers_dict: Dictionary = _equipment_config[part_name].get("layers", {})
 		var sorted_layers: Array = layer_keys.duplicate()
 		sorted_layers.sort_custom(func(a: String, b: String) -> bool:
 			var pa: int = layer_var.get(part_name + "_" + a, 0)

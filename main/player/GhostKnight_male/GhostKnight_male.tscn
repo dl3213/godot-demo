@@ -30,75 +30,61 @@ texture = null
 [node name="Equipment" type="Node2D" parent="." unique_id=1591616498]
 
 [node name="Coat" type="Node2D" parent="Equipment" unique_id=1793162901]
-z_index = 1
 
 [node name="Equip_Coat" type="Sprite2D" parent="Equipment/Coat" unique_id=359060375]
-visible = false
 z_index = 1
+position = Vector2(2.5, -24)
+texture = null
 
 [node name="Cap" type="Node2D" parent="Equipment" unique_id=480792878]
 
 [node name="Equip_Cap" type="Sprite2D" parent="Equipment/Cap" unique_id=905396733]
 z_index = 1
-position = Vector2(8, -61.5)
+position = Vector2(11, -46)
 texture = null
 
 [node name="Hair" type="Node2D" parent="Equipment" unique_id=929231457]
 
 [node name="Equip_Hair" type="Sprite2D" parent="Equipment/Hair" unique_id=262803876]
 z_index = 1
-position = Vector2(13.5, -47.5)
+position = Vector2(7.5, -50.5)
 texture = null
 
 [node name="Face" type="Node2D" parent="Equipment" unique_id=51243834]
 
 [node name="Equip_Face" type="Sprite2D" parent="Equipment/Face" unique_id=2122522083]
 z_index = 2
-position = Vector2(9, -44.5)
+position = Vector2(11, -43)
 texture = null
 
 [node name="Neck" type="Node2D" parent="Equipment" unique_id=1314271232]
-z_index = 2
 
 [node name="Equip_Neck" type="Sprite2D" parent="Equipment/Neck" unique_id=269565423]
 z_index = 1
-position = Vector2(5, -36.5)
+position = Vector2(-1.5, -22.5)
 texture = null
 
 [node name="Pants" type="Node2D" parent="Equipment" unique_id=1705164940]
 
 [node name="Equip_Pants" type="Sprite2D" parent="Equipment/Pants" unique_id=1576310662]
-position = Vector2(2.5, 3.5)
+position = Vector2(-0.5, 31)
 texture = null
 
 [node name="Equip_Pants_B" type="Sprite2D" parent="Equipment/Pants" unique_id=72897072]
 visible = false
 z_index = 1
 
-[node name="Equip_Pants_D" type="Sprite2D" parent="Equipment/Pants" unique_id=1732273265]
-z_index = 1
-position = Vector2(-0.5, 31.5)
-texture = null
-
 [node name="Belt" type="Node2D" parent="Equipment" unique_id=469447403]
-z_index = 3
 
 [node name="Equip_Belt" type="Sprite2D" parent="Equipment/Belt" unique_id=397389798]
-position = Vector2(2, -5.5)
-texture = null
+visible = false
 
 [node name="Shoes" type="Node2D" parent="Equipment" unique_id=449270025]
 
 [node name="Equip_Shoes" type="Sprite2D" parent="Equipment/Shoes" unique_id=1795348341]
-position = Vector2(1, 44)
-texture = null
-
-[node name="Equip_Shoes_B" type="Sprite2D" parent="Equipment/Shoes" unique_id=676499552]
 visible = false
-z_index = 1
 
 [node name="Weapon" type="Node2D" parent="." unique_id=132372945]
-z_index = 10
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="." unique_id=411086864]
 visible = false
