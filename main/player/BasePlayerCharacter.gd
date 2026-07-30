@@ -356,6 +356,12 @@ func _build_nodes() -> void:
 				for child in part_container.get_children():
 					if child is Sprite2D and child not in valid_sprites:
 						child.queue_free()
+			# 清理已从配置中移除的部件容器
+			for child in equip_root.get_children():
+				if not (child is Node2D): continue
+				var child_name_lower: String = child.name.to_lower()
+				if not _equipment_config.has(child_name_lower):
+					child.queue_free()
 		return  # 场景已提供基础节点，跳过下方全构造
 
 	# AnimatedSprite2D
@@ -790,7 +796,8 @@ func _on_damage_received(damage: float, knockback: Vector2) -> void:
 
 
 func _start_hurt_effects() -> void:
-	hurt_box.monitoring = false
+	if is_instance_valid(hurt_box):
+		hurt_box.monitoring = false
 	var tween := create_tween().set_loops(3)
 	tween.tween_property(animated_sprite, "modulate", Color.RED, stats.hit_stun_duration / 6)
 	tween.tween_property(animated_sprite, "modulate", Color.WHITE, stats.hit_stun_duration / 6)
@@ -799,12 +806,14 @@ func _start_hurt_effects() -> void:
 
 func _on_hurt_effects_end() -> void:
 	animated_sprite.modulate = Color.WHITE
-	hurt_box.monitoring = true
+	if is_instance_valid(hurt_box):
+		hurt_box.monitoring = true
 
 
 func _cleanup_damage_state() -> void:
 	animated_sprite.modulate = Color.WHITE
-	hurt_box.monitoring = true
+	if is_instance_valid(hurt_box):
+		hurt_box.monitoring = true
 
 
 # ============================================================================
@@ -816,7 +825,8 @@ func _on_died() -> void:
 		return
 	_change_state(State.DEAD)
 	velocity = Vector2.ZERO
-	hurt_box.monitoring = false
+	if is_instance_valid(hurt_box):
+		hurt_box.monitoring = false
 	_show_death_overlay()
 	death_timer = DEATH_WAIT_TIME
 
@@ -871,7 +881,8 @@ func _respawn_from_save() -> void:
 	is_jumping = false
 	jump_z = 0.0
 
-	hurt_box.monitoring = true
+	if is_instance_valid(hurt_box):
+		hurt_box.monitoring = true
 	animated_sprite.modulate = Color.WHITE
 	_change_state(State.IDLE)
 
