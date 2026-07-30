@@ -324,12 +324,19 @@ func _build_nodes() -> void:
 					"face": base_z = 3
 					"growtype": base_z = 3
 				var layer_keys: Array = _equipment_config[part_name].get("layers", {}).keys()
-				for i in layer_keys.size():
-					var layer_id: String = layer_keys[i] as String
-					var is_primary: bool = (i == 0)
-					var node_name: String = "Equip_%s" % part_node_name if is_primary else "Equip_%s_%s" % [part_node_name, layer_id.to_upper()]
+				var layer_var: Dictionary = _equipment_config[part_name].get("layer_variation", {})
+				# 按 layer_variation 优先级排序（低→高，低优先渲染在底层）
+				var sorted_layers: Array = layer_keys.duplicate()
+				sorted_layers.sort_custom(func(a: String, b: String) -> bool:
+					var pa: int = layer_var.get(part_name + "_" + a, 0)
+					var pb: int = layer_var.get(part_name + "_" + b, 0)
+					return pa < pb
+				)
+				for i in sorted_layers.size():
+					var layer_id: String = sorted_layers[i] as String
+					var node_name: String = "Equip_%s" % part_node_name if i == 0 else "Equip_%s_%s" % [part_node_name, layer_id.to_upper()]
 					var spr: Sprite2D = part_container.get_node_or_null(node_name) as Sprite2D
-					var z: int = base_z + (0 if is_primary else 1)
+					var z: int = base_z + i
 					if not is_instance_valid(spr):
 						spr = Sprite2D.new()
 						spr.name = node_name
@@ -376,14 +383,20 @@ func _build_nodes() -> void:
 				"belt", "neck": base_z = 2
 				"face": base_z = 3
 			var layer_keys: Array = _equipment_config[part_name].get("layers", {}).keys()
-			for i in layer_keys.size():
-				var layer_id: String = layer_keys[i] as String
-				var is_primary: bool = (i == 0)
-				var node_name: String = "Equip_%s" % part_node_name if is_primary else "Equip_%s_%s" % [part_node_name, layer_id.to_upper()]
+			var layer_var: Dictionary = _equipment_config[part_name].get("layer_variation", {})
+			var sorted_layers: Array = layer_keys.duplicate()
+			sorted_layers.sort_custom(func(a: String, b: String) -> bool:
+				var pa: int = layer_var.get(part_name + "_" + a, 0)
+				var pb: int = layer_var.get(part_name + "_" + b, 0)
+				return pa < pb
+			)
+			for i in sorted_layers.size():
+				var layer_id: String = sorted_layers[i] as String
+				var node_name: String = "Equip_%s" % part_node_name if i == 0 else "Equip_%s_%s" % [part_node_name, layer_id.to_upper()]
 				var spr := Sprite2D.new()
 				spr.name = node_name
 				spr.centered = true
-				spr.z_index = base_z + (0 if is_primary else 1)
+				spr.z_index = base_z + i
 				part_container.add_child(spr)
 				if not _equip_layer_sprites.has(part_name):
 					_equip_layer_sprites[part_name] = {}
@@ -1197,17 +1210,24 @@ func _rebuild_equip_nodes() -> void:
 			"belt", "neck": base_z = 2
 			"face": base_z = 3
 		var layer_keys: Array = _equipment_config[part_name].get("layers", {}).keys()
-		for i in layer_keys.size():
-			var layer_id: String = layer_keys[i] as String
-			var is_primary: bool = (i == 0)
-			var node_name: String = "Equip_%s" % part_node_name if is_primary else "Equip_%s_%s" % [part_node_name, layer_id.to_upper()]
+		var layer_var: Dictionary = _equipment_config[part_name].get("layer_variation", {})
+		var sorted_layers: Array = layer_keys.duplicate()
+		sorted_layers.sort_custom(func(a: String, b: String) -> bool:
+			var pa: int = layer_var.get(part_name + "_" + a, 0)
+			var pb: int = layer_var.get(part_name + "_" + b, 0)
+			return pa < pb
+		)
+		for i in sorted_layers.size():
+			var layer_id: String = sorted_layers[i] as String
+			var node_name: String = "Equip_%s" % part_node_name if i == 0 else "Equip_%s_%s" % [part_node_name, layer_id.to_upper()]
 			var spr: Sprite2D = part_container.get_node_or_null(node_name) as Sprite2D
-			var z: int = base_z + (0 if is_primary else 1)
+			var z: int = base_z + i
 			if not is_instance_valid(spr):
 				spr = Sprite2D.new()
 				spr.name = node_name
 				spr.centered = true
 				spr.z_index = z
+				part_container.add_child(spr)
 				part_container.add_child(spr)
 			if not _equip_layer_sprites.has(part_name):
 				_equip_layer_sprites[part_name] = {}
