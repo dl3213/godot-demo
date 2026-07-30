@@ -356,12 +356,14 @@ func _build_nodes() -> void:
 				for child in part_container.get_children():
 					if child is Sprite2D and child not in valid_sprites:
 						child.queue_free()
-			# 清理已从配置中移除的部件容器
+			# 清理已从配置中移除的部件的残留精灵节点
 			for child in equip_root.get_children():
 				if not (child is Node2D): continue
 				var child_name_lower: String = child.name.to_lower()
 				if not _equipment_config.has(child_name_lower):
-					child.queue_free()
+					for sprite in child.get_children():
+						if sprite is Sprite2D:
+							sprite.queue_free()
 		return  # 场景已提供基础节点，跳过下方全构造
 
 	# AnimatedSprite2D
