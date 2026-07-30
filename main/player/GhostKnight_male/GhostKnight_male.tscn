@@ -12,10 +12,9 @@ sprite_frames = null
 animation = &"Stay"
 frame = 5
 
-[node name="BodySprite" type="Sprite2D" parent="." unique_id=143584257]
-texture = null
-
 [node name="Equipment" type="Node2D" parent="." unique_id=1591616498]
+
+[node name="Skin" type="Node2D" parent="Equipment"]
 
 [node name="Coat" type="Node2D" parent="Equipment" unique_id=1793162901]
 

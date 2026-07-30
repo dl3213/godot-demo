@@ -53,7 +53,6 @@ var ANIM_SPRITE_OFFSET: Vector2 = Vector2(0, -40)
 
 # Node references
 var animated_sprite: AnimatedSprite2D
-var body_sprite: Sprite2D
 var shadow: Sprite2D
 var attack_hit_box: Area2D
 var hurt_box: HurtBox
@@ -297,12 +296,11 @@ func _ready() -> void:
 func _build_nodes() -> void:
 	if has_node("AnimatedSprite2D"):
 		animated_sprite = $AnimatedSprite2D
-		body_sprite = $BodySprite if has_node("BodySprite") else null
 		shadow = $Shadow
 		hurt_box = $HurtBox if has_node("HurtBox") else null
 		attack_hit_box = $AttackHitBox if has_node("AttackHitBox") else null
 		if not Engine.is_editor_hint():
-			_fix_dual_render()
+			animated_sprite.visible = false
 		# 动态创建装备节点（如场景已有同名节点则复用）
 		if _use_equip:
 			var equip_root: Node2D = $Equipment if has_node("Equipment") else null
@@ -319,6 +317,7 @@ func _build_nodes() -> void:
 					equip_root.add_child(part_container)
 				var base_z: int = 1
 				match part_name:
+					"skin": base_z = -1
 					"pants", "shoes": base_z = 0
 					"belt", "neck": base_z = 2
 					"face": base_z = 3
@@ -373,12 +372,7 @@ func _build_nodes() -> void:
 	animated_sprite.visible = false
 	add_child(animated_sprite)
 
-	# Body sprite (single layer)
-	body_sprite = Sprite2D.new()
-	body_sprite.centered = true
-	add_child(body_sprite)
-
-	# Equipment sprites (optional)
+	# Equipment sprites (optional, skin included via skin.json)
 	if _use_equip:
 		var equip_root := Node2D.new()
 		equip_root.name = "Equipment"
@@ -390,6 +384,7 @@ func _build_nodes() -> void:
 			equip_root.add_child(part_container)
 			var base_z: int = 1
 			match part_name:
+				"skin": base_z = -1
 				"pants", "shoes": base_z = 0
 				"belt", "neck": base_z = 2
 				"face": base_z = 3
@@ -454,12 +449,6 @@ func _build_nodes() -> void:
 	hurt_box.add_child(hurt_collision)
 	add_child(hurt_box)
 
-
-func _fix_dual_render() -> void:
-	if body_sprite and body_sprite.get_parent() == animated_sprite:
-		animated_sprite.remove_child(body_sprite)
-		add_child(body_sprite)
-	animated_sprite.visible = false
 
 
 
@@ -674,8 +663,7 @@ func _handle_input() -> void:
 			if dir.x != 0:
 				facing_right = dir.x >= 0
 			animated_sprite.flip_h = not facing_right
-			body_sprite.flip_h = not facing_right
-			_on_animated_frame_changed()  # 同步装备图层 flip_h/位置，防止裸体闪现
+			_on_animated_frame_changed()  # 同步装备图层 flip_h/位置（含 skin 层），防止裸体闪现
 			if current_state != State.MOVE:
 				_change_state(State.MOVE)
 		else:
@@ -1005,13 +993,7 @@ func _on_animated_frame_changed() -> void:
 	elif attack_hit_box:
 		attack_hit_box.monitoring = false
 
-	# Update body Sprite2D — 直接从 AnimatedSprite2D 的 SpriteFrames 取当前帧贴图
-	if animated_sprite.sprite_frames and animated_sprite.sprite_frames.has_animation(anim_name):
-		var frame_tex: Texture2D = animated_sprite.sprite_frames.get_frame_texture(anim_name, local_frame)
-		body_sprite.texture = frame_tex
-		body_sprite.centered = true
-	else:
-		body_sprite.texture = null
+	# body 渲染已移交给 skin 装备层
 
 	# Update equipment layers (from config.equipment.*.layers)
 	if _use_equip:
@@ -1224,6 +1206,7 @@ func _rebuild_equip_nodes() -> void:
 			equip_root.add_child(part_container)
 		var base_z: int = 1
 		match part_name:
+			"skin": base_z = -1
 			"pants", "shoes": base_z = 0
 			"belt", "neck": base_z = 2
 			"face": base_z = 3
@@ -1291,6 +1274,13 @@ func _load_equipment_data() -> void:
 		body_coords.assign(_body_coords_data)
 
 	for part_name: String in _equipment_config:
+		# skin 是身体本身，使用已缓存的 body_texture_cache 和 body_coords
+		if part_name == "skin":
+			if body_coords.is_empty():
+				continue
+			_equip_layer_coords["skin"] = { "body": body_coords }
+			_equip_layer_textures["skin"] = { "body": body_texture_cache.duplicate() }
+			continue
 		var cfg: Dictionary = _equipment_config[part_name] as Dictionary
 		var part_layers: Dictionary = cfg.get("layers", {})
 		for layer_id: String in part_layers:

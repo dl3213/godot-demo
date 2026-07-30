@@ -126,40 +126,16 @@ func _spawn_player() -> void:
 	match cid:
 		"swordman":
 			scene_path = "res://main/player/GhostKnight_male/GhostKnight_male.tscn"
-			stats_path = "res://config/stats/swordman_base.tres"
+			stats_path = "res://main/player/GhostKnight_male/GhostKnight_male_base.tres"
 		"f_swordman":
 			scene_path = "res://main/player/GhostKnight_female/GhostKnight_female.tscn"
-			stats_path = "res://config/stats/f_swordman_base.tres"
+			stats_path = "res://main/player/GhostKnight_female/GhostKnight_female_base.tres"
 		"f_gunner":
 			scene_path = "res://main/player/Gunner_female/Gunner_female.tscn"
-			stats_path = "res://config/stats/f_gunner_base.tres"
-		"atpriest":
-			scene_path = "res://main/player/F_Priest/F_Priest.tscn"
-			stats_path = "res://config/stats/atpriest_base.tres"
-		"fighter":
-			scene_path = "res://main/player/Fighter/Fighter.tscn"
-			stats_path = "res://config/stats/fighter_base.tres"
-		"atfighter":
-			scene_path = "res://main/player/AtFighter/AtFighter.tscn"
-			stats_path = "res://config/stats/atfighter_base.tres"
-		"gunner":
-			scene_path = "res://main/player/Gunner_male/Gunner_male.tscn"
-			stats_path = "res://config/stats/gunner_base.tres"
-		"mage":
-			scene_path = "res://main/player/Mage/Mage.tscn"
-			stats_path = "res://config/stats/mage_base.tres"
-		"atmage":
-			scene_path = "res://main/player/AtMage/AtMage.tscn"
-			stats_path = "res://config/stats/atmage_base.tres"
-		"priest":
-			scene_path = "res://main/player/Priest/Priest.tscn"
-			stats_path = "res://config/stats/priest_base.tres"
-		"thief":
-			scene_path = "res://main/player/Thief/Thief.tscn"
-			stats_path = "res://config/stats/thief_base.tres"
+			stats_path = "res://main/player/Gunner_female/Gunner_female_base.tres"
 		_:
 			scene_path = "res://main/player/GhostKnight_male/GhostKnight_male.tscn"
-			stats_path = "res://config/stats/swordman_base.tres"
+			stats_path = "res://main/player/GhostKnight_male/GhostKnight_male_base.tres"
 
 	_setup(scene_path, stats_path)
 

@@ -23,22 +23,6 @@ func _spawn_player() -> void:
 			_setup_ghostknight_female()
 		"f_gunner":
 			_setup_gunner_female()
-		"atpriest":
-			_setup_f_priest()
-		"fighter":
-			_setup_base_player("Fighter", Fighter, "res://config/stats/fighter_base.tres")
-		"atfighter":
-			_setup_base_player("AtFighter", AtFighter, "res://config/stats/atfighter_base.tres")
-		"gunner":
-			_setup_base_player("Gunner_male", Gunner_male, "res://config/stats/gunner_base.tres")
-		"mage":
-			_setup_base_player("Mage", Mage, "res://config/stats/mage_base.tres")
-		"atmage":
-			_setup_base_player("AtMage", AtMage, "res://config/stats/atmage_base.tres")
-		"priest":
-			_setup_base_player("Priest", Priest, "res://config/stats/priest_base.tres")
-		"thief":
-			_setup_base_player("Thief", Thief, "res://config/stats/thief_base.tres")
 		_:
 			push_warning("Arena: unknown character '%s', using swordman" % cid)
 			_setup_ghostknight_male()
@@ -48,7 +32,7 @@ func _setup_ghostknight_male() -> void:
 	var scene = load("res://main/player/GhostKnight_male/GhostKnight_male.tscn") as PackedScene
 	var char_instance = scene.instantiate()
 	if not char_instance.stats:
-		char_instance.stats = preload("res://config/stats/swordman_base.tres")
+		char_instance.stats = preload("res://main/player/GhostKnight_male/GhostKnight_male_base.tres")
 	char_instance.position = Vector2(960, 500)
 	add_child(char_instance)
 	char_instance.set_active(true)
@@ -58,7 +42,7 @@ func _setup_ghostknight_female() -> void:
 	var scene = load("res://main/player/GhostKnight_female/GhostKnight_female.tscn") as PackedScene
 	var char_instance = scene.instantiate()
 	if not char_instance.stats:
-		char_instance.stats = preload("res://config/stats/f_swordman_base.tres")
+		char_instance.stats = preload("res://main/player/GhostKnight_female/GhostKnight_female_base.tres")
 	char_instance.position = Vector2(960, 500)
 	add_child(char_instance)
 	char_instance.set_active(true)
@@ -68,17 +52,7 @@ func _setup_gunner_female() -> void:
 	var scene = load("res://main/player/Gunner_female/Gunner_female.tscn") as PackedScene
 	var char_instance = scene.instantiate()
 	if not char_instance.stats:
-		char_instance.stats = preload("res://config/stats/f_gunner_base.tres")
-	char_instance.position = Vector2(960, 500)
-	add_child(char_instance)
-	char_instance.set_active(true)
-	_player_instance = char_instance
-
-func _setup_f_priest() -> void:
-	var scene = load("res://main/player/F_Priest/F_Priest.tscn") as PackedScene
-	var char_instance = scene.instantiate()
-	if not char_instance.stats:
-		char_instance.stats = preload("res://config/stats/atpriest_base.tres")
+		char_instance.stats = preload("res://main/player/Gunner_female/Gunner_female_base.tres")
 	char_instance.position = Vector2(960, 500)
 	add_child(char_instance)
 	char_instance.set_active(true)

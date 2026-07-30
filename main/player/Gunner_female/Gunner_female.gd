@@ -98,7 +98,7 @@ const ANIM_DIR: String = ASSET_DIR + "animation/"
 const DATA_DIR: String = ASSET_DIR
 const ANIM_CLIPS_PATH: String = DATA_DIR + "anim_clips.json"
 const ATTACK_FRAME_CONFIG_PATH: String = "res://config/f_gunner_attack_frames.json"
-const STATS_PATH: String = "res://config/stats/f_gunner_base.tres"
+const STATS_PATH: String = "res://main/player/Gunner_female/Gunner_female_base.tres"
 const HITBOX_OFFSET: Vector2 = Vector2(50, -30)
 
 # Attack frame config

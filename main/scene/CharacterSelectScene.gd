@@ -79,10 +79,9 @@ var _desc_label: Label
 
 func _ready() -> void:
 	CLASS_MAP = {
-		"swordman":  {"scene": "res://main/player/GhostKnight_male/GhostKnight_male.tscn", "stats": "res://config/stats/swordman_base.tres"},
-		"f_swordman":{"scene": "res://main/player/GhostKnight_female/GhostKnight_female.tscn", "stats": "res://config/stats/f_swordman_base.tres"},
-		"f_gunner":  {"scene": "res://main/player/Gunner_female/Gunner_female.tscn", "stats": "res://config/stats/f_gunner_base.tres"},
-		"atpriest":  {"scene": "res://main/player/F_Priest/F_Priest.tscn", "stats": "res://config/stats/atpriest_base.tres"},
+		"swordman":  {"scene": "res://main/player/GhostKnight_male/GhostKnight_male.tscn", "stats": "res://main/player/GhostKnight_male/GhostKnight_male_base.tres"},
+		"f_swordman":{"scene": "res://main/player/GhostKnight_female/GhostKnight_female.tscn", "stats": "res://main/player/GhostKnight_female/GhostKnight_female_base.tres"},
+		"f_gunner":  {"scene": "res://main/player/Gunner_female/Gunner_female.tscn", "stats": "res://main/player/Gunner_female/Gunner_female_base.tres"},
 	}
 	mouse_filter = MOUSE_FILTER_STOP
 	size = r.windowSize()

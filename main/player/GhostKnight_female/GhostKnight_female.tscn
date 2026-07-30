@@ -10,13 +10,13 @@ character_id = "f_swordman"
 visible = false
 sprite_frames = null
 animation = &"Stay"
-frame = 1
+frame = 2
 offset = Vector2(0, -40)
 
-[node name="BodySprite" type="Sprite2D" parent="." unique_id=1701044012]
-texture = null
 
 [node name="Equipment" type="Node2D" parent="." unique_id=745358846]
+
+[node name="Skin" type="Node2D" parent="Equipment" unique_id=1398261184]
 
 [node name="Coat" type="Node2D" parent="Equipment" unique_id=1679338002]
 
