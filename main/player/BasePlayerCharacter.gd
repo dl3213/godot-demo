@@ -593,11 +593,10 @@ func _editor_animate(delta: float) -> void:
 	# 跟随用户在 AnimatedSprite2D inspector 中选择的动画
 	var current_anim := animated_sprite.animation
 
-	# 动画切换时重置帧状态
+	# 动画切换：按需加载新动画帧并重建 SpriteFrames
 	if current_anim != _editor_anim_name:
-		_editor_anim_name = current_anim
-		_editor_anim_frame = 0
-		_editor_anim_timer = 0.0
+		_editor_set_animation(current_anim)
+		return
 
 	var clip: Dictionary = _anim_clips_data.get(current_anim, {})
 	if clip.is_empty():
@@ -614,6 +613,22 @@ func _editor_animate(delta: float) -> void:
 		_editor_anim_frame = (_editor_anim_frame + 1) % frame_count
 		animated_sprite.frame = _editor_anim_frame
 		_on_animated_frame_changed()
+
+
+func _editor_set_animation(anim_name: String) -> void:
+	## 编辑器切换到指定动画：按需加载该动画帧并重建 SpriteFrames。
+	if not _anim_clips_data.has(anim_name):
+		return
+	_editor_anim_name = anim_name
+	_editor_anim_frame = 0
+	_editor_anim_timer = 0.0
+	_frames_to_load = _collect_frames_for_anim(anim_name)
+	if _use_equip:
+		_load_equipment_data()
+	_build_sprite_frames_from_inline()
+	animated_sprite.animation = anim_name
+	animated_sprite.frame = 0
+	_on_animated_frame_changed()
 
 
 # ============================================================================
@@ -1450,12 +1465,9 @@ func _build_sprite_frames_from_inline() -> void:
 	_preload_body_textures()
 
 	var sf := SpriteFrames.new()
-	var anim_names: Array = _anim_clips_data.keys()
-	if Engine.is_editor_hint():
-		# 编辑器只构建默认动画（其余动画帧未加载，跳过避免空动画警告）
-		var preview_anim: String = _default_anim if _anim_clips_data.has(_default_anim) else (anim_names[0] if not anim_names.is_empty() else "")
-		anim_names = [preview_anim] if not preview_anim.is_empty() else []
-	for anim_name: String in anim_names:
+	if sf.has_animation("default"):
+		sf.remove_animation("default")
+	for anim_name: String in _anim_clips_data.keys():
 		var clip: Dictionary = _anim_clips_data[anim_name]
 		var fps: float = clip.get("fps", 8.0)
 		var loop: bool = clip.get("loop", false)
@@ -1466,18 +1478,19 @@ func _build_sprite_frames_from_inline() -> void:
 		if frame_count <= 0:
 			continue
 
+		# 全量动画列表：所有动画都建条目（编辑器里只当前动画填了帧，其余为空）
+		sf.add_animation(anim_name)
+		sf.set_animation_speed(anim_name, fps)
+		sf.set_animation_loop(anim_name, loop)
+
 		var loaded_count: int = 0
 		for i in range(frame_count):
 			var frame_idx: int = start_frame + i
 			if body_texture_cache.has(frame_idx):
-				if loaded_count == 0:
-					sf.add_animation(anim_name)
-					sf.set_animation_speed(anim_name, fps)
-					sf.set_animation_loop(anim_name, loop)
 				sf.add_frame(anim_name, body_texture_cache[frame_idx])
 				loaded_count += 1
 
-		if loaded_count == 0:
+		if loaded_count == 0 and not Engine.is_editor_hint():
 			push_warning("动画 %s: 未加载到任何帧 (start=%d, count=%d)" % [anim_name, start_frame, frame_count])
 
 	log.info("_build_sprite_frames_from_inline DONE  anim_count={}", sf.get_animation_names().size())
