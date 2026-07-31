@@ -27,5 +27,5 @@ logs/
 # Godot import metadata (regenerated on project open)
 *.import
 
-# Binary assets (too large for git, excluded from version control)
-assets/__pycache__/
+# 素材/二进制资源过大，全部移出版本控制（本地保留）
+assets/
