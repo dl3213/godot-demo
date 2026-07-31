@@ -137,6 +137,10 @@ var body_dir: String = ""
 var _default_anim: String = "Stay"
 var _frames_to_load: Dictionary = {}
 
+# 打包 atlas 路径约定（源散图 assets/dnf/ → 打包产物 assets/packed/）
+const PACKED_PREFIX := "res://assets/packed/"
+const SOURCE_PREFIX := "res://assets/dnf/"
+
 # 是否启用视口边界 clamp（SeriasRoom 等场景可禁用，用物理墙壁替代）
 var _use_viewport_clamp: bool = true
 
@@ -1319,7 +1323,11 @@ func _load_equip_skin() -> void:
 func _load_equip_layer(part_name: String, layer_id: String, layer_cfg: Dictionary) -> void:
 	if layer_cfg.is_empty():
 		return
-	# 坐标文件
+	var frames_dir: String = layer_cfg.get("frames_dir", "")
+	# 优先：打包 atlas + manifest
+	if _load_equip_layer_packed(part_name, layer_id, frames_dir):
+		return
+	# 回退：散图 PNG + 坐标 JSON
 	var coords_path: String = layer_cfg.get("coords_path", "")
 	if not coords_path.is_empty():
 		var f := FileAccess.open(coords_path, FileAccess.READ)
@@ -1330,8 +1338,6 @@ func _load_equip_layer(part_name: String, layer_id: String, layer_cfg: Dictionar
 				if not _equip_layer_coords.has(part_name):
 					_equip_layer_coords[part_name] = {}
 				_equip_layer_coords[part_name][layer_id] = d.get("frames", [])
-	# 纹理
-	var frames_dir: String = layer_cfg.get("frames_dir", "")
 	if not frames_dir.is_empty():
 		var dir := DirAccess.open(frames_dir)
 		if dir:
@@ -1351,6 +1357,48 @@ func _load_equip_layer(part_name: String, layer_id: String, layer_cfg: Dictionar
 				_equip_layer_textures[part_name] = {}
 			_equip_layer_textures[part_name][layer_id] = textures
 			log.info("装备层 {}/{} 纹理 {}张", part_name, layer_id, textures.size())
+
+
+func _load_equip_layer_packed(part_name: String, layer_id: String, frames_dir: String) -> bool:
+	## 优先加载打包 atlas + manifest（每帧一个 AtlasTexture，渲染代码不变）。
+	if not frames_dir.begins_with(SOURCE_PREFIX):
+		return false
+	var rel: String = frames_dir.trim_prefix(SOURCE_PREFIX).trim_suffix(layer_id + "/")
+	var atlas_path := PACKED_PREFIX + rel + layer_id + "_atlas.png"
+	var manifest_path := PACKED_PREFIX + rel + layer_id + "_atlas.json"
+	if not FileAccess.file_exists(atlas_path) or not FileAccess.file_exists(manifest_path):
+		return false
+	var atlas_tex: Texture2D = load(atlas_path) as Texture2D
+	if not atlas_tex:
+		return false
+	var f := FileAccess.open(manifest_path, FileAccess.READ)
+	if not f:
+		return false
+	var manifest: Variant = JSON.parse_string(f.get_as_text())
+	if not (manifest is Dictionary):
+		return false
+	var manifest_frames: Array = (manifest as Dictionary).get("frames", [])
+	var textures: Dictionary = {}
+	for i in manifest_frames.size():
+		var fr: Dictionary = manifest_frames[i]
+		var w: int = int(fr.get("w", 0))
+		var h: int = int(fr.get("h", 0))
+		if w <= 1 or h <= 1:
+			continue
+		if not (_frames_to_load.is_empty() or _frames_to_load.has(i)):
+			continue
+		var at := AtlasTexture.new()
+		at.atlas = atlas_tex
+		at.region = Rect2(float(fr.get("ax", 0)), float(fr.get("ay", 0)), float(w), float(h))
+		textures[i] = at
+	if not _equip_layer_coords.has(part_name):
+		_equip_layer_coords[part_name] = {}
+	_equip_layer_coords[part_name][layer_id] = manifest_frames
+	if not _equip_layer_textures.has(part_name):
+		_equip_layer_textures[part_name] = {}
+	_equip_layer_textures[part_name][layer_id] = textures
+	log.info("装备层 {}/{} ATLAS {}张 (atlas={}x{})", part_name, layer_id, textures.size(), atlas_tex.get_width(), atlas_tex.get_height())
+	return true
 
 
 func _start_equip_async_load() -> void:
