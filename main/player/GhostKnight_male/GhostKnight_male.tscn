@@ -8,66 +8,36 @@ character_id = "swordman"
 
 [node name="AnimatedSprite2D" type="AnimatedSprite2D" parent="." unique_id=352001365]
 visible = false
+sprite_frames = null
+animation = &"Stay"
+frame = 4
 
 [node name="Equipment" type="Node2D" parent="." unique_id=1591616498]
 
-[node name="Skin" type="Node2D" parent="Equipment"]
+[node name="Skin" type="Node2D" parent="Equipment" unique_id=1758634372]
 
 [node name="Coat" type="Node2D" parent="Equipment" unique_id=1793162901]
 
-[node name="Equip_Coat" type="Sprite2D" parent="Equipment/Coat" unique_id=359060375]
-z_index = 1
-position = Vector2(3.5, -35)
-texture = null
-
 [node name="Cap" type="Node2D" parent="Equipment" unique_id=480792878]
-
-[node name="Equip_Cap" type="Sprite2D" parent="Equipment/Cap" unique_id=905396733]
-z_index = 1
-position = Vector2(12.5, -46)
-texture = null
 
 [node name="Hair" type="Node2D" parent="Equipment" unique_id=929231457]
 
-[node name="Equip_Hair" type="Sprite2D" parent="Equipment/Hair" unique_id=262803876]
-z_index = 1
-position = Vector2(8, -48)
-texture = null
-
 [node name="Face" type="Node2D" parent="Equipment" unique_id=51243834]
-
-[node name="Equip_Face" type="Sprite2D" parent="Equipment/Face" unique_id=2122522083]
-z_index = 2
-position = Vector2(11.5, -42.5)
-texture = null
 
 [node name="Neck" type="Node2D" parent="Equipment" unique_id=1314271232]
 
-[node name="Equip_Neck" type="Sprite2D" parent="Equipment/Neck" unique_id=269565423]
-z_index = 1
-position = Vector2(-6, -6.5)
-texture = null
-
 [node name="Pants" type="Node2D" parent="Equipment" unique_id=1705164940]
-
-[node name="Equip_Pants" type="Sprite2D" parent="Equipment/Pants" unique_id=1576310662]
-visible = false
 
 [node name="Belt" type="Node2D" parent="Equipment" unique_id=469447403]
 
-[node name="Equip_Belt" type="Sprite2D" parent="Equipment/Belt" unique_id=397389798]
-visible = false
-
 [node name="Shoes" type="Node2D" parent="Equipment" unique_id=449270025]
-
-[node name="Equip_Shoes" type="Sprite2D" parent="Equipment/Shoes" unique_id=1795348341]
-visible = false
 
 [node name="Weapon" type="Node2D" parent="Equipment" unique_id=132372945]
 
-[node name="Growtype" type="Node2D" parent="Equipment"]
+[node name="Growtype" type="Node2D" parent="Equipment" unique_id=364080928]
 
 [node name="Shadow" type="Sprite2D" parent="." unique_id=2091588237]
 modulate = Color(0, 0, 0, 0.3)
+z_index = -10
 position = Vector2(0, 16)
 scale = Vector2(0.6, 0.3)

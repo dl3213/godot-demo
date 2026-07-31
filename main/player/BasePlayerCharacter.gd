@@ -114,6 +114,12 @@ var _equip_layer_sprites: Dictionary = {}    # { part_name: { layer_id: Sprite2D
 var _use_equip: bool = false
 var _equipment_config: Dictionary = {}
 
+# 部位渲染顺序（从后到前）。config equipment 键顺序可能被工具/编辑器重写，
+# 渲染顺序硬编码在此，不依赖 config 键顺序。
+const EQUIP_RENDER_ORDER := [
+	"growtype", "skin", "pants", "shoes", "coat", "hair", "cap", "belt", "neck", "face", "weapon",
+]
+
 # 运行时装备层异步加载标志
 var _equip_loading: bool = false
 
@@ -312,6 +318,7 @@ func _build_nodes() -> void:
 	if has_node("AnimatedSprite2D"):
 		animated_sprite = $AnimatedSprite2D
 		shadow = $Shadow
+		shadow.z_index = -10
 		hurt_box = $HurtBox if has_node("HurtBox") else null
 		attack_hit_box = $AttackHitBox if has_node("AttackHitBox") else null
 		if not Engine.is_editor_hint():
@@ -330,16 +337,8 @@ func _build_nodes() -> void:
 					part_container = Node2D.new()
 					part_container.name = part_node_name
 					equip_root.add_child(part_container)
-				var base_z: int = 1
-				match part_name:
-					"skin": base_z = -1
-					"pants", "shoes": base_z = 0
-					"belt", "neck": base_z = 2
-					"face": base_z = 3
-					"growtype": base_z = 3
-				# 武器容器用高 z-index，确保在所有装备之上渲染
-				if part_name == "weapon" or part_name == "growtype":
-					part_container.z_index = 10
+				# 所有部位容器 z=0：渲染顺序完全由 Equipment 子节点树顺序（=config 顺序）决定
+				part_container.z_index = 0
 				var layer_keys: Array = _equipment_config[part_name].get("layers", {}).keys()
 				var _layers_dict: Dictionary = _equipment_config[part_name].get("layers", {})
 				# 按 layer_variation 优先级排序（低→高，低优先渲染在底层）
@@ -353,13 +352,13 @@ func _build_nodes() -> void:
 					var layer_id: String = sorted_layers[i] as String
 					var node_name: String = "Equip_%s" % part_node_name if i == 0 else "Equip_%s_%s" % [part_node_name, layer_id.to_upper()]
 					var spr: Sprite2D = part_container.get_node_or_null(node_name) as Sprite2D
-					var z: int = base_z + i
 					if not is_instance_valid(spr):
 						spr = Sprite2D.new()
 						spr.name = node_name
 						spr.centered = true
-						spr.z_index = z
 						part_container.add_child(spr)
+					# 图层不设独立 z，随容器部位带，靠创建顺序（variation 排序）堆叠
+					spr.z_index = 0
 					if not _equip_layer_sprites.has(part_name):
 						_equip_layer_sprites[part_name] = {}
 					_equip_layer_sprites[part_name][layer_id] = spr
@@ -370,6 +369,8 @@ func _build_nodes() -> void:
 				for child in part_container.get_children():
 					if child is Sprite2D and child not in valid_sprites:
 						child.queue_free()
+			# 确保部件容器顺序与配置一致（同 z 内后创建者在上）
+			_reorder_equip_containers(equip_root)
 			# 清理已从配置中移除的部件的残留精灵节点
 			for child in equip_root.get_children():
 				if not (child is Node2D): continue
@@ -397,14 +398,8 @@ func _build_nodes() -> void:
 			var part_container := Node2D.new()
 			part_container.name = part_node_name
 			equip_root.add_child(part_container)
-			var base_z: int = 1
-			match part_name:
-				"skin": base_z = -1
-				"pants", "shoes": base_z = 0
-				"belt", "neck": base_z = 2
-				"face": base_z = 3
-			if part_name == "weapon" or part_name == "growtype":
-				part_container.z_index = 10
+			# 所有部位容器 z=0：渲染顺序完全由 Equipment 子节点树顺序（=config 顺序）决定
+			part_container.z_index = 0
 			var layer_keys: Array = _equipment_config[part_name].get("layers", {}).keys()
 			var _layers_dict: Dictionary = _equipment_config[part_name].get("layers", {})
 			var sorted_layers: Array = layer_keys.duplicate()
@@ -419,11 +414,13 @@ func _build_nodes() -> void:
 				var spr := Sprite2D.new()
 				spr.name = node_name
 				spr.centered = true
-				spr.z_index = base_z + i
 				part_container.add_child(spr)
 				if not _equip_layer_sprites.has(part_name):
 					_equip_layer_sprites[part_name] = {}
 				_equip_layer_sprites[part_name][layer_id] = spr
+
+		# 确保部件容器顺序与渲染顺序一致（不依赖 config 键顺序）
+		_reorder_equip_containers(equip_root)
 
 	# Collision
 	var collision := CollisionShape2D.new()
@@ -449,6 +446,7 @@ func _build_nodes() -> void:
 	shadow.position = Vector2(0, 16)
 	shadow.scale = Vector2(0.55, 0.25)
 	shadow.modulate = Color(0, 0, 0, 0.25)
+	shadow.z_index = -10
 	add_child(shadow)
 
 	# HurtBox
@@ -1211,6 +1209,27 @@ func switch_equip_part(part_name: String, equip_id: String) -> void:
 		_on_animated_frame_changed()
 
 
+## 将 Equipment 子节点重排为 EQUIP_RENDER_ORDER 顺序。
+## 所有部位容器 z=0，同 z 的兄弟节点按树顺序绘制（后创建者在上），
+## 渲染顺序完全由 Equipment 子节点树顺序决定。
+func _reorder_equip_containers(equip_root: Node) -> void:
+	var idx: int = 0
+	for part_name: String in EQUIP_RENDER_ORDER:
+		var part_node_name := part_name.capitalize()
+		var part_container: Node = equip_root.get_node_or_null(part_node_name)
+		if part_container:
+			equip_root.move_child(part_container, idx)
+			idx += 1
+	# config 中有但不在渲染顺序表里的未知部位，追加到末尾
+	for part_name: String in _equipment_config:
+		if part_name in EQUIP_RENDER_ORDER:
+			continue
+		var part_node_name := part_name.capitalize()
+		var part_container: Node = equip_root.get_node_or_null(part_node_name)
+		if part_container:
+			equip_root.move_child(part_container, idx)
+			idx += 1
+
 ## 根据当前 _equipment_config 重建所有装扮节点（部件容器 + 层 Sprite）。
 ## 新增的部件/层创建，移除的部件/层清理。
 func _rebuild_equip_nodes() -> void:
@@ -1235,14 +1254,8 @@ func _rebuild_equip_nodes() -> void:
 			part_container = Node2D.new()
 			part_container.name = part_node_name
 			equip_root.add_child(part_container)
-		var base_z: int = 1
-		match part_name:
-			"skin": base_z = -1
-			"pants", "shoes": base_z = 0
-			"belt", "neck": base_z = 2
-			"face": base_z = 3
-		if part_name == "weapon" or part_name == "growtype":
-			part_container.z_index = 10
+		# 所有部位容器 z=0：渲染顺序完全由 Equipment 子节点树顺序（=config 顺序）决定
+		part_container.z_index = 0
 		var layer_keys: Array = _equipment_config[part_name].get("layers", {}).keys()
 		var _layers_dict: Dictionary = _equipment_config[part_name].get("layers", {})
 		var sorted_layers: Array = layer_keys.duplicate()
@@ -1255,17 +1268,19 @@ func _rebuild_equip_nodes() -> void:
 			var layer_id: String = sorted_layers[i] as String
 			var node_name: String = "Equip_%s" % part_node_name if i == 0 else "Equip_%s_%s" % [part_node_name, layer_id.to_upper()]
 			var spr: Sprite2D = part_container.get_node_or_null(node_name) as Sprite2D
-			var z: int = base_z + i
 			if not is_instance_valid(spr):
 				spr = Sprite2D.new()
 				spr.name = node_name
 				spr.centered = true
-				spr.z_index = z
 				part_container.add_child(spr)
-				part_container.add_child(spr)
+			# 图层不设独立 z，随容器部位带，靠创建顺序（variation 排序）堆叠
+			spr.z_index = 0
 			if not _equip_layer_sprites.has(part_name):
 				_equip_layer_sprites[part_name] = {}
 			_equip_layer_sprites[part_name][layer_id] = spr
+
+	# 确保部件容器顺序与配置一致（同 z 内后创建者在上）
+	_reorder_equip_containers(equip_root)
 
 	# 清理不再需要的部件容器和层节点
 	for child in equip_root.get_children():

@@ -16,13 +16,23 @@ offset = Vector2(0, -40)
 
 [node name="Coat" type="Node2D" parent="Equipment" unique_id=1599000003]
 
-[node name="Cap" type="Node2D" parent="Equipment" unique_id=1599000004]
-
 [node name="Hair" type="Node2D" parent="Equipment" unique_id=1599000005]
+
+[node name="Cap" type="Node2D" parent="Equipment" unique_id=1599000004]
 
 [node name="Pants" type="Node2D" parent="Equipment" unique_id=1599000006]
 
 [node name="Shoes" type="Node2D" parent="Equipment" unique_id=1599000007]
+
+[node name="Face" type="Node2D" parent="Equipment" unique_id=1599000008]
+
+[node name="Neck" type="Node2D" parent="Equipment" unique_id=1599000009]
+
+[node name="Belt" type="Node2D" parent="Equipment" unique_id=1599000010]
+
+[node name="Weapon" type="Node2D" parent="Equipment" unique_id=1599000011]
+
+[node name="Growtype" type="Node2D" parent="Equipment" unique_id=1599000012]
 
 [node name="Shadow" type="Sprite2D" parent="." unique_id=821318119]
 modulate = Color(0, 0, 0, 0.25)

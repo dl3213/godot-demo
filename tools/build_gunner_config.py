@@ -50,31 +50,36 @@ def build_anim_clips():
 
 
 def build_equip_json():
-    """从提取的目录结构生成 equip/{part}.json"""
-    for part in ["coat", "cap", "hair", "pants", "shoes"]:
-        set_id = f"gg_{part}0000"
-        set_dir = os.path.join(PROJ, f"assets/dnf/{CHAR}/equipment/{part}/{set_id}")
-        if not os.path.isdir(set_dir):
+    """从提取的目录结构生成 equip/{part}.json（包含 base + 全部觉醒套装）"""
+    for part in ["coat", "cap", "hair", "face", "neck", "pants", "belt", "shoes"]:
+        part_root = os.path.join(PROJ, f"assets/dnf/{CHAR}/equipment/{part}")
+        if not os.path.isdir(part_root):
             continue
-        layers = {}
-        for layer in sorted(os.listdir(set_dir)):
-            coords = os.path.join(set_dir, f"{layer}_coords.json")
-            frames = os.path.join(set_dir, layer)
-            if not os.path.isdir(frames) or not os.path.isfile(coords):
+        data = {}
+        for set_id in sorted(os.listdir(part_root)):
+            set_dir = os.path.join(part_root, set_id)
+            if not os.path.isdir(set_dir):
                 continue
-            layers[layer] = {
-                "frames_dir": f"{ASSET_DIR}equipment/{part}/{set_id}/{layer}/",
-                "coords_path": f"{ASSET_DIR}equipment/{part}/{set_id}/{layer}_coords.json",
-                "layer_variation": LAYER_VARIATION.get(layer, 1000),
-            }
-        if not layers:
+            layers = {}
+            for layer in sorted(os.listdir(set_dir)):
+                coords = os.path.join(set_dir, f"{layer}_coords.json")
+                frames = os.path.join(set_dir, layer)
+                if not os.path.isdir(frames) or not os.path.isfile(coords):
+                    continue
+                layers[layer] = {
+                    "frames_dir": f"{ASSET_DIR}equipment/{part}/{set_id}/{layer}/",
+                    "coords_path": f"{ASSET_DIR}equipment/{part}/{set_id}/{layer}_coords.json",
+                    "layer_variation": LAYER_VARIATION.get(layer, 1000),
+                }
+            if layers:
+                data[set_id] = {"id": set_id, "name": set_id, "equ_path": "", "layers": layers}
+        if not data:
             continue
-        data = {set_id: {"id": set_id, "name": set_id, "equ_path": "", "layers": layers}}
         out = os.path.join(PROJ, f"main/player/{CHAR}/equip/{part}.json")
         os.makedirs(os.path.dirname(out), exist_ok=True)
         with open(out, 'w', encoding='utf-8') as f:
             json.dump(data, f, ensure_ascii=False, indent=2)
-        print(f"  equip/{part}.json: {set_id} layers={list(layers)}")
+        print(f"  equip/{part}.json: {list(data)}")
 
 
 def main():
@@ -126,6 +131,32 @@ def main():
                 "coat": "gg_coat0000", "cap": "gg_cap0000", "hair": "gg_hair0000",
                 "face": "", "neck": "", "pants": "gg_pants0000", "belt": "",
                 "shoes": "gg_shoes0000", "weapon": "", "growtype": "",
+            },
+            # 外观预置（default + 4 子职业觉醒套），像男女鬼剑士那样供切换
+            "枪手": {
+                "coat": "gg_coat0000", "cap": "gg_cap0000", "hair": "gg_hair0000",
+                "face": "", "neck": "", "pants": "gg_pants0000", "belt": "",
+                "shoes": "gg_shoes0000", "weapon": "", "growtype": "",
+            },
+            "戰爭女神": {  # 漫游枪手
+                "coat": "gg_coat8800", "cap": "gg_cap9900", "hair": "gg_hair8400",
+                "face": "gg_face7700", "neck": "gg_neck8600", "pants": "gg_pants8600",
+                "belt": "gg_belt7200", "shoes": "gg_shoes8000", "weapon": "", "growtype": "",
+            },
+            "機械之心": {  # 机械师
+                "coat": "gg_coat8500", "cap": "gg_cap9600", "hair": "gg_hair8100",
+                "face": "gg_face7400", "neck": "gg_neck8300", "pants": "gg_pants8300",
+                "belt": "gg_belt6900", "shoes": "gg_shoes7700", "weapon": "", "growtype": "",
+            },
+            "沾血薔薇": {  # 弹药专家
+                "coat": "gg_coat8900", "cap": "gg_cap10000", "hair": "gg_hair8500",
+                "face": "gg_face7800", "neck": "gg_neck8700", "pants": "gg_pants8700",
+                "belt": "gg_belt7300", "shoes": "gg_shoes8100", "weapon": "", "growtype": "",
+            },
+            "重炮掌控者": {  # 枪炮师
+                "coat": "gg_coat8600", "cap": "gg_cap9700", "hair": "gg_hair8200",
+                "face": "gg_face7500", "neck": "gg_neck8400", "pants": "gg_pants8400",
+                "belt": "gg_belt7000", "shoes": "gg_shoes7800", "weapon": "", "growtype": "",
             },
         },
         "anim_clips": clips,
