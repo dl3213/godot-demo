@@ -1477,6 +1477,9 @@ func _build_anim_start_frames() -> void:
 # ============================================================================
 
 func _preload_body_textures() -> void:
+	# 优先：body atlas + manifest
+	if _preload_body_textures_packed():
+		return
 	if body_dir.is_empty():
 		push_error("body_dir 未配置")
 		return
@@ -1496,6 +1499,42 @@ func _preload_body_textures() -> void:
 		f_name = dir.get_next()
 	dir.list_dir_end()
 	log.info("_preload_body_textures loaded {} textures  (帧集合 {})", body_texture_cache.size(), _frames_to_load.size())
+
+
+func _preload_body_textures_packed() -> bool:
+	## 优先加载打包 body atlas + manifest（每帧一个 AtlasTexture，供 SpriteFrames 与 skin 共用）。
+	if not body_dir.begins_with(SOURCE_PREFIX):
+		return false
+	var rel: String = body_dir.trim_prefix(SOURCE_PREFIX).trim_suffix("body/")
+	var atlas_path := PACKED_PREFIX + rel + "body_atlas.png"
+	var manifest_path := PACKED_PREFIX + rel + "body_atlas.json"
+	if not FileAccess.file_exists(atlas_path) or not FileAccess.file_exists(manifest_path):
+		return false
+	var atlas_tex: Texture2D = load(atlas_path) as Texture2D
+	if not atlas_tex:
+		return false
+	var f := FileAccess.open(manifest_path, FileAccess.READ)
+	if not f:
+		return false
+	var manifest: Variant = JSON.parse_string(f.get_as_text())
+	if not (manifest is Dictionary):
+		return false
+	var manifest_frames: Array = (manifest as Dictionary).get("frames", [])
+	body_texture_cache.clear()
+	for i in manifest_frames.size():
+		if not (_frames_to_load.is_empty() or _frames_to_load.has(i)):
+			continue
+		var fr: Dictionary = manifest_frames[i]
+		var w: int = int(fr.get("w", 0))
+		var h: int = int(fr.get("h", 0))
+		if w <= 1 or h <= 1:
+			continue
+		var at := AtlasTexture.new()
+		at.atlas = atlas_tex
+		at.region = Rect2(float(fr.get("ax", 0)), float(fr.get("ay", 0)), float(w), float(h))
+		body_texture_cache[i] = at
+	log.info("_preload_body_textures ATLAS {} 帧 (atlas={}x{})", body_texture_cache.size(), atlas_tex.get_width(), atlas_tex.get_height())
+	return true
 
 
 func _build_sprite_frames() -> void:

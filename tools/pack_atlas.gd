@@ -1,10 +1,12 @@
 @tool
 extends SceneTree
-## 打包器：把 DNF 解包散图（帧 PNG + coords JSON）按部件层合成 Atlas + Manifest。
+## 打包器 v2：扫描 assets/dnf/{char}/equipment/ 下所有部件/套装/图层，逐个打成 Atlas + Manifest。
 ## 用法: Godot --headless --path . --script tools/pack_atlas.gd
 ## 输入: assets/dnf/{char}/equipment/{part}/{set}/{layer}/0000.png + {layer}_coords.json
+##       以及 body: assets/dnf/{char}/equipment/skin/body/ + body_coords.json
 ## 输出: assets/packed/{char}/equipment/{part}/{set}/{layer}_atlas.png + {layer}_atlas.json
-## 幂等可重跑：源散图改动后重新运行即可覆盖。
+##       以及 body_atlas.png/json
+## 幂等可重跑：源改动后重跑即可覆盖。
 
 const SOURCE_PREFIX := "res://assets/dnf/"
 const PACKED_PREFIX := "res://assets/packed/"
@@ -21,70 +23,60 @@ func _initialize() -> void:
 func _run() -> void:
 	var t0 := Time.get_ticks_msec()
 	for c in _characters:
-		var data := _read_json("res://main/player/%s/%s.json" % [c, c])
-		if data.is_empty():
-			print("跳过 ", c, "：角色配置读取失败")
-			continue
-		var cfg: Dictionary = data.get("config", {})
-		var equipment: Dictionary = cfg.get("equipment", {})
-		for part: String in equipment:
-			var id_str: String = str(equipment[part])
-			if id_str.is_empty() or id_str == "body":
-				continue
-			var equip_data := _resolve_equip(c, part, id_str)
-			if equip_data.is_empty():
-				print("  [跳过] ", part, "=", id_str, " 不在 equip/%s.json 中" % part)
-				continue
-			var layers: Dictionary = equip_data.get("layers", {})
-			for layer_id: String in layers:
-				var layer_cfg: Dictionary = layers[layer_id]
-				_pack_layer(c, part, layer_id, layer_cfg)
-	print("打包完成：共 ", _packed_count, " 个部件层，耗时 ", Time.get_ticks_msec() - t0, "ms")
+		_pack_character(c)
+	print("打包完成：共 ", _packed_count, " 层，耗时 ", Time.get_ticks_msec() - t0, "ms")
 	quit()
 
 
-func _read_json(path: String) -> Dictionary:
-	var f := FileAccess.open(path, FileAccess.READ)
-	if not f:
-		return {}
-	var t: String = f.get_as_text()
-	if t.begins_with("﻿"):
-		t = t.substr(1)
-	var d: Variant = JSON.parse_string(t)
-	return d if d is Dictionary else {}
-
-
-func _resolve_equip(c: String, part: String, id: String) -> Dictionary:
-	var data := _read_json("res://main/player/%s/equip/%s.json" % [c, part])
-	var e: Variant = data.get(id)
-	return e if e is Dictionary else {}
-
-
-func _pack_layer(c: String, part: String, layer_id: String, layer_cfg: Dictionary) -> void:
-	var frames_dir: String = layer_cfg.get("frames_dir", "")
-	var coords_path: String = layer_cfg.get("coords_path", "")
-	if frames_dir.is_empty() or coords_path.is_empty():
+func _pack_character(c: String) -> void:
+	var equip_root := SOURCE_PREFIX + c + "/equipment/"
+	var abs_root := ProjectSettings.globalize_path(equip_root)
+	if not DirAccess.dir_exists_absolute(abs_root):
+		print("跳过 ", c, "：", equip_root, " 不存在")
 		return
+
+	var parts := DirAccess.get_directories_at(abs_root)
+	for part in parts:
+		var part_abs := abs_root.path_join(part)
+		var sets := DirAccess.get_directories_at(part_abs)
+		for set in sets:
+			var set_abs := part_abs.path_join(set)
+			var files := DirAccess.get_files_at(set_abs)
+			for fn in files:
+				if not fn.ends_with("_coords.json"):
+					continue
+				var layer := fn.trim_suffix("_coords.json")
+				var frames_dir := SOURCE_PREFIX + c + "/equipment/" + part + "/" + set + "/" + layer + "/"
+				var coords_path := SOURCE_PREFIX + c + "/equipment/" + part + "/" + set + "/" + fn
+				_pack_layer(part, set, layer, frames_dir, coords_path)
+
+	# body（skin/body 是身体帧，layer 名固定 body）
+	var body_frames := SOURCE_PREFIX + c + "/equipment/skin/body/"
+	var body_coords := SOURCE_PREFIX + c + "/equipment/skin/body/body_coords.json"
+	_pack_layer("skin", "skin", "body", body_frames, body_coords)
+
+
+func _pack_layer(part: String, set: String, layer: String, frames_dir: String, coords_path: String) -> void:
 	if not frames_dir.begins_with(SOURCE_PREFIX):
 		return
 
 	# 派生 packed 输出路径
-	var rel: String = frames_dir.trim_prefix(SOURCE_PREFIX).trim_suffix(layer_id + "/")
+	var rel: String = frames_dir.trim_prefix(SOURCE_PREFIX).trim_suffix(layer + "/")
 	var packed_dir := PACKED_PREFIX + rel
-	var atlas_path := packed_dir + layer_id + "_atlas.png"
-	var manifest_path := packed_dir + layer_id + "_atlas.json"
+	var atlas_path := packed_dir + layer + "_atlas.png"
+	var manifest_path := packed_dir + layer + "_atlas.json"
 
 	var coords_data := _read_json(coords_path)
 	var src_frames: Array = coords_data.get("frames", [])
 	if src_frames.is_empty():
-		print("  [跳过] ", part, "/", layer_id, "：coords 为空 (", coords_path, ")")
+		print("  [跳过] ", part, "/", set, "/", layer, "：coords 为空")
 		return
 
-	# shelf 装箱：先把全部帧图像载入
+	# shelf 装箱
 	var atlas := Image.create(MAX_ATLAS, MAX_ATLAS, false, Image.FORMAT_RGBA8)
 	atlas.fill(Color(0, 0, 0, 0))
 	var items: Array = []           # [{idx, img, w, h}]
-	var manifest_frames: Array = [] # 按帧号索引，含 {x,y,w,h,ax,ay}
+	var manifest_frames: Array = [] # 按帧号索引 {x,y,w,h,ax,ay}
 	manifest_frames.resize(src_frames.size())
 
 	for i in src_frames.size():
@@ -104,7 +96,7 @@ func _pack_layer(c: String, part: String, layer_id: String, layer_cfg: Dictionar
 		items.append({"idx": i, "img": img, "w": w, "h": h})
 
 	if items.is_empty():
-		print("  [跳过] ", part, "/", layer_id, "：无可用帧")
+		print("  [跳过] ", part, "/", set, "/", layer, "：无可用帧")
 		return
 
 	items.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a["h"] > b["h"])
@@ -142,5 +134,16 @@ func _pack_layer(c: String, part: String, layer_id: String, layer_cfg: Dictionar
 		mf.store_string(JSON.stringify(manifest, "\t"))
 		mf.close()
 	_packed_count += 1
-	print("打包: ", part, "/", layer_id, " 帧=", items.size(), " atlas=", atlas.get_width(), "x", atlas.get_height(),
+	print("打包: ", part, "/", set, "/", layer, " 帧=", items.size(), " atlas=", atlas.get_width(), "x", atlas.get_height(),
 			" err=", err)
+
+
+func _read_json(path: String) -> Dictionary:
+	var f := FileAccess.open(path, FileAccess.READ)
+	if not f:
+		return {}
+	var t: String = f.get_as_text()
+	if t.begins_with("﻿"):
+		t = t.substr(1)
+	var d: Variant = JSON.parse_string(t)
+	return d if d is Dictionary else {}
