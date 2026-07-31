@@ -28,4 +28,4 @@ logs/
 *.import
 
 # Binary assets (too large for git, excluded from version control)
-assets/
+assets/__pycache__/

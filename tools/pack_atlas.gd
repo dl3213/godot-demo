@@ -12,7 +12,7 @@ const SOURCE_PREFIX := "res://assets/dnf/"
 const PACKED_PREFIX := "res://assets/packed/"
 const MAX_ATLAS := 4096
 
-var _characters: Array[String] = ["GhostKnight_male", "GhostKnight_female"]
+var _characters: Array[String] = ["GhostKnight_male", "GhostKnight_female", "Gunner_female"]
 var _packed_count: int = 0
 
 
