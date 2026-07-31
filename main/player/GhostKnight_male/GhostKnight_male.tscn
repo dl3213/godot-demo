@@ -8,9 +8,6 @@ character_id = "swordman"
 
 [node name="AnimatedSprite2D" type="AnimatedSprite2D" parent="." unique_id=352001365]
 visible = false
-sprite_frames = null
-animation = &"Stay"
-frame = 5
 
 [node name="Equipment" type="Node2D" parent="." unique_id=1591616498]
 

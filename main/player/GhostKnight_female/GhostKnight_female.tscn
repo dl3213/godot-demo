@@ -8,9 +8,6 @@ character_id = "f_swordman"
 
 [node name="AnimatedSprite2D" type="AnimatedSprite2D" parent="." unique_id=2074242596]
 visible = false
-sprite_frames = null
-animation = &"Stay"
-frame = 2
 offset = Vector2(0, -40)
 
 

@@ -114,6 +114,9 @@ var _equip_layer_sprites: Dictionary = {}    # { part_name: { layer_id: Sprite2D
 var _use_equip: bool = false
 var _equipment_config: Dictionary = {}
 
+# 运行时装备层异步加载标志
+var _equip_loading: bool = false
+
 # Attack frame config
 var attack_frame_config: Dictionary = {}
 
@@ -129,6 +132,10 @@ var _attack_frames_data: Dictionary = {}
 var _body_coords_data: Array = []
 var _hitbox_frames_data: Dictionary = {}
 var body_dir: String = ""
+
+# 默认动画（取 state_animations.IDLE，缺省 Stay）+ 编辑器/运行时需加载的帧集合
+var _default_anim: String = "Stay"
+var _frames_to_load: Dictionary = {}
 
 # 是否启用视口边界 clamp（SeriasRoom 等场景可禁用，用物理墙壁替代）
 var _use_viewport_clamp: bool = true
@@ -191,6 +198,11 @@ func _apply_config() -> void:
 	_body_coords_data = config.get("_body_coords_data", [])
 	_hitbox_frames_data = config.get("_hitbox_frames_data", {})
 
+	# 默认动画；编辑器只加载其帧（预览），运行时加载所有动画用到的帧
+	_default_anim = _state_animations.get("IDLE", "Stay")
+	_frames_to_load = _collect_frames_for_anim(_default_anim) if Engine.is_editor_hint() else _collect_used_frame_indices()
+	log.info("BasePC 默认动画={} 需加载帧数={} editor={}", _default_anim, _frames_to_load.size(), Engine.is_editor_hint())
+
 ## Return max combo steps (2, 3, or 4).
 func _get_max_combo() -> int:
 	return config.get("combo_count", 3)
@@ -243,10 +255,10 @@ func _ready() -> void:
 		# hide AnimatedSprite2D (prevents double-render, body/equip rendered by Sprites)
 		animated_sprite.visible = false
 		# init editor animation state
-		_editor_anim_name = "Stay"
+		_editor_anim_name = _default_anim
 		_editor_anim_frame = 0
 		_editor_anim_timer = 0.0
-		animated_sprite.animation = "Stay"
+		animated_sprite.animation = _default_anim
 		animated_sprite.frame = 0
 		animated_sprite.frame_changed.connect(_on_animated_frame_changed) # render initial frame
 		_on_animated_frame_changed()
@@ -266,10 +278,9 @@ func _ready() -> void:
 		push_error("BasePC  stats 加载失败!")
 	_build_sprite_frames()
 	_load_attack_frame_config()
-	# 在第一次渲染前加载装备数据（含 body_coords 填充）
+	# 运行时装备层分帧懒加载（body 先出，装备逐层补全，不堵主线程）
 	if _use_equip:
-		log.info("BasePC  loading equipment data...")
-		_load_equipment_data()
+		_start_equip_async_load()
 
 	animated_sprite.frame_changed.connect(_on_animated_frame_changed)
 	_change_state(State.IDLE)
@@ -888,7 +899,7 @@ func _return_to_main_menu() -> void:
 func _play_animation(state: State) -> void:
 	var anim_name: String
 	match state:
-		State.IDLE:        anim_name = "Stay"
+		State.IDLE:        anim_name = _default_anim
 		State.MOVE:        anim_name = _state_animations.get("MOVE_RUNNING", "Dash") if running else _state_animations.get("MOVE", "Move")
 		State.DASH:        anim_name = "Dash"
 		State.ATTACK_1:    anim_name = "Attack1"
@@ -1139,7 +1150,7 @@ func _resolve_equipment_ids() -> void:
 			_equipment_config.erase(part_name)
 			continue
 		_equipment_config[part_name] = equip_data
-		log.info("装扮部件已加载: {}={}  layers={}", part_name, equip_id, equip_data.get("layers", {}).keys())
+		log.info("装扮部件已加载: {}={}  layers=[{}]", part_name, equip_id, ", ".join(equip_data.get("layers", {}).keys()))
 
 
 ## 构造装扮部件 JSON 文件路径：脚本所在目录 equip/{part_name}.json
@@ -1173,8 +1184,9 @@ func switch_equip_part(part_name: String, equip_id: String) -> void:
 		push_error("切换装扮部件失败，[{}] 不存在于 {} 中", equip_id, path)
 		return
 	_equipment_config[part_name] = equip_data
-	log.info("切换装扮部件: {}={}  layers={}", part_name, equip_id, equip_data.get("layers", {}).keys())
+	log.info("切换装扮部件: {}={}  layers=[{}]", part_name, equip_id, ", ".join(equip_data.get("layers", {}).keys()))
 	_rebuild_equip_nodes()
+	_equip_loading = false  # 取消在途异步加载，改为同步全量重载
 	_load_equipment_data()
 	if animated_sprite:
 		_on_animated_frame_changed()
@@ -1267,56 +1279,123 @@ func _rebuild_equip_nodes() -> void:
 
 
 func _load_equipment_data() -> void:
-	## 加载可选装备（cap/hair/face/neck/pants/belt/shoes/weapon）的纹理和坐标。
-	## 计算相对 body 偏移。
-	# 确保 body_coords 已载入（内联数据）
+	## 同步加载全部装备（编辑器预览 / switch_equip_part 换装用）。
 	if not _body_coords_data.is_empty():
 		body_coords.assign(_body_coords_data)
-
+	_load_equip_skin()
 	for part_name: String in _equipment_config:
-		# skin 是身体本身，使用已缓存的 body_texture_cache 和 body_coords
 		if part_name == "skin":
-			if body_coords.is_empty():
-				continue
-			_equip_layer_coords["skin"] = { "body": body_coords }
-			_equip_layer_textures["skin"] = { "body": body_texture_cache.duplicate() }
+			continue
+		if not (_equipment_config[part_name] is Dictionary):
 			continue
 		var cfg: Dictionary = _equipment_config[part_name] as Dictionary
-		var part_layers: Dictionary = cfg.get("layers", {})
-		for layer_id: String in part_layers:
-			var layer_cfg: Dictionary = part_layers[layer_id] as Dictionary
+		for layer_id: String in cfg.get("layers", {}):
+			var layer_cfg: Dictionary = cfg.get("layers", {}).get(layer_id, {}) as Dictionary
+			_load_equip_layer(part_name, layer_id, layer_cfg)
 
-			# 加载坐标文件
-			var coords_path: String = layer_cfg.get("coords_path", "")
-			if not coords_path.is_empty():
-				var f := FileAccess.open(coords_path, FileAccess.READ)
-				if f:
-					var j := JSON.new()
-					if j.parse(f.get_as_text()) == OK:
-						var d: Dictionary = j.data
-						if not _equip_layer_coords.has(part_name):
-							_equip_layer_coords[part_name] = {}
-						_equip_layer_coords[part_name][layer_id] = d.get("frames", [])
 
-			# 加载纹理
-			var frames_dir: String = layer_cfg.get("frames_dir", "")
-			if not frames_dir.is_empty():
-				var dir := DirAccess.open(frames_dir)
-				if dir:
-					var textures: Dictionary = {}
-					dir.list_dir_begin()
-					var f_name := dir.get_next()
-					while f_name != "":
-						if f_name.ends_with(".png"):
-							var idx := int(f_name.get_basename())
-							var tex: Texture2D = load(frames_dir.path_join(f_name)) as Texture2D
-							if tex:
-								textures[idx] = tex
-						f_name = dir.get_next()
-					dir.list_dir_end()
-					if not _equip_layer_textures.has(part_name):
-						_equip_layer_textures[part_name] = {}
-					_equip_layer_textures[part_name][layer_id] = textures
+func _load_equip_skin() -> void:
+	if body_coords.is_empty():
+		return
+	_equip_layer_coords["skin"] = { "body": body_coords }
+	_equip_layer_textures["skin"] = { "body": body_texture_cache.duplicate() }
+
+
+func _load_equip_layer(part_name: String, layer_id: String, layer_cfg: Dictionary) -> void:
+	if layer_cfg.is_empty():
+		return
+	# 坐标文件
+	var coords_path: String = layer_cfg.get("coords_path", "")
+	if not coords_path.is_empty():
+		var f := FileAccess.open(coords_path, FileAccess.READ)
+		if f:
+			var j := JSON.new()
+			if j.parse(f.get_as_text()) == OK:
+				var d: Dictionary = j.data
+				if not _equip_layer_coords.has(part_name):
+					_equip_layer_coords[part_name] = {}
+				_equip_layer_coords[part_name][layer_id] = d.get("frames", [])
+	# 纹理
+	var frames_dir: String = layer_cfg.get("frames_dir", "")
+	if not frames_dir.is_empty():
+		var dir := DirAccess.open(frames_dir)
+		if dir:
+			var textures: Dictionary = {}
+			dir.list_dir_begin()
+			var f_name := dir.get_next()
+			while f_name != "":
+				if f_name.ends_with(".png"):
+					var idx := int(f_name.get_basename())
+					if _frames_to_load.is_empty() or _frames_to_load.has(idx):
+						var tex: Texture2D = load(frames_dir.path_join(f_name)) as Texture2D
+						if tex:
+							textures[idx] = tex
+				f_name = dir.get_next()
+			dir.list_dir_end()
+			if not _equip_layer_textures.has(part_name):
+				_equip_layer_textures[part_name] = {}
+			_equip_layer_textures[part_name][layer_id] = textures
+			log.info("装备层 {}/{} 纹理 {}张", part_name, layer_id, textures.size())
+
+
+func _start_equip_async_load() -> void:
+	if _equip_loading:
+		return
+	_equip_loading = true
+	log.info("装备异步加载开始 (editor={})", Engine.is_editor_hint())
+	_load_equipment_async()
+
+
+func _load_equipment_async() -> void:
+	## 运行时装备层分帧懒加载：每加载一层让出一帧，主线程不被堵住。
+	if not _body_coords_data.is_empty():
+		body_coords.assign(_body_coords_data)
+	_load_equip_skin()
+	var t0: int = Time.get_ticks_msec()
+	for part_name: String in _equipment_config:
+		if part_name == "skin":
+			continue
+		if not (_equipment_config[part_name] is Dictionary):
+			continue
+		var cfg: Dictionary = _equipment_config[part_name] as Dictionary
+		for layer_id: String in cfg.get("layers", {}):
+			await get_tree().process_frame
+			if not is_instance_valid(self):
+				return
+			if not _equip_loading:
+				return
+			var layer_cfg: Dictionary = cfg.get("layers", {}).get(layer_id, {}) as Dictionary
+			_load_equip_layer(part_name, layer_id, layer_cfg)
+			_on_animated_frame_changed()
+	_equip_loading = false
+	log.info("装备异步加载完成 耗时{}ms", Time.get_ticks_msec() - t0)
+
+
+
+# ============================================================================
+# 需加载帧集合（编辑器只加载默认动画帧；运行时加载所有动画用到的帧）
+# ============================================================================
+
+## 单个动画 clip 覆盖的帧集合（[start, start+count)）
+func _collect_frames_for_anim(anim_name: String) -> Dictionary:
+	var frames: Dictionary = {}
+	if _anim_clips_data.has(anim_name):
+		var clip: Dictionary = _anim_clips_data[anim_name]
+		var start: int = clip.get("start", 0)
+		for i in range(clip.get("count", 0)):
+			frames[start + i] = true
+	return frames
+
+
+## 全部动画 clip 覆盖帧的并集
+func _collect_used_frame_indices() -> Dictionary:
+	var frames: Dictionary = {}
+	for anim_name: String in _anim_clips_data:
+		var clip: Dictionary = _anim_clips_data[anim_name]
+		var start: int = clip.get("start", 0)
+		for i in range(clip.get("count", 0)):
+			frames[start + i] = true
+	return frames
 
 
 # ============================================================================
@@ -1347,12 +1426,13 @@ func _preload_body_textures() -> void:
 	while f_name != "":
 		if f_name.ends_with(".png"):
 			var idx := int(f_name.get_basename())
-			var tex: Texture2D = load(body_dir.path_join(f_name)) as Texture2D
-			if tex:
-				body_texture_cache[idx] = tex
+			if _frames_to_load.is_empty() or _frames_to_load.has(idx):
+				var tex: Texture2D = load(body_dir.path_join(f_name)) as Texture2D
+				if tex:
+					body_texture_cache[idx] = tex
 		f_name = dir.get_next()
 	dir.list_dir_end()
-	log.info("_preload_body_textures  loaded {} textures", body_texture_cache.size())
+	log.info("_preload_body_textures loaded {} textures  (帧集合 {})", body_texture_cache.size(), _frames_to_load.size())
 
 
 func _build_sprite_frames() -> void:
@@ -1370,7 +1450,12 @@ func _build_sprite_frames_from_inline() -> void:
 	_preload_body_textures()
 
 	var sf := SpriteFrames.new()
-	for anim_name: String in _anim_clips_data.keys():
+	var anim_names: Array = _anim_clips_data.keys()
+	if Engine.is_editor_hint():
+		# 编辑器只构建默认动画（其余动画帧未加载，跳过避免空动画警告）
+		var preview_anim: String = _default_anim if _anim_clips_data.has(_default_anim) else (anim_names[0] if not anim_names.is_empty() else "")
+		anim_names = [preview_anim] if not preview_anim.is_empty() else []
+	for anim_name: String in anim_names:
 		var clip: Dictionary = _anim_clips_data[anim_name]
 		var fps: float = clip.get("fps", 8.0)
 		var loop: bool = clip.get("loop", false)
@@ -1397,7 +1482,7 @@ func _build_sprite_frames_from_inline() -> void:
 
 	log.info("_build_sprite_frames_from_inline DONE  anim_count={}", sf.get_animation_names().size())
 	animated_sprite.sprite_frames = sf
-	animated_sprite.animation = "Stay"
+	animated_sprite.animation = _default_anim
 	if not Engine.is_editor_hint():
 		animated_sprite.play()
 
