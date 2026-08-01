@@ -1,0 +1,155 @@
+@tool
+class_name HitboxDebug
+extends Node2D
+
+## 编辑器调试节点：显示角色指定动画/帧的 DAMAGE BOX（受击碰撞箱/hurtbox）。
+## DNF .ani 的 DAMAGE BOX 是角色「受击判定」区域（非攻击判定），随动画姿态变化。
+## 挂在 BasePlayerCharacter 下，放角色本地原点 (0,0)，绘制矩形与角色对齐。
+## live=true 跟随 AnimatedSprite2D 当前动画/帧；live=false 固定显示 anim/frame。
+## frame=-1 且 live=false 时叠加显示该动画所有帧的 box。
+## 测试用，正式版可移除。
+
+## 固定显示的动画名（仅 live=false 时生效）
+@export var anim: String = "Attack1"
+## 固定显示的局部帧（0 基）；-1 显示该动画所有帧叠加（仅 live=false 时生效）
+@export var frame: int = 0
+## true = 跟随 AnimatedSprite2D 当前选中的动画/帧（inspector 里切动画/选帧即显示）
+@export var live: bool = true
+
+@export var fill_color: Color = Color(1, 0, 0, 0.4)
+@export var outline_color: Color = Color(1, 1, 1, 1.0)
+
+var _diag_done := false
+
+
+func _ready() -> void:
+	z_index = 300
+	# 编辑器里跟随 AnimatedSprite2D 帧变化：连信号重绘，比每帧轮询更可靠
+	var ch := get_parent() as BasePlayerCharacter
+	if ch and ch.animated_sprite:
+		ch.animated_sprite.frame_changed.connect(_on_frame_changed)
+	if not Engine.is_editor_hint():
+		set_process(false)
+
+
+func _on_frame_changed() -> void:
+	queue_redraw()
+
+
+func _process(_delta: float) -> void:
+	if Engine.is_editor_hint():
+		queue_redraw()
+
+
+func _draw() -> void:
+	if not Engine.is_editor_hint():
+		return
+	var ch := get_parent() as BasePlayerCharacter
+	if ch == null:
+		_diag("父节点不是 BasePlayerCharacter: %s" % str(get_parent()))
+		return
+	var cur_anim := anim
+	var cur_frame := frame
+	if live and ch.animated_sprite:
+		cur_anim = ch.animated_sprite.animation
+		cur_frame = ch.animated_sprite.frame
+	var box_data: Variant = ch._hitbox_frames_data.get(cur_anim)
+	if not (box_data is Dictionary):
+		_diag("动画 %s 无碰撞箱数据（_hitbox_frames_data 大小=%d）" % [cur_anim, ch._hitbox_frames_data.size()])
+		return
+	var frames_dict: Dictionary = box_data
+	var facing: float = -1.0 if (ch.animated_sprite and ch.animated_sprite.flip_h) else 1.0
+	# image_pos 差值（渲染锚点平移，box 需一致）
+	var delta := ch._image_pos_delta(cur_anim)
+	# 原点标记：确认绘制本身生效
+	var m := 6.0
+	draw_line(Vector2(-m, 0), Vector2(m, 0), Color(0, 1, 1, 0.9), 1.5)
+	draw_line(Vector2(0, -m), Vector2(0, m), Color(0, 1, 1, 0.9), 1.5)
+	# 身体参考框（蓝色）：显示该帧实际身体 bbox 在节点本地的位置，用于对照 box
+	_draw_body_ref(ch, cur_anim, cur_frame, facing)
+	if cur_frame < 0:
+		for key: String in frames_dict:
+			_draw_frame_boxes(frames_dict[key], facing, delta)
+	else:
+		var boxes: Variant = frames_dict.get(str(cur_frame))
+		if boxes != null:
+			_draw_frame_boxes(boxes, facing, delta)
+			_draw_label(boxes, facing, delta, "%s f%d" % [cur_anim, cur_frame])
+		else:
+			_diag("动画 %s 帧 %d 无 box 数据（共 %d 帧）" % [cur_anim, cur_frame, frames_dict.size()])
+	_diag("绘制 %s f%d" % [cur_anim, cur_frame])
+
+
+## 画当前帧身体的 bbox（蓝色），对照 DAMAGE BOX 是否贴合
+func _draw_body_ref(ch: BasePlayerCharacter, cur_anim: String, cur_frame: int, facing: float) -> void:
+	if cur_frame < 0 or ch.body_coords.is_empty():
+		return
+	var start_frame: int = ch.anim_start_frames.get(cur_anim, 0)
+	var idx: int = start_frame + cur_frame
+	if idx >= ch.body_coords.size():
+		return
+	var b: Dictionary = ch.body_coords[idx]
+	# 参考中心 = 基础参考 + 当前动画 image_pos 相对 Stay 的偏移（与渲染锚点一致）
+	var ref: Vector2 = ch._body_ref_center
+	var clip_pos: Variant = ch._anim_clips_data.get(cur_anim, {}).get("image_pos", [])
+	var stay_pos: Variant = ch._anim_clips_data.get(ch._default_anim, {}).get("image_pos", [])
+	if clip_pos is Array and clip_pos.size() >= 2 and stay_pos is Array and stay_pos.size() >= 2:
+		ref += Vector2(float(clip_pos[0]) - float(stay_pos[0]), float(clip_pos[1]) - float(stay_pos[1]))
+	var center: Vector2 = Vector2(float(b.x) + float(b.w) / 2.0, float(b.y) + float(b.h) / 2.0) - ref
+	center.x *= facing
+	var body_rect := Rect2(center - Vector2(float(b.w), float(b.h)) / 2.0, Vector2(float(b.w), float(b.h)))
+	draw_rect(body_rect, Color(0, 0.5, 1, 0.2), true)
+	draw_rect(body_rect, Color(0, 0.5, 1, 0.9), false, 1.0)
+	_diag("身体bbox 节点本地 中心(%d,%d) 尺寸%dx%d" % [int(center.x), int(center.y), int(b.w), int(b.h)])
+
+
+## 一帧可能多个 box（数组）：全部画出，颜色随索引渐变区分
+func _draw_frame_boxes(boxes: Variant, facing: float, delta: Vector2) -> void:
+	if boxes is Dictionary:
+		_draw_box(boxes as Dictionary, facing, delta)
+		return
+	if not (boxes is Array):
+		return
+	var idx := 0
+	for b: Variant in boxes:
+		if b is Dictionary:
+			var col := fill_color
+			col.a = min(0.9, 0.25 + 0.2 * idx)  # 多 box 时逐级加深，区分先后
+			_draw_box(b as Dictionary, facing, delta, col)
+			idx += 1
+
+
+func _draw_box(box: Dictionary, facing: float, delta: Vector2, color: Color = Color(-1, -1, -1, -1)) -> void:
+	var bx := (float(box.get("x", 0.0)) - delta.x) * facing
+	var by := float(box.get("y", 0.0)) - delta.y
+	var bw := float(box.get("w", 1.0))
+	var bh := float(box.get("h", 1.0))
+	var rect := Rect2(bx - bw / 2.0, by - bh / 2.0, bw, bh)
+	if bw <= 0.0 or bh <= 0.0:
+		return  # 0 宽/高（退化 box）不画，避免看不见的矩形
+	draw_rect(rect, color if color.a >= 0.0 else fill_color, true)
+	draw_rect(rect, outline_color, false, 1.5)
+
+
+func _draw_label(boxes: Variant, facing: float, delta: Vector2, text: String) -> void:
+	# 用第一个 box 的位置放标签
+	var first: Dictionary = {}
+	if boxes is Dictionary:
+		first = boxes as Dictionary
+	elif boxes is Array and (boxes as Array).size() > 0 and (boxes as Array)[0] is Dictionary:
+		first = (boxes as Array)[0] as Dictionary
+	if first.is_empty():
+		return
+	var bx := (float(first.get("x", 0.0)) - delta.x) * facing
+	var by := float(first.get("y", 0.0)) - delta.y
+	var bh := float(first.get("h", 1.0))
+	draw_string(ThemeDB.fallback_font, Vector2(bx, by - bh / 2.0 - 4.0), text,
+		HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color.WHITE)
+
+
+## 只在编辑器里打印一次诊断，避免刷屏
+func _diag(msg: String) -> void:
+	if _diag_done:
+		return
+	_diag_done = true
+	print("[HitboxDebug] ", msg)

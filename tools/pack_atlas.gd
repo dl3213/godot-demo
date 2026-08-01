@@ -102,25 +102,26 @@ func _pack_layer(part: String, set: String, layer: String, frames_dir: String, c
 	# 按帧索引顺序打包（非按高度降序），保证 atlas 布局与源帧序一致，便于核对是否有漏帧。
 	items.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a["idx"] < b["idx"])
 
+	const PAD := 1  # 帧四周 1px 透明间距，防止 AtlasTexture 区域采样渗到相邻帧
 	var x := 0
 	var y := 0
 	var row_h := 0
 	var max_x := 0
 	for it in items:
-		if x + it["w"] > MAX_ATLAS:
+		if x + it["w"] + PAD * 2 > MAX_ATLAS:
 			x = 0
 			y += row_h
 			row_h = 0
-		if y + it["h"] > MAX_ATLAS:
+		if y + it["h"] + PAD * 2 > MAX_ATLAS:
 			push_error("atlas 溢出: " + frames_dir)
 			break
-		atlas.blit_rect(it["img"], Rect2(0, 0, it["w"], it["h"]), Vector2i(x, y))
+		atlas.blit_rect(it["img"], Rect2(0, 0, it["w"], it["h"]), Vector2i(x + PAD, y + PAD))
 		var rect: Dictionary = manifest_frames[it["idx"]]
-		rect["ax"] = x
-		rect["ay"] = y
-		x += it["w"]
+		rect["ax"] = x + PAD
+		rect["ay"] = y + PAD
+		x += it["w"] + PAD * 2
 		max_x = max(max_x, x)
-		row_h = max(row_h, it["h"])
+		row_h = max(row_h, it["h"] + PAD * 2)
 
 	var used_h := y + row_h
 	atlas.crop(max(max_x, 1), max(used_h, 1))

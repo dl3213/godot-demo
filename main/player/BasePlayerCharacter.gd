@@ -5,23 +5,23 @@ class_name BasePlayerCharacter extends PlayerCharacter
 signal run_started()
 signal run_stopped()
 
-# State enum (includes ATTACK_4 for 4-hit combo subclasses)
+# State enum（成员名 = 动画名，见注释；includes Attack4 for 4-hit combo subclasses）
 enum State {
-	IDLE,
-	MOVE,
-	DASH,
-	ATTACK_1,
-	ATTACK_2,
-	ATTACK_3,
-	ATTACK_4,
-	JUMP,
-	JUMP_ATTACK,
-	SKILL_1,
-	SKILL_2,
-	DAMAGE,
-	DOWN,
-	SKILL_ACTIVE,
-	DEAD,
+	Stay,        # 待机 → 动画 "Stay"
+	Move,        # 移动 → 动画 "Move"（running 时 → "Dash"）
+	Dash,        # 冲刺 → 动画 "Dash"
+	Attack1,     # 攻击1 → 动画 "Attack1"
+	Attack2,     # 攻击2 → 动画 "Attack2"
+	Attack3,     # 攻击3 → 动画 "Attack3"
+	Attack4,     # 攻击4 → 动画 "Attack4"
+	Jump,        # 跳跃 → 动画 "Jump"
+	JumpAttack,  # 空中攻击 → 动画 "JumpAttack"
+	Skill1,      # 技能1 → 动画走 state_animations 配置
+	Skill2,      # 技能2 → 动画走 state_animations 配置
+	Damage1,     # 受击 → 动画 "Damage1"
+	Down,        # 倒地 → 动画 "Down"
+	SkillActive, # 技能播放中 → 动画为技能自身动画
+	Dead,        # 死亡 → 复用倒地动画 "Down"
 }
 
 # Config dictionary (subclass provides via _get_class_config())
@@ -32,6 +32,7 @@ var SPEED: float = 340.0
 var DASH_SPEED: float = 620.0
 var JUMP_HEIGHT: float = 85.0
 var JUMP_DURATION: float = 0.55
+var AIR_CONTROL_MULTIPLIER: float = 0.65
 var ATTACK_COMBO_WINDOW: float = 0.3
 
 # Run params
@@ -56,10 +57,11 @@ var animated_sprite: AnimatedSprite2D
 var shadow: Sprite2D
 var attack_hit_box: Area2D
 var hurt_box: HurtBox
+var debug_node: CharacterDebug
 
 # State variables
-var current_state: State = State.IDLE
-var previous_state: State = State.IDLE
+var current_state: State = State.Stay
+var previous_state: State = State.Stay
 
 # Combo
 var combo_step: int = 0
@@ -81,6 +83,19 @@ var running: bool = false
 var last_dir_press_time: float = 0.0
 var last_dir_pressed: Vector2 = Vector2.ZERO
 var running_stop_timer: float = 0.0
+
+# Dash (双击方向键进入；按住方向键保持冲刺，松开退出)
+var dash_arm_dir: Vector2 = Vector2.ZERO
+
+# 方向键边沿检测（与移动逻辑一致，不依赖 Input Map action；每帧在 _process 更新）
+var _key_prev_left := false
+var _key_prev_right := false
+var _key_prev_up := false
+var _key_prev_down := false
+var _key_just_left := false
+var _key_just_right := false
+var _key_just_up := false
+var _key_just_down := false
 
 # Hit
 var hit_timer: float = 0.0
@@ -108,6 +123,9 @@ var body_coords: Array[Dictionary] = []
 var anim_start_frames: Dictionary = {}
 
 # Equipment system (data-driven, optional)
+# 身体锚点参考中心（默认动画首帧 body 中心，对应 DNF .ani 的 IMAGE_POS 恒定锚点）
+var _body_ref_center := Vector2.ZERO
+var _body_ref_ready := false
 var _equip_layer_coords: Dictionary = {}     # { part_name: { layer_id: [{x,y,w,h}] } }
 var _equip_layer_textures: Dictionary = {}   # { part_name: { layer_id: {idx: tex} } }
 var _equip_layer_sprites: Dictionary = {}    # { part_name: { layer_id: Sprite2D } }
@@ -184,6 +202,7 @@ func _apply_config() -> void:
 	DASH_SPEED = config.get("dash_speed", 620.0)
 	JUMP_HEIGHT = config.get("jump_height", 85.0)
 	JUMP_DURATION = config.get("jump_duration", 0.55)
+	AIR_CONTROL_MULTIPLIER = config.get("air_control_multiplier", 0.65)
 	ATTACK_COMBO_WINDOW = config.get("attack_combo_window", 0.3)
 	RUN_SPEED_MULTIPLIER = config.get("run_speed_multiplier", 1.6)
 	ANIM_SPRITE_OFFSET = config.get("animated_sprite_offset", Vector2(0, -40))
@@ -210,7 +229,7 @@ func _apply_config() -> void:
 	_hitbox_frames_data = config.get("_hitbox_frames_data", {})
 
 	# 默认动画；编辑器只加载其帧（预览），运行时加载所有动画用到的帧
-	_default_anim = _state_animations.get("IDLE", "Stay")
+	_default_anim = _state_animations.get("Stay", "Stay")
 	_frames_to_load = _collect_frames_for_anim(_default_anim) if Engine.is_editor_hint() else _collect_used_frame_indices()
 	log.info("BasePC 默认动画={} 需加载帧数={} editor={}", _default_anim, _frames_to_load.size(), Engine.is_editor_hint())
 
@@ -228,19 +247,19 @@ func _get_attack_states() -> Array:
 ## Map combo step (1-based) to State enum.
 func _state_for_step(step: int) -> State:
 	match step:
-		1: return State.ATTACK_1
-		2: return State.ATTACK_2
-		3: return State.ATTACK_3
-		4: return State.ATTACK_4
-	return State.ATTACK_1
+		1: return State.Attack1
+		2: return State.Attack2
+		3: return State.Attack3
+		4: return State.Attack4
+	return State.Attack1
 
 ## Map State enum to combo step (1-based). Returns 0 if not an attack state.
 func _get_step_for_state(state: State) -> int:
 	match state:
-		State.ATTACK_1: return 1
-		State.ATTACK_2: return 2
-		State.ATTACK_3: return 3
-		State.ATTACK_4: return 4
+		State.Attack1: return 1
+		State.Attack2: return 2
+		State.Attack3: return 3
+		State.Attack4: return 4
 		_:             return 0
 
 # ============================================================================
@@ -256,6 +275,7 @@ func _ready() -> void:
 		print("  _apply_config done, body_dir=", body_dir)
 		print("  _anim_clips_data keys=", _anim_clips_data.keys())
 		_build_nodes()
+		_create_debug_node()
 		if not _body_coords_data.is_empty():
 			body_coords.assign(_body_coords_data)
 		_build_sprite_frames()
@@ -280,6 +300,7 @@ func _ready() -> void:
 	_resolve_equipment_ids()
 	log.info("BasePC  ANIM_DIR={}  ANIM_CLIPS={}  STATS={}  ATK_CFG={}", ANIM_DIR, ANIM_CLIPS_PATH, STATS_PATH, ATTACK_FRAME_CONFIG_PATH)
 	_build_nodes()
+	_create_debug_node()
 	if not stats:
 		stats = load(STATS_PATH)
 		log.info("BasePC  stats loaded: {}", stats)
@@ -294,7 +315,7 @@ func _ready() -> void:
 		_start_equip_async_load()
 
 	animated_sprite.frame_changed.connect(_on_animated_frame_changed)
-	_change_state(State.IDLE)
+	_change_state(State.Stay)
 	_on_animated_frame_changed()
 	shadow.scale = _shadow_scale
 	shadow.modulate = _shadow_modulate
@@ -467,6 +488,31 @@ func _build_nodes() -> void:
 	add_child(hurt_box)
 
 
+## 创建角色调试节点（F3 切换显示）：展示状态机当前/上一状态、连击、冲刺、
+## 跳跃、资源与动画帧，并记录最近状态切换历史。测试用，正式版可移除。
+func _create_debug_node() -> void:
+	if is_instance_valid(debug_node):
+		return
+	# 优先复用场景中直接摆放的 DebugInfo 节点（位置由场景/编辑器决定，脚本不改动）；
+	# 没有（如代码动态创建的角色）则兜底动态生成，并应用默认偏移
+	debug_node = get_node_or_null("DebugInfo") as CharacterDebug
+	if not is_instance_valid(debug_node):
+		debug_node = CharacterDebug.new()
+		debug_node.position = CharacterDebug.DEFAULT_OFFSET
+		debug_node.size = CharacterDebug.DEFAULT_SIZE
+		add_child(debug_node)
+
+
+## 状态枚举 → 可读名称
+func _state_name(state: State) -> String:
+	var keys := State.keys()
+	var idx := int(state)
+	return keys[idx] if idx >= 0 and idx < keys.size() else "UNKNOWN"
+
+
+
+
+
 
 
 
@@ -503,8 +549,21 @@ func _draw() -> void:
 
 func _process(delta: float) -> void:
 	if Engine.is_editor_hint():
+		if not is_instance_valid(animated_sprite):
+			return  # 编辑器下 _ready 可能尚未完成（或已被中途错误打断），跳过预览
 		_editor_animate(delta)
 		return
+
+	# 方向键边沿检测（每帧更新，供双击冲刺判定；与移动逻辑一致，不用 Input Map action）
+	_key_just_left = Input.is_key_pressed(KEY_LEFT) and not _key_prev_left
+	_key_just_right = Input.is_key_pressed(KEY_RIGHT) and not _key_prev_right
+	_key_just_up = Input.is_key_pressed(KEY_UP) and not _key_prev_up
+	_key_just_down = Input.is_key_pressed(KEY_DOWN) and not _key_prev_down
+	_key_prev_left = Input.is_key_pressed(KEY_LEFT)
+	_key_prev_right = Input.is_key_pressed(KEY_RIGHT)
+	_key_prev_up = Input.is_key_pressed(KEY_UP)
+	_key_prev_down = Input.is_key_pressed(KEY_DOWN)
+
 	if running:
 		var dir := Vector2(
 			(1.0 if Input.is_key_pressed(KEY_RIGHT) else 0.0) - (1.0 if Input.is_key_pressed(KEY_LEFT) else 0.0),
@@ -515,8 +574,8 @@ func _process(delta: float) -> void:
 			if running_stop_timer >= RUN_STOP_DELAY:
 				running = false
 				run_stopped.emit()
-				if current_state == State.MOVE:
-					_change_state(State.IDLE)
+				if current_state == State.Move:
+					_change_state(State.Stay)
 		else:
 			running_stop_timer = 0.0
 
@@ -531,19 +590,22 @@ func _process(delta: float) -> void:
 		if jump_z <= 0:
 			jump_z = 0
 			is_jumping = false
-			if current_state == State.JUMP:
-				_change_state(State.IDLE)
+			if current_state == State.Jump:
+				_change_state(State.Move if _has_move_input() else State.Stay)
 		animated_sprite.position.y = -jump_z
+		# 空中水平移动（仅 JUMP 状态，JUMP_ATTACK 锁定方向）
+		if current_state == State.Jump and is_jumping:
+			_apply_air_movement()
 
 	# Combo window timer
 	if combo_timer > 0:
 		combo_timer -= delta
 
 	# Hit timer
-	if current_state == State.DAMAGE:
+	if current_state == State.Damage1:
 		hit_timer -= delta
 		if hit_timer <= 0:
-			_change_state(State.JUMP if is_jumping else State.IDLE)
+			_change_state(State.Jump if is_jumping else (State.Move if _has_move_input() else State.Stay))
 		return
 
 	# Skill playing - block interrupts
@@ -551,7 +613,7 @@ func _process(delta: float) -> void:
 		if !animated_sprite.is_playing():
 			skill_playing = false
 			current_skill_data = null
-			_change_state(State.IDLE)
+			_change_state(State.Stay)
 		return
 
 	# Attack auto-end
@@ -559,33 +621,43 @@ func _process(delta: float) -> void:
 	if current_state in attack_states:
 		if !animated_sprite.is_playing():
 			combo_step = 0
-			_change_state(State.IDLE)
+			_change_state(State.Stay)
 		return
 
-	if current_state == State.JUMP_ATTACK:
+	if current_state == State.JumpAttack:
 		if !animated_sprite.is_playing():
-			_change_state(State.JUMP if is_jumping else State.IDLE)
+			_change_state(State.Jump if is_jumping else State.Stay)
 		return
 
-	# Dash auto-end
-	if current_state == State.DASH:
-		if !animated_sprite.is_playing():
-			_change_state(State.IDLE)
+	# Dash 位移：按住方向键保持 Dash，松开退出（不自动松开）；冲刺中可上下移动
+	if current_state == State.Dash:
+		if !_is_dash_dir_held():
+			velocity = Vector2.ZERO
+			_change_state(State.Stay)
+			return
+		var vy := (1.0 if Input.is_key_pressed(KEY_DOWN) else 0.0) - (1.0 if Input.is_key_pressed(KEY_UP) else 0.0)
+		velocity = Vector2(DASH_SPEED * (1.0 if facing_right else -1.0), vy * SPEED)
+		move_and_slide()
+		# Scene boundary (与地面移动一致)
+		if _use_viewport_clamp:
+			var _vp := get_viewport_rect().size
+			if _vp.x > 0 and _vp.y > 0:
+				position = position.clamp(Vector2(40, 40), _vp - Vector2(40, 40))
 		return
 
 	# SKILL_ACTIVE cleanup
-	if current_state == State.SKILL_ACTIVE and !skill_playing:
-		_change_state(State.IDLE)
+	if current_state == State.SkillActive and !skill_playing:
+		_change_state(State.Stay)
 		return
 
-	if current_state == State.DEAD:
+	if current_state == State.Dead:
 		death_timer -= delta
 		if death_timer <= 0:
 			_on_death_timer_end()
 		return
 
 	# Input: only in non-action states
-	if current_state not in attack_states + [State.SKILL_1, State.SKILL_2, State.SKILL_ACTIVE, State.DASH, State.DEAD]:
+	if current_state not in attack_states + [State.Skill1, State.Skill2, State.SkillActive, State.Dash, State.Dead]:
 		_handle_input()
 
 
@@ -594,6 +666,8 @@ func _process(delta: float) -> void:
 # ============================================================================
 
 func _editor_animate(delta: float) -> void:
+	if not is_instance_valid(animated_sprite):
+		return  # 节点未构建（_ready 未完成），防御
 	# 隐藏 AnimatedSprite2D 自身，由 BodySprite + 各层 Sprite2D 显示
 	animated_sprite.visible = false
 	# 跟随用户在 AnimatedSprite2D inspector 中选择的动画
@@ -604,12 +678,19 @@ func _editor_animate(delta: float) -> void:
 		_editor_set_animation(current_anim)
 		return
 
-	var clip: Dictionary = _anim_clips_data.get(current_anim, {})
+	var clip: Dictionary = _anim_clips_data.get(current_anim, {}) if _anim_clips_data is Dictionary else {}
 	if clip.is_empty():
 		return
 	var fps: float = clip.get("fps", 8.0)
 	var frame_count: int = clip.get("count", 0)
 	if frame_count <= 0:
+		return
+
+	# 用户在 inspector 手动改了 frame（选帧看碰撞箱）→ 采纳并暂停自动走帧，
+	# 否则下一帧会被自动播放覆盖。改动画名即恢复自动播放。
+	if animated_sprite.frame != _editor_anim_frame:
+		_editor_anim_frame = animated_sprite.frame
+		_editor_anim_timer = 0.0
 		return
 
 	_editor_anim_timer += delta
@@ -644,46 +725,41 @@ func _editor_set_animation(anim_name: String) -> void:
 # ============================================================================
 
 func _handle_input() -> void:
-	# Attack combo (Z / J)
+	# Attack combo (X)
 	if Input.is_action_just_pressed("attack"):
-		if current_state in [State.IDLE, State.MOVE]:
+		if current_state in [State.Stay, State.Move]:
 			combo_step = 1
 			_change_state(_state_for_step(1))
-		elif current_state == State.JUMP and is_jumping:
-			_change_state(State.JUMP_ATTACK)
+		elif current_state == State.Jump and is_jumping:
+			_change_state(State.JumpAttack)
 		elif current_state in _get_attack_states() and combo_timer > 0 and combo_step < _get_max_combo():
 			combo_step += 1
 			_change_state(_state_for_step(combo_step))
 		return
 
-	# Jump (K / C)
+	# Jump (C)
 	if Input.is_action_just_pressed("jump") and not is_jumping:
 		_start_jump()
 		return
 
-	# Skill cast (A/S/D/F/G/H -> skill1~6)
-	var skill_actions := ["skill1", "skill2", "skill3", "skill4", "skill5", "skill6"]
-	for i in range(6):
-		if Input.is_action_just_pressed(skill_actions[i]):
-			_try_use_skill(i)
-			return
-
-	# Dash (Space)
-	if Input.is_action_just_pressed("dash") and current_state in [State.IDLE, State.MOVE]:
-		_change_state(State.DASH)
-		return
-
-	if current_state in [State.IDLE, State.MOVE]:
+	if current_state in [State.Stay, State.Move]:
 		if not running:
 			var just_pressed_dir := _get_just_pressed_dir()
 			if just_pressed_dir != Vector2.ZERO:
 				var now := Time.get_ticks_msec() / 1000.0
 				if just_pressed_dir == last_dir_pressed and (now - last_dir_press_time) <= DOUBLE_TAP_WINDOW:
-					running = true
-					running_stop_timer = 0.0
-					run_started.emit()
-					if current_state == State.MOVE:
-						_play_animation(current_state)
+					if just_pressed_dir.x != 0.0:
+						# 左右双击 → 立即进入 Dash（按住方向键保持冲刺，松开退出）
+						dash_arm_dir = just_pressed_dir
+						_start_dash()
+						return
+					else:
+						# 上下双击保持原 sprint 行为
+						running = true
+						running_stop_timer = 0.0
+						run_started.emit()
+						if current_state == State.Move:
+							_play_animation(current_state)
 				last_dir_press_time = now
 				last_dir_pressed = just_pressed_dir
 
@@ -698,12 +774,12 @@ func _handle_input() -> void:
 				facing_right = dir.x >= 0
 			animated_sprite.flip_h = not facing_right
 			_on_animated_frame_changed()  # 同步装备图层 flip_h/位置（含 skin 层），防止裸体闪现
-			if current_state != State.MOVE:
-				_change_state(State.MOVE)
+			if current_state != State.Move:
+				_change_state(State.Move)
 		else:
 			velocity = Vector2.ZERO
-			if current_state != State.IDLE:
-				_change_state(State.IDLE)
+			if current_state != State.Stay:
+				_change_state(State.Stay)
 		move_and_slide()
 		# Scene boundary (可在场景脚本中置 false 以使用自定义边界)
 		if _use_viewport_clamp:
@@ -722,7 +798,7 @@ func _try_use_skill(slot: int) -> void:
 	var skill: SkillData = equipped_skills[slot]
 	if not skill:
 		return
-	if current_state not in [State.IDLE, State.MOVE]:
+	if current_state not in [State.Stay, State.Move]:
 		return
 
 	# MP check
@@ -745,7 +821,7 @@ func _try_use_skill(slot: int) -> void:
 	# Set skill data and enter cast state
 	current_skill_data = skill
 	skill_playing = true
-	_change_state(State.SKILL_ACTIVE)
+	_change_state(State.SkillActive)
 	skill_used.emit(skill.skill_id)
 
 
@@ -758,7 +834,59 @@ func _start_jump() -> void:
 	jump_z = 0.0
 	jump_velocity = JUMP_HEIGHT * 2.0 / JUMP_DURATION
 	jump_gravity = -jump_velocity * 2.0 / JUMP_DURATION
-	_change_state(State.JUMP)
+	_change_state(State.Jump)
+
+
+## 是否有任意方向输入（供跳跃落地/空中移动判定）
+func _has_move_input() -> bool:
+	return _get_move_dir().length() > 0.1
+
+
+## 方向键输入向量
+func _get_move_dir() -> Vector2:
+	return Vector2(
+		(1.0 if Input.is_key_pressed(KEY_RIGHT) else 0.0) - (1.0 if Input.is_key_pressed(KEY_LEFT) else 0.0),
+		(1.0 if Input.is_key_pressed(KEY_DOWN) else 0.0) - (1.0 if Input.is_key_pressed(KEY_UP) else 0.0)
+	)
+
+
+## 空中水平移动：仅处理 X 轴（左右），速度按 AIR_CONTROL_MULTIPLIER 衰减，并同步转向
+func _apply_air_movement() -> void:
+	velocity.y = 0.0  # 清除地面残留 Y 速度，空中仅水平移动
+	var dir := _get_move_dir()
+	if dir.x != 0:
+		velocity.x = dir.x * SPEED * AIR_CONTROL_MULTIPLIER
+		facing_right = dir.x >= 0
+		animated_sprite.flip_h = not facing_right
+		_on_animated_frame_changed()  # 同步装备图层 flip_h
+	else:
+		velocity.x = move_toward(velocity.x, 0.0, SPEED * 2.0 * get_process_delta_time())
+	move_and_slide()
+	# Scene boundary (与地面移动一致)
+	if _use_viewport_clamp:
+		var _vp := get_viewport_rect().size
+		if _vp.x > 0 and _vp.y > 0:
+			position = position.clamp(Vector2(40, 40), _vp - Vector2(40, 40))
+
+
+# ============================================================================
+# Dash
+# ============================================================================
+
+func _start_dash() -> void:
+	facing_right = dash_arm_dir.x >= 0.0
+	animated_sprite.flip_h = not facing_right
+	_on_animated_frame_changed()  # 同步装备图层 flip_h
+	_change_state(State.Dash)
+
+
+## Dash 方向键是否仍按住（保持 Dash 状态的条件；松开则退出）
+func _is_dash_dir_held() -> bool:
+	if dash_arm_dir.x < 0.0:
+		return Input.is_key_pressed(KEY_LEFT)
+	elif dash_arm_dir.x > 0.0:
+		return Input.is_key_pressed(KEY_RIGHT)
+	return false
 
 
 # ============================================================================
@@ -769,7 +897,7 @@ func _change_state(new_state: State) -> void:
 	var attack_states := _get_attack_states()
 	if current_state == new_state and new_state not in attack_states:
 		return
-	if current_state == State.DAMAGE:
+	if current_state == State.Damage1:
 		_cleanup_damage_state()
 	previous_state = current_state
 	current_state = new_state
@@ -780,14 +908,14 @@ func _change_state(new_state: State) -> void:
 ## Map state to audio action name
 func _state_to_audio_action(state: State) -> String:
 	match state:
-		State.ATTACK_1:    return "Attack1"
-		State.ATTACK_2:    return "Attack2"
-		State.ATTACK_3:    return "Attack3"
-		State.ATTACK_4:    return "Attack3"
-		State.JUMP:        return "Jump"
-		State.JUMP_ATTACK: return "JumpAttack"
-		State.DAMAGE:      return "Hit"
-		State.DASH:        return "Dash"
+		State.Attack1:    return "Attack1"
+		State.Attack2:    return "Attack2"
+		State.Attack3:    return "Attack3"
+		State.Attack4:    return "Attack3"
+		State.Jump:        return "Jump"
+		State.JumpAttack: return "JumpAttack"
+		State.Damage1:      return "Hit"
+		State.Dash:        return "Dash"
 		_:
 			# SKILL_1/SKILL_2 等自定义状态从配置读取
 			var keys := State.keys()
@@ -809,13 +937,14 @@ func _play_state_sfx(state: State) -> void:
 # ============================================================================
 
 func _on_damage_received(damage: float, knockback: Vector2) -> void:
-	if current_state == State.DAMAGE:
+	if current_state == State.Damage1:
 		return
 	if running:
 		running = false
 		run_stopped.emit()
+	velocity = Vector2.ZERO  # 打断 dash/移动残留速度，防止滑行
 	hit_timer = stats.hit_stun_duration
-	_change_state(State.DAMAGE)
+	_change_state(State.Damage1)
 	_start_hurt_effects()
 
 
@@ -845,9 +974,9 @@ func _cleanup_damage_state() -> void:
 # ============================================================================
 
 func _on_died() -> void:
-	if current_state == State.DEAD:
+	if current_state == State.Dead:
 		return
-	_change_state(State.DEAD)
+	_change_state(State.Dead)
 	velocity = Vector2.ZERO
 	if is_instance_valid(hurt_box):
 		hurt_box.monitoring = false
@@ -908,7 +1037,7 @@ func _respawn_from_save() -> void:
 	if is_instance_valid(hurt_box):
 		hurt_box.monitoring = true
 	animated_sprite.modulate = Color.WHITE
-	_change_state(State.IDLE)
+	_change_state(State.Stay)
 
 
 func _return_to_main_menu() -> void:
@@ -919,39 +1048,45 @@ func _return_to_main_menu() -> void:
 # Animation playback
 # ============================================================================
 
+## 跳跃动画播放速度：Jump 剪辑 fps×count 时长 vs JUMP_DURATION。
+## 返回 1.0 表示正常速度；JUMP 状态下加速使整段剪辑在跳跃过程中播完。
+func _jump_speed_scale(anim_name: String, state: State) -> float:
+	if state != State.Jump:
+		return 1.0
+	var clip: Dictionary = _anim_clips_data.get(anim_name, {})
+	var count: int = clip.get("count", 0)
+	var fps: float = clip.get("fps", 8.0)
+	if count <= 0 or fps <= 0.0 or JUMP_DURATION <= 0.0:
+		return 1.0
+	var clip_duration: float = count / fps
+	return clip_duration / JUMP_DURATION
+
 func _play_animation(state: State) -> void:
-	var anim_name: String
+	# 默认动画名 = 状态名（枚举成员名即动画名）；state_animations 配置可覆盖
+	var state_name := _state_name(state)
+	var anim_name: String = _state_animations.get(state_name, state_name)
 	match state:
-		State.IDLE:        anim_name = _default_anim
-		State.MOVE:        anim_name = _state_animations.get("MOVE_RUNNING", "Dash") if running else _state_animations.get("MOVE", "Move")
-		State.DASH:        anim_name = "Dash"
-		State.ATTACK_1:    anim_name = "Attack1"
-		State.ATTACK_2:    anim_name = "Attack2"
-		State.ATTACK_3:    anim_name = "Attack3"
-		State.ATTACK_4:    anim_name = "Attack4"
-		State.JUMP:        anim_name = "Jump"
-		State.JUMP_ATTACK: anim_name = "JumpAttack"
-		State.SKILL_ACTIVE:anim_name = current_skill_data.animation_name if current_skill_data and animated_sprite.sprite_frames and animated_sprite.sprite_frames.has_animation(current_skill_data.animation_name) else "Attack1"
-		State.DAMAGE:      anim_name = "Damage1"
-		State.DOWN:        anim_name = "Down"
-		State.DEAD:        anim_name = "Down"
-		_:
-			# SKILL_1/SKILL_2 等自定义状态从配置读取
-			var keys := State.keys()
-			var idx := int(state)
-			anim_name = _state_animations.get(keys[idx] if idx >= 0 and idx < keys.size() else "", "Stay")
+		State.Move:
+			if running:
+				anim_name = _state_animations.get("MOVE_RUNNING", "Dash")
+		State.Dead:
+			anim_name = "Down"  # 死亡复用倒地动画
+		State.SkillActive:
+			anim_name = current_skill_data.animation_name if current_skill_data and animated_sprite.sprite_frames and animated_sprite.sprite_frames.has_animation(current_skill_data.animation_name) else "Attack1"
 
 	if animated_sprite.sprite_frames and animated_sprite.sprite_frames.has_animation(anim_name):
 		animated_sprite.play(anim_name)
+		# 跳跃动画加速：使 Jump 剪辑时长与 JUMP_DURATION 匹配（起跳到落地正好播完）
+		animated_sprite.speed_scale = _jump_speed_scale(anim_name, state)
 		var attack_states := _get_attack_states()
 		if state in attack_states:
 			if attack_hit_box.has_method(&"reset_hits"):
 				attack_hit_box.reset_hits()
-		if state in attack_states + [State.SKILL_ACTIVE, State.DAMAGE, State.DOWN, State.DEAD]:
+		if state in attack_states + [State.SkillActive, State.Damage1, State.Down, State.Dead]:
 			animated_sprite.animation_finished.connect(_on_anim_finished.bind(state), CONNECT_ONE_SHOT)
-		if state == State.SKILL_ACTIVE:
+		if state == State.SkillActive:
 			skill_playing = true
-		if state == State.DAMAGE:
+		if state == State.Damage1:
 			skill_playing = false
 		if state in attack_states and _get_step_for_state(state) < _get_max_combo():
 			combo_timer = ATTACK_COMBO_WINDOW
@@ -966,18 +1101,18 @@ func _on_anim_finished(_state: State) -> void:
 			return
 		elif current_step == _get_max_combo() or combo_step <= current_step:
 			combo_step = 0
-			_change_state(State.IDLE)
+			_change_state(State.Stay)
 			return
-	elif _state == State.SKILL_ACTIVE:
+	elif _state == State.SkillActive:
 		skill_playing = false
 		current_skill_data = null
-		_change_state(State.IDLE)
+		_change_state(State.Stay)
 		return
-	elif _state == State.JUMP_ATTACK:
-		_change_state(State.JUMP if is_jumping else State.IDLE)
+	elif _state == State.JumpAttack:
+		_change_state(State.Jump if is_jumping else (State.Move if _has_move_input() else State.Stay))
 		return
-	elif _state == State.DAMAGE:
-		_change_state(State.JUMP if is_jumping else State.IDLE)
+	elif _state == State.Damage1:
+		_change_state(State.Jump if is_jumping else (State.Move if _has_move_input() else State.Stay))
 
 
 # ============================================================================
@@ -1016,18 +1151,39 @@ func _on_animated_frame_changed() -> void:
 	var start_frame: int = anim_start_frames.get(anim_name, 0)
 	var actual_idx := start_frame + local_frame
 
-	if anim_name in attack_frame_config:
-		var frame_range: Array = attack_frame_config[anim_name]
-		var active: bool = local_frame >= frame_range[0] and local_frame <= frame_range[1]
-		if attack_hit_box:
-			attack_hit_box.monitoring = active
+	if attack_hit_box:
 		var facing_sign: float = 1.0 if not animated_sprite.flip_h else -1.0
-		if attack_hit_box:
+		# 攻击判定：仅攻击动画激活（attack_frame_config = 手工 attack_frames 帧范围）。
+		# .ani 的 DAMAGE BOX 是受击碰撞箱（hurtbox），不用于攻击判定——攻击箱用
+		# 固定 HITBOX_OFFSET/SIZE（或将来独立的攻击 box 数据）。
+		if anim_name in attack_frame_config:
+			var frame_range: Array = attack_frame_config[anim_name]
+			attack_hit_box.monitoring = (
+				local_frame >= int(frame_range[0]) and local_frame <= int(frame_range[1])
+			)
 			_update_hitbox_frame(anim_name, local_frame, facing_sign)
-	elif attack_hit_box:
-		attack_hit_box.monitoring = false
+		else:
+			attack_hit_box.monitoring = false
+
+	# DAMAGE BOX = 受击碰撞箱：每帧同步角色受击判定（随动画姿态变化）
+	_update_hurtbox_frame(anim_name, local_frame)
 
 	# body 渲染已移交给 skin 装备层
+
+	# 初始化身体锚点参考（默认动画首帧 body 中心，对应 .ani 的 IMAGE_POS 恒定锚点）
+	if not _body_ref_ready and not body_coords.is_empty():
+		var ref_start: int = anim_start_frames.get(_default_anim, 0)
+		if ref_start < body_coords.size():
+			var rb: Dictionary = body_coords[ref_start]
+			_body_ref_center = Vector2(float(rb.x) + float(rb.w) / 2.0, float(rb.y) + float(rb.h) / 2.0)
+			_body_ref_ready = true
+
+	# 每动画锚点参考 = 基础参考 + (当前动画 image_pos - Stay image_pos)
+	var _ref_center := _body_ref_center
+	var _clip_pos: Variant = _anim_clips_data.get(anim_name, {}).get("image_pos", [])
+	var _stay_pos: Variant = _anim_clips_data.get(_default_anim, {}).get("image_pos", [])
+	if _clip_pos is Array and _clip_pos.size() >= 2 and _stay_pos is Array and _stay_pos.size() >= 2:
+		_ref_center += Vector2(float(_clip_pos[0]) - float(_stay_pos[0]), float(_clip_pos[1]) - float(_stay_pos[1]))
 
 	# Update equipment layers (from config.equipment.*.layers)
 	if _use_equip:
@@ -1055,7 +1211,12 @@ func _on_animated_frame_changed() -> void:
 					spr.flip_h = animated_sprite.flip_h
 					var offset_x: float = (float(e.x) - float(b.x)) - float(b.w) / 2.0 + float(e.w) / 2.0
 					var offset_y: float = (float(e.y) - float(b.y)) - float(b.h) / 2.0 + float(e.h) / 2.0
-					spr.position = Vector2(offset_x if not animated_sprite.flip_h else -offset_x, offset_y)
+					# 锚点修正：每动画参考锚点，保持头部/躯干固定（对应 .ani 的 IMAGE_POS）
+					var anchor_x: float = (float(b.x) + float(b.w) / 2.0) - _ref_center.x
+					var anchor_y: float = (float(b.y) + float(b.h) / 2.0) - _ref_center.y
+					var fx: float = offset_x if not animated_sprite.flip_h else -offset_x
+					var ax: float = anchor_x if not animated_sprite.flip_h else -anchor_x
+					spr.position = Vector2(fx + ax, offset_y + anchor_y)
 				else:
 					spr.visible = false
 					spr.texture = null
@@ -1070,32 +1231,83 @@ func _on_animated_frame_changed() -> void:
 # ============================================================================
 
 func _update_hitbox_frame(anim_name: String, local_frame: int, facing_sign: float) -> void:
-	var frame_key := str(local_frame)
-	var use_per_frame: bool = (
-		_hitbox_frames_data.has(anim_name)
-		and _hitbox_frames_data[anim_name] is Dictionary
-		and _hitbox_frames_data[anim_name].has(frame_key)
-	)
+	# 攻击判定箱：固定位置/尺寸（.ani DAMAGE BOX 是受击箱，不用于攻击）
+	attack_hit_box.position = Vector2(HITBOX_OFFSET.x * facing_sign, HITBOX_OFFSET.y)
+	var hit_collision := attack_hit_box.get_child(0) as CollisionShape2D
+	if hit_collision and hit_collision.shape is RectangleShape2D:
+		hit_collision.shape.size = HITBOX_SIZE
 
-	if use_per_frame:
-		var hb: Dictionary = _hitbox_frames_data[anim_name][frame_key]
-		attack_hit_box.position = Vector2(
-			float(hb.get("x", HITBOX_OFFSET.x)) * facing_sign,
-			float(hb.get("y", HITBOX_OFFSET.y))
+
+## DAMAGE BOX → 受击碰撞箱：每帧把角色的受击判定同步到该动画/帧的 box 并集
+func _update_hurtbox_frame(anim_name: String, local_frame: int) -> void:
+	if hurt_box == null:
+		return
+	var box_data: Variant = _hitbox_frames_data.get(anim_name)
+	if not (box_data is Dictionary):
+		return
+	var combined := _combined_box((box_data as Dictionary).get(str(local_frame)))
+	if combined.is_empty():
+		# 该动画无 DAMAGE BOX：受击箱重置为默认，避免残留上一动画的尺寸
+		hurt_box.position = Vector2.ZERO
+		var reset_col := hurt_box.get_child(0) as CollisionShape2D
+		if reset_col and reset_col.shape is RectangleShape2D:
+			reset_col.shape.size = COLLISION_SIZE
+		return
+	var facing_sign: float = 1.0 if not animated_sprite.flip_h else -1.0
+	# 受击箱位置叠加 image_pos 差值（渲染锚点按此平移，与装备层对齐）
+	var delta := _image_pos_delta(anim_name)
+	hurt_box.position = Vector2(
+		(float(combined.get("x", 0.0)) - delta.x) * facing_sign,
+		float(combined.get("y", 0.0)) - delta.y
+	)
+	var collision := hurt_box.get_child(0) as CollisionShape2D
+	if collision and collision.shape is RectangleShape2D:
+		collision.shape.size = Vector2(
+			float(combined.get("w", COLLISION_SIZE.x)),
+			float(combined.get("h", COLLISION_SIZE.y))
 		)
-		var hb_size := Vector2(
-			float(hb.get("w", HITBOX_SIZE.x)),
-			float(hb.get("h", HITBOX_SIZE.y))
-		)
-		var hit_collision := attack_hit_box.get_child(0) as CollisionShape2D
-		if hit_collision and hit_collision.shape is RectangleShape2D:
-			hit_collision.shape.size = hb_size
-	else:
-		# Fallback to global config
-		attack_hit_box.position = Vector2(HITBOX_OFFSET.x * facing_sign, HITBOX_OFFSET.y)
-		var hit_collision := attack_hit_box.get_child(0) as CollisionShape2D
-		if hit_collision and hit_collision.shape is RectangleShape2D:
-			hit_collision.shape.size = HITBOX_SIZE
+
+
+## 当前动画 image_pos 相对 Stay 的差值（渲染锚点 _ref_center 按此平移）
+func _image_pos_delta(anim_name: String) -> Vector2:
+	var clip_pos: Variant = _anim_clips_data.get(anim_name, {}).get("image_pos", [])
+	var stay_pos: Variant = _anim_clips_data.get(_default_anim, {}).get("image_pos", [])
+	if clip_pos is Array and clip_pos.size() >= 2 and stay_pos is Array and stay_pos.size() >= 2:
+		return Vector2(float(clip_pos[0]) - float(stay_pos[0]), float(clip_pos[1]) - float(stay_pos[1]))
+	return Vector2.ZERO
+
+
+## 取一帧所有 box 的并集（包围盒）。单个 Dictionary 直接返回；数组取 min/max
+func _combined_box(raw: Variant) -> Dictionary:
+	var boxes: Array = []
+	if raw is Dictionary:
+		return raw as Dictionary
+	if not (raw is Array):
+		return {}
+	for b: Variant in raw:
+		if b is Dictionary:
+			boxes.append(b)
+	if boxes.is_empty():
+		return {}
+	var min_x: float = INF
+	var min_y: float = INF
+	var max_x: float = -INF
+	var max_y: float = -INF
+	for b in boxes:
+		var bx := float(b.get("x", 0.0))
+		var by := float(b.get("y", 0.0))
+		var bw := float(b.get("w", 0.0))
+		var bh := float(b.get("h", 0.0))
+		min_x = min(min_x, bx - bw / 2.0)
+		max_x = max(max_x, bx + bw / 2.0)
+		min_y = min(min_y, by - bh / 2.0)
+		max_y = max(max_y, by + bh / 2.0)
+	return {
+		"x": (min_x + max_x) / 2.0,
+		"y": (min_y + max_y) / 2.0,
+		"w": max_x - min_x,
+		"h": max_y - min_y,
+	}
 
 
 # ============================================================================
@@ -1103,13 +1315,14 @@ func _update_hitbox_frame(anim_name: String, local_frame: int, facing_sign: floa
 # ============================================================================
 
 func _get_just_pressed_dir() -> Vector2:
-	if Input.is_action_just_pressed("left"):
+	# 用原始按键边沿检测（_process 每帧更新），不依赖 Input Map action
+	if _key_just_left:
 		return Vector2.LEFT
-	if Input.is_action_just_pressed("right"):
+	if _key_just_right:
 		return Vector2.RIGHT
-	if Input.is_action_just_pressed("up"):
+	if _key_just_up:
 		return Vector2.UP
-	if Input.is_action_just_pressed("down"):
+	if _key_just_down:
 		return Vector2.DOWN
 	return Vector2.ZERO
 
