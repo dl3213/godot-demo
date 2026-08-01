@@ -120,6 +120,7 @@ const EQUIP_RENDER_ORDER := [
 	"growtype", "skin", "pants", "shoes", "coat", "hair", "cap", "belt", "neck", "face", "weapon",
 ]
 
+
 # 运行时装备层异步加载标志
 var _equip_loading: bool = false
 
@@ -337,7 +338,7 @@ func _build_nodes() -> void:
 					part_container = Node2D.new()
 					part_container.name = part_node_name
 					equip_root.add_child(part_container)
-				# 所有部位容器 z=0：渲染顺序完全由 Equipment 子节点树顺序（=config 顺序）决定
+				# 部位容器 z=0；渲染顺序由各层 sprite 的 z=layer_variation 全局决定
 				part_container.z_index = 0
 				var layer_keys: Array = _equipment_config[part_name].get("layers", {}).keys()
 				var _layers_dict: Dictionary = _equipment_config[part_name].get("layers", {})
@@ -357,8 +358,9 @@ func _build_nodes() -> void:
 						spr.name = node_name
 						spr.centered = true
 						part_container.add_child(spr)
-					# 图层不设独立 z，随容器部位带，靠创建顺序（variation 排序）堆叠
-					spr.z_index = 0
+					# 全局 z = layer_variation（DNF 全局优先级），所有部位统一排序
+					var layer_var: int = _layers_dict.get(layer_id, {}).get("layer_variation", 0) if typeof(_layers_dict.get(layer_id)) == TYPE_DICTIONARY else 0
+					spr.z_index = layer_var
 					if not _equip_layer_sprites.has(part_name):
 						_equip_layer_sprites[part_name] = {}
 					_equip_layer_sprites[part_name][layer_id] = spr
@@ -398,7 +400,7 @@ func _build_nodes() -> void:
 			var part_container := Node2D.new()
 			part_container.name = part_node_name
 			equip_root.add_child(part_container)
-			# 所有部位容器 z=0：渲染顺序完全由 Equipment 子节点树顺序（=config 顺序）决定
+			# 部位容器 z=0；渲染顺序由各层 sprite 的 z=layer_variation 全局决定
 			part_container.z_index = 0
 			var layer_keys: Array = _equipment_config[part_name].get("layers", {}).keys()
 			var _layers_dict: Dictionary = _equipment_config[part_name].get("layers", {})
@@ -415,6 +417,8 @@ func _build_nodes() -> void:
 				spr.name = node_name
 				spr.centered = true
 				part_container.add_child(spr)
+				var layer_var: int = _layers_dict.get(layer_id, {}).get("layer_variation", 0) if typeof(_layers_dict.get(layer_id)) == TYPE_DICTIONARY else 0
+				spr.z_index = layer_var
 				if not _equip_layer_sprites.has(part_name):
 					_equip_layer_sprites[part_name] = {}
 				_equip_layer_sprites[part_name][layer_id] = spr
@@ -625,9 +629,11 @@ func _editor_set_animation(anim_name: String) -> void:
 	_editor_anim_frame = 0
 	_editor_anim_timer = 0.0
 	_frames_to_load = _collect_frames_for_anim(anim_name)
+	# 先重建 SpriteFrames / 刷新 body_texture_cache，再加载装备。
+	# 否则 _load_equip_skin 会用上一个动画的缓存，切换后皮肤不显示。
+	_build_sprite_frames_from_inline()
 	if _use_equip:
 		_load_equipment_data()
-	_build_sprite_frames_from_inline()
 	animated_sprite.animation = anim_name
 	animated_sprite.frame = 0
 	_on_animated_frame_changed()
@@ -1169,6 +1175,21 @@ func _resolve_equipment_ids() -> void:
 		_equipment_config[part_name] = equip_data
 		log.info("装扮部件已加载: {}={}  layers=[{}]", part_name, equip_id, ", ".join(equip_data.get("layers", {}).keys()))
 
+	# ── 皮肤（addition_skin）约束 ──
+	# 皮肤是全身替换贴图（如 sg_body3013 星河轻纱），对应 .equ 的
+	#   [hide equipment]  → 隐藏全部 avatar 部位（cap/hair/face/coat/pants/belt/shoes）
+	#   [hide grow avatar] → 隐藏转职觉醒特效（growtype）
+	# 强制清空这些部位，避免皮肤与装备叠加渲染；保留 weapon。
+	# 注意：皮肤预置（如 "星河轻纱"）应保持 skin=皮肤id、其余部位为空。
+	if _equipment_config.has("skin") and (_equipment_config.get("skin") is Dictionary):
+		var _skin_cfg: Dictionary = _equipment_config.get("skin")
+		var _skin_id: String = _skin_cfg.get("id", "body")
+		if _skin_id != "body":
+			for _hide_part: String in ["coat", "cap", "hair", "face", "neck", "pants", "belt", "shoes"]:
+				_equipment_config.erase(_hide_part)
+			_equipment_config.erase("growtype")
+			log.info("皮肤 {} 已启用：隐藏全部 avatar 装备部位 + 转职特效", _skin_cfg.get("name", _skin_id))
+
 
 ## 构造装扮部件 JSON 文件路径：脚本所在目录 equip/{part_name}.json
 func _get_equip_part_path(part_name: String) -> String:
@@ -1209,9 +1230,26 @@ func switch_equip_part(part_name: String, equip_id: String) -> void:
 		_on_animated_frame_changed()
 
 
-## 将 Equipment 子节点重排为 EQUIP_RENDER_ORDER 顺序。
-## 所有部位容器 z=0，同 z 的兄弟节点按树顺序绘制（后创建者在上），
-## 渲染顺序完全由 Equipment 子节点树顺序决定。
+## 输出全局装备渲染顺序（按 z=layer_variation 升序），供场景树对比验证。
+func _log_equip_render_order() -> void:
+	var items: Array = []
+	for part_name: String in _equipment_config:
+		if not (_equipment_config[part_name] is Dictionary):
+			continue
+		var layers: Dictionary = _equipment_config[part_name].get("layers", {})
+		for layer_id: String in layers:
+			if not (layers[layer_id] is Dictionary):
+				continue
+			var lv: int = int(layers[layer_id].get("layer_variation", 0))
+			items.append({"part": part_name, "layer": layer_id, "z": lv, "lv": lv})
+	items.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a["z"] < b["z"])
+	var parts: Array = []
+	for it in items:
+		parts.append("%s/%s(%d)" % [it["part"], it["layer"], it["z"]])
+	log.info("装备全局渲染顺序(从后到前): {}", " <- ".join(parts))
+
+## 将 Equipment 子节点重排为 EQUIP_RENDER_ORDER 顺序（同 z 层级的稳定 tiebreak）。
+## 装备层 sprite 各自 z=layer_variation，跨部位堆叠已由 z 决定，此处仅保持结构顺序。
 func _reorder_equip_containers(equip_root: Node) -> void:
 	var idx: int = 0
 	for part_name: String in EQUIP_RENDER_ORDER:
@@ -1254,7 +1292,7 @@ func _rebuild_equip_nodes() -> void:
 			part_container = Node2D.new()
 			part_container.name = part_node_name
 			equip_root.add_child(part_container)
-		# 所有部位容器 z=0：渲染顺序完全由 Equipment 子节点树顺序（=config 顺序）决定
+		# 部位容器 z=0；渲染顺序由各层 sprite 的 z=layer_variation 全局决定
 		part_container.z_index = 0
 		var layer_keys: Array = _equipment_config[part_name].get("layers", {}).keys()
 		var _layers_dict: Dictionary = _equipment_config[part_name].get("layers", {})
@@ -1273,14 +1311,16 @@ func _rebuild_equip_nodes() -> void:
 				spr.name = node_name
 				spr.centered = true
 				part_container.add_child(spr)
-			# 图层不设独立 z，随容器部位带，靠创建顺序（variation 排序）堆叠
-			spr.z_index = 0
+			# 全局 z = layer_variation（DNF 全局优先级），所有部位统一排序
+			var layer_var: int = _layers_dict.get(layer_id, {}).get("layer_variation", 0) if typeof(_layers_dict.get(layer_id)) == TYPE_DICTIONARY else 0
+			spr.z_index = layer_var
 			if not _equip_layer_sprites.has(part_name):
 				_equip_layer_sprites[part_name] = {}
 			_equip_layer_sprites[part_name][layer_id] = spr
 
 	# 确保部件容器顺序与配置一致（同 z 内后创建者在上）
 	_reorder_equip_containers(equip_root)
+	_log_equip_render_order()
 
 	# 清理不再需要的部件容器和层节点
 	for child in equip_root.get_children():
@@ -1329,6 +1369,19 @@ func _load_equipment_data() -> void:
 
 
 func _load_equip_skin() -> void:
+	## 皮肤（addition_skin）优先：若配置了非 base 皮肤（如 sg_body3013），
+	## 从皮肤的 layers 配置加载纹理/坐标；否则用基础 body（body_dir + body_coords）。
+	var _skin_part: Variant = _equipment_config.get("skin")
+	if _skin_part is Dictionary:
+		var _skin_id: String = (_skin_part as Dictionary).get("id", "body")
+		if _skin_id != "body":
+			var _layer_cfg: Dictionary = (_skin_part as Dictionary).get("layers", {}).get("body", {}) as Dictionary
+			if not _layer_cfg.is_empty():
+				var _frames_dir: String = _layer_cfg.get("frames_dir", "")
+				if _load_equip_layer_packed("skin", "body", _frames_dir):
+					return
+				_load_equip_layer("skin", "body", _layer_cfg)
+				return
 	if body_coords.is_empty():
 		return
 	_equip_layer_coords["skin"] = { "body": body_coords }

@@ -99,7 +99,8 @@ func _pack_layer(part: String, set: String, layer: String, frames_dir: String, c
 		print("  [跳过] ", part, "/", set, "/", layer, "：无可用帧")
 		return
 
-	items.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a["h"] > b["h"])
+	# 按帧索引顺序打包（非按高度降序），保证 atlas 布局与源帧序一致，便于核对是否有漏帧。
+	items.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a["idx"] < b["idx"])
 
 	var x := 0
 	var y := 0
