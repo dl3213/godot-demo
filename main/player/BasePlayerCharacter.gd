@@ -34,6 +34,7 @@ var JUMP_HEIGHT: float = 85.0
 var JUMP_DURATION: float = 0.55
 var AIR_CONTROL_MULTIPLIER: float = 0.65
 var ATTACK_COMBO_WINDOW: float = 0.3
+var SKILL_COMBO_WINDOW: float = 0.3  # 多段技能段间按键窗口（段播完停在原地，窗口内按技能键进下一段）
 
 # Run params
 var DOUBLE_TAP_WINDOW: float = 0.25
@@ -80,6 +81,19 @@ var is_jumping: bool = false
 var skill_playing: bool = false
 var equipped_skills: Array[SkillData] = []
 var current_skill_data: SkillData = null
+var _skill_anim_queue: Array[String] = []  # 多段技能动画序列（逐段播放，播完停在原地等按键）
+var _skill_combo_step: int = 0             # 技能当前段索引（多段按键：窗口内按技能键进下一段）
+var _skill_combo_timer: float = 0.0        # 技能段间按键窗口倒计时
+
+# Skill effects (packed atlas + manifest, PACKED_PREFIX 约定)
+const EFFECT_FPS: float = 15.0
+const EFFECT_Z_INDEX: int = 500
+var _effect_root: Node2D = null          # 特效挂载点（Equipment/SkillEffects，跟随跳跃 Z 与朝向）
+var _effect_frames_cache: Dictionary = {}  # { anim_name: SpriteFrames }
+var _effect_nodes: Array = []            # 特效节点池（多子动画并行播放）
+var _skill_effect_offset: Vector2 = Vector2.ZERO  # 特效播放位置偏移（相对角色脚底，可调）
+var _skills_json: Dictionary = {}        # {职业}_skills.json 缓存（含 effect 字段）
+var _skills_json_loaded: bool = false
 
 # Run
 var running: bool = false
@@ -95,6 +109,7 @@ var _key_prev_left := false
 var _key_prev_right := false
 var _key_prev_up := false
 var _key_prev_down := false
+var _key_prev_z := false
 var _key_just_left := false
 var _key_just_right := false
 var _key_just_up := false
@@ -124,6 +139,7 @@ var _editor_anim_timer: float = 0.0
 var body_texture_cache: Dictionary = {}
 var body_coords: Array[Dictionary] = []
 var anim_start_frames: Dictionary = {}
+var anim_frame_seq: Dictionary = {}   # 非连续帧动画的精确帧号序列 { anim_name: [帧号...] }
 
 # Equipment system (data-driven, optional)
 # 身体锚点参考中心（默认动画首帧 body 中心，对应 DNF .ani 的 IMAGE_POS 恒定锚点）
@@ -303,6 +319,7 @@ func _ready() -> void:
 	_resolve_equipment_ids()
 	log.info("BasePC  ANIM_DIR={}  ANIM_CLIPS={}  STATS={}  ATK_CFG={}", ANIM_DIR, ANIM_CLIPS_PATH, STATS_PATH, ATTACK_FRAME_CONFIG_PATH)
 	_build_nodes()
+	_build_effect_root()
 	_create_debug_node()
 	if not stats:
 		stats = load(STATS_PATH)
@@ -618,6 +635,25 @@ func _process(delta: float) -> void:
 	# Skill playing - block interrupts
 	if skill_playing:
 		if !animated_sprite.is_playing():
+			var in_skill_active := current_state == State.SkillActive and current_skill_data \
+					and not _skill_anim_queue.is_empty()
+			if in_skill_active and current_skill_data.key_chain \
+					and _skill_combo_step + 1 < _skill_anim_queue.size():
+				# 按键连段技能：段播完停在原地，窗口内按技能键进下一段（超时回 Stay）
+				if _skill_combo_timer <= 0.0:
+					_skill_combo_timer = SKILL_COMBO_WINDOW
+				_skill_combo_timer -= delta
+				if _skill_combo_timer > 0.0:
+					var z_pressed := Input.is_key_pressed(KEY_Z)
+					if z_pressed and not _key_prev_z:
+						_try_use_skill(0)
+					_key_prev_z = z_pressed
+					return
+				_skill_combo_timer = 0.0
+			elif in_skill_active and not current_skill_data.key_chain \
+					and _skill_anim_queue.size() > 1:
+				# 自动连播技能：段播完等 animation_finished 信号续播下一段（不抢先清理）
+				return
 			skill_playing = false
 			current_skill_data = null
 			_change_state(State.Stay)
@@ -745,6 +781,14 @@ func _handle_input() -> void:
 			_change_state(_state_for_step(combo_step))
 		return
 
+	# Skill1 (Z)：主动技能（当前为男鬼剑上挑；攻击中 _try_use_skill 会拒绝）
+	var z_pressed := Input.is_key_pressed(KEY_Z)
+	if z_pressed and not _key_prev_z:
+		_trigger_skill(0)
+	_key_prev_z = z_pressed
+	if z_pressed:
+		return
+
 	# Jump (C)：攻击中不可跳跃打断（攻击锁定，仅 X 可追加连段）
 	if Input.is_action_just_pressed("jump") and not is_jumping and current_state not in _get_attack_states():
 		_start_jump()
@@ -806,6 +850,19 @@ func _try_use_skill(slot: int) -> void:
 	var skill: SkillData = equipped_skills[slot]
 	if not skill:
 		return
+
+	# 按键连段技能：段播完停在原地，窗口内再按技能键 → 进下一段（不重复扣 MP/冷却）
+	if skill.key_chain and current_state == State.SkillActive and _skill_combo_timer > 0 \
+			and _skill_combo_step + 1 < _skill_anim_queue.size():
+		_skill_combo_step += 1
+		_skill_combo_timer = 0.0
+		_play_animation(State.SkillActive)
+		# 重播当前段特效（按段裁剪帧范围）
+		var fx := _get_skill_effect_cfg(skill.skill_id)
+		if not fx.is_empty():
+			_play_skill_effect(fx, _skill_combo_step)
+		return
+
 	if current_state not in [State.Stay, State.Move]:
 		return
 
@@ -828,9 +885,78 @@ func _try_use_skill(slot: int) -> void:
 
 	# Set skill data and enter cast state
 	current_skill_data = skill
+	# 多段技能动画队列：animation_names 非空时按序播放（按键推进，非自动衔接）
+	_skill_anim_queue.clear()
+	_skill_anim_queue.assign(skill.animation_names)
+	_skill_combo_step = 0
+	_skill_combo_timer = 0.0
 	skill_playing = true
 	_change_state(State.SkillActive)
 	skill_used.emit(skill.skill_id)
+
+	# 播放技能特效（packed atlas + manifest）
+	var fx := _get_skill_effect_cfg(skill.skill_id)
+	if not fx.is_empty():
+		_play_skill_effect(fx)
+
+
+## 按槽位触发技能：子类 _get_skill_key 决定技能，缺 SkillData 时从 {职业}_skills.json 构建
+func _trigger_skill(slot: int) -> void:
+	if slot < 0 or slot >= equipped_skills.size():
+		return
+	if equipped_skills[slot] == null:
+		equipped_skills[slot] = _build_skill_data(_get_skill_key(slot))
+	_try_use_skill(slot)
+
+
+## 子类提供技能槽位对应的 skill key（默认无技能）
+func _get_skill_key(_slot: int) -> String:
+	return ""
+
+
+## 读取 {职业}_skills.json（技能 JSON，含 effect 字段），带 BOM 剥离与缓存
+func _get_skills_json() -> Dictionary:
+	if _skills_json_loaded:
+		return _skills_json
+	_skills_json_loaded = true
+	var json_path: String = get_script().resource_path.get_base_dir().path_join(
+		get_script().resource_path.get_file().get_basename() + "_skills.json"
+	)
+	var file := FileAccess.open(json_path, FileAccess.READ)
+	if not file:
+		return _skills_json
+	var t: String = file.get_as_text()
+	if t.length() > 0 and t.unicode_at(0) == 0xFEFF:
+		t = t.substr(1)
+	var d: Variant = JSON.parse_string(t)
+	if d is Dictionary:
+		_skills_json = d
+	return _skills_json
+
+
+## 从技能 JSON 构建 SkillData。PVF 解包无数值平衡数据，mp_cost/cooldown/damage 默认 0。
+func _build_skill_data(skill_key: String) -> SkillData:
+	var entry: Variant = _get_skills_json().get(skill_key)
+	if not (entry is Dictionary):
+		return null
+	var sd := SkillData.new()
+	sd.skill_id = skill_key
+	sd.name = (entry as Dictionary).get("name", "")
+	var anims: Array = (entry as Dictionary).get("animation", [])
+	sd.animation_names.assign(anims)
+	sd.animation_name = anims[0] if not anims.is_empty() else ""
+	sd.key_chain = (entry as Dictionary).get("key_chain", false)
+	return sd
+
+
+## 技能 JSON 的 effect 字段（{"dir","anims"}）
+func _get_skill_effect_cfg(skill_key: String) -> Dictionary:
+	var entry: Variant = _get_skills_json().get(skill_key)
+	if entry is Dictionary:
+		var fx: Variant = (entry as Dictionary).get("effect", {})
+		if fx is Dictionary:
+			return fx as Dictionary
+	return {}
 
 
 # ============================================================================
@@ -1084,7 +1210,13 @@ func _play_animation(state: State) -> void:
 		State.Dead:
 			anim_name = "Down"  # 死亡复用倒地动画
 		State.SkillActive:
-			anim_name = current_skill_data.animation_name if current_skill_data and animated_sprite.sprite_frames and animated_sprite.sprite_frames.has_animation(current_skill_data.animation_name) else "Attack1"
+			# 多段技能：按当前段索引播放（_skill_combo_step 由按键推进）；无队列时回退 animation_name
+			if current_skill_data and not _skill_anim_queue.is_empty():
+				anim_name = _skill_anim_queue[clampi(_skill_combo_step, 0, _skill_anim_queue.size() - 1)]
+			elif current_skill_data and animated_sprite.sprite_frames and animated_sprite.sprite_frames.has_animation(current_skill_data.animation_name):
+				anim_name = current_skill_data.animation_name
+			else:
+				anim_name = "Attack1"
 
 	if animated_sprite.sprite_frames and animated_sprite.sprite_frames.has_animation(anim_name):
 		animated_sprite.play(anim_name)
@@ -1121,6 +1253,24 @@ func _on_anim_finished(_state: State) -> void:
 			_change_state(State.Stay)
 			return
 	elif _state == State.SkillActive:
+		if current_skill_data and current_skill_data.key_chain:
+			# 按键连段：段播完停在原地，启动按键窗口（窗口内按技能键进下一段，超时回 Stay）
+			if not _skill_anim_queue.is_empty() and _skill_combo_step + 1 < _skill_anim_queue.size():
+				_skill_combo_timer = SKILL_COMBO_WINDOW
+				return
+		else:
+			# 自动连播：弹出当前段，若还有下一段则继续播放（一次按键播完全部段）
+			if not _skill_anim_queue.is_empty():
+				_skill_anim_queue.pop_front()
+				if not _skill_anim_queue.is_empty() and animated_sprite.sprite_frames.has_animation(_skill_anim_queue[0]):
+					_play_animation(State.SkillActive)
+					# 自动连播切段：按段重播特效（当前段索引 = 总段数 - 剩余队列数）
+					if current_skill_data:
+						var fx := _get_skill_effect_cfg(current_skill_data.skill_id)
+						if not fx.is_empty():
+							var cur_seg: int = current_skill_data.animation_names.size() - _skill_anim_queue.size()
+							_play_skill_effect(fx, cur_seg)
+					return
 		skill_playing = false
 		current_skill_data = null
 		_change_state(State.Stay)
@@ -1166,7 +1316,9 @@ func _on_animated_frame_changed() -> void:
 	var anim_name := animated_sprite.animation
 	var local_frame := animated_sprite.frame
 	var start_frame: int = anim_start_frames.get(anim_name, 0)
-	var actual_idx := start_frame + local_frame
+	# 非连续帧动画：实际 body 帧号从精确序列取（如 113,114,115,116,118...）
+	var seq: Array = anim_frame_seq.get(anim_name, [])
+	var actual_idx: int = int(seq[local_frame]) if not seq.is_empty() and local_frame < seq.size() else start_frame + local_frame
 
 	if attack_hit_box:
 		var facing_sign: float = 1.0 if not animated_sprite.flip_h else -1.0
@@ -1872,11 +2024,21 @@ func _build_sprite_frames_from_inline() -> void:
 		sf.set_animation_loop(anim_name, loop)
 
 		var loaded_count: int = 0
-		for i in range(frame_count):
-			var frame_idx: int = start_frame + i
-			if body_texture_cache.has(frame_idx):
-				sf.add_frame(anim_name, body_texture_cache[frame_idx])
-				loaded_count += 1
+		var frame_seq: Array = clip.get("frames", [])
+		if not frame_seq.is_empty():
+			# 精确帧号序列（技能动画帧可能不连续，如 113,114,115,116,118...）
+			anim_frame_seq[anim_name] = frame_seq
+			anim_start_frames[anim_name] = int(frame_seq[0])
+			for frame_idx: Variant in frame_seq:
+				if body_texture_cache.has(int(frame_idx)):
+					sf.add_frame(anim_name, body_texture_cache[int(frame_idx)])
+					loaded_count += 1
+		else:
+			for i in range(frame_count):
+				var frame_idx: int = start_frame + i
+				if body_texture_cache.has(frame_idx):
+					sf.add_frame(anim_name, body_texture_cache[frame_idx])
+					loaded_count += 1
 
 		if loaded_count == 0 and not Engine.is_editor_hint():
 			push_warning("动画 %s: 未加载到任何帧 (start=%d, count=%d)" % [anim_name, start_frame, frame_count])
@@ -1957,3 +2119,139 @@ func _build_sprite_frames_from_file() -> void:
 	animated_sprite.sprite_frames = sf
 	animated_sprite.animation = "Stay"
 	animated_sprite.play()
+
+
+# ============================================================================
+# Skill effects (技能特效播放器：packed atlas + manifest)
+# ============================================================================
+
+## 构建特效挂载节点：Equipment 下（跟随跳跃 Z 与朝向翻转），渲染在装备层之上
+func _build_effect_root() -> void:
+	if _use_equip and has_node("Equipment"):
+		var equip_root: Node2D = $Equipment
+		if not equip_root.has_node("SkillEffects"):
+			var fx_root := Node2D.new()
+			fx_root.name = "SkillEffects"
+			fx_root.z_index = EFFECT_Z_INDEX
+			equip_root.add_child(fx_root)
+		_effect_root = equip_root.get_node("SkillEffects") as Node2D
+	elif not is_instance_valid(_effect_root):
+		_effect_root = Node2D.new()
+		_effect_root.name = "SkillEffects"
+		_effect_root.z_index = EFFECT_Z_INDEX
+		add_child(_effect_root)
+
+
+## 播放技能特效：anims 中每个子动画一个 AnimatedSprite2D 并行播放，播完停在末帧
+func _play_skill_effect(fx: Dictionary, seg_idx: int = 0) -> void:
+	if not is_instance_valid(_effect_root):
+		return
+	# 隐藏上一技能残留的特效节点
+	for n in _effect_nodes:
+		if is_instance_valid(n):
+			n.visible = false
+			n.stop()
+	# 当前段动画时长：与 _play_animation 相同的段索引逻辑（key_chain 用 _skill_combo_step 推进，自动连播 pop_front 后队首即当前段）
+	var seg_duration := 0.0
+	if current_skill_data and not _skill_anim_queue.is_empty() and animated_sprite.sprite_frames:
+		var seg_anim: String = _skill_anim_queue[clampi(_skill_combo_step, 0, _skill_anim_queue.size() - 1)]
+		# 帧时长均匀（delay 未消费，每帧 duration 默认 1.0）→ 时长 = 帧数 / fps（SpriteFrames 无 get_animation_length）
+		var seg_fps := animated_sprite.sprite_frames.get_animation_speed(seg_anim)
+		if animated_sprite.sprite_frames.has_animation(seg_anim) and seg_fps > 0.0:
+			seg_duration = animated_sprite.sprite_frames.get_frame_count(seg_anim) / seg_fps
+	var anims: Array = fx.get("anims", [])
+	var dir: String = fx.get("dir", "")
+	if dir.is_empty() or anims.is_empty():
+		return
+	var segments: Array = fx.get("segments", [])
+	for anim_name in anims:
+		# 按段裁剪帧范围：segments[seg_idx] = [start, end]；无 segments 配置则播全部帧
+		var frame_range: Array = []
+		if seg_idx >= 0 and seg_idx < segments.size() and segments[seg_idx] is Array:
+			frame_range = segments[seg_idx]
+		var sf := _load_effect_frames(dir, anim_name, frame_range)
+		if sf == null:
+			continue
+		# 特效 fps 按段动画时长动态计算：特效总时长 = 动画段时长（帧数相同则同时结束）
+		var fx_frames := sf.get_frame_count(anim_name)
+		if seg_duration > 0.0 and fx_frames > 0:
+			sf.set_animation_speed(anim_name, fx_frames / seg_duration)
+		var node := _ensure_effect_node(anim_name)
+		node.sprite_frames = sf
+		node.position = _skill_effect_offset
+		node.flip_h = animated_sprite.flip_h
+		node.visible = true
+		node.play(anim_name)
+		# 监听播完自动隐藏，防止特效残留在画面上
+		if not node.animation_finished.is_connected(_on_effect_finished.bind(node)):
+			node.animation_finished.connect(_on_effect_finished.bind(node))
+
+
+## 特效播完自动隐藏（一次性连接，每次 play 前重新绑定）
+func _on_effect_finished(node: AnimatedSprite2D) -> void:
+	if is_instance_valid(node):
+		node.visible = false
+		node.stop()
+
+
+## 复用空闲特效节点（同名优先，避免频繁创建/释放）
+func _ensure_effect_node(anim_name: String) -> AnimatedSprite2D:
+	for n in _effect_nodes:
+		if is_instance_valid(n) and n.name == anim_name and not n.visible:
+			return n
+	var n := AnimatedSprite2D.new()
+	n.name = anim_name
+	n.centered = true
+	n.z_index = EFFECT_Z_INDEX
+	_effect_root.add_child(n)
+	_effect_nodes.append(n)
+	return n
+
+
+## 加载特效 SpriteFrames：packed atlas + manifest（PACKED_PREFIX 约定，与装备层同格式）
+## frame_range=[start,end] 时只取 manifest 中该索引区间的帧（1×1 占位帧仍跳过）
+func _load_effect_frames(dir: String, anim_name: String, frame_range: Array = []) -> SpriteFrames:
+	var cache_key := anim_name + str(frame_range)
+	if _effect_frames_cache.has(cache_key):
+		return _effect_frames_cache[cache_key]
+	var frames_dir := "res://" + dir
+	if not frames_dir.begins_with(SOURCE_PREFIX):
+		return null
+	# dir 已含子动画尾段（.../{skill}/{anim}/），直接作为源目录映射到 packed 同构路径
+	var rel: String = frames_dir.trim_prefix(SOURCE_PREFIX)
+	var atlas_path := PACKED_PREFIX + rel + anim_name + "_atlas.png"
+	var manifest_path := PACKED_PREFIX + rel + anim_name + "_atlas.json"
+	if not FileAccess.file_exists(atlas_path) or not FileAccess.file_exists(manifest_path):
+		push_warning("特效未打包: " + anim_name + "（运行 tools/pack_atlas.gd）")
+		return null
+	var atlas_tex: Texture2D = load(atlas_path) as Texture2D
+	if not atlas_tex:
+		return null
+	var f := FileAccess.open(manifest_path, FileAccess.READ)
+	if not f:
+		return null
+	var manifest: Variant = JSON.parse_string(f.get_as_text())
+	if not (manifest is Dictionary):
+		return null
+	var manifest_frames: Array = (manifest as Dictionary).get("frames", [])
+	var lo: int = int(frame_range[0]) if frame_range.size() > 0 else 0
+	var hi: int = int(frame_range[1]) if frame_range.size() > 1 else manifest_frames.size() - 1
+	var sf := SpriteFrames.new()
+	sf.add_animation(anim_name)
+	sf.set_animation_speed(anim_name, EFFECT_FPS)
+	sf.set_animation_loop(anim_name, false)
+	for i in range(lo, hi + 1):
+		if i < 0 or i >= manifest_frames.size():
+			continue
+		var fr: Dictionary = manifest_frames[i]
+		var w: int = int(fr.get("w", 0))
+		var h: int = int(fr.get("h", 0))
+		if w <= 1 or h <= 1:
+			continue  # 1×1 占位帧跳过（与装备层一致）
+		var at := AtlasTexture.new()
+		at.atlas = atlas_tex
+		at.region = Rect2(float(fr.get("ax", 0)), float(fr.get("ay", 0)), float(w), float(h))
+		sf.add_frame(anim_name, at)
+	_effect_frames_cache[cache_key] = sf
+	log.info("特效加载: {} 帧={} range={} atlas={}x{}", anim_name, sf.get_frame_count(anim_name), frame_range, atlas_tex.get_width(), atlas_tex.get_height())
+	return sf

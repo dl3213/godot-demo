@@ -38,3 +38,9 @@ func _get_class_config() -> Dictionary:
 		file.close()
 
 	return CharacterConfig.to_flat(cfg)
+
+## 技能槽位 → 技能 key（当前仅槽 0 = 上挑；其余留空待后续技能）
+func _get_skill_key(slot: int) -> String:
+	match slot:
+		0: return "skill/swordman/upperslash.skl"
+	return ""

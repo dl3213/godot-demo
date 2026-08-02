@@ -1,7 +1,9 @@
 #!/usr/bin/env python3
 """解析 DNF 二进制 .ani 文件，输出每帧的 IMG 路径 / imgParam / delay。
 
-格式参考: dnf-like/src/tool/pvf/PvfAnimation.cpp
+格式参考:
+- dnf-like/src/tool/pvf/PvfAnimation.cpp（C++ 参考，SPECTRUM 未消费）
+- NeroBlackstone/dfo-npk-extractor-bun/src/pvf/decoders/ani-binary.ts（TS 参考，SPECTRUM=15B）
 用法: python tools/parse_ani.py <file.ani>
 """
 import struct
@@ -11,7 +13,11 @@ import sys
 LOOP = 0; SHADOW = 1; COORD = 3; IMAGE_RATE = 7; IMAGE_ROTATE = 8; RGBA = 9
 INTERPOLATION = 10; GRAPHIC_EFFECT = 11; DELAY = 12; DAMAGE_TYPE = 13
 DAMAGE_BOX = 14; ATTACK_BOX = 15; PLAY_SOUND = 16; PRELOAD = 17; SPECTRUM = 18
-SET_FLAG = 23; FLIP_TYPE = 24; LOOP_START = 25; LOOP_END = 26; CLIP = 27
+SET_FLAG = 23; FLIP_TYPE = 24; LOOP_START = 25; LOOP_END = 26; CLIP = 27; OPERATION = 28
+
+# 全局参数区数据长度（TS 版 ani-binary.ts 确认）
+# LOOP/SHADOW=1B; COORD=2B; OPERATION=2B; SPECTRUM=15B(1+4+4+1+1+1+1+2); 其它=0B
+GLOBAL_PARAM_LEN = {LOOP: 1, SHADOW: 1, COORD: 2, OPERATION: 2, SPECTRUM: 15}
 
 NO_DATA_TYPES = {2, 4, 5, 6, DAMAGE_BOX, ATTACK_BOX, SPECTRUM, 19, 20, 21, 22, PRELOAD, LOOP_START}
 
@@ -31,6 +37,10 @@ def parse_ani(data: bytes):
         nonlocal pos
         if pos + 4 > total: raise EOFError("r32 oob")
         v = struct.unpack_from('<i', data, pos)[0]; pos += 4; return v
+    def r16s():
+        nonlocal pos
+        if pos + 2 > total: raise EOFError("r16s oob")
+        v = struct.unpack_from('<h', data, pos)[0]; pos += 2; return v
     def rfloat():
         nonlocal pos
         if pos + 4 > total: raise EOFError("rfloat oob")
@@ -46,9 +56,7 @@ def parse_ani(data: bytes):
     params = r16()
     for _ in range(params):
         t = r16()
-        if t == LOOP or t == SHADOW:
-            r8()
-        # 其它全局参数暂不支持，忽略（一般是空的）
+        pos += GLOBAL_PARAM_LEN.get(t, 0)
 
     frames = []
     for i in range(frames_count):
@@ -58,8 +66,8 @@ def parse_ani(data: bytes):
                 bt = r16()
                 for _ in range(6):
                     r32()
-            img_id = r16()
-            img_param = r16()
+            img_id = r16s()
+            img_param = r16() if img_id >= 0 else 0
             x = r32()
             y = r32()
             delay = None
@@ -80,10 +88,10 @@ def parse_ani(data: bytes):
                     r32()
                 elif pt == GRAPHIC_EFFECT:
                     item = r16()
-                    # MONOCHROME=4: 3×uint8; SPACEDISTORT: 2×uint16（按 C++ 实现简化）
-                    if item == 4:
+                    # EffectItem: MONOCHROME=5: 3×uint8; SPACEDISTORT=6: 2×uint16; 其余(0~4)不消费数据
+                    if item == 5:
                         r8(); r8(); r8()
-                    else:
+                    elif item == 6:
                         r16(); r16()
                 elif pt == DELAY:
                     delay = r32()
@@ -101,7 +109,7 @@ def parse_ani(data: bytes):
                     print(f"  !! 未知属性类型 {pt} @ 帧 {i}", file=sys.stderr)
                     return sprites, frames
             frames.append({
-                'path': sprites[img_id] if img_id < len(sprites) else '?',
+                'path': sprites[img_id] if 0 <= img_id < len(sprites) else '?',
                 'param': img_param, 'x': x, 'y': y, 'delay': delay,
             })
         except EOFError:

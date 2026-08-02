@@ -34,6 +34,7 @@ func _pack_character(c: String) -> void:
 	if not DirAccess.dir_exists_absolute(abs_root):
 		print("跳过 ", c, "：", equip_root, " 不存在")
 		return
+	_pack_effect(c)
 
 	var parts := DirAccess.get_directories_at(abs_root)
 	for part in parts:
@@ -54,6 +55,27 @@ func _pack_character(c: String) -> void:
 	var body_frames := SOURCE_PREFIX + c + "/equipment/skin/body/"
 	var body_coords := SOURCE_PREFIX + c + "/equipment/skin/body/body_coords.json"
 	_pack_layer("skin", "skin", "body", body_frames, body_coords)
+
+
+func _pack_effect(c: String) -> void:
+	## 技能特效：assets/dnf/{char}/effect/{skill}/{anim}/0000.png + coords.json
+	## → assets/packed/{char}/effect/{skill}/{anim}_atlas.{png,json}
+	## 与装备层同一套 atlas 格式（{atlas_w,atlas_h,frames[{x,y,w,h,ax,ay}]}），消费端零适配。
+	var effect_root := SOURCE_PREFIX + c + "/effect/"
+	var abs_root := ProjectSettings.globalize_path(effect_root)
+	if not DirAccess.dir_exists_absolute(abs_root):
+		print("跳过特效 ", c, "：", effect_root, " 不存在")
+		return
+	var skills := DirAccess.get_directories_at(abs_root)
+	for skill in skills:
+		var skill_abs := abs_root.path_join(skill)
+		var anims := DirAccess.get_directories_at(skill_abs)
+		for anim in anims:
+			var frames_dir := effect_root + skill + "/" + anim + "/"
+			var coords_path := frames_dir + "coords.json"
+			if not FileAccess.file_exists(coords_path):
+				continue
+			_pack_layer("effect", skill, anim, frames_dir, coords_path)
 
 
 func _pack_layer(part: String, set: String, layer: String, frames_dir: String, coords_path: String) -> void:
