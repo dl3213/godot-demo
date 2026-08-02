@@ -21,6 +21,11 @@ STATE_MAP = {
 # 循环类动画
 LOOP_ANIMS = {"Stay", "Move", "Dash", "Rest", "Sit"}
 
+# 多段组合动画：单个状态由多个 .ani 依次拼接（如跳攻 = ready+shoot+end）
+MULTI_PART = {
+    "JumpAttack": ["jumpattackready", "jumpattackshoot", "jumpattackend"],
+}
+
 
 def build():
     clips = {}
@@ -28,16 +33,21 @@ def build():
         if not ani_name:
             print(f"{state}: (未映射，枪手无 attack3)")
             continue
-        p = os.path.join(ANI_DIR, ani_name + ".ani")
-        if not os.path.exists(p):
-            clips[state] = None
-            print(f"{state} <- {ani_name}.ani: (缺失)")
+        # 多段组合：取多个 .ani 的全部帧合并计算区间
+        ani_names = MULTI_PART.get(state, [ani_name])
+        frames_all = []
+        for an in ani_names:
+            p = os.path.join(ANI_DIR, an + ".ani")
+            if not os.path.exists(p):
+                print(f"{state} <- {an}.ani: (缺失)")
+                continue
+            data = open(p, "rb").read()
+            sprites, frames = parse_ani(data)
+            frames_all.extend(frames)
+        if not frames_all:
+            print(f"{state}: 无帧")
             continue
-        data = open(p, "rb").read()
-        sprites, frames = parse_ani(data)
-        if not frames:
-            print(f"{state} <- {ani_name}.ani: 无帧")
-            continue
+        frames = frames_all
         params = [f["param"] for f in frames]
         delays = [f["delay"] for f in frames if f["delay"]]
         start = min(params)

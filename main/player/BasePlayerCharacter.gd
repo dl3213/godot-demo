@@ -58,6 +58,9 @@ var shadow: Sprite2D
 var attack_hit_box: Area2D
 var hurt_box: HurtBox
 var debug_node: CharacterDebug
+# 可见角色渲染层（Equipment 装备根）。运行时 animated_sprite 隐藏（纯动画驱动），
+# 实际可见的是 Equipment 下的 skin/coat/weapon 层——跳跃 Z 位移必须作用到这里。
+var visual_root: Node2D = null
 
 # State variables
 var current_state: State = State.Stay
@@ -402,6 +405,7 @@ func _build_nodes() -> void:
 					for sprite in child.get_children():
 						if sprite is Sprite2D:
 							sprite.queue_free()
+		visual_root = $Equipment if has_node("Equipment") else null
 		return  # 场景已提供基础节点，跳过下方全构造
 
 	# AnimatedSprite2D
@@ -416,6 +420,7 @@ func _build_nodes() -> void:
 		var equip_root := Node2D.new()
 		equip_root.name = "Equipment"
 		add_child(equip_root)
+		visual_root = equip_root
 		for part_name: String in _equipment_config:
 			var part_node_name := part_name.capitalize()
 			var part_container := Node2D.new()
@@ -593,6 +598,8 @@ func _process(delta: float) -> void:
 			if current_state == State.Jump:
 				_change_state(State.Move if _has_move_input() else State.Stay)
 		animated_sprite.position.y = -jump_z
+		if is_instance_valid(visual_root) and visual_root != animated_sprite:
+			visual_root.position.y = -jump_z
 		# 空中水平移动（仅 JUMP 状态，JUMP_ATTACK 锁定方向）
 		if current_state == State.Jump and is_jumping:
 			_apply_air_movement()
@@ -616,9 +623,10 @@ func _process(delta: float) -> void:
 			_change_state(State.Stay)
 		return
 
-	# Attack auto-end
+	# Attack state: 攻击中按 X 追加下一段连招（按一次为一段）；动画播完自动结束
 	var attack_states := _get_attack_states()
 	if current_state in attack_states:
+		_handle_input()
 		if !animated_sprite.is_playing():
 			combo_step = 0
 			_change_state(State.Stay)
@@ -737,8 +745,8 @@ func _handle_input() -> void:
 			_change_state(_state_for_step(combo_step))
 		return
 
-	# Jump (C)
-	if Input.is_action_just_pressed("jump") and not is_jumping:
+	# Jump (C)：攻击中不可跳跃打断（攻击锁定，仅 X 可追加连段）
+	if Input.is_action_just_pressed("jump") and not is_jumping and current_state not in _get_attack_states():
 		_start_jump()
 		return
 
@@ -1033,6 +1041,10 @@ func _respawn_from_save() -> void:
 
 	is_jumping = false
 	jump_z = 0.0
+	# 重置跳跃残留位移（可能死在半空中）
+	animated_sprite.position.y = 0.0
+	if is_instance_valid(visual_root):
+		visual_root.position.y = 0.0
 
 	if is_instance_valid(hurt_box):
 		hurt_box.monitoring = true
@@ -1080,7 +1092,8 @@ func _play_animation(state: State) -> void:
 		animated_sprite.speed_scale = _jump_speed_scale(anim_name, state)
 		var attack_states := _get_attack_states()
 		if state in attack_states:
-			if attack_hit_box.has_method(&"reset_hits"):
+			# 场景可能未提供 AttackHitBox，防御空引用
+			if is_instance_valid(attack_hit_box) and attack_hit_box.has_method(&"reset_hits"):
 				attack_hit_box.reset_hits()
 		if state in attack_states + [State.SkillActive, State.Damage1, State.Down, State.Dead]:
 			animated_sprite.animation_finished.connect(_on_anim_finished.bind(state), CONNECT_ONE_SHOT)
@@ -1093,6 +1106,10 @@ func _play_animation(state: State) -> void:
 
 
 func _on_anim_finished(_state: State) -> void:
+	# 连段会用 _change_state 打断上一段动画，上一段绑定的 animation_finished(ONE_SHOT)
+	# 连接仍残留，会在后续动画结束时用过期状态触发——状态已切走则忽略。
+	if current_state != _state:
+		return
 	var attack_states := _get_attack_states()
 	if _state in attack_states:
 		var current_step := _get_step_for_state(_state)
@@ -1242,7 +1259,10 @@ func _update_hitbox_frame(anim_name: String, local_frame: int, facing_sign: floa
 func _update_hurtbox_frame(anim_name: String, local_frame: int) -> void:
 	if hurt_box == null:
 		return
-	var box_data: Variant = _hitbox_frames_data.get(anim_name)
+	var hfd: Variant = _hitbox_frames_data
+	if not (hfd is Dictionary):
+		return
+	var box_data: Variant = hfd.get(anim_name)
 	if not (box_data is Dictionary):
 		return
 	var combined := _combined_box((box_data as Dictionary).get(str(local_frame)))

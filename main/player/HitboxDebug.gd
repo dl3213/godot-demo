@@ -53,7 +53,12 @@ func _draw() -> void:
 	if live and ch.animated_sprite:
 		cur_anim = ch.animated_sprite.animation
 		cur_frame = ch.animated_sprite.frame
-	var box_data: Variant = ch._hitbox_frames_data.get(cur_anim)
+	# 编辑器加载顺序下 _hitbox_frames_data 可能尚未成型，防御非 Dictionary
+	var hfd: Variant = ch._hitbox_frames_data
+	if not (hfd is Dictionary):
+		_diag("_hitbox_frames_data 不是 Dictionary，跳过绘制")
+		return
+	var box_data: Variant = hfd.get(cur_anim)
 	if not (box_data is Dictionary):
 		_diag("动画 %s 无碰撞箱数据（_hitbox_frames_data 大小=%d）" % [cur_anim, ch._hitbox_frames_data.size()])
 		return
