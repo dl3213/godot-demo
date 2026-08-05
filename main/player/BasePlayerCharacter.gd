@@ -51,11 +51,9 @@ var STATS_PATH: String = ""
 var HITBOX_OFFSET: Vector2 = Vector2(40, -30)
 var HITBOX_SIZE: Vector2 = Vector2(55, 38)
 var COLLISION_SIZE: Vector2 = Vector2(28, 64)
-var ANIM_SPRITE_OFFSET: Vector2 = Vector2(0, -40)
 
 # Node references
 var animated_sprite: AnimatedSprite2D
-var shadow: Sprite2D
 var attack_hit_box: Area2D
 var hurt_box: HurtBox
 var debug_node: CharacterDebug
@@ -166,16 +164,12 @@ var attack_frame_config: Dictionary = {}
 
 # Nested config (from CharacterConfig JSON)
 var _state_animations: Dictionary = {}
-var _state_audio: Dictionary = {}
-var _shadow_scale: Vector2 = Vector2(0.55, 0.25)
-var _shadow_modulate: Color = Color(0, 0, 0, 0.3)
 
 # Inline animation data (from class JSON config, e.g. GhostKnight_male.json)
 var _anim_clips_data: Dictionary = {}
 var _attack_frames_data: Dictionary = {}
 var _body_coords_data: Array = []
 var _hitbox_frames_data: Dictionary = {}
-var body_dir: String = ""
 
 # 默认动画（取 state_animations.IDLE，缺省 Stay）+ 编辑器/运行时需加载的帧集合
 var _default_anim: String = "Stay"
@@ -198,7 +192,6 @@ var _use_viewport_clamp: bool = true
 ##   hitbox_size, collision_size, speed, dash_speed, jump_height,
 ##   jump_duration, attack_combo_window, combo_count (2/3/4)
 ## Optional keys: run_speed_multiplier (default 1.6),
-##   animated_sprite_offset (default Vector2(0, -40)),
 ##   character_id (default "")
 func _get_class_config() -> Dictionary:
 	push_error("Subclass must implement _get_class_config()")
@@ -224,7 +217,6 @@ func _apply_config() -> void:
 	AIR_CONTROL_MULTIPLIER = config.get("air_control_multiplier", 0.65)
 	ATTACK_COMBO_WINDOW = config.get("attack_combo_window", 0.3)
 	RUN_SPEED_MULTIPLIER = config.get("run_speed_multiplier", 1.6)
-	ANIM_SPRITE_OFFSET = config.get("animated_sprite_offset", Vector2(0, -40))
 	character_id = config.get("character_id", "")
 	DOUBLE_TAP_WINDOW = config.get("double_tap_window", 0.25)
 	RUN_STOP_DELAY = config.get("run_stop_delay", 0.1)
@@ -232,16 +224,10 @@ func _apply_config() -> void:
 
 	# 嵌套配置（以 _ 前缀存储，供 _play_animation / coat 等使用）
 	_state_animations = config.get("_state_animations", {})
-	_state_audio = config.get("_state_audio", {})
 	_use_equip = config.get("_use_equip", false)
 	_equipment_config = config.get("_equipment", {})
 
-	# 视觉参数
-	_shadow_scale = config.get("shadow_scale", Vector2(0.55, 0.25))
-	_shadow_modulate = config.get("shadow_modulate", Color(0, 0, 0, 0.3))
-
 	# 内联动画数据
-	body_dir = config.get("body_dir", "")
 	_anim_clips_data = config.get("_anim_clips_data", {})
 	_attack_frames_data = config.get("_attack_frames_data", {})
 	_body_coords_data = config.get("_body_coords_data", [])
@@ -291,7 +277,7 @@ func _ready() -> void:
 		print("  GhostKnight_male @tool 脚本已执行")
 		_apply_config()
 		_resolve_equipment_ids()
-		print("  _apply_config done, body_dir=", body_dir)
+		print("  _apply_config done")
 		print("  _anim_clips_data keys=", _anim_clips_data.keys())
 		_build_nodes()
 		_create_debug_node()
@@ -337,8 +323,6 @@ func _ready() -> void:
 	animated_sprite.frame_changed.connect(_on_animated_frame_changed)
 	_change_state(State.Stay)
 	_on_animated_frame_changed()
-	shadow.scale = _shadow_scale
-	shadow.modulate = _shadow_modulate
 
 	log.info("BasePC._ready() DONE  name={}", name)
 
@@ -359,8 +343,6 @@ func _ready() -> void:
 func _build_nodes() -> void:
 	if has_node("AnimatedSprite2D"):
 		animated_sprite = $AnimatedSprite2D
-		shadow = $Shadow
-		shadow.z_index = -10
 		hurt_box = $HurtBox if has_node("HurtBox") else null
 		attack_hit_box = $AttackHitBox if has_node("AttackHitBox") else null
 		if not Engine.is_editor_hint():
@@ -428,7 +410,6 @@ func _build_nodes() -> void:
 	# AnimatedSprite2D
 	animated_sprite = AnimatedSprite2D.new()
 	animated_sprite.centered = true
-	animated_sprite.offset = ANIM_SPRITE_OFFSET
 	animated_sprite.visible = false
 	add_child(animated_sprite)
 
@@ -487,14 +468,6 @@ func _build_nodes() -> void:
 	hit_collision.shape = hit_rect
 	attack_hit_box.add_child(hit_collision)
 	add_child(attack_hit_box)
-
-	# Shadow
-	shadow = Sprite2D.new()
-	shadow.position = Vector2(0, 16)
-	shadow.scale = Vector2(0.55, 0.25)
-	shadow.modulate = Color(0, 0, 0, 0.25)
-	shadow.z_index = -10
-	add_child(shadow)
 
 	# HurtBox
 	hurt_box = HurtBox.new()
@@ -1036,34 +1009,6 @@ func _change_state(new_state: State) -> void:
 	previous_state = current_state
 	current_state = new_state
 	_play_animation(new_state)
-	_play_state_sfx(new_state)
-
-
-## Map state to audio action name
-func _state_to_audio_action(state: State) -> String:
-	match state:
-		State.Attack1:    return "Attack1"
-		State.Attack2:    return "Attack2"
-		State.Attack3:    return "Attack3"
-		State.Attack4:    return "Attack3"
-		State.Jump:        return "Jump"
-		State.JumpAttack: return "JumpAttack"
-		State.Damage1:      return "Hit"
-		State.Dash:        return "Dash"
-		_:
-			# SKILL_1/SKILL_2 等自定义状态从配置读取
-			var keys := State.keys()
-			var idx := int(state)
-			return _state_audio.get(keys[idx] if idx >= 0 and idx < keys.size() else "", "")
-
-
-## Play current state SFX
-func _play_state_sfx(state: State) -> void:
-	var action := _state_to_audio_action(state)
-	if action.is_empty():
-		return
-	if AudioManager.instance:
-		AudioManager.instance.play_sfx_for_action(action)
 
 
 # ============================================================================
@@ -1755,7 +1700,7 @@ func _load_equipment_data() -> void:
 
 func _load_equip_skin() -> void:
 	## 皮肤（addition_skin）优先：若配置了非 base 皮肤（如 sg_body3013），
-	## 从皮肤的 layers 配置加载纹理/坐标；否则用基础 body（body_dir + body_coords）。
+	## 从皮肤的 layers 配置加载纹理/坐标；否则用基础 body（equip/skin.json 的 body 层）。
 	var _skin_part: Variant = _equipment_config.get("skin")
 	if _skin_part is Dictionary:
 		var _skin_id: String = (_skin_part as Dictionary).get("id", "body")
@@ -1777,48 +1722,16 @@ func _load_equip_layer(part_name: String, layer_id: String, layer_cfg: Dictionar
 	if layer_cfg.is_empty():
 		return
 	var frames_dir: String = layer_cfg.get("frames_dir", "")
-	# 优先：打包 atlas + manifest
-	if _load_equip_layer_packed(part_name, layer_id, frames_dir):
-		return
-	# 回退：散图 PNG + 坐标 JSON
-	var coords_path: String = layer_cfg.get("coords_path", "")
-	if not coords_path.is_empty():
-		var f := FileAccess.open(coords_path, FileAccess.READ)
-		if f:
-			var j := JSON.new()
-			if j.parse(f.get_as_text()) == OK:
-				var d: Dictionary = j.data
-				if not _equip_layer_coords.has(part_name):
-					_equip_layer_coords[part_name] = {}
-				_equip_layer_coords[part_name][layer_id] = d.get("frames", [])
-	if not frames_dir.is_empty():
-		var dir := DirAccess.open(frames_dir)
-		if dir:
-			var textures: Dictionary = {}
-			dir.list_dir_begin()
-			var f_name := dir.get_next()
-			while f_name != "":
-				if f_name.ends_with(".png"):
-					var idx := int(f_name.get_basename())
-					if _frames_to_load.is_empty() or _frames_to_load.has(idx):
-						var tex: Texture2D = load(frames_dir.path_join(f_name)) as Texture2D
-						if tex:
-							textures[idx] = tex
-				f_name = dir.get_next()
-			dir.list_dir_end()
-			if not _equip_layer_textures.has(part_name):
-				_equip_layer_textures[part_name] = {}
-			_equip_layer_textures[part_name][layer_id] = textures
-			log.info("装备层 {}/{} 纹理 {}张", part_name, layer_id, textures.size())
+	# 直接按打包产物加载（不再回退散图）
+	_load_equip_layer_packed(part_name, layer_id, frames_dir)
 
 
 func _load_equip_layer_packed(part_name: String, layer_id: String, frames_dir: String) -> bool:
-	## 优先加载打包 atlas + manifest（每帧一个 AtlasTexture，渲染代码不变）。
-	if not frames_dir.begins_with(SOURCE_PREFIX):
+	## 直接按打包产物目录加载 atlas + manifest（frames_dir = res://assets/packed/.../set/，atlas 在该目录下）。
+	if frames_dir.is_empty():
 		return false
-	var rel: String = frames_dir.trim_prefix(SOURCE_PREFIX).trim_suffix(layer_id + "/")
-	var atlas_path := PACKED_PREFIX + rel + layer_id + "_atlas.png"
-	var manifest_path := PACKED_PREFIX + rel + layer_id + "_atlas.json"
+	var atlas_path := frames_dir + layer_id + "_atlas.png"
+	var manifest_path := frames_dir + layer_id + "_atlas.json"
 	if not FileAccess.file_exists(atlas_path) or not FileAccess.file_exists(manifest_path):
 		return false
 	var atlas_tex: Texture2D = load(atlas_path) as Texture2D
@@ -1930,37 +1843,25 @@ func _build_anim_start_frames() -> void:
 # ============================================================================
 
 func _preload_body_textures() -> void:
-	# 优先：body atlas + manifest
-	if _preload_body_textures_packed():
-		return
-	if body_dir.is_empty():
-		push_error("body_dir 未配置")
-		return
-	var dir := DirAccess.open(body_dir)
-	if not dir:
-		push_error("body_dir 不存在: " + body_dir)
-		return
-	dir.list_dir_begin()
-	var f_name := dir.get_next()
-	while f_name != "":
-		if f_name.ends_with(".png"):
-			var idx := int(f_name.get_basename())
-			if _frames_to_load.is_empty() or _frames_to_load.has(idx):
-				var tex: Texture2D = load(body_dir.path_join(f_name)) as Texture2D
-				if tex:
-					body_texture_cache[idx] = tex
-		f_name = dir.get_next()
-	dir.list_dir_end()
-	log.info("_preload_body_textures loaded {} textures  (帧集合 {})", body_texture_cache.size(), _frames_to_load.size())
+	# 身体贴图由 equipment.skin 统一管理（body atlas + manifest）
+	if not _preload_body_textures_packed():
+		push_error("body atlas 加载失败（检查 equip/skin.json 的 body 层配置）")
 
 
 func _preload_body_textures_packed() -> bool:
-	## 优先加载打包 body atlas + manifest（每帧一个 AtlasTexture，供 SpriteFrames 与 skin 共用）。
-	if not body_dir.begins_with(SOURCE_PREFIX):
+	## 从 equipment.skin 的 body 层配置取打包目录，加载 body atlas + manifest。
+	## frames_dir = res://assets/packed/.../skin/，body_atlas 在该目录下。
+	var skin_part: Variant = _equipment_config.get("skin")
+	if not (skin_part is Dictionary):
 		return false
-	var rel: String = body_dir.trim_prefix(SOURCE_PREFIX).trim_suffix("body/")
-	var atlas_path := PACKED_PREFIX + rel + "body_atlas.png"
-	var manifest_path := PACKED_PREFIX + rel + "body_atlas.json"
+	var layer_cfg: Variant = (skin_part as Dictionary).get("layers", {}).get("body", {})
+	if not (layer_cfg is Dictionary):
+		return false
+	var frames_dir: String = (layer_cfg as Dictionary).get("frames_dir", "")
+	if frames_dir.is_empty():
+		return false
+	var atlas_path := frames_dir + "body_atlas.png"
+	var manifest_path := frames_dir + "body_atlas.json"
 	if not FileAccess.file_exists(atlas_path) or not FileAccess.file_exists(manifest_path):
 		return false
 	var atlas_tex: Texture2D = load(atlas_path) as Texture2D

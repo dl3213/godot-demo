@@ -38,12 +38,6 @@ offset = Vector2(0, -40)
 
 [node name="Weapon" type="Node2D" parent="Equipment" unique_id=790368969]
 
-[node name="Shadow" type="Sprite2D" parent="." unique_id=1327167179]
-modulate = Color(0, 0, 0, 0.25)
-z_index = -10
-position = Vector2(0, 16)
-scale = Vector2(0.55, 0.25)
-
 [node name="DebugInfo" type="Label" parent="."]
 z_index = 200
 position = Vector2(-60, -140)

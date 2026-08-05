@@ -35,6 +35,7 @@ func _pack_character(c: String) -> void:
 		print("跳过 ", c, "：", equip_root, " 不存在")
 		return
 	_pack_effect(c)
+	_pack_growtype(c)
 
 	var parts := DirAccess.get_directories_at(abs_root)
 	for part in parts:
@@ -76,6 +77,24 @@ func _pack_effect(c: String) -> void:
 			if not FileAccess.file_exists(coords_path):
 				continue
 			_pack_layer("effect", skill, anim, frames_dir, coords_path)
+
+
+func _pack_growtype(c: String) -> void:
+	## 转职特效：assets/dnf/{char}/growtype/{layer}/0000.png + coords.json
+	## → assets/packed/{char}/growtype/{layer}_atlas.{png,json}
+	## 结构为 growtype/{layer}/（无 part/set 层），layer 名 = 目录名。
+	var grow_root := SOURCE_PREFIX + c + "/growtype/"
+	var abs_root := ProjectSettings.globalize_path(grow_root)
+	if not DirAccess.dir_exists_absolute(abs_root):
+		print("跳过转职特效 ", c, "：", grow_root, " 不存在")
+		return
+	var layers := DirAccess.get_directories_at(abs_root)
+	for layer in layers:
+		var frames_dir := grow_root + layer + "/"
+		var coords_path := frames_dir + "coords.json"
+		if not FileAccess.file_exists(coords_path):
+			continue
+		_pack_layer("growtype", "growtype", layer, frames_dir, coords_path)
 
 
 func _pack_layer(part: String, set: String, layer: String, frames_dir: String, coords_path: String) -> void:
