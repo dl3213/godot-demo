@@ -168,7 +168,6 @@ var _state_animations: Dictionary = {}
 # Inline animation data (from class JSON config, e.g. GhostKnight_male.json)
 var _anim_clips_data: Dictionary = {}
 var _attack_frames_data: Dictionary = {}
-var _body_coords_data: Array = []
 var _hitbox_frames_data: Dictionary = {}
 
 # 默认动画（取 state_animations.IDLE，缺省 Stay）+ 编辑器/运行时需加载的帧集合
@@ -230,7 +229,6 @@ func _apply_config() -> void:
 	# 内联动画数据
 	_anim_clips_data = config.get("_anim_clips_data", {})
 	_attack_frames_data = config.get("_attack_frames_data", {})
-	_body_coords_data = config.get("_body_coords_data", [])
 	_hitbox_frames_data = config.get("_hitbox_frames_data", {})
 
 	# 默认动画；编辑器只加载其帧（预览），运行时加载所有动画用到的帧
@@ -281,8 +279,6 @@ func _ready() -> void:
 		print("  _anim_clips_data keys=", _anim_clips_data.keys())
 		_build_nodes()
 		_create_debug_node()
-		if not _body_coords_data.is_empty():
-			body_coords.assign(_body_coords_data)
 		_build_sprite_frames()
 		print("  body_texture_cache size=", body_texture_cache.size())
 		# load equipment textures & coords
@@ -1684,8 +1680,6 @@ func _rebuild_equip_nodes() -> void:
 
 func _load_equipment_data() -> void:
 	## 同步加载全部装备（编辑器预览 / switch_equip_part 换装用）。
-	if not _body_coords_data.is_empty():
-		body_coords.assign(_body_coords_data)
 	_load_equip_skin()
 	for part_name: String in _equipment_config:
 		if part_name == "skin":
@@ -1777,8 +1771,6 @@ func _start_equip_async_load() -> void:
 
 func _load_equipment_async() -> void:
 	## 运行时装备层分帧懒加载：每加载一层让出一帧，主线程不被堵住。
-	if not _body_coords_data.is_empty():
-		body_coords.assign(_body_coords_data)
 	_load_equip_skin()
 	var t0: int = Time.get_ticks_msec()
 	for part_name: String in _equipment_config:
@@ -1887,6 +1879,8 @@ func _preload_body_textures_packed() -> bool:
 		at.atlas = atlas_tex
 		at.region = Rect2(float(fr.get("ax", 0)), float(fr.get("ay", 0)), float(w), float(h))
 		body_texture_cache[i] = at
+	# body 坐标与贴图同源：manifest frames 即源 body_coords 的拷贝（x/y/w/h 一致）
+	body_coords.assign(manifest_frames)
 	log.info("_preload_body_textures ATLAS {} 帧 (atlas={}x{})", body_texture_cache.size(), atlas_tex.get_width(), atlas_tex.get_height())
 	return true
 
