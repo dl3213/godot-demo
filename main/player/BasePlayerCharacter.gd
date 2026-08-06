@@ -168,7 +168,6 @@ var _state_animations: Dictionary = {}
 # Inline animation data (from class JSON config, e.g. GhostKnight_male.json)
 var _anim_clips_data: Dictionary = {}
 var _attack_frames_data: Dictionary = {}
-var _hitbox_frames_data: Dictionary = {}
 
 # 默认动画（取 state_animations.IDLE，缺省 Stay）+ 编辑器/运行时需加载的帧集合
 var _default_anim: String = "Stay"
@@ -229,7 +228,6 @@ func _apply_config() -> void:
 	# 内联动画数据
 	_anim_clips_data = config.get("_anim_clips_data", {})
 	_attack_frames_data = config.get("_attack_frames_data", {})
-	_hitbox_frames_data = config.get("_hitbox_frames_data", {})
 
 	# 默认动画；编辑器只加载其帧（预览），运行时加载所有动画用到的帧
 	_default_anim = _state_animations.get("Stay", "Stay")
@@ -1349,13 +1347,14 @@ func _update_hitbox_frame(anim_name: String, local_frame: int, facing_sign: floa
 
 
 ## DAMAGE BOX → 受击碰撞箱：每帧把角色的受击判定同步到该动画/帧的 box 并集
+## hitboxes 已整合进 anim_clips[anim].hitboxes（动画属性内嵌，不再独立顶层键）
 func _update_hurtbox_frame(anim_name: String, local_frame: int) -> void:
 	if hurt_box == null:
 		return
-	var hfd: Variant = _hitbox_frames_data
-	if not (hfd is Dictionary):
+	var clip: Variant = _anim_clips_data.get(anim_name)
+	if not (clip is Dictionary):
 		return
-	var box_data: Variant = hfd.get(anim_name)
+	var box_data: Variant = (clip as Dictionary).get("hitboxes")
 	if not (box_data is Dictionary):
 		return
 	var combined := _combined_box((box_data as Dictionary).get(str(local_frame)))

@@ -13,8 +13,7 @@ static func _initialize(parent: Node) -> void:
 
 # Gunner_female.json 注入到 cfg 的字段列表
 const _INJECT_KEYS: Array[String] = [
-	"anim_clips", "attack_frames", "hitbox_frames",
-	"weapon_coords", "weapon_b_coords",
+	"anim_clips", "attack_frames",
 ]
 
 func _get_class_config() -> Dictionary:

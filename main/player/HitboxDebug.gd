@@ -53,14 +53,14 @@ func _draw() -> void:
 	if live and ch.animated_sprite:
 		cur_anim = ch.animated_sprite.animation
 		cur_frame = ch.animated_sprite.frame
-	# 编辑器加载顺序下 _hitbox_frames_data 可能尚未成型，防御非 Dictionary
-	var hfd: Variant = ch._hitbox_frames_data
-	if not (hfd is Dictionary):
-		_diag("_hitbox_frames_data 不是 Dictionary，跳过绘制")
+	# 受击箱数据已整合进 anim_clips[anim].hitboxes（动画属性内嵌），防御非 Dictionary
+	var clip: Variant = ch._anim_clips_data.get(cur_anim)
+	if not (clip is Dictionary):
+		_diag("动画 %s 无 anim_clips 条目，跳过绘制" % cur_anim)
 		return
-	var box_data: Variant = hfd.get(cur_anim)
+	var box_data: Variant = (clip as Dictionary).get("hitboxes")
 	if not (box_data is Dictionary):
-		_diag("动画 %s 无碰撞箱数据（_hitbox_frames_data 大小=%d）" % [cur_anim, ch._hitbox_frames_data.size()])
+		_diag("动画 %s 无碰撞箱数据（anim_clips 含 %d 个动画）" % [cur_anim, ch._anim_clips_data.size()])
 		return
 	var frames_dict: Dictionary = box_data
 	var facing: float = -1.0 if (ch.animated_sprite and ch.animated_sprite.flip_h) else 1.0
