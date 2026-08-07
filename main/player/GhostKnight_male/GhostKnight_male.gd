@@ -43,3 +43,18 @@ func _get_skill_key(slot: int) -> String:
 	match slot:
 		0: return "skill/swordman/upperslash.skl"
 	return ""
+
+## 普攻挥击音效（太刀 kata 组，随机）
+func _get_attack_swing_sfx_paths() -> Array[String]:
+	return [
+		"res://main/player/GhostKnight_male/sound/weapon/kata_01.ogg",
+		"res://main/player/GhostKnight_male/sound/weapon/kata_02.ogg",
+		"res://main/player/GhostKnight_male/sound/weapon/kata_03.ogg",
+	]
+
+## 普攻命中音效（kata_hit 组，随机）
+func _get_attack_hit_sfx_paths() -> Array[String]:
+	return [
+		"res://main/player/GhostKnight_male/sound/weapon/kata_hit_01.ogg",
+		"res://main/player/GhostKnight_male/sound/weapon/kata_hit_02.ogg",
+	]

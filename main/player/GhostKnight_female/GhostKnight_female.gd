@@ -37,3 +37,17 @@ func _get_class_config() -> Dictionary:
 		file.close()
 
 	return CharacterConfig.to_flat(cfg)
+
+## 普攻挥击音效（光剑 beamswd 组，随机）
+func _get_attack_swing_sfx_paths() -> Array[String]:
+	return [
+		"res://main/player/GhostKnight_female/sound/weapon/beamswd_01.ogg",
+		"res://main/player/GhostKnight_female/sound/weapon/beamswd_02.ogg",
+		"res://main/player/GhostKnight_female/sound/weapon/beamswd_03.ogg",
+	]
+
+## 普攻命中音效（beamswd_touch，随机）
+func _get_attack_hit_sfx_paths() -> Array[String]:
+	return [
+		"res://main/player/GhostKnight_female/sound/weapon/beamswd_touch.ogg",
+	]

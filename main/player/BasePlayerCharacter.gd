@@ -169,13 +169,25 @@ var _state_animations: Dictionary = {}
 var _anim_clips_data: Dictionary = {}
 var _attack_frames_data: Dictionary = {}
 
+# 通用移动音效（DNF sounds_effect.npk，所有角色共用）
+const MOVE_SOUND_PATH: String = "res://assets/dnf/common/sound/stonewalk_01.ogg"  # 走路（WALK_STONE）
+const DASH_SOUND_PATH: String = "res://assets/dnf/common/sound/pub_run_01.ogg"    # 跑步（RUN_STONE_LOOP）
+var _move_sfx: AudioStreamPlayer = null
+
+# 通用跳跃音效（common/sound/，所有角色共用）
+const JUMP_SOUND_PATH: String = "res://assets/dnf/common/sound/pub_landing_01.ogg"    # 起跳
+const LANDING_SOUND_PATH: String = "res://assets/dnf/common/sound/pub_landing_02.ogg" # 落地
+var _action_sfx: AudioStreamPlayer = null  # 一次性短音效（跳跃/攻击/命中，不循环）
+var _move_sfx_blocked_until_ms: int = 0    # 落地音效播放期间抑制移动音效（避免落地+走路声叠响）
+
 # 默认动画（取 state_animations.IDLE，缺省 Stay）+ 编辑器/运行时需加载的帧集合
 var _default_anim: String = "Stay"
 var _frames_to_load: Dictionary = {}
 
-# 打包 atlas 路径约定（源散图 assets/dnf/ → 打包产物 assets/packed/）
-const PACKED_PREFIX := "res://assets/packed/"
+# 打包 atlas 路径约定：源散图 assets/dnf/ -> 打包产物 main/player/{char}/（角色目录根）
 const SOURCE_PREFIX := "res://assets/dnf/"
+var _char_name: String = ""        # 角色目录名（GhostKnight_male 等），运行时由脚本路径推导
+var _packed_prefix: String = ""    # res://main/player/{char}/，atlas 直接放角色目录
 
 # 是否启用视口边界 clamp（SeriasRoom 等场景可禁用，用物理墙壁替代）
 var _use_viewport_clamp: bool = true
@@ -198,6 +210,10 @@ func _get_class_config() -> Dictionary:
 ## Apply config from _get_class_config() into member variables.
 func _apply_config() -> void:
 	config = _get_class_config()
+
+	# 角色目录名 + packed 前缀：由子类脚本路径推导（res://main/player/{char}/，atlas 直接放角色目录下）
+	_char_name = get_script().resource_path.get_base_dir().get_file()
+	_packed_prefix = get_script().resource_path.get_base_dir() + "/"
 
 	# 平铺字段（来自 _get_class_config() 或 CharacterConfig.to_flat()）
 	ASSET_DIR = config.get("asset_dir", "")
@@ -295,6 +311,8 @@ func _ready() -> void:
 		return
 
 	log.info("BasePC._ready() IN  name={} class={}", name, get_class())
+	_setup_move_sfx()
+	_setup_action_sfx()
 	_apply_config()
 	_resolve_equipment_ids()
 	log.info("BasePC  ANIM_DIR={}  ANIM_CLIPS={}  STATS={}  ATK_CFG={}", ANIM_DIR, ANIM_CLIPS_PATH, STATS_PATH, ATTACK_FRAME_CONFIG_PATH)
@@ -333,6 +351,90 @@ func _ready() -> void:
 
 	level_up.connect(_on_level_up)
 
+
+## 创建通用移动音效播放器（Move 播走路声 / Dash 播跑步声，所有角色共用）
+func _setup_move_sfx() -> void:
+	if Engine.is_editor_hint():
+		return
+	_move_sfx = AudioStreamPlayer.new()
+	_move_sfx.name = "MoveSFX"
+	_move_sfx.volume_db = -8.0
+	add_child(_move_sfx)
+
+func _play_move_sfx(path: String) -> void:
+	if _move_sfx == null:
+		return
+	var stream: AudioStream = load(path) as AudioStream
+	if stream == null:
+		return
+	if stream is AudioStreamOggVorbis:
+		(stream as AudioStreamOggVorbis).loop = true  # 移动期间循环播放
+	_move_sfx.stream = stream
+	_move_sfx.play()
+
+## 移动状态进入/退出时控制音效（Move=走路声 / Dash=跑步声）
+func _update_move_sfx(state: State) -> void:
+	if _move_sfx == null:
+		return
+	# 落地音效播放期间：抑制移动音效启动（落地瞬间 _change_state(Move) 会走到这里，避免落地音+走路声叠响）
+	if state in [State.Move, State.Dash] and Time.get_ticks_msec() < _move_sfx_blocked_until_ms:
+		return
+	match state:
+		State.Move:
+			_play_move_sfx(MOVE_SOUND_PATH)
+		State.Dash:
+			_play_move_sfx(DASH_SOUND_PATH)
+		_:
+			if _move_sfx.playing:
+				_move_sfx.stop()
+
+
+## 创建一次性短音效播放器（跳跃/攻击/命中，不循环）
+func _setup_action_sfx() -> void:
+	if Engine.is_editor_hint():
+		return
+	_action_sfx = AudioStreamPlayer.new()
+	_action_sfx.name = "ActionSFX"
+	_action_sfx.volume_db = -6.0
+	add_child(_action_sfx)
+
+func _play_action_sfx(path: String) -> void:
+	if _action_sfx == null:
+		return
+	var stream: AudioStream = load(path) as AudioStream
+	if stream == null:
+		return
+	_action_sfx.stream = stream
+	_action_sfx.play()
+
+## 起跳音效
+func _play_jump_sfx() -> void:
+	_play_action_sfx(JUMP_SOUND_PATH)
+
+## 落地音效；播放期间抑制移动音效避免叠响
+func _play_landing_sfx() -> void:
+	_play_action_sfx(LANDING_SOUND_PATH)
+	_move_sfx_blocked_until_ms = Time.get_ticks_msec() + 280  # 落地音约 0.24s，加余量
+
+## 普攻挥击音效（职业子类覆盖返回武器音效列表，随机选一）
+func _get_attack_swing_sfx_paths() -> Array[String]:
+	return []
+
+func _play_attack_swing_sfx() -> void:
+	var paths := _get_attack_swing_sfx_paths()
+	if paths.is_empty():
+		return
+	_play_action_sfx(paths[randi() % paths.size()])
+
+## 普攻命中音效（职业子类覆盖返回命中音效列表，随机选一）
+func _get_attack_hit_sfx_paths() -> Array[String]:
+	return []
+
+func _play_attack_hit_sfx() -> void:
+	var paths := _get_attack_hit_sfx_paths()
+	if paths.is_empty():
+		return
+	_play_action_sfx(paths[randi() % paths.size()])
 
 func _build_nodes() -> void:
 	if has_node("AnimatedSprite2D"):
@@ -456,6 +558,7 @@ func _build_nodes() -> void:
 	attack_hit_box.collision_layer = 4
 	attack_hit_box.collision_mask = 64
 	attack_hit_box.monitoring = false
+	attack_hit_box.area_entered.connect(_on_attack_area_entered)
 	var hit_rect := RectangleShape2D.new()
 	hit_rect.size = HITBOX_SIZE
 	var hit_collision := CollisionShape2D.new()
@@ -572,6 +675,12 @@ func _process(delta: float) -> void:
 	if SkillManager.instance:
 		SkillManager.instance._update(delta)
 
+	# 落地音效抑制期结束后：若仍处于移动状态且移动音效未播，恢复走路/跑步声
+	if _move_sfx_blocked_until_ms > 0 and Time.get_ticks_msec() >= _move_sfx_blocked_until_ms:
+		_move_sfx_blocked_until_ms = 0
+		if _move_sfx and not _move_sfx.playing and current_state in [State.Move, State.Dash]:
+			_update_move_sfx(current_state)
+
 	# Jump Z-axis visual
 	if is_jumping:
 		jump_velocity += jump_gravity * delta
@@ -579,6 +688,7 @@ func _process(delta: float) -> void:
 		if jump_z <= 0:
 			jump_z = 0
 			is_jumping = false
+			_play_landing_sfx()
 			if current_state == State.Jump:
 				_change_state(State.Move if _has_move_input() else State.Stay)
 		animated_sprite.position.y = -jump_z
@@ -935,6 +1045,7 @@ func _start_jump() -> void:
 	jump_z = 0.0
 	jump_velocity = JUMP_HEIGHT * 2.0 / JUMP_DURATION
 	jump_gravity = -jump_velocity * 2.0 / JUMP_DURATION
+	_play_jump_sfx()
 	_change_state(State.Jump)
 
 
@@ -1002,6 +1113,9 @@ func _change_state(new_state: State) -> void:
 		_cleanup_damage_state()
 	previous_state = current_state
 	current_state = new_state
+	_update_move_sfx(new_state)
+	if new_state in _get_attack_states():
+		_play_attack_swing_sfx()
 	_play_animation(new_state)
 
 
@@ -1339,11 +1453,16 @@ func _on_animated_frame_changed() -> void:
 # ============================================================================
 
 func _update_hitbox_frame(anim_name: String, local_frame: int, facing_sign: float) -> void:
-	# 攻击判定箱：固定位置/尺寸（.ani DAMAGE BOX 是受击箱，不用于攻击）
+	# 攻击判定：固定位置/尺寸（.ani DAMAGE BOX 是受击箱，不用于攻击）
 	attack_hit_box.position = Vector2(HITBOX_OFFSET.x * facing_sign, HITBOX_OFFSET.y)
 	var hit_collision := attack_hit_box.get_child(0) as CollisionShape2D
 	if hit_collision and hit_collision.shape is RectangleShape2D:
 		hit_collision.shape.size = HITBOX_SIZE
+
+
+## 攻击箱命中敌人（HurtBox 进入）时播放武器命中音效
+func _on_attack_area_entered(_area: Area2D) -> void:
+	_play_attack_hit_sfx()
 
 
 ## DAMAGE BOX → 受击碰撞箱：每帧把角色的受击判定同步到该动画/帧的 box 并集
@@ -1720,7 +1839,7 @@ func _load_equip_layer(part_name: String, layer_id: String, layer_cfg: Dictionar
 
 
 func _load_equip_layer_packed(part_name: String, layer_id: String, frames_dir: String) -> bool:
-	## 直接按打包产物目录加载 atlas + manifest（frames_dir = res://assets/packed/.../set/，atlas 在该目录下）。
+	## 直接按打包目录加载 atlas + manifest：frames_dir = res://main/player/{char}/equipment/.../set/，atlas 在该目录下
 	if frames_dir.is_empty():
 		return false
 	var atlas_path := frames_dir + layer_id + "_atlas.png"
@@ -1841,7 +1960,7 @@ func _preload_body_textures() -> void:
 
 func _preload_body_textures_packed() -> bool:
 	## 从 equipment.skin 的 body 层配置取打包目录，加载 body atlas + manifest。
-	## frames_dir = res://assets/packed/.../skin/，body_atlas 在该目录下。
+	## frames_dir = res://main/player/{char}/equipment/skin/，body_atlas 在该目录下
 	var skin_part: Variant = _equipment_config.get("skin")
 	if not (skin_part is Dictionary):
 		return false
@@ -2102,8 +2221,11 @@ func _ensure_effect_node(anim_name: String) -> AnimatedSprite2D:
 	return n
 
 
-## 加载特效 SpriteFrames：packed atlas + manifest（PACKED_PREFIX 约定，与装备层同格式）
-## frame_range=[start,end] 时只取 manifest 中该索引区间的帧（1×1 占位帧仍跳过）
+## 加载特效 SpriteFrames：skill 级合并 atlas + manifest（v3 格式）
+## dir 形如 "assets/dnf/{char}/effect/{skill}/"，manifest 为 {skill}_atlas.json：
+##   {"atlas_files":["{skill}_atlas_0.png",...], "anims":{anim:{"start":i,"count":n}},
+##    "frames":[{"atlas":k,"ax":..,"ay":..,"w":..,"h":..}]}（帧级图集索引，帧按 anim 顺序平铺）
+## frame_range=[start,end] 时只取该 anim 帧中的子区间（segments 分段裁剪）
 func _load_effect_frames(dir: String, anim_name: String, frame_range: Array = []) -> SpriteFrames:
 	var cache_key := anim_name + str(frame_range)
 	if _effect_frames_cache.has(cache_key):
@@ -2111,15 +2233,16 @@ func _load_effect_frames(dir: String, anim_name: String, frame_range: Array = []
 	var frames_dir := "res://" + dir
 	if not frames_dir.begins_with(SOURCE_PREFIX):
 		return null
-	# dir 已含子动画尾段（.../{skill}/{anim}/），直接作为源目录映射到 packed 同构路径
+	# dir 已含角色前缀 {char}/effect/{skill}/，去掉 {char}/ 段映射到角色目录
 	var rel: String = frames_dir.trim_prefix(SOURCE_PREFIX)
-	var atlas_path := PACKED_PREFIX + rel + anim_name + "_atlas.png"
-	var manifest_path := PACKED_PREFIX + rel + anim_name + "_atlas.json"
-	if not FileAccess.file_exists(atlas_path) or not FileAccess.file_exists(manifest_path):
-		push_warning("特效未打包: " + anim_name + "（运行 tools/pack_atlas.gd）")
-		return null
-	var atlas_tex: Texture2D = load(atlas_path) as Texture2D
-	if not atlas_tex:
+	if rel.begins_with(_char_name + "/"):
+		rel = rel.trim_prefix(_char_name + "/")
+	# rel 形如 effect/{skill}/ → skill 名 = 去掉末尾斜杠后的最后一段
+	var rel_trimmed: String = rel.trim_suffix("/")
+	var skill_name: String = rel_trimmed.get_slice("/", rel_trimmed.get_slice_count("/") - 1) if rel_trimmed.contains("/") else rel_trimmed
+	var manifest_path := _packed_prefix + rel + skill_name + "_atlas.json"
+	if not FileAccess.file_exists(manifest_path):
+		push_warning("特效未打包: " + skill_name + "（运行 tools/pack_atlas.gd）")
 		return null
 	var f := FileAccess.open(manifest_path, FileAccess.READ)
 	if not f:
@@ -2127,9 +2250,22 @@ func _load_effect_frames(dir: String, anim_name: String, frame_range: Array = []
 	var manifest: Variant = JSON.parse_string(f.get_as_text())
 	if not (manifest is Dictionary):
 		return null
+	var anims: Dictionary = (manifest as Dictionary).get("anims", {})
+	if not anims.has(anim_name):
+		push_warning("特效动画不存在: " + skill_name + "/" + anim_name)
+		return null
+	var anim_range: Dictionary = anims[anim_name]
+	var start: int = int(anim_range.get("start", 0))
+	var count: int = int(anim_range.get("count", 0))
+	# 帧全局索引区间（frames 平铺数组中该 anim 的帧）
+	var lo: int = start
+	var hi: int = start + count - 1
+	# segments 分段裁剪（frame_range 是该 anim 内的子区间）
+	if frame_range.size() > 1:
+		lo = start + int(frame_range[0])
+		hi = start + int(frame_range[1])
 	var manifest_frames: Array = (manifest as Dictionary).get("frames", [])
-	var lo: int = int(frame_range[0]) if frame_range.size() > 0 else 0
-	var hi: int = int(frame_range[1]) if frame_range.size() > 1 else manifest_frames.size() - 1
+	var atlas_files: Array = (manifest as Dictionary).get("atlas_files", [])
 	var sf := SpriteFrames.new()
 	sf.add_animation(anim_name)
 	sf.set_animation_speed(anim_name, EFFECT_FPS)
@@ -2141,11 +2277,35 @@ func _load_effect_frames(dir: String, anim_name: String, frame_range: Array = []
 		var w: int = int(fr.get("w", 0))
 		var h: int = int(fr.get("h", 0))
 		if w <= 1 or h <= 1:
-			continue  # 1×1 占位帧跳过（与装备层一致）
+			continue  # 1×1 占位帧跳过
+		var atlas_idx: int = int(fr.get("atlas", 0))
+		if atlas_idx < 0 or atlas_idx >= atlas_files.size():
+			continue
+		var atlas_tex: Texture2D = _load_effect_atlas_tex(_packed_prefix + rel, atlas_files[atlas_idx])
+		if not atlas_tex:
+			continue
 		var at := AtlasTexture.new()
 		at.atlas = atlas_tex
 		at.region = Rect2(float(fr.get("ax", 0)), float(fr.get("ay", 0)), float(w), float(h))
 		sf.add_frame(anim_name, at)
+	if sf.get_frame_count(anim_name) == 0:
+		push_warning("特效无有效帧: " + skill_name + "/" + anim_name)
+		return null
 	_effect_frames_cache[cache_key] = sf
-	log.info("特效加载: {} 帧={} range={} atlas={}x{}", anim_name, sf.get_frame_count(anim_name), frame_range, atlas_tex.get_width(), atlas_tex.get_height())
+	log.info("特效加载: {}/{} 帧={} range={} atlas×{}", skill_name, anim_name, sf.get_frame_count(anim_name), frame_range, atlas_files.size())
 	return sf
+
+
+## 加载特效图集纹理（带缓存，同一 atlas 文件复用 Texture2D）
+var _effect_atlas_tex_cache: Dictionary = {}
+
+func _load_effect_atlas_tex(packed_dir: String, atlas_file: String) -> Texture2D:
+	if _effect_atlas_tex_cache.has(atlas_file):
+		return _effect_atlas_tex_cache[atlas_file]
+	var path := packed_dir + atlas_file
+	if not FileAccess.file_exists(path):
+		return null
+	var tex: Texture2D = load(path) as Texture2D
+	if tex:
+		_effect_atlas_tex_cache[atlas_file] = tex
+	return tex

@@ -658,10 +658,10 @@ func _get_char_demo_height(char_instance) -> float:
 
 
 func _setup_preview_image(data: Dictionary) -> void:
-	var cid: String = data.get("id", "")
+	# 仅当角色显式配置 preview 字段时显示静态预览图（当前三职业走 CLASS_MAP 实例化，不走此分支）
 	var preview_path: String = data.get("preview", "")
 	if preview_path.is_empty():
-		preview_path = "res://assets/character/%s/animation/Stay/0090.png" % cid
+		return
 	var tex := _load_tex(preview_path)
 	if tex:
 		var tex_rect := TextureRect.new()

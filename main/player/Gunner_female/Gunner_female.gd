@@ -37,3 +37,17 @@ func _get_class_config() -> Dictionary:
 		file.close()
 
 	return CharacterConfig.to_flat(cfg)
+
+## 普攻音效（左轮射击声，随机；默认武器 gg_rev0402）
+func _get_attack_swing_sfx_paths() -> Array[String]:
+	return [
+		"res://main/player/Gunner_female/sound/weapon/mrevolvera_01.ogg",
+		"res://main/player/Gunner_female/sound/weapon/mrevolvera_02.ogg",
+	]
+
+## 普攻命中音效（通用枪械命中，随机）
+func _get_attack_hit_sfx_paths() -> Array[String]:
+	return [
+		"res://main/player/Gunner_female/sound/weapon/gun_hit_01.ogg",
+		"res://main/player/Gunner_female/sound/weapon/gun_hit_02.ogg",
+	]
