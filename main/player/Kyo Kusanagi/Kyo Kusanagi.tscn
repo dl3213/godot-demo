@@ -1,0 +1,30 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://main/player/Kyo Kusanagi/Kyo Kusanagi.gd" id="1_mai"]
+[ext_resource type="Script" uid="uid://djh1dehpdbis3" path="res://main/mugen/ClsnBox.gd" id="2_clsn"]
+[node name="KyoKusanagi" type="Node2D" unique_id=1016307309]
+script = ExtResource("1_mai")
+
+[node name="Sprite2D" type="Sprite2D" parent="." unique_id=1008658756]
+position = Vector2(-78, -306)
+scale = Vector2(3, 3)
+texture = null
+centered = false
+
+[node name="Animation2D" type="AnimatedSprite2D" parent="." unique_id=1406049914]
+visible = false
+sprite_frames = null
+animation = &"0000_Stand"
+frame = 0
+centered = false
+
+[node name="hitbox" type="Node2D" parent="." unique_id=543269481]
+script = ExtResource("2_clsn")
+
+[node name="debuginfo" type="Label" parent="." unique_id=1230156168]
+offset_left = 12.0
+offset_top = 10.0
+theme_override_font_sizes/font_size = 15
+text = "[MUGEN] Kyo Kusanagi  状态 0 (Stand)  帧 0/10  总 195
+Z轻拳 X重拳 A轻脚 S重脚 C必杀（连按出第2段）
+←→走 空格暂停 F盒"
