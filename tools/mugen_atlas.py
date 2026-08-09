@@ -97,7 +97,8 @@ def main() -> int:
         except OSError:
             skipped += 1
 
-    valid = [(s, sz) for s, sz in zip(items, sizes) if sz[0] <= args.max_atlas]
+    valid = [(s, sz) for s, sz in zip(items, sizes)
+             if sz[0] <= args.max_atlas and sz[1] <= args.max_atlas]
     if skipped:
         print(f"[atlas] 跳过 {skipped} 个无法打开的精灵")
 
@@ -107,11 +108,14 @@ def main() -> int:
     base = manifest["character_id"].replace(" ", "_")
     atlas_files = []
     all_frames = []
+    consumed = 0  # 已消费的 order 索引（多片时防止 zip 从 order[0] 重新配对）
     for si, placements in enumerate(slices):
         W = args.max_atlas
         H = max((p[1] + p[3] for p in placements), default=0)
         canvas = Image.new("RGBA", (W, H), (0, 0, 0, 0))
-        for pos, oi in zip(placements, order):
+        slice_order = order[consumed:consumed + len(placements)]
+        consumed += len(placements)
+        for pos, oi in zip(placements, slice_order):
             s, _ = valid[oi]
             img = imgs[s["file"]]
             x, y, w, h = pos
