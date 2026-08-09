@@ -21,13 +21,35 @@ var _player: Node  # duck-typed, 必须含 stats + hp_changed 信号
 @onready var _mp_frame: TextureRect = $MpBar/MpFrame
 @onready var _sp_fill: TextureRect = $SpBar/SpFill
 
+# 动态填充条（HP/MP 底框贴图之上叠加，tscn 未预制）
+var _hp_fill: ColorRect
+var _mp_fill: ColorRect
+
 # ═══════════════════════════════════════════════════════
 # 生命周期
 # ═══════════════════════════════════════════════════════
 
 func _ready() -> void:
 	instance = self
+	_build_fill_bars()
 	hide()
+
+
+func _build_fill_bars() -> void:
+	# HP 填充：对齐 HpFrame（280x56 底框），左侧开始，宽度随 hp 比例
+	_hp_fill = ColorRect.new()
+	_hp_fill.color = Color(0.85, 0.12, 0.12, 0.9)
+	_hp_fill.position = Vector2(3, 3)
+	_hp_fill.size = Vector2(_hp_frame.size.x - 6, 12)
+	_hp_fill.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	$HpBar.add_child(_hp_fill)
+
+	_mp_fill = ColorRect.new()
+	_mp_fill.color = Color(0.15, 0.4, 0.9, 0.9)
+	_mp_fill.position = Vector2(3, 3)
+	_mp_fill.size = Vector2(_mp_frame.size.x - 6, 12)
+	_mp_fill.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	$MpBar.add_child(_mp_fill)
 
 
 func _process(_delta: float) -> void:
@@ -84,16 +106,28 @@ func bind_player(player: Node) -> void:
 # ═══════════════════════════════════════════════════════
 
 func _on_hp_changed(_old: float, new_val: float, max_val: float) -> void:
-	pass  # 留空等你加填充/数字节点后扩展
+	if max_val <= 0:
+		return
+	var ratio := clampf(new_val / max_val, 0.0, 1.0)
+	_hp_fill.size.x = (_hp_frame.size.x - 6) * ratio
+	_hp_fill.visible = ratio > 0.0
 
 
 func _on_mp_changed(_old: float, new_val: float, max_val: float) -> void:
-	pass
+	if max_val <= 0:
+		return
+	var ratio := clampf(new_val / max_val, 0.0, 1.0)
+	_mp_fill.size.x = (_mp_frame.size.x - 6) * ratio
+	_mp_fill.visible = ratio > 0.0
 
 
 func _on_sp_changed(_old: float, new_val: float, max_val: float) -> void:
-	pass
+	if max_val <= 0:
+		return
+	_sp_fill.scale.x = clampf(new_val / max_val, 0.0, 1.0)
 
 
 func _on_player_died() -> void:
-	pass
+	_hp_fill.visible = false
+	_mp_fill.visible = false
+	_sp_fill.visible = false

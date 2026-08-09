@@ -1,6 +1,9 @@
-[gd_scene load_steps=5 format=3 uid="uid://dp7k4oj6phnkx"]
+[gd_scene load_steps=8 format=3 uid="uid://dp7k4oj6phnkx"]
 
 [ext_resource type="Script" path="res://main/enemy/Dark Slayer/DarkSlayer.gd" id="1"]
+[ext_resource type="Script" path="res://main/combat/HurtBox.gd" id="4"]
+[ext_resource type="Script" path="res://main/combat/HitBox.gd" id="5"]
+[ext_resource type="Script" path="res://main/enemy/ai/AIStateMachine.gd" id="6"]
 [sub_resource type="RectangleShape2D" id="1"]
 size = Vector2(32, 64)
 
@@ -23,15 +26,22 @@ sprite_frames = null
 shape = SubResource("1")
 
 [node name="HurtBox" type="Area2D" parent="."]
+script = ExtResource("4")
 collision_layer = 64
 collision_mask = 4
+monitoring = true
+monitorable = true
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="HurtBox"]
 shape = SubResource("1")
 
 [node name="HitBox" type="Area2D" parent="."]
+script = ExtResource("5")
 collision_layer = 8
 collision_mask = 32
+damage = 30.0
+monitoring = true
+monitorable = false
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="HitBox"]
 position = Vector2(0, -16)
@@ -44,3 +54,4 @@ collision_mask = 1
 shape = SubResource("3")
 
 [node name="AIStateMachine" type="Node" parent="."]
+script = ExtResource("6")

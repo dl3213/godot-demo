@@ -347,6 +347,9 @@ func _ready() -> void:
 	# Init skill system
 	if not SkillManager.instance:
 		SkillManager._initialize()
+	# Init save system (lazy, matches SkillManager pattern)
+	if not SaveManager.instance:
+		SaveManager._initialize()
 	equipped_skills.resize(6)
 
 	level_up.connect(_on_level_up)

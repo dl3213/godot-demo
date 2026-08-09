@@ -38,6 +38,9 @@ func start_cooldown(skill_id: String, duration: float) -> void:
 func unlock_skill(skill_id: String) -> void:
 	skill_unlocked.emit(skill_id)
 
+	if not SaveManager.instance:
+		SaveManager._initialize()
+
 	var data := SaveData.new()
 	var existing := SaveManager.instance.load_save()
 	if existing:

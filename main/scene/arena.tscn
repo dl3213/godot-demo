@@ -1,6 +1,7 @@
-[gd_scene load_steps=2 format=3]
+[gd_scene load_steps=3 format=3]
 
 [ext_resource type="Script" path="res://main/scene/Arena.gd" id="1"]
+[ext_resource type="Script" path="res://main/manager/LevelManager.gd" id="2"]
 
 [node name="Arena" type="Node2D"]
 script = ExtResource("1")
@@ -27,3 +28,26 @@ current = true
 position_smoothing_enabled = true
 position_smoothing_speed = 8.0
 anchor_mode = 1
+
+[node name="LevelManager" type="Node2D" parent="."]
+script = ExtResource("2")
+
+[node name="HUD" type="CanvasLayer" parent="LevelManager"]
+layer = 50
+
+[node name="WaveLabel" type="Label" parent="LevelManager/HUD"]
+offset_left = 466.0
+offset_top = 30.0
+offset_right = 666.0
+offset_bottom = 60.0
+theme_override_font_sizes/font_size = 24
+text = ""
+
+[node name="VictoryLabel" type="Label" parent="LevelManager/HUD"]
+visible = false
+offset_left = 366.0
+offset_top = 300.0
+offset_right = 766.0
+offset_bottom = 360.0
+theme_override_font_sizes/font_size = 40
+text = "全部通关！"

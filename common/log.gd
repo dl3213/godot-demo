@@ -21,7 +21,7 @@ static func print(templateStr: String, items: Array) -> void:
 	var caller = get_stack()[2] # todo 
 	if(items == null || items.size() == 0):
 		log.log(templateStr,caller, "")
-		pass
+		return
 	var msg = "" 
 	if(items[0] is String):
 		msg = items.pop_front() 

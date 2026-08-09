@@ -9,4 +9,4 @@ static func _initialize() -> void:
 
 
 func _on_quit_pressed():
-	Global.instance.systemQuit()
+	Global.systemQuit()
