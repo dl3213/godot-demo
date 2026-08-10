@@ -108,6 +108,7 @@ var _key_prev_right := false
 var _key_prev_up := false
 var _key_prev_down := false
 var _key_prev_z := false
+var _key_prev_i := false
 var _key_just_left := false
 var _key_just_right := false
 var _key_just_up := false
@@ -178,6 +179,8 @@ var _move_sfx: AudioStreamPlayer = null
 const JUMP_SOUND_PATH: String = "res://assets/dnf/common/sound/pub_landing_01.ogg"    # 起跳
 const LANDING_SOUND_PATH: String = "res://assets/dnf/common/sound/pub_landing_02.ogg" # 落地
 var _action_sfx: AudioStreamPlayer = null  # 一次性短音效（跳跃/攻击/命中，不循环）
+var _voice_sfx: AudioStreamPlayer = null   # 独立人声播放器（攻击喊声，与动作音效可叠加）
+var _equip_ui: TextureRect = null          # 装备栏 UI（场景 EquipmentUI/EquipPanel，I 键 toggle）
 var _move_sfx_blocked_until_ms: int = 0    # 落地音效播放期间抑制移动音效（避免落地+走路声叠响）
 
 # 默认动画（取 state_animations.IDLE，缺省 Stay）+ 编辑器/运行时需加载的帧集合
@@ -313,6 +316,7 @@ func _ready() -> void:
 	log.info("BasePC._ready() IN  name={} class={}", name, get_class())
 	_setup_move_sfx()
 	_setup_action_sfx()
+	_find_equip_ui()
 	_apply_config()
 	_resolve_equipment_ids()
 	log.info("BasePC  ANIM_DIR={}  ANIM_CLIPS={}  STATS={}  ATK_CFG={}", ANIM_DIR, ANIM_CLIPS_PATH, STATS_PATH, ATTACK_FRAME_CONFIG_PATH)
@@ -400,6 +404,22 @@ func _setup_action_sfx() -> void:
 	_action_sfx.name = "ActionSFX"
 	_action_sfx.volume_db = -6.0
 	add_child(_action_sfx)
+	_voice_sfx = AudioStreamPlayer.new()
+	_voice_sfx.name = "VoiceSFX"
+	_voice_sfx.volume_db = -8.0
+	add_child(_voice_sfx)
+
+## 查找场景中的装备栏 UI（EquipmentUI/EquipPanel），无则 I 键无效果
+func _find_equip_ui() -> void:
+	if Engine.is_editor_hint():
+		return
+	var canvas := get_node_or_null("EquipmentUI") as CanvasLayer
+	if canvas == null:
+		_equip_ui = null
+		return
+	_equip_ui = canvas.get_node_or_null("EquipPanel") as TextureRect
+	if _equip_ui:
+		_equip_ui.visible = false
 
 func _play_action_sfx(path: String) -> void:
 	if _action_sfx == null:
@@ -428,6 +448,17 @@ func _play_attack_swing_sfx() -> void:
 	if paths.is_empty():
 		return
 	_play_action_sfx(paths[randi() % paths.size()])
+	# 攻击喊声叠加（独立播放器，不打断武器音效）
+	var voices := _get_attack_voice_paths()
+	if not voices.is_empty() and _voice_sfx:
+		var stream: AudioStream = load(voices[randi() % voices.size()]) as AudioStream
+		if stream:
+			_voice_sfx.stream = stream
+			_voice_sfx.play()
+
+## 攻击喊声音效（职业子类覆盖返回角色人声列表，随机选一；空则无喊声）
+func _get_attack_voice_paths() -> Array[String]:
+	return []
 
 ## 普攻命中音效（职业子类覆盖返回命中音效列表，随机选一）
 func _get_attack_hit_sfx_paths() -> Array[String]:
@@ -438,6 +469,21 @@ func _play_attack_hit_sfx() -> void:
 	if paths.is_empty():
 		return
 	_play_action_sfx(paths[randi() % paths.size()])
+
+## 当前装备武器类型（子类按武器 ID/equ_path 解析，基类默认返回空串）
+func _get_weapon_type() -> String:
+	var weapon_cfg = _equipment_config.get("weapon", {})
+	if not (weapon_cfg is Dictionary):
+		return ""
+	var equ_path: String = weapon_cfg.get("equ_path", "")
+	# equ_path 形如 equipment/character/swordman/weapon/katana/xxx.equ
+	# 或 equipment/character/swordman/weapon/hsword/（lswd0900 无文件名）→ 取 weapon/ 后第一段
+	if equ_path.contains("weapon/"):
+		var seg := equ_path.substr(equ_path.find("weapon/") + 7)
+		var slash := seg.find("/")
+		if slash >= 0:
+			return seg.substr(0, slash)
+	return ""
 
 func _build_nodes() -> void:
 	if has_node("AnimatedSprite2D"):
@@ -658,6 +704,13 @@ func _process(delta: float) -> void:
 	_key_prev_right = Input.is_key_pressed(KEY_RIGHT)
 	_key_prev_up = Input.is_key_pressed(KEY_UP)
 	_key_prev_down = Input.is_key_pressed(KEY_DOWN)
+
+	# I 键边沿检测：切换装备栏 UI 显示/隐藏
+	var i_pressed := Input.is_key_pressed(KEY_I)
+	if i_pressed and not _key_prev_i:
+		if _equip_ui:
+			_equip_ui.visible = not _equip_ui.visible
+	_key_prev_i = i_pressed
 
 	if running:
 		var dir := Vector2(

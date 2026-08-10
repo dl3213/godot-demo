@@ -3,6 +3,7 @@
 [ext_resource type="Script" uid="uid://dqhkqyru8vfdc" path="res://main/player/GhostKnight_male/GhostKnight_male.gd" id="1"]
 [ext_resource type="Script" uid="uid://ujrx7x66o2pg" path="res://main/player/CharacterDebug.gd" id="4"]
 [ext_resource type="Script" uid="uid://xcvg3e6o1hu4" path="res://main/player/HitboxDebug.gd" id="5"]
+[ext_resource type="Script" path="res://main/ui/DraggablePanel.gd" id="7_drag"]
 
 [node name="GhostKnight_male" type="CharacterBody2D" unique_id=1570965276]
 script = ExtResource("1")
@@ -13,6 +14,7 @@ character_id = "swordman"
 visible = false
 sprite_frames = null
 animation = &"Stay"
+frame = 5
 
 [node name="Equipment" type="Node2D" parent="." unique_id=1591616498]
 
@@ -55,3 +57,21 @@ script = ExtResource("4")
 [node name="HitboxDebug" type="Node2D" parent="." unique_id=969770594]
 z_index = 300
 script = ExtResource("5")
+
+[node name="EquipmentUI" type="CanvasLayer" parent="." unique_id=1733435787]
+layer = 110
+
+[node name="EquipPanel" type="TextureRect" parent="EquipmentUI" unique_id=1291657331]
+visible = false
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -123.0
+offset_top = -78.0
+offset_right = 123.0
+offset_bottom = 78.0
+mouse_filter = 0
+texture = null
+script = ExtResource("7_drag")

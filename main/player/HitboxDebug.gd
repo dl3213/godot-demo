@@ -7,7 +7,7 @@ extends Node2D
 ## 挂在 BasePlayerCharacter 下，放角色本地原点 (0,0)，绘制矩形与角色对齐。
 ## live=true 跟随 AnimatedSprite2D 当前动画/帧；live=false 固定显示 anim/frame。
 ## frame=-1 且 live=false 时叠加显示该动画所有帧的 box。
-## 测试用，正式版可移除。
+## runtime_enabled=true 时运行游戏也绘制（默认开；正式版可关）。测试用，正式版可移除。
 
 ## 固定显示的动画名（仅 live=false 时生效）
 @export var anim: String = "Attack1"
@@ -15,6 +15,8 @@ extends Node2D
 @export var frame: int = 0
 ## true = 跟随 AnimatedSprite2D 当前选中的动画/帧（inspector 里切动画/选帧即显示）
 @export var live: bool = true
+## 运行游戏时也绘制（false = 仅编辑器预览，默认行为）
+@export var runtime_enabled: bool = true
 
 @export var fill_color: Color = Color(1, 0, 0, 0.4)
 @export var outline_color: Color = Color(1, 1, 1, 1.0)
@@ -28,7 +30,7 @@ func _ready() -> void:
 	var ch := get_parent() as BasePlayerCharacter
 	if ch and ch.animated_sprite:
 		ch.animated_sprite.frame_changed.connect(_on_frame_changed)
-	if not Engine.is_editor_hint():
+	if not Engine.is_editor_hint() and not runtime_enabled:
 		set_process(false)
 
 
@@ -37,12 +39,12 @@ func _on_frame_changed() -> void:
 
 
 func _process(_delta: float) -> void:
-	if Engine.is_editor_hint():
+	if Engine.is_editor_hint() or runtime_enabled:
 		queue_redraw()
 
 
 func _draw() -> void:
-	if not Engine.is_editor_hint():
+	if not Engine.is_editor_hint() and not runtime_enabled:
 		return
 	var ch := get_parent() as BasePlayerCharacter
 	if ch == null:
