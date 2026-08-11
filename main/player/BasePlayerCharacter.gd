@@ -150,6 +150,10 @@ var _equip_layer_sprites: Dictionary = {}    # { part_name: { layer_id: Sprite2D
 var _use_equip: bool = false
 var _equipment_config: Dictionary = {}
 
+# 合并装备库缓存（equipment.json，懒加载一次，避免每次读文件）
+var _equip_db: Dictionary = {}
+var _equip_db_loaded: bool = false
+
 # 部位渲染顺序（从后到前）。config equipment 键顺序可能被工具/编辑器重写，
 # 渲染顺序硬编码在此，不依赖 config 键顺序。
 const EQUIP_RENDER_ORDER := [
@@ -1643,6 +1647,9 @@ func _load_attack_frame_config() -> void:
 func _resolve_equipment_ids() -> void:
 	if not _use_equip or _equipment_config.is_empty():
 		return
+	var db := _get_equip_db()
+	if db.is_empty():
+		return
 	# 用 keys() 快照遍历，避免迭代中 erase() 引起问题
 	var part_names: Array = _equipment_config.keys()
 	for part_name: String in part_names:
@@ -1656,20 +1663,9 @@ func _resolve_equipment_ids() -> void:
 		if not (value is String):
 			continue  # 已存在完整内联配置，跳过
 		var equip_id: String = value as String
-		var path := _get_equip_part_path(part_name)
-		var file := FileAccess.open(path, FileAccess.READ)
-		if not file:
-			push_error("装扮部件配置不存在: " + path)
-			_equipment_config.erase(part_name)
-			continue
-		var parsed = JSON.parse_string(file.get_as_text())
-		if not (parsed is Dictionary):
-			push_error("装扮部件配置解析失败: " + path)
-			_equipment_config.erase(part_name)
-			continue
-		var equip_data = parsed.get(equip_id)
+		var equip_data: Variant = (db.get(part_name, {}) as Dictionary).get(equip_id)
 		if not (equip_data is Dictionary):
-			push_error("装扮部件 [{}] 不存在于 {} 中", equip_id, path)
+			push_error("装扮部件 [{}] 不存在于装备库 {} 中", equip_id, part_name)
 			_equipment_config.erase(part_name)
 			continue
 		_equipment_config[part_name] = equip_data
@@ -1691,10 +1687,28 @@ func _resolve_equipment_ids() -> void:
 			log.info("皮肤 {} 已启用：隐藏全部 avatar 装备部位 + 转职特效", _skin_cfg.get("name", _skin_id))
 
 
-## 构造装扮部件 JSON 文件路径：脚本所在目录 equip/{part_name}.json
-func _get_equip_part_path(part_name: String) -> String:
+## 懒加载合并装备库 equipment.json（脚本所在目录），一次读取并缓存。
+## 结构: { 部位名: { 装备id: {id/name/equ_path/layers/...} } }
+func _get_equip_db() -> Dictionary:
+	if _equip_db_loaded:
+		return _equip_db
+	_equip_db_loaded = true
 	var script_path: String = get_script().resource_path
-	return script_path.get_base_dir().path_join("equip/%s.json" % part_name)
+	var path: String = script_path.get_base_dir().path_join("equipment.json")
+	if not FileAccess.file_exists(path):
+		push_error("装备库不存在: " + path)
+		return {}
+	var file := FileAccess.open(path, FileAccess.READ)
+	if not file:
+		push_error("装备库打开失败: " + path)
+		return {}
+	var parsed = JSON.parse_string(file.get_as_text())
+	if not (parsed is Dictionary):
+		push_error("装备库解析失败: " + path)
+		return {}
+	_equip_db = parsed
+	log.info("装备库已加载: {} ({} 个部位)", path, _equip_db.size())
+	return _equip_db
 
 
 ## 运行时切换单个装扮部件。
@@ -1708,18 +1722,13 @@ func switch_equip_part(part_name: String, equip_id: String) -> void:
 		_equipment_config.erase(part_name)
 		_rebuild_equip_nodes()
 		return
-	var path := _get_equip_part_path(part_name)
-	var file := FileAccess.open(path, FileAccess.READ)
-	if not file:
-		push_error("切换装扮部件失败，文件不存在: " + path)
+	var db := _get_equip_db()
+	if db.is_empty():
+		push_error("切换装扮部件失败，装备库为空")
 		return
-	var parsed = JSON.parse_string(file.get_as_text())
-	if not (parsed is Dictionary):
-		push_error("切换装扮部件失败，JSON 解析错误: " + path)
-		return
-	var equip_data = parsed.get(equip_id)
+	var equip_data: Variant = (db.get(part_name, {}) as Dictionary).get(equip_id)
 	if not (equip_data is Dictionary):
-		push_error("切换装扮部件失败，[{}] 不存在于 {} 中", equip_id, path)
+		push_error("切换装扮部件失败，[{}] 不存在于装备库 {} 中", equip_id, part_name)
 		return
 	_equipment_config[part_name] = equip_data
 	log.info("切换装扮部件: {}={}  layers=[{}]", part_name, equip_id, ", ".join(equip_data.get("layers", {}).keys()))
