@@ -3,7 +3,7 @@
 [ext_resource type="Script" uid="uid://dqhkqyru8vfdc" path="res://main/player/GhostKnight_male/GhostKnight_male.gd" id="1"]
 [ext_resource type="Script" uid="uid://ujrx7x66o2pg" path="res://main/player/CharacterDebug.gd" id="4"]
 [ext_resource type="Script" uid="uid://xcvg3e6o1hu4" path="res://main/player/HitboxDebug.gd" id="5"]
-[ext_resource type="Script" uid="uid://dlo8w8ewa36pg" path="res://main/ui/DraggablePanel.gd" id="7_drag"]
+[ext_resource type="Script" uid="uid://go9p7i13cerd2w" path="res://main/ui/EquipmentPanel.gd" id="7_equip_panel"]
 
 [node name="GhostKnight_male" type="CharacterBody2D" unique_id=1570965276]
 script = ExtResource("1")
@@ -74,4 +74,4 @@ offset_right = 123.0
 offset_bottom = 78.0
 mouse_filter = 0
 texture = null
-script = ExtResource("7_drag")
+script = ExtResource("7_equip_panel")

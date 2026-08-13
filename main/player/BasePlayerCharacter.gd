@@ -424,6 +424,8 @@ func _find_equip_ui() -> void:
 	_equip_ui = canvas.get_node_or_null("EquipPanel") as TextureRect
 	if _equip_ui:
 		_equip_ui.visible = false
+		if _equip_ui.has_method("setup"):
+			_equip_ui.setup(self)  # 构建槽位（不刷新：此时 _apply_config 尚未注入装备配置）
 
 func _play_action_sfx(path: String) -> void:
 	if _action_sfx == null:
@@ -525,7 +527,8 @@ func _build_nodes() -> void:
 					var layer_id: String = sorted_layers[i] as String
 					var node_name: String = "Equip_%s" % part_node_name if i == 0 else "Equip_%s_%s" % [part_node_name, layer_id.to_upper()]
 					var spr: Sprite2D = part_container.get_node_or_null(node_name) as Sprite2D
-					if not is_instance_valid(spr):
+					if not is_instance_valid(spr) or spr.is_queued_for_deletion():
+						# 待删除节点（同帧先前 rebuild 的 queue_free 残留）不可复用
 						spr = Sprite2D.new()
 						spr.name = node_name
 						spr.centered = true
@@ -714,6 +717,8 @@ func _process(delta: float) -> void:
 	if i_pressed and not _key_prev_i:
 		if _equip_ui:
 			_equip_ui.visible = not _equip_ui.visible
+			if _equip_ui.visible and _equip_ui.has_method("refresh"):
+				_equip_ui.refresh()  # 打开时刷新当前穿戴图标
 	_key_prev_i = i_pressed
 
 	if running:
@@ -1469,11 +1474,16 @@ func _on_animated_frame_changed() -> void:
 
 	# Update equipment layers (from config.equipment.*.layers)
 	if _use_equip:
-		for part_name: String in _equip_layer_sprites:
+		for part_name: String in _equip_layer_sprites.keys():
+			var part_sprites: Dictionary = _equip_layer_sprites[part_name]
 			var part_coords: Dictionary = _equip_layer_coords.get(part_name, {})
 			var part_textures: Dictionary = _equip_layer_textures.get(part_name, {})
-			for layer_id: String in _equip_layer_sprites[part_name]:
-				var spr: Sprite2D = _equip_layer_sprites[part_name][layer_id]
+			for layer_id: String in part_sprites.keys():
+				var spr_v: Variant = part_sprites[layer_id]
+				if not is_instance_valid(spr_v):
+					part_sprites.erase(layer_id)  # 惰性清理 freed 引用（防御，正常路径不应出现）
+					continue
+				var spr: Sprite2D = spr_v as Sprite2D
 				if not is_instance_valid(spr):
 					continue
 				var coords: Array = part_coords.get(layer_id, [])
@@ -1737,6 +1747,86 @@ func switch_equip_part(part_name: String, equip_id: String) -> void:
 	_load_equipment_data()
 	if animated_sprite:
 		_on_animated_frame_changed()
+	if _equip_ui and _equip_ui.has_method("refresh"):
+		_equip_ui.refresh()  # 装扮栏同步刷新当前穿戴图标
+
+
+## 背包装备入口：运行时换装 + 把当前穿戴配置写回 {职业}.json 的 config.equipment 节。
+func equip_item_from_bag(part_name: String, equip_id: String) -> void:
+	switch_equip_part(part_name, equip_id)
+	_persist_equipment_to_json()
+
+
+## 把当前穿戴（_equipment_config 的 String id）写回 {职业}.json 的 config.equipment 节。
+## 用文本级替换（仅替换 equipment 节整行区域），避免 JSON 全量重写导致格式/浮点差异。
+## 缩进动态采样原文件（不写死），结束行整行替换（消除双逗号）。
+func _persist_equipment_to_json() -> void:
+	if Engine.is_editor_hint():
+		return
+	var class_json_path: String = get_script().resource_path.get_base_dir().path_join(_char_name + ".json")
+	if not FileAccess.file_exists(class_json_path):
+		push_error("角色 json 不存在: " + class_json_path)
+		return
+	var text: String = FileAccess.get_file_as_string(class_json_path)
+	var marker := "\"equipment\": {"
+	var start: int = text.find(marker)
+	if start == -1:
+		push_error("未找到 equipment 节: " + class_json_path)
+		return
+	# 节起始行首（含原缩进）
+	var line_start: int = text.rfind("\n", start) + 1
+	var indent := text.substr(line_start, start - line_start)  # 原缩进（如 16 空格）
+	# 深度匹配定位 equipment 节结束的 '}'（跳过字符串字面量，防误计数）
+	var depth := 0
+	var i := start + marker.length() - 1  # 指向 '{'
+	var in_str := false
+	var end := -1
+	while i < text.length():
+		var ch := text[i]
+		if in_str:
+			if ch == "\\":
+				i += 1
+			elif ch == "\"":
+				in_str = false
+		else:
+			match ch:
+				"\"": in_str = true
+				"{": depth += 1
+				"}":
+					depth -= 1
+					if depth == 0:
+						end = i
+						break
+		i += 1
+	if end == -1:
+		push_error("equipment 节未闭合")
+		return
+	# 结束行行尾（原文件 equipment 节整行如 "        },"，整行替换掉）
+	var line_end: int = text.find("\n", end)
+	if line_end == -1:
+		line_end = text.length()
+	# 按 EQUIP_RENDER_ORDER 固定 11 部位顺序生成新节（缩进与原文件一致）
+	var key_indent := indent + "    "
+	var lines := PackedStringArray()
+	lines.append("%s\"equipment\": {" % indent)
+	for part_name: String in EQUIP_RENDER_ORDER:
+		var v: Variant = _equipment_config.get(part_name)
+		var equip_id := ""
+		if v is Dictionary:
+			equip_id = str(v.get("id", ""))
+		lines.append("%s\"%s\": \"%s\"," % [key_indent, part_name, equip_id])
+	if lines.size() > 1:
+		lines[lines.size() - 1] = lines[lines.size() - 1].trim_suffix(",")
+	lines.append("%s}," % indent)  # equipment 是 config 中间节，结束带逗号
+	var new_section := "\n".join(lines)
+	text = text.substr(0, line_start) + new_section + text.substr(line_end)
+	var f := FileAccess.open(class_json_path, FileAccess.WRITE)
+	if f == null:
+		push_error("写回失败（文件被占用?）: " + class_json_path)
+		return
+	f.store_string(text)
+	f.close()
+	log.info("已写回装备配置: {} ({} 部位)", class_json_path, _equipment_config.size())
 
 
 ## 输出全局装备渲染顺序（按 z=layer_variation 升序），供场景树对比验证。
@@ -1790,7 +1880,6 @@ func _rebuild_equip_nodes() -> void:
 	var equip_root: Node2D = $Equipment
 
 	# 清空 sprites 字典，后续重新注册
-	var old_sprites: Dictionary = _equip_layer_sprites.duplicate(true)
 	_equip_layer_sprites.clear()
 
 	# 遍历当前配置的每个部件/层
@@ -1815,7 +1904,9 @@ func _rebuild_equip_nodes() -> void:
 			var layer_id: String = sorted_layers[i] as String
 			var node_name: String = "Equip_%s" % part_node_name if i == 0 else "Equip_%s_%s" % [part_node_name, layer_id.to_upper()]
 			var spr: Sprite2D = part_container.get_node_or_null(node_name) as Sprite2D
-			if not is_instance_valid(spr):
+			if not is_instance_valid(spr) or spr.is_queued_for_deletion():
+				# 待删除节点（同帧先前 rebuild 的 queue_free 残留）不可复用，
+				# 复用会导致字典持有 freed 引用，下次渲染崩溃
 				spr = Sprite2D.new()
 				spr.name = node_name
 				spr.centered = true
@@ -1848,17 +1939,6 @@ func _rebuild_equip_nodes() -> void:
 				if layer_child is Sprite2D and layer_child not in valid_sprites:
 					layer_child.queue_free()
 
-	# 清理旧 sprites 字典中不再有效的引用
-	for part_name: String in old_sprites:
-		for layer_id: String in old_sprites[part_name]:
-			var old_spr: Sprite2D = old_sprites[part_name][layer_id]
-			if is_instance_valid(old_spr):
-				var found: bool = false
-				if _equip_layer_sprites.has(part_name) and _equip_layer_sprites[part_name].has(layer_id):
-					if _equip_layer_sprites[part_name][layer_id] == old_spr:
-						found = true
-				if not found and is_instance_valid(old_spr):
-					old_spr.queue_free()
 
 
 func _load_equipment_data() -> void:
