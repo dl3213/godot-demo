@@ -2,8 +2,8 @@
 
 [ext_resource type="Script" uid="uid://bh54i67x15a8o" path="res://main/player/Gunner_female/Gunner_female.gd" id="1"]
 [ext_resource type="Script" uid="uid://ujrx7x66o2pg" path="res://main/player/CharacterDebug.gd" id="3"]
-[ext_resource type="Script" path="res://main/player/HitboxDebug.gd" id="4"]
-[ext_resource type="Script" uid="uid://go9p7i13cerd2w" path="res://main/ui/EquipmentPanel.gd" id="7_equip_panel"]
+[ext_resource type="Script" uid="uid://xcvg3e6o1hu4" path="res://main/player/HitboxDebug.gd" id="4"]
+[ext_resource type="Script" uid="uid://ctvhhvl7rgdm3" path="res://main/ui/EquipmentPanel.gd" id="7_equip_panel"]
 
 [node name="Gunner_female" type="CharacterBody2D" unique_id=54895649]
 script = ExtResource("1")
@@ -14,7 +14,7 @@ character_id = "f_gunner"
 visible = false
 sprite_frames = null
 animation = &"Stay"
-frame = 4
+frame = 3
 offset = Vector2(0, -40)
 
 [node name="Equipment" type="Node2D" parent="." unique_id=1599000001]
@@ -41,19 +41,29 @@ offset = Vector2(0, -40)
 
 [node name="Weapon" type="Node2D" parent="Equipment" unique_id=1599000011]
 
-[node name="DebugInfo" type="Label" parent="."]
+[node name="DebugInfo" type="Label" parent="." unique_id=1732710016]
 z_index = 200
-position = Vector2(-60, -140)
-size = Vector2(300, 70)
+offset_left = -60.0
+offset_top = -140.0
+offset_right = 240.0
+offset_bottom = -70.0
+theme_override_colors/font_color = Color(1, 1, 0, 1)
+theme_override_colors/font_outline_color = Color(0, 0, 0, 0.9)
+theme_override_constants/outline_size = 3
+theme_override_font_sizes/font_size = 12
+text = "POS  g(0, 0)  l(0, 0)
+STATE  Stay
+ANIM   Stay  f3"
 script = ExtResource("3")
 
-[node name="HitboxDebug" type="Node2D" parent="."]
+[node name="HitboxDebug" type="Node2D" parent="." unique_id=2104903814]
+z_index = 300
 script = ExtResource("4")
 
-[node name="EquipmentUI" type="CanvasLayer" parent="."]
+[node name="EquipmentUI" type="CanvasLayer" parent="." unique_id=2147312239]
 layer = 110
 
-[node name="EquipPanel" type="TextureRect" parent="EquipmentUI"]
+[node name="EquipPanel" type="TextureRect" parent="EquipmentUI" unique_id=2006310585]
 visible = false
 anchors_preset = 8
 anchor_left = 0.5
