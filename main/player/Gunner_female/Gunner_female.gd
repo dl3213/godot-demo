@@ -41,26 +41,12 @@ func _get_class_config() -> Dictionary:
 
 	return CharacterConfig.to_flat(cfg)
 
-## X 连击段数按武器类型（每击 1 发子弹；前段 Attack1 组合循环，末击 Attack2 组合）
+## 普攻段数：女枪一次 X = 一次普攻 = 1 击（Attack1 起手 → attack1shootdown 射击段连发）
 func _get_max_combo() -> int:
-	match _get_weapon_type():
-		"revolver":
-			return 5
-		"automatic":
-			return 8
-		"hcannon":
-			return 2
-		"bowgun":
-			return 10
-		"musket":
-			return 10
-	return 2  # 默认
+	return 1
 
-## 一轮连招结构（击模型）：前段每击 = [Attack1 起手, attack1shootdown 射击]（自动衔接），
-## 最后一击 = [Attack2 起手, attack2shootdown 射击]。例：左轮 3 击 = (A1→a1s)×2 + (A2→a2s)×1
-func _attack_states_of_hit(hit: int, max_hits: int) -> Array:
-	if hit >= max_hits:
-		return [State.Attack2, State.attack2shootdown]
+## 普攻一击结构：[Attack1 起手, attack1shootdown 射击]（射击段内连发 burst 发子弹）
+func _attack_states_of_hit(_hit: int, _max_hits: int) -> Array:
 	return [State.Attack1, State.attack1shootdown]
 
 
@@ -74,8 +60,7 @@ func _is_attack_action_state(state: State) -> bool:
 	return state in [State.attack1shootdown, State.attack2shootdown]
 
 
-## 自动连段模式：一次 X 自动播完一轮（前段 Attack1 组合循环 → 末击 Attack2 组合），
-## 每击射击段发射 1 发；男鬼/女鬼保持打断式
+## 自动连段模式（一击即一轮）：一次 X 播完一击自动回待机，无需连按 X
 func _use_buffered_combo() -> bool:
 	return true
 
@@ -120,13 +105,13 @@ func _get_attack_hit_sfx_paths() -> Array[String]:
 # ============================================================================
 
 ## 各武器子弹参数：anim=素材名（bullet_atlas.json 的 anims 键）、speed=飞行速度 px/s、
-## range=射程 px、scale=视觉缩放、radius=圆形判定半径 px
+## range=射程 px、scale=视觉缩放、radius=圆形判定半径 px、burst=单次普攻连发数
 const BULLET_CFG := {
-	"revolver":  {"anim": "pistol",       "speed": 700.0, "range": 900.0,  "scale": 1.6, "radius": 12.0},
-	"automatic": {"anim": "1_tan_normal", "speed": 760.0, "range": 850.0,  "scale": 1.6, "radius": 12.0},
-	"bowgun":    {"anim": "bowgun",       "speed": 950.0, "range": 950.0,  "scale": 1.2, "radius": 13.0},
-	"hcannon":   {"anim": "1_hand_dodge", "speed": 380.0, "range": 700.0,  "scale": 0.9, "radius": 24.0},
-	"musket":    {"anim": "musket",       "speed": 820.0, "range": 1000.0, "scale": 1.6, "radius": 12.0},
+	"revolver":  {"anim": "pistol",       "speed": 700.0, "range": 900.0,  "scale": 1.6, "radius": 12.0, "burst": 5},
+	"automatic": {"anim": "1_tan_normal", "speed": 760.0, "range": 850.0,  "scale": 1.6, "radius": 12.0, "burst": 8},
+	"bowgun":    {"anim": "bowgun",       "speed": 950.0, "range": 950.0,  "scale": 1.2, "radius": 13.0, "burst": 10},
+	"hcannon":   {"anim": "1_hand_dodge", "speed": 380.0, "range": 700.0,  "scale": 0.9, "radius": 24.0, "burst": 2},
+	"musket":    {"anim": "musket",       "speed": 820.0, "range": 1000.0, "scale": 1.6, "radius": 12.0, "burst": 10},
 }
 
 ## 子弹素材加载目录（_load_effect_frames 前缀推导 → main/player/Gunner_female/effect/bullet/）
@@ -141,6 +126,12 @@ const DEBUG_BULLET_LINE := true
 
 var _bullet_frames_cache: Dictionary = {}
 
+## 连发状态：进入射击段时启动，_process 按间隔依次发射 burst 发子弹
+var _burst_total: int = 0
+var _burst_count: int = 0
+var _burst_timer: float = 0.0
+var _burst_interval: float = 0.1
+
 
 ## 近战判定关闭：女枪普攻伤害全部由子弹承担
 func _attack_hitbox_enabled(_anim_name: String) -> bool:
@@ -149,17 +140,41 @@ func _attack_hitbox_enabled(_anim_name: String) -> bool:
 
 func _ready() -> void:
 	super()
-	# 发射绑定动画播放：任何路径切到射击动画（attack1shootdown/attack2shootdown）即发射
+	# 发射绑定动画播放：切到射击动画（attack1shootdown/attack2shootdown）时启动连发
 	if not Engine.is_editor_hint():
 		animated_sprite.animation_changed.connect(_on_shoot_anim_played)
 
 
-## 射击动画开始播放 → 发射一发子弹（"播放一次 shootdown = 一发"）
+func _process(delta: float) -> void:
+	super(delta)
+	if DEBUG_BULLET_LINE and not Engine.is_editor_hint():
+		queue_redraw()
+	# 连发推进：射击段内按间隔发射，发完停止
+	if _burst_total > 0 and _burst_count < _burst_total:
+		if _burst_timer <= 0.0:
+			_spawn_bullet()
+			_burst_count += 1
+			_burst_timer = _burst_interval
+		_burst_timer -= delta
+	elif _burst_total > 0:
+		_burst_total = 0  # 连发完成
+
+
+## 射击动画开始播放 → 启动连发（burst 发子弹，间隔按射击段时长均分）
 func _on_shoot_anim_played() -> void:
 	if Engine.is_editor_hint():
 		return
 	if animated_sprite.animation in ["attack1shootdown", "attack2shootdown"]:
-		_spawn_bullet()
+		var cfg: Dictionary = BULLET_CFG.get(_get_weapon_type(), BULLET_CFG["revolver"])
+		_burst_total = int(cfg.get("burst", 1))
+		_burst_count = 0
+		_burst_timer = 0.0
+		# 射击段时长（attack1shootdown 2帧@6fps ≈ 333ms）均分给 burst 发
+		var clip: Dictionary = _anim_clips_data.get("attack1shootdown", {}) if _anim_clips_data is Dictionary else {}
+		var dur := 0.333
+		if clip.get("count", 0) > 0 and clip.get("fps", 0.0) > 0.0:
+			dur = float(clip["count"]) / float(clip["fps"])
+		_burst_interval = dur / maxf(_burst_total, 1)
 
 
 ## 从枪口发射当前武器子弹
@@ -227,12 +242,6 @@ func _bullet_boxes(anim: String) -> Array:
 # ============================================================================
 # 调试可视化
 # ============================================================================
-
-func _process(delta: float) -> void:
-	super(delta)
-	if DEBUG_BULLET_LINE and not Engine.is_editor_hint():
-		queue_redraw()
-
 
 func _draw() -> void:
 	if Engine.is_editor_hint():
