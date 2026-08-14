@@ -83,7 +83,7 @@ func _run() -> void:
 	var p1: Vector2 = shell_obj.global_position
 	var moved := (p1 - p0).length() > 5.0
 	var went_up := p1.y < p0.y - 5.0
-	await create_timer(1.2).timeout
+	await create_timer(0.6).timeout  # 总 0.9s：已落地（~0.7s）且未消失（~1.3s）
 	var p2: Vector2 = shell_obj.global_position
 	var landed := absf(p2.y - ground_y) < 2.0
 	print("0.3s 后移动距离（期望 >5）: ", (p1 - p0).length(), "  先向上（期望 true）: ", went_up)
