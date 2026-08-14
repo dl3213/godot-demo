@@ -69,7 +69,7 @@ func _run() -> void:
 	print("左轮：末击前树上壳数（期望 0，攒壳不抛）: ", rev_before_final)
 	print("左轮：末击后总抛壳（期望 5）: ", _shell_counter[0], "  树上（期望 5）: ", rev_after_final)
 
-	print("== 弹壳运动验证（解包 .ptl 物理：x=-27 后抛 / z=100 上抛 / g=500 / 落地 vanish）==")
+	print("== 弹壳运动验证（解包 .ptl 物理 ×2 校准：x=-54 后抛 / z=200 上抛 / g=500 / 落地停留 2s 内）==")
 	for ch in root.get_children():
 		if ch is ShellScript:
 			ch.queue_free()
@@ -82,13 +82,17 @@ func _run() -> void:
 	await process_frame
 	var p0: Vector2 = shell.global_position
 	var shell_obj: Node = shell
-	await create_timer(0.12).timeout
+	await create_timer(0.15).timeout
 	var p1: Vector2 = shell_obj.global_position
-	var moved := (p1 - p0).length() > 3.0
-	var went_up := p1.y < p0.y - 3.0
-	await create_timer(0.5).timeout  # 总 0.62s：已落地（~0.33s）→ vanish 消失
-	print("0.12s 后移动距离（期望 >3）: ", (p1 - p0).length(), "  先向上（期望 true）: ", went_up)
-	print("落地后已消失（期望 true, landing_type=vanish）: ", not is_instance_valid(shell_obj))
+	var moved := (p1 - p0).length() > 5.0
+	var went_up := p1.y < p0.y - 5.0
+	await create_timer(0.7).timeout  # 总 0.85s：已落地（~0.57s）
+	var landed := is_instance_valid(shell_obj) and absf(shell_obj.global_position.y - ground_y) < 2.0
+	await create_timer(1.4).timeout  # 总 2.25s：超过 MAX_LIFE 2.0s → 消失
+	var gone := not is_instance_valid(shell_obj)
+	print("0.15s 后移动距离（期望 >5）: ", (p1 - p0).length(), "  先向上（期望 true）: ", went_up)
+	print("0.85s 已落地且停留（期望 true）: ", landed)
+	print("2.25s 后已消失（期望 true, 寿命 2s）: ", gone)
 
 	player.queue_free()
 	await process_frame
