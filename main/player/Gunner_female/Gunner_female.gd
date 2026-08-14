@@ -200,7 +200,11 @@ func _change_state(new_state: State) -> void:
 		# bowgun/hcannon：无弹壳
 
 
-## 抛出 count 个弹壳（随机偏移/速度散开）
+## 抛壳窗相对武器层中心的偏移（贴图局部坐标；抛壳窗在枪身中后部上方）
+const EJECT_OFFSET := Vector2(-4.0, -8.0)
+
+## 抛出 count 个弹壳。发射点 = 武器层 sprite 当前位置（解包 IMG 坐标驱动，随动画帧变化）
+## + 抛壳窗偏移；方向/速度/寿命/散布全部取解包 automaticshell.ptl 参数（见 ShellCasing.gd）
 func _eject_shells(count: int) -> void:
 	if count <= 0:
 		return
@@ -210,17 +214,25 @@ func _eject_shells(count: int) -> void:
 		return
 	var facing_sign: float = 1.0 if not animated_sprite.flip_h else -1.0
 	var ground_y: float = global_position.y + 10.0  # 落地高度（玩家脚底，世界坐标）
+	var origin := _eject_origin(facing_sign)
 	for i in count:
 		var shell = ShellScript.new()
 		shell.name = "Shell"
-		# 弹壳抛向角色身后上方（-facing：与子弹飞行方向相反，从抛壳窗飞出）
-		shell.setup(_shell_frames_cache, -facing_sign, ground_y)
-		# 枪口上方抛出，随机散布（散落位置更自然）
-		shell.global_position = global_position + Vector2(
-			MUZZLE_OFFSET.x * facing_sign + randf_range(-14.0, 14.0),
-			MUZZLE_OFFSET.y - 6.0 + randf_range(-4.0, 8.0)
-		)
+		# 弹壳抛向角色身后（-facing：与子弹飞行方向相反，从抛壳窗飞出）
+		shell.setup(_shell_frames_cache, -facing_sign, ground_y, origin)
 		get_parent().add_child(shell)
+
+
+## 抛壳窗世界坐标：武器层 b sprite 的全局位置 + 抛壳窗偏移。
+## 武器 sprite 位置来自解包 IMG 坐标差值（BasePlayerCharacter._update_equip_frame），
+## 每帧随动画真实变化；武器层未就绪时兜底用枪口常量。
+func _eject_origin(facing_sign: float) -> Vector2:
+	var weapon_layers: Dictionary = _equip_layer_sprites.get("weapon", {})
+	if weapon_layers.has("b"):
+		var spr: Sprite2D = weapon_layers["b"] as Sprite2D
+		if is_instance_valid(spr) and spr.texture != null and spr.visible:
+			return spr.global_position + EJECT_OFFSET
+	return global_position + Vector2(MUZZLE_OFFSET.x * facing_sign, MUZZLE_OFFSET.y)
 
 
 ## 从枪口发射当前武器子弹

@@ -22,10 +22,14 @@ func _set_weapon(player: Node, type_dir: String) -> void:
 
 
 func _run() -> void:
+	print("STEP 1: load scene")
 	var scene := load("res://main/player/Gunner_female/Gunner_female.tscn")
+	print("STEP 2: instantiate")
 	var player: Node = scene.instantiate()
 	root.add_child(player)
+	print("STEP 3: added, waiting frame")
 	await process_frame
+	print("STEP 4: set weapon automatic")
 
 	# 自动手枪：每次射击抛 1 个壳
 	_set_weapon(player, "automatic")
@@ -65,7 +69,7 @@ func _run() -> void:
 	print("左轮：末击前树上壳数（期望 0，攒壳不抛）: ", rev_before_final)
 	print("左轮：末击后总抛壳（期望 5）: ", _shell_counter[0], "  树上（期望 5）: ", rev_after_final)
 
-	print("== 弹壳运动验证（抛物线飞行 + 落地静止）==")
+	print("== 弹壳运动验证（解包 .ptl 物理：x=-27 后抛 / z=100 上抛 / g=500 / 落地 vanish）==")
 	for ch in root.get_children():
 		if ch is ShellScript:
 			ch.queue_free()
@@ -73,23 +77,18 @@ func _run() -> void:
 	var ground_y: float = player.global_position.y + 10.0
 	print("  玩家位置（setup 前）: ", player.global_position)
 	var shell = ShellScript.new()
-	shell.setup(player._shell_frames_cache, 1.0, ground_y)
-	shell.global_position = player.global_position + Vector2(46, -16)
+	shell.setup(player._shell_frames_cache, 1.0, ground_y, player.global_position + Vector2(46, -16))
 	root.add_child(shell)
 	await process_frame
 	var p0: Vector2 = shell.global_position
 	var shell_obj: Node = shell
-	await create_timer(0.3).timeout
+	await create_timer(0.12).timeout
 	var p1: Vector2 = shell_obj.global_position
-	var moved := (p1 - p0).length() > 5.0
-	var went_up := p1.y < p0.y - 5.0
-	await create_timer(0.6).timeout  # 总 0.9s：已落地（~0.7s）且未消失（~1.3s）
-	var p2: Vector2 = shell_obj.global_position
-	var landed := absf(p2.y - ground_y) < 2.0
-	print("0.3s 后移动距离（期望 >5）: ", (p1 - p0).length(), "  先向上（期望 true）: ", went_up)
-	print("落地后 y 接近地面（期望 true）: ", landed)
-	print("  诊断: p2.y=", p2.y, " ground=", ground_y, " valid=", is_instance_valid(shell_obj),
-		" shell_ground=", shell_obj._ground_y, " rested=", shell_obj._rested)
+	var moved := (p1 - p0).length() > 3.0
+	var went_up := p1.y < p0.y - 3.0
+	await create_timer(0.5).timeout  # 总 0.62s：已落地（~0.33s）→ vanish 消失
+	print("0.12s 后移动距离（期望 >3）: ", (p1 - p0).length(), "  先向上（期望 true）: ", went_up)
+	print("落地后已消失（期望 true, landing_type=vanish）: ", not is_instance_valid(shell_obj))
 
 	player.queue_free()
 	await process_frame
