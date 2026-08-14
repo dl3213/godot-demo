@@ -684,10 +684,14 @@ func _find_animation_case_insensitive(name: String) -> String:
 	return ""
 
 
-## 连击模式开关：false=打断式（X 立即切段，男鬼/女鬼原行为）；true=自动连段（一次 X 自动播完一轮，
-## 本击播完自动进下一击，无需连按 X；女枪）
+## 连击模式开关：false=打断式（X 立即切段，男鬼/女鬼原行为）；true=预输入式（段播完切段 + 等待窗口，女枪）
 func _use_buffered_combo() -> bool:
 	return false
+
+
+## 预输入式连击：段播完的等待窗口时长（秒）。窗口内按 X 接下一段，超时回待机。
+func _combo_hold_window() -> float:
+	return 0.6
 
 
 
@@ -958,9 +962,18 @@ func _handle_input() -> void:
 			_change_state(_attack_states_of_hit(1, _get_max_combo())[0])
 		elif current_state == State.Jump and is_jumping:
 			_change_state(State.JumpAttack)
-		elif current_state in _get_attack_states():
-			# 自动连段（女枪）：一轮攻击自动播完（起手→射击循环→末击），播放中 X 无效果，
-			# 一轮结束回待机后再按 X 开新一轮
+		elif current_state in _get_attack_states() and combo_step < _get_max_combo():
+			combo_step += 1
+			if _use_buffered_combo():
+				# 预输入式（女枪）：播放中不切段（播完由 _on_anim_finished 切换）；
+				# 动画已播完停在末帧（连击等待窗口内）→ 立即切下一击
+				if not animated_sprite.is_playing():
+					_attack_hit = combo_step
+					_change_state(_attack_states_of_hit(combo_step, _get_max_combo())[0])
+			else:
+				# 打断式（男鬼/女鬼原行为）：X 按下立即切下一击
+				_attack_hit = combo_step
+				_change_state(_attack_states_of_hit(combo_step, _get_max_combo())[0])
 			return
 
 	# Skill1 (Z)：主动技能（当前为男鬼剑上挑；攻击中 _try_use_skill 会拒绝）
@@ -1431,11 +1444,14 @@ func _on_anim_finished(_state: State) -> void:
 			return
 		# 本击结束
 		if _use_buffered_combo():
-			# 自动连段（女枪）：本击播完自动进下一击，一轮播完回待机（无需连按 X）
+			# 预输入式（女枪）：本击播完 → 有预输入（combo_step > 当前击）切下一击；
+			# 否则进入连击等待窗口（窗口内按 X 接下一击，超时回待机）
 			if current_hit > 0 and current_hit < max_combo:
-				_attack_hit = current_hit + 1
-				combo_step = _attack_hit
-				_change_state(_attack_states_of_hit(_attack_hit, max_combo)[0])
+				if combo_step > current_hit:
+					_attack_hit = combo_step
+					_change_state(_attack_states_of_hit(combo_step, max_combo)[0])
+				else:
+					combo_timer = _combo_hold_window()
 				return
 			else:
 				combo_step = 0

@@ -1,4 +1,4 @@
-﻿extends SceneTree
+extends SceneTree
 ## 女枪子弹系统冒烟测试（headless）
 ## 运行: Godot --headless --path . --script tools/test_bullets.gd
 
@@ -85,7 +85,7 @@ func _run() -> void:
 			break
 	print("真实链路发射数: ", spawned)
 
-	player._burst_total = 0  # 重置上一节残留连发`n	player._burst_count = 0`n	print("== 7. 一击两动画验证：Attack1 起手（无弹）→ attack1shootdown（1 发）==")
+	print("== 7. 一击两动画验证：Attack1 起手（无弹）→ attack1shootdown（1 发）==")
 	for ch in root.get_children():
 		if ch is BulletScript:
 			ch.queue_free()
@@ -95,6 +95,7 @@ func _run() -> void:
 	player._change_state(player.State.Stay)
 	await create_timer(0.1).timeout
 	player.combo_step = 1
+	player._attack_hit = 1
 	player._change_state(player.State.Attack1)
 	await create_timer(0.25).timeout  # 起手 Attack1 播放中（400ms）
 	var during_ready := count_bullets()
@@ -104,7 +105,7 @@ func _run() -> void:
 	print("起手播放中动画=", anim_now, " 子弹=", during_ready, "（期望 0）")
 	print("射击段后子弹=", after_shoot, "（期望 1）")
 
-	print("== 7b. 单次普攻连发：一次 X（一击）= 5 发子弹 ==")
+	print("== 7b. 最后一击：Attack2 起手（无弹）→ attack2shootdown（1 发）==")
 	for ch in root.get_children():
 		if ch is BulletScript:
 			ch.queue_free()
@@ -112,21 +113,19 @@ func _run() -> void:
 		player.animated_sprite.animation_finished.disconnect(conn["callable"])
 	player._change_state(player.State.Stay)
 	await create_timer(0.1).timeout
-	var burst_counter: Array = [0]
-	root.child_entered_tree.connect(func(n: Node) -> void:
-		if n is BulletScript:
-			burst_counter[0] += 1
-	)
-	player.combo_step = 1
-	player._attack_hit = 1
-	player._change_state(player.State.Attack1)
-	await create_timer(0.5).timeout
-	var during_shoot: int = burst_counter[0]
-	await create_timer(1.0).timeout
-	print("射击段期间发射数（期望 5）: ", during_shoot)
-	print("普攻结束总发射数（期望 5）: ", burst_counter[0], "  最终状态: ", player.current_state, "（期望 Stay）")
+	# 末击（combo=5）：起始状态 = Attack2（_attack_states_of_hit(5,5) = [Attack2, attack2shootdown]）
+	player.combo_step = 5
+	player._attack_hit = 5
+	player._change_state(player.State.Attack2)
+	await create_timer(0.25).timeout
+	var during_ready2 := count_bullets()
+	var anim_now2: String = player.animated_sprite.animation
+	await create_timer(0.9).timeout
+	var after_shoot2 := count_bullets()
+	print("起手播放中动画=", anim_now2, " 子弹=", during_ready2, "（期望 0）")
+	print("射击段后子弹=", after_shoot2, "（期望 1）")
 
-	print("== 8. 连续两次普攻（每次 X 一次普攻 5 发）==")
+	print("== 8. 手动连招 5 段（连按 X：每击 1 发，共 5 发）==")
 	for ch in root.get_children():
 		if ch is BulletScript:
 			ch.queue_free()
@@ -134,25 +133,20 @@ func _run() -> void:
 		player.animated_sprite.animation_finished.disconnect(conn["callable"])
 	player._change_state(player.State.Stay)
 	await create_timer(0.1).timeout
-	var round_counter: Array = [0]
-	root.child_entered_tree.connect(func(n: Node) -> void:
-		if n is BulletScript:
-			round_counter[0] += 1
-	)
-	# 第 1 次普攻（一击播完自动回待机）
-	player.combo_step = 1
-	player._attack_hit = 1
-	player._change_state(player.State.Attack1)
-	await create_timer(1.2).timeout
-	var after_first: int = round_counter[0]
-	var state_after_first: int = int(player.current_state)
-	# 第 2 次普攻
-	player.combo_step = 1
-	player._attack_hit = 1
-	player._change_state(player.State.Attack1)
-	await create_timer(1.2).timeout
-	print("第 1 次普攻发射（期望 5）: ", after_first, "  播完状态: ", state_after_first, "（期望 Stay）")
-	print("两次普攻总发射（期望 10）: ", round_counter[0])
+	# 模拟连按 X：每段切状态（预输入推进），每击射击段应发射 1 发
+	var seg_total := 0
+	for hit in range(1, 5):
+		player.combo_step = hit
+		player._attack_hit = hit
+		player._change_state(player.State.Attack1)  # 前段起手 → 自动射击
+		await create_timer(1.0).timeout
+		seg_total += count_bullets()
+	player.combo_step = 5
+	player._attack_hit = 5
+	player._change_state(player.State.Attack2)  # 末击 → Attack2 组合
+	await create_timer(1.0).timeout
+	seg_total += count_bullets()
+	print("连招累计子弹数（期望 5）: ", seg_total)
 
 	player.queue_free()
 	await process_frame
