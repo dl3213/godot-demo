@@ -130,13 +130,14 @@ func _get_attack_hit_sfx_paths() -> Array[String]:
 # ============================================================================
 
 ## 各武器子弹参数：anim=素材名（bullet_atlas.json 的 anims 键）、speed=飞行速度 px/s、
-## range=射程 px、scale=视觉缩放、radius=圆形判定半径 px
+## range=射程 px、scale=视觉缩放（1.0 = 解包原始尺寸）、radius=圆形判定半径 px
+## 手炮无独立子弹贴图（downbullethandcannon.ani 无 IMG），用枪口火焰 handcannon001 作炮弹视觉
 const BULLET_CFG := {
-	"revolver":  {"anim": "pistol",       "speed": 700.0, "range": 900.0,  "scale": 1.6, "radius": 12.0},
-	"automatic": {"anim": "1_tan_normal", "speed": 760.0, "range": 850.0,  "scale": 1.6, "radius": 12.0},
-	"bowgun":    {"anim": "bowgun",       "speed": 950.0, "range": 950.0,  "scale": 1.2, "radius": 13.0},
-	"hcannon":   {"anim": "1_hand_dodge", "speed": 380.0, "range": 700.0,  "scale": 0.9, "radius": 24.0},
-	"musket":    {"anim": "musket",       "speed": 820.0, "range": 1000.0, "scale": 1.6, "radius": 12.0},
+	"revolver":  {"anim": "pistol",        "speed": 700.0, "range": 900.0,  "scale": 1.0, "radius": 12.0},
+	"automatic": {"anim": "1_tan_normal",  "speed": 760.0, "range": 850.0,  "scale": 1.0, "radius": 12.0},
+	"bowgun":    {"anim": "bowgun",        "speed": 950.0, "range": 950.0,  "scale": 1.0, "radius": 13.0},
+	"hcannon":   {"anim": "handcannon001", "speed": 380.0, "range": 700.0,  "scale": 1.0, "radius": 24.0},
+	"musket":    {"anim": "musket",        "speed": 820.0, "range": 1000.0, "scale": 1.0, "radius": 12.0},
 }
 
 ## 子弹素材加载目录（_load_effect_frames 前缀推导 → main/player/Gunner_female/effect/bullet/）
