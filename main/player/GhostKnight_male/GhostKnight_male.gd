@@ -51,26 +51,26 @@ func _get_attack_swing_sfx_paths() -> Array[String]:
 		"ssword":
 			return [
 				base + "minswda_01.ogg", base + "minswda_02.ogg", base + "minswda_03.ogg",
-				base + "minswdb.ogg", base + "minswdc_01.ogg", base + "minswdc_02.ogg", base + "minswdc_03.ogg",
+				base + "minswdb.ogg",
 			]
 		"club":
 			return [
-				base + "sticka_01.ogg", base + "sticka_02.ogg", base + "stickb_01.ogg", base + "stickc_01.ogg",
+				base + "sticka_01.ogg", base + "sticka_02.ogg", base + "stickb_01.ogg",
 			]
 		"hsword":
 			return [
-				base + "sqrswda_01.ogg", base + "sqrswda_02.ogg", base + "sqrswdb.ogg", base + "sqrswdc_01.ogg",
+				base + "sqrswda_01.ogg", base + "sqrswda_02.ogg", base + "sqrswdb.ogg",
 			]
 		"beamsword":
 			return [
 				base + "beamswda_01.ogg", base + "beamswda_02.ogg", base + "beamswda_03.ogg",
-				base + "beamswdb.ogg", base + "beamswdc_01.ogg",
+				base + "beamswdb.ogg",
 			]
 		# katana / 默认 → 太刀 kata 组
 		_:
 			return [
 				base + "kata_01.ogg", base + "kata_02.ogg", base + "kata_03.ogg",
-				base + "katb.ogg", base + "katc_01.ogg", base + "katc_02.ogg",
+				base + "katb.ogg",
 			]
 
 ## 攻击喊声（sounds_char_swordman.npk 的 sm_atk 组，随机）
@@ -88,25 +88,23 @@ func _get_attack_hit_sfx_paths() -> Array[String]:
 		"ssword":
 			return [
 				base + "minswda_hit_01.ogg", base + "minswda_hit_02.ogg", base + "minswda_hit_03.ogg",
-				base + "minswdb_hit.ogg", base + "minswdc_hit.ogg",
+				base + "minswdb_hit.ogg",
 			]
 		"club":
 			return [
 				base + "sticka_hit_01.ogg", base + "sticka_hit_02.ogg", base + "stickb_hit_01.ogg",
-				base + "stickc_hit_01.ogg", base + "stickc_hit_02.ogg",
 			]
 		"hsword":
 			return [
 				base + "sqrswda_hit_01.ogg", base + "sqrswda_hit_02.ogg", base + "sqrswdb_hit.ogg",
-				base + "sqrswdc_hit_01.ogg", base + "sqrswdc_hit_02.ogg",
 			]
 		"beamsword":
 			return [
 				base + "beamswda_hit_01.ogg", base + "beamswda_hit_02.ogg",
-				base + "beamswdb_hit.ogg", base + "beamswdc_hit_01.ogg", base + "beamswdc_hit_02.ogg",
+				base + "beamswdb_hit.ogg",
 			]
 		# katana / 默认 → 太刀 kata_hit 组
 		_:
 			return [
-				base + "kata_hit_01.ogg", base + "kata_hit_02.ogg", base + "katb_hit.ogg", base + "katc_hit_01.ogg",
+				base + "kata_hit_01.ogg", base + "kata_hit_02.ogg", base + "katb_hit.ogg",
 			]

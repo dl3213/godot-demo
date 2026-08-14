@@ -658,6 +658,32 @@ func _state_name(state: State) -> String:
 	return keys[idx] if idx >= 0 and idx < keys.size() else "UNKNOWN"
 
 
+## 在 SpriteFrames 中按忽略大小写查找动画名（找不到返回空串）。
+func _find_animation_case_insensitive(name: String) -> String:
+	if animated_sprite == null or animated_sprite.sprite_frames == null or name.is_empty():
+		return ""
+	var target := name.to_lower()
+	for n in animated_sprite.sprite_frames.get_animation_names():
+		if String(n).to_lower() == target:
+			return String(n)
+	return ""
+
+
+## 攻击段动画名 hook：子类可按 段号+总段数 返回动画名（返回空串用默认状态名映射）。
+func _attack_anim_name(step: int, max_combo: int) -> String:
+	return ""
+
+
+## 连击模式开关：false=打断式（X 立即切段，男鬼/女鬼原行为）；true=预输入式（段播完切段 + 等待窗口）
+func _use_buffered_combo() -> bool:
+	return false
+
+
+## 预输入式连击：段播完的等待窗口时长（秒）。窗口内按 X 接下一段，超时回待机。
+func _combo_hold_window() -> float:
+	return 0.0
+
+
 
 
 
@@ -806,8 +832,15 @@ func _process(delta: float) -> void:
 	if current_state in attack_states:
 		_handle_input()
 		if !animated_sprite.is_playing():
-			combo_step = 0
-			_change_state(State.Stay)
+			if _use_buffered_combo():
+				# 预输入式（女枪）：动画停住且连击窗口超时才回待机（窗口内保持末帧等待 X）
+				if combo_timer <= 0:
+					combo_step = 0
+					_change_state(State.Stay)
+			else:
+				# 打断式（男鬼/女鬼原行为）：动画停住即回待机
+				combo_step = 0
+				_change_state(State.Stay)
 		return
 
 	if current_state == State.JumpAttack:
@@ -918,10 +951,17 @@ func _handle_input() -> void:
 			_change_state(_state_for_step(1))
 		elif current_state == State.Jump and is_jumping:
 			_change_state(State.JumpAttack)
-		elif current_state in _get_attack_states() and combo_timer > 0 and combo_step < _get_max_combo():
+		elif current_state in _get_attack_states() and combo_step < _get_max_combo():
 			combo_step += 1
-			_change_state(_state_for_step(combo_step))
-		return
+			if _use_buffered_combo():
+				# 预输入式（女枪）：播放中不切段（播完由 _on_anim_finished 切换）；
+				# 动画已播完停在末帧（连击等待窗口内）→ 立即切下一段
+				if not animated_sprite.is_playing():
+					_change_state(_state_for_step(combo_step))
+			else:
+				# 打断式（男鬼/女鬼原行为）：X 按下立即切下一段
+				_change_state(_state_for_step(combo_step))
+			return
 
 	# Skill1 (Z)：主动技能（当前为男鬼剑上挑；攻击中 _try_use_skill 会拒绝）
 	var z_pressed := Input.is_key_pressed(KEY_Z)
@@ -1336,23 +1376,36 @@ func _play_animation(state: State) -> void:
 			else:
 				anim_name = "Attack1"
 
+	# 攻击段动画 hook：子类可覆盖（按段号/总段数决定动画名，如女枪组合射击）
+	if state in _get_attack_states():
+		var custom := _attack_anim_name(_get_step_for_state(state), _get_max_combo())
+		if not custom.is_empty():
+			anim_name = custom
+
 	if animated_sprite.sprite_frames and animated_sprite.sprite_frames.has_animation(anim_name):
 		animated_sprite.play(anim_name)
-		# 跳跃动画加速：使 Jump 剪辑时长与 JUMP_DURATION 匹配（起跳到落地正好播完）
-		animated_sprite.speed_scale = _jump_speed_scale(anim_name, state)
-		var attack_states := _get_attack_states()
-		if state in attack_states:
-			# 场景可能未提供 AttackHitBox，防御空引用
-			if is_instance_valid(attack_hit_box) and attack_hit_box.has_method(&"reset_hits"):
-				attack_hit_box.reset_hits()
-		if state in attack_states + [State.SkillActive, State.Damage1, State.Down, State.Dead]:
-			animated_sprite.animation_finished.connect(_on_anim_finished.bind(state), CONNECT_ONE_SHOT)
-		if state == State.SkillActive:
-			skill_playing = true
-		if state == State.Damage1:
-			skill_playing = false
-		if state in attack_states and _get_step_for_state(state) < _get_max_combo():
-			combo_timer = ATTACK_COMBO_WINDOW
+	else:
+		# 动画名大小写不敏感兜底（clip 键名可能与引用大小写不同，如 Attack1 vs attack1）
+		var found := _find_animation_case_insensitive(anim_name)
+		if found != "":
+			animated_sprite.play(found)
+			anim_name = found
+		# 未找到则跳过播放（保持当前帧，防御空动画）
+	# 跳跃动画加速：使 Jump 剪辑时长与 JUMP_DURATION 匹配（起跳到落地正好播完）
+	animated_sprite.speed_scale = _jump_speed_scale(anim_name, state)
+	var attack_states := _get_attack_states()
+	if state in attack_states:
+		# 场景可能未提供 AttackHitBox，防御空引用
+		if is_instance_valid(attack_hit_box) and attack_hit_box.has_method(&"reset_hits"):
+			attack_hit_box.reset_hits()
+	if state in attack_states + [State.SkillActive, State.Damage1, State.Down, State.Dead]:
+		animated_sprite.animation_finished.connect(_on_anim_finished.bind(state), CONNECT_ONE_SHOT)
+	if state == State.SkillActive:
+		skill_playing = true
+	if state == State.Damage1:
+		skill_playing = false
+	if state in attack_states and _get_step_for_state(state) < _get_max_combo():
+		combo_timer = ATTACK_COMBO_WINDOW
 
 
 func _on_anim_finished(_state: State) -> void:
@@ -1363,13 +1416,28 @@ func _on_anim_finished(_state: State) -> void:
 	var attack_states := _get_attack_states()
 	if _state in attack_states:
 		var current_step := _get_step_for_state(_state)
-		if current_step > 0 and current_step < _get_max_combo() and combo_step > current_step:
-			_change_state(_state_for_step(current_step + 1))
-			return
-		elif current_step == _get_max_combo() or combo_step <= current_step:
-			combo_step = 0
-			_change_state(State.Stay)
-			return
+		var max_combo := _get_max_combo()
+		if _use_buffered_combo():
+			# 预输入式（女枪）：段播完 → 有预输入切下一段；否则进入连击等待窗口（动画停末帧）
+			if current_step > 0 and current_step < max_combo:
+				if combo_step > current_step:
+					_change_state(_state_for_step(current_step + 1))
+				else:
+					combo_timer = _combo_hold_window()
+				return
+			else:
+				combo_step = 0
+				_change_state(State.Stay)
+				return
+		else:
+			# 打断式（男鬼/女鬼原行为）
+			if current_step > 0 and current_step < max_combo and combo_step > current_step:
+				_change_state(_state_for_step(current_step + 1))
+				return
+			elif current_step == max_combo or combo_step <= current_step:
+				combo_step = 0
+				_change_state(State.Stay)
+				return
 	elif _state == State.SkillActive:
 		if current_skill_data and current_skill_data.key_chain:
 			# 按键连段：段播完停在原地，启动按键窗口（窗口内按技能键进下一段，超时回 Stay）

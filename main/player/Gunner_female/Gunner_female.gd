@@ -38,12 +38,62 @@ func _get_class_config() -> Dictionary:
 
 	return CharacterConfig.to_flat(cfg)
 
-## 普攻音效（左轮射击声，随机；默认武器 gg_rev0402）
+## X 连击段数按武器类型（DNF 枪手手感：左轮三连发/自动连发多/手弩步枪单发/手炮一发）
+func _get_max_combo() -> int:
+	match _get_weapon_type():
+		"revolver":
+			return 3
+		"automatic":
+			return 4
+		"hcannon":
+			return 1
+	return 2  # bowgun / musket / 默认
+
+## 攻击段动画：段1=抬手1+射击1（Attack1 组合），中间段=射击1（attack1shootdown），
+## 最后段=抬手2+射击2（Attack2 组合）
+func _attack_anim_name(step: int, max_combo: int) -> String:
+	if step == 1:
+		return "Attack1"
+	if step >= max_combo:
+		return "Attack2"
+	return "attack1shootdown"
+
+
+## 女枪使用预输入式连击（段播完切段 + 连击等待窗口），男鬼/女鬼保持打断式
+func _use_buffered_combo() -> bool:
+	return true
+
+
+func _combo_hold_window() -> float:
+	return 0.6
+
+## 普攻射击音效：按当前装备武器类型分派（revolver→wrevolver / automatic→9milli / bowgun→bowgun /
+## hcannon→hdcannon / musket→musket），对应 audio.xml 枪手（gunner）GROUP：
+## G_WREVOLVERA（女左轮）/ G_9MILLIA / G_BOWGUNA / G_HDCANNONA / G_MUSKETA + B 组单音
 func _get_attack_swing_sfx_paths() -> Array[String]:
-	return [
-		"res://main/player/Gunner_female/sound/weapon/mrevolvera_01.ogg",
-		"res://main/player/Gunner_female/sound/weapon/mrevolvera_02.ogg",
-	]
+	var base := "res://main/player/Gunner_female/sound/weapon/"
+	match _get_weapon_type():
+		"automatic":
+			return [
+				base + "9millia_01.ogg", base + "9millia_02.ogg", base + "9millib.ogg",
+			]
+		"bowgun":
+			return [
+				base + "bowguna_01.ogg", base + "bowguna_02.ogg", base + "bowgunb.ogg",
+			]
+		"hcannon":
+			return [
+				base + "hdcannona_01.ogg", base + "hdcannona_02.ogg", base + "hdcannonb.ogg",
+			]
+		"musket":
+			return [
+				base + "musketa_01.ogg", base + "musketa_02.ogg", base + "musketb.ogg",
+			]
+		# revolver / 默认 → 女枪左轮 wrevolver 组（w=女枪手，audio.xml G_WREVOLVERA）
+		_:
+			return [
+				base + "wrevolvera_01.ogg", base + "wrevolvera_02.ogg", base + "wrevolverb.ogg",
+			]
 
 ## 普攻命中音效（通用枪械命中，随机）
 func _get_attack_hit_sfx_paths() -> Array[String]:

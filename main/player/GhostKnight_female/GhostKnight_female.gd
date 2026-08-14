@@ -38,16 +38,42 @@ func _get_class_config() -> Dictionary:
 
 	return CharacterConfig.to_flat(cfg)
 
-## 普攻挥击音效（光剑 beamswd 组，随机）
+## 普攻挥击音效：按当前装备武器类型分派（katana→swda / ssword→swdb / hsword→swdc / club→blunt / beamsword→beamswd）
+## 对应 audio.xml 女剑士（swordman_f）标签：R_SWDA / R_SWDB / R_SWDC / R_BLUNT / R_BEAMSWD
 func _get_attack_swing_sfx_paths() -> Array[String]:
-	return [
-		"res://main/player/GhostKnight_female/sound/weapon/beamswd_01.ogg",
-		"res://main/player/GhostKnight_female/sound/weapon/beamswd_02.ogg",
-		"res://main/player/GhostKnight_female/sound/weapon/beamswd_03.ogg",
-	]
+	var base := "res://main/player/GhostKnight_female/sound/weapon/"
+	match _get_weapon_type():
+		"katana":
+			return [
+				base + "swda_01.ogg", base + "swda_02.ogg", base + "swda_03.ogg",
+				base + "swda_04.ogg", base + "swda_05.ogg", base + "swda_06.ogg",
+			]
+		"ssword":
+			return [
+				base + "swdb_01.ogg", base + "swdb_02.ogg", base + "swdb_03.ogg",
+				base + "swdb_04.ogg", base + "swdb_05.ogg",
+			]
+		"hsword":
+			return [
+				base + "swdc_01.ogg", base + "swdc_02.ogg", base + "swdc_03.ogg",
+				base + "swdc_04.ogg", base + "swdc_05.ogg",
+			]
+		"club":
+			return [
+				base + "blunt_01.ogg", base + "blunt_02.ogg", base + "blunt_03.ogg",
+				base + "blunt_04.ogg", base + "blunt_05.ogg",
+			]
+		"beamsword":
+			return [
+				base + "beamswd_01.ogg", base + "beamswd_02.ogg", base + "beamswd_03.ogg",
+				base + "beamswd_04.ogg", base + "beamswd_05.ogg",
+			]
+	return []
 
-## 普攻命中音效（beamswd_touch，随机）
+## 普攻命中音效：女剑士通用 swd_hit 组（audio.xml SWD_HIT_01~07），随机
 func _get_attack_hit_sfx_paths() -> Array[String]:
+	var base := "res://main/player/GhostKnight_female/sound/weapon/"
 	return [
-		"res://main/player/GhostKnight_female/sound/weapon/beamswd_touch.ogg",
+		base + "swd_hit_01.ogg", base + "swd_hit_02.ogg", base + "swd_hit_03.ogg",
+		base + "swd_hit_04.ogg", base + "swd_hit_05.ogg", base + "swd_hit_06.ogg", base + "swd_hit_07.ogg",
 	]
