@@ -213,11 +213,12 @@ func _eject_shells(count: int) -> void:
 	for i in count:
 		var shell = ShellScript.new()
 		shell.name = "Shell"
-		shell.setup(_shell_frames_cache, facing_sign, ground_y)
-		# 枪口下方抛出，随机散布
+		# 弹壳抛向角色身后上方（-facing：与子弹飞行方向相反，从抛壳窗飞出）
+		shell.setup(_shell_frames_cache, -facing_sign, ground_y)
+		# 枪口上方抛出，随机散布（散落位置更自然）
 		shell.global_position = global_position + Vector2(
-			MUZZLE_OFFSET.x * facing_sign + randf_range(-8.0, 8.0),
-			MUZZLE_OFFSET.y + randf_range(-4.0, 6.0)
+			MUZZLE_OFFSET.x * facing_sign + randf_range(-14.0, 14.0),
+			MUZZLE_OFFSET.y - 6.0 + randf_range(-4.0, 8.0)
 		)
 		get_parent().add_child(shell)
 
