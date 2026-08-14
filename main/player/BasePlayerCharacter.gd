@@ -963,7 +963,9 @@ func _handle_input() -> void:
 		elif current_state == State.Jump and is_jumping:
 			_change_state(State.JumpAttack)
 		elif current_state in _get_attack_states() and combo_step < _get_max_combo():
-			combo_step += 1
+			# 预输入最多提前 1 击：快速连按 X 不会跳过中间击（combo_step 封顶 = 当前击+1），
+			# 否则播完击1会直接跳到末击
+			combo_step = mini(combo_step + 1, _attack_hit + 1)
 			if _use_buffered_combo():
 				# 预输入式（女枪）：播放中不切段（播完由 _on_anim_finished 切换）；
 				# 动画已播完停在末帧（连击等待窗口内）→ 立即切下一击
