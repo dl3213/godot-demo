@@ -1,4 +1,4 @@
-﻿class_name BaseEnemy extends CharacterBody2D
+class_name BaseEnemy extends CharacterBody2D
 
 
 signal died
@@ -38,10 +38,13 @@ func _ready() -> void:
 	add_child(_hit_sfx)
 
 
-func _on_hurtbox_damage_received(_damage: float, _knockback: Vector2) -> void:
+func _on_hurtbox_damage_received(damage: float, knockback: Vector2) -> void:
 	if stats and stats.hp <= 0:
 		return
 	_play_hit_sfx()
+	# 伤害结算：攻击力 - 防御*0.5（与 HitBox 伤害公式一致），最低 1
+	var final_dmg: float = max(1.0, damage - (stats.armor if stats else 0.0) * 0.5)
+	take_damage(final_dmg, null)
 	if ai_state_machine:
 		ai_state_machine.switch_state(AIStateMachine.StateType.DAMAGE)
 

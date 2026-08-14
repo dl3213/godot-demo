@@ -167,6 +167,10 @@ var _equip_loading: bool = false
 # Attack frame config
 var attack_frame_config: Dictionary = {}
 
+## 攻击帧防重：记录上次已回调 hook 的 (动画, 帧)，_on_animated_frame_changed 会被
+## 多处直接调用（装备层同步等），避免同帧重复触发 _on_attack_frame；新攻击段播放时重置
+var _last_attack_frame_key: String = ""
+
 # Nested config (from CharacterConfig JSON)
 var _state_animations: Dictionary = {}
 
@@ -557,7 +561,10 @@ func _build_nodes() -> void:
 						if sprite is Sprite2D:
 							sprite.queue_free()
 		visual_root = $Equipment if has_node("Equipment") else null
-		return  # 场景已提供基础节点，跳过下方全构造
+		# 场景提供 AnimatedSprite2D 时下方全构造被跳过，攻击箱/受击箱若场景未摆放则动态补齐
+		#（三个职业 tscn 均无 AttackHitBox/HurtBox 节点，缺失会导致攻击判定/受击判定失效）
+		_ensure_combat_boxes()
+		return
 
 	# AnimatedSprite2D
 	animated_sprite = AnimatedSprite2D.new()
@@ -609,31 +616,37 @@ func _build_nodes() -> void:
 	collision.shape = rect
 	add_child(collision)
 
-	# Attack HitBox
-	attack_hit_box = Area2D.new()
-	attack_hit_box.collision_layer = 4
-	attack_hit_box.collision_mask = 64
-	attack_hit_box.monitoring = false
-	attack_hit_box.area_entered.connect(_on_attack_area_entered)
-	var hit_rect := RectangleShape2D.new()
-	hit_rect.size = HITBOX_SIZE
-	var hit_collision := CollisionShape2D.new()
-	hit_collision.shape = hit_rect
-	attack_hit_box.add_child(hit_collision)
-	add_child(attack_hit_box)
+	# 攻击箱/受击箱（全构造路径：场景未提供 AnimatedSprite2D 时）
+	_ensure_combat_boxes()
 
-	# HurtBox
-	hurt_box = HurtBox.new()
-	hurt_box.collision_layer = 32
-	hurt_box.collision_mask = 8
-	if stats:
-		hurt_box.owner_stats = stats
-	var hurt_rect := RectangleShape2D.new()
-	hurt_rect.size = COLLISION_SIZE
-	var hurt_collision := CollisionShape2D.new()
-	hurt_collision.shape = hurt_rect
-	hurt_box.add_child(hurt_collision)
-	add_child(hurt_box)
+
+## 动态补齐攻击箱（AttackHitBox）与受击箱（HurtBox）：场景未摆放时创建。
+## 攻击箱 layer=4/mask=64（玩家攻击 → 敌人受击），受击箱 layer=32/mask=8（敌人攻击 → 玩家受击）。
+func _ensure_combat_boxes() -> void:
+	if not is_instance_valid(attack_hit_box):
+		attack_hit_box = Area2D.new()
+		attack_hit_box.collision_layer = 4
+		attack_hit_box.collision_mask = 64
+		attack_hit_box.monitoring = false
+		attack_hit_box.area_entered.connect(_on_attack_area_entered)
+		var hit_rect := RectangleShape2D.new()
+		hit_rect.size = HITBOX_SIZE
+		var hit_collision := CollisionShape2D.new()
+		hit_collision.shape = hit_rect
+		attack_hit_box.add_child(hit_collision)
+		add_child(attack_hit_box)
+	if not is_instance_valid(hurt_box):
+		hurt_box = HurtBox.new()
+		hurt_box.collision_layer = 32
+		hurt_box.collision_mask = 8
+		if stats:
+			hurt_box.owner_stats = stats
+		var hurt_rect := RectangleShape2D.new()
+		hurt_rect.size = COLLISION_SIZE
+		var hurt_collision := CollisionShape2D.new()
+		hurt_collision.shape = hurt_rect
+		hurt_box.add_child(hurt_collision)
+		add_child(hurt_box)
 
 
 ## 创建角色调试节点（F3 切换显示）：展示状态机当前/上一状态、连击、冲刺、
@@ -1398,6 +1411,11 @@ func _play_animation(state: State) -> void:
 		# 场景可能未提供 AttackHitBox，防御空引用
 		if is_instance_valid(attack_hit_box) and attack_hit_box.has_method(&"reset_hits"):
 			attack_hit_box.reset_hits()
+		# 新攻击段开始：重置攻击帧防重（重播同动画同帧也要重新回调 hook）
+		_last_attack_frame_key = ""
+		# 攻击动画开始播放回调（每次进入攻击动画调用一次；枪手子类在此发射子弹，
+		# 发射频率 = 动画播放次数，不再依赖 attack_frames 帧窗口）
+		_on_attack_anim_started(anim_name)
 	if state in attack_states + [State.SkillActive, State.Damage1, State.Down, State.Dead]:
 		animated_sprite.animation_finished.connect(_on_anim_finished.bind(state), CONNECT_ONE_SHOT)
 	if state == State.SkillActive:
@@ -1415,6 +1433,10 @@ func _on_anim_finished(_state: State) -> void:
 		return
 	var attack_states := _get_attack_states()
 	if _state in attack_states:
+		# 一击多动画 hook：子类可拦截"段播完"事件（如枪手起手段播完自动接射击段），
+		# 返回 true 表示已处理，跳过默认连段推进逻辑
+		if _on_attack_segment_finished(_state):
+			return
 		var current_step := _get_step_for_state(_state)
 		var max_combo := _get_max_combo()
 		if _use_buffered_combo():
@@ -1513,10 +1535,18 @@ func _on_animated_frame_changed() -> void:
 		# 固定 HITBOX_OFFSET/SIZE（或将来独立的攻击 box 数据）。
 		if anim_name in attack_frame_config:
 			var frame_range: Array = attack_frame_config[anim_name]
-			attack_hit_box.monitoring = (
+			var frame_active := (
 				local_frame >= int(frame_range[0]) and local_frame <= int(frame_range[1])
 			)
-			_update_hitbox_frame(anim_name, local_frame, facing_sign)
+			# 近战判定开关：枪手类角色关闭（改由子弹承担伤害），近战角色默认开启
+			attack_hit_box.monitoring = frame_active and _attack_hitbox_enabled(anim_name)
+			if frame_active:
+				_update_hitbox_frame(anim_name, local_frame, facing_sign)
+				# 同帧防重：_on_animated_frame_changed 会被多处直接调用，仅帧变化时回调 hook
+				var atk_key := anim_name + ":" + str(local_frame)
+				if atk_key != _last_attack_frame_key:
+					_last_attack_frame_key = atk_key
+					_on_attack_frame(anim_name, local_frame, facing_sign)
 		else:
 			attack_hit_box.monitoring = false
 
@@ -1601,6 +1631,29 @@ func _update_hitbox_frame(anim_name: String, local_frame: int, facing_sign: floa
 ## 攻击箱命中敌人（HurtBox 进入）时播放武器命中音效
 func _on_attack_area_entered(_area: Area2D) -> void:
 	_play_attack_hit_sfx()
+
+
+## 攻击激活帧回调 hook：attack_frame_config 帧范围内每帧调用（子类可覆盖，
+## 如枪手在射击帧发射子弹）。同动画同帧只回调一次由调用侧保证（帧变化才触发）。
+func _on_attack_frame(_anim_name: String, _local_frame: int, _facing_sign: float) -> void:
+	pass
+
+
+## 攻击动画开始播放回调 hook：每次进入攻击动画（Attack1~4 及子类自定义动画）调用一次。
+## 枪手子类在此发射子弹（发射频率 = 动画播放次数），近战角色可忽略。
+func _on_attack_anim_started(_anim_name: String) -> void:
+	pass
+
+
+## 攻击段播完回调 hook：返回 true 表示子类已处理该事件（跳过默认连段推进）。
+## 用于"一击由多个动画组成"的角色（如枪手：起手段播完自动接射击段）。
+func _on_attack_segment_finished(_state: State) -> bool:
+	return false
+
+
+## 近战判定开关 hook：返回 false 时攻击帧不激活 AttackHitBox（子弹类角色用），默认开启
+func _attack_hitbox_enabled(_anim_name: String) -> bool:
+	return true
 
 
 ## DAMAGE BOX → 受击碰撞箱：每帧把角色的受击判定同步到该动画/帧的 box 并集
@@ -2505,7 +2558,7 @@ func _load_effect_frames(dir: String, anim_name: String, frame_range: Array = []
 		push_warning("特效无有效帧: " + skill_name + "/" + anim_name)
 		return null
 	_effect_frames_cache[cache_key] = sf
-	log.info("特效加载: {}/{} 帧={} range={} atlas×{}", skill_name, anim_name, sf.get_frame_count(anim_name), frame_range, atlas_files.size())
+	log.info("特效加载: {}/{} 帧={} range={} atlas×{}", skill_name, anim_name, sf.get_frame_count(anim_name), str(frame_range), atlas_files.size())
 	return sf
 
 

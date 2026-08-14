@@ -52,4 +52,7 @@ func _build_text(ch: BasePlayerCharacter) -> String:
 		int(ch.position.x), int(ch.position.y),
 	])
 	lines.append("STATE  %s" % _state_name_of(int(ch.current_state)))
+	# 实际播放的动画名（状态名≠动画名：如 Attack3 状态播 Attack1 动画）
+	var anim_name: String = ch.animated_sprite.animation if is_instance_valid(ch.animated_sprite) else "-"
+	lines.append("ANIM   %s  f%d" % [anim_name, ch.animated_sprite.frame if is_instance_valid(ch.animated_sprite) else -1])
 	return "\n".join(lines)
