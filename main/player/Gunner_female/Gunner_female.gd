@@ -149,6 +149,10 @@ const MUZZLE_OFFSET := Vector2(46, -16)
 ## 调试：绘制枪口水平检测线（子弹飞行路径）与子弹判定圆（Bullet.gd DEBUG_DRAW）
 const DEBUG_BULLET_LINE := true
 
+## 开关：子弹显示 / 弹壳显示（编辑器 Inspector 可调，运行时生效）
+@export var show_bullets: bool = true
+@export var show_shells: bool = true
+
 var _bullet_frames_cache: Dictionary = {}
 var _shell_frames_cache: SpriteFrames = null
 
@@ -180,16 +184,19 @@ func _change_state(new_state: State) -> void:
 	if Engine.is_editor_hint():
 		return
 	if new_state in [State.attack1shootdown, State.attack2shootdown]:
-		_spawn_bullet()
+		if show_bullets:
+			_spawn_bullet()
 		var wtype := _get_weapon_type()
 		if wtype == "revolver":
 			if new_state == State.attack2shootdown:
-				_eject_shells(_shell_count)  # 末击抛出之前所有弹壳
+				if show_shells:
+					_eject_shells(_shell_count)  # 末击抛出之前所有弹壳
 				_shell_count = 0
 			else:
 				_shell_count += 1  # 前段射击攒壳（弹巢）
 		elif wtype in ["automatic", "musket"]:
-			_eject_shells(1)  # 每次射击抛 1 个
+			if show_shells:
+				_eject_shells(1)  # 每次射击抛 1 个
 		# bowgun/hcannon：无弹壳
 
 
