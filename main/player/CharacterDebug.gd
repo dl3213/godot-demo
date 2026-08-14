@@ -51,7 +51,12 @@ func _build_text(ch: BasePlayerCharacter) -> String:
 		int(ch.global_position.x), int(ch.global_position.y),
 		int(ch.position.x), int(ch.position.y),
 	])
-	lines.append("STATE  %s" % _state_name_of(int(ch.current_state)))
+	# 状态名：技能播放中状态是通用的 SkillActive（动画由技能数据动态决定，
+	# 无法静态枚举）→ 直接显示技能动画名，与 ANIM 行一致
+	var state_text := _state_name_of(int(ch.current_state))
+	if int(ch.current_state) == int(BasePlayerCharacter.State.SkillActive) and is_instance_valid(ch.current_skill_data):
+		state_text = str(ch.current_skill_data.animation_name)
+	lines.append("STATE  %s" % state_text)
 	# 实际播放的动画名（状态名≠动画名：如 Attack3 状态播 Attack1 动画）
 	var anim_name: String = ch.animated_sprite.animation if is_instance_valid(ch.animated_sprite) else "-"
 	lines.append("ANIM   %s  f%d" % [anim_name, ch.animated_sprite.frame if is_instance_valid(ch.animated_sprite) else -1])
