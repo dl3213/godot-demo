@@ -74,13 +74,10 @@ func _is_attack_action_state(state: State) -> bool:
 	return state in [State.attack1shootdown, State.attack2shootdown]
 
 
-## 女枪使用预输入式连击（段播完切段 + 连击等待窗口），男鬼/女鬼保持打断式
+## 自动连段模式：一次 X 自动播完一轮（前段 Attack1 组合循环 → 末击 Attack2 组合），
+## 每击射击段发射 1 发；男鬼/女鬼保持打断式
 func _use_buffered_combo() -> bool:
 	return true
-
-
-func _combo_hold_window() -> float:
-	return 0.6
 
 ## 普攻射击音效：按当前装备武器类型分派（revolver→wrevolver / automatic→9milli / bowgun→bowgun /
 ## hcannon→hdcannon / musket→musket），对应 audio.xml 枪手（gunner）GROUP：

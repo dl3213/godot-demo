@@ -124,29 +124,27 @@ func _run() -> void:
 	print("起手播放中动画=", anim_now2, " 子弹=", during_ready2, "（期望 0）")
 	print("射击段后子弹=", after_shoot2, "（期望 1）")
 
-	print("== 8. 完整 5 连段（revolver：(Attack1→a1s)×4 + Attack2→a2s = 5 发）==")
+	print("== 8. 自动连段（一次 X = 5 击自动播完 = 5 发）==")
 	for ch in root.get_children():
 		if ch is BulletScript:
 			ch.queue_free()
-	# 清理测试脚本提前中断可能残留的 animation_finished ONE_SHOT 连接
 	for conn in player.animated_sprite.animation_finished.get_connections():
 		player.animated_sprite.animation_finished.disconnect(conn["callable"])
 	player._change_state(player.State.Stay)
 	await create_timer(0.1).timeout
-	# 逐击切状态（模拟连段推进；每击动画播放应发射一发）
-	var seg_total := 0
-	for hit in range(1, 5):
-		player.combo_step = hit
-		player._attack_hit = hit
-		player._change_state(player.State.Attack1)  # 前段起手 → 自动射击
-		await create_timer(1.0).timeout
-		seg_total += count_bullets()
-	player.combo_step = 5
-	player._attack_hit = 5
-	player._change_state(player.State.Attack2)  # 末击 → Attack2 组合
-	await create_timer(1.0).timeout
-	seg_total += count_bullets()
-	print("连段累计子弹数（期望 5）: ", seg_total)
+	# 统计子弹生成总数（child_entered_tree 在 add_child 时触发；lambda 按值捕获，用数组容器）
+	var spawned_counter: Array = [0]
+	root.child_entered_tree.connect(func(n: Node) -> void:
+		if n is BulletScript:
+			spawned_counter[0] += 1
+	)
+	# 模拟按一次 X：进入击1，等待自动连段推进到结束
+	player.combo_step = 1
+	player._attack_hit = 1
+	player._change_state(player.State.Attack1)
+	# 5 击 ≈ 4×733ms + 963ms ≈ 3.9s；等 6s 确保一轮播完回待机
+	await create_timer(6.0).timeout
+	print("一轮发射总数（期望 5）: ", spawned_counter[0], "  最终状态: ", player.current_state, "（期望 Stay）")
 
 	player.queue_free()
 	await process_frame
