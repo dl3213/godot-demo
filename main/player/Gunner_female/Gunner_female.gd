@@ -41,27 +41,32 @@ func _get_class_config() -> Dictionary:
 
 	return CharacterConfig.to_flat(cfg)
 
-## X 连击段数按武器类型（每按一次 X = 一次普攻 1 发；连按 X 连招，一轮 = 段数发）
+## 总击数 = n + 1（n = a1s 连射次数，见 _attack_states_of_hit；一轮射击 = n 次 a1s + 1 次 a2s）
 func _get_max_combo() -> int:
 	match _get_weapon_type():
 		"revolver":
-			return 5
+			return 6  # n=5
 		"automatic":
-			return 8
+			return 9  # n=8
 		"hcannon":
-			return 2
+			return 3  # n=2
 		"bowgun":
-			return 10
+			return 11  # n=10
 		"musket":
-			return 10
+			return 11  # n=10
 	return 2  # 默认
 
-## 连招结构（击模型）：前段每击 = [Attack1 起手, attack1shootdown 射击]（自动衔接），
-## 最后一击 = [Attack2 起手, attack2shootdown 射击]
+## 连招结构（击模型）：
+##   击 1   = [Attack1 起手, attack1shootdown]（起手 + 射击）
+##   击 2~n = [attack1shootdown]（纯射击，无起手，连续连射）
+##   击 n+1 = [Attack2 起手, attack2shootdown]（收尾）
+## 一轮动画 = A1 → a1s×n → A2 → a2s（n = 一轮 a1s 次数，由武器决定）
 func _attack_states_of_hit(hit: int, max_hits: int) -> Array:
 	if hit >= max_hits:
-		return [State.Attack2, State.attack2shootdown]
-	return [State.Attack1, State.attack1shootdown]
+		return [State.Attack2, State.attack2shootdown]  # 末击收尾
+	if hit == 1:
+		return [State.Attack1, State.attack1shootdown]  # 起手 + 射击
+	return [State.attack1shootdown]  # 中间纯射击（连续连射）
 
 
 ## 女枪攻击状态全集（起手+射击 4 状态；状态名即动画名）
@@ -153,9 +158,6 @@ func _attack_hitbox_enabled(_anim_name: String) -> bool:
 
 func _ready() -> void:
 	super()
-	# 发射绑定动画播放：切到射击动画（attack1shootdown/attack2shootdown）时发射一发
-	if not Engine.is_editor_hint():
-		animated_sprite.animation_changed.connect(_on_shoot_anim_played)
 
 
 func _process(delta: float) -> void:
@@ -164,11 +166,14 @@ func _process(delta: float) -> void:
 		queue_redraw()
 
 
-## 射击动画开始播放 → 发射一发子弹（每击射击段 1 发）
-func _on_shoot_anim_played() -> void:
+## 进入射击状态（attack1shootdown/attack2shootdown）→ 发射一发。
+## 用状态切换而非 animation_changed：连续同名动画（中间连射 a1s×n）不触发动画切换信号，
+## 但每次 _change_state 都会进入射击状态。
+func _change_state(new_state: State) -> void:
+	super(new_state)
 	if Engine.is_editor_hint():
 		return
-	if animated_sprite.animation in ["attack1shootdown", "attack2shootdown"]:
+	if new_state in [State.attack1shootdown, State.attack2shootdown]:
 		_spawn_bullet()
 
 

@@ -113,9 +113,9 @@ func _run() -> void:
 		player.animated_sprite.animation_finished.disconnect(conn["callable"])
 	player._change_state(player.State.Stay)
 	await create_timer(0.1).timeout
-	# 末击（combo=5）：起始状态 = Attack2（_attack_states_of_hit(5,5) = [Attack2, attack2shootdown]）
-	player.combo_step = 5
-	player._attack_hit = 5
+	# 末击（combo=6）：起始状态 = Attack2（_attack_states_of_hit(6,6) = [Attack2, attack2shootdown]）
+	player.combo_step = 6
+	player._attack_hit = 6
 	player._change_state(player.State.Attack2)
 	await create_timer(0.25).timeout
 	var during_ready2 := count_bullets()
@@ -125,7 +125,7 @@ func _run() -> void:
 	print("起手播放中动画=", anim_now2, " 子弹=", during_ready2, "（期望 0）")
 	print("射击段后子弹=", after_shoot2, "（期望 1）")
 
-	print("== 8. 快速连按不跳段（击1播放中连按5次 → 逐击推进，不跳末击）==")
+	print("== 8. 新结构一轮（A1→a1s×5→A2→a2s = 6 发；中间击纯射击无起手）==")
 	for ch in root.get_children():
 		if ch is BulletScript:
 			ch.queue_free()
@@ -133,35 +133,39 @@ func _run() -> void:
 		player.animated_sprite.animation_finished.disconnect(conn["callable"])
 	player._change_state(player.State.Stay)
 	await create_timer(0.1).timeout
-	# 击 1 开始
+	# 发射总数统计（child_entered_tree；lambda 按值捕获用数组容器）
+	var spawn_counter: Array = [0]
+	root.child_entered_tree.connect(func(n: Node) -> void:
+		if n is BulletScript:
+			spawn_counter[0] += 1
+	)
+	# 击 1（起手+射击）
 	player.combo_step = 1
 	player._attack_hit = 1
 	player._change_state(player.State.Attack1)
-	# 模拟快速连按 5 次（_handle_input 的 cap：combo_step 最多 = 当前击+1）
-	for i in range(5):
-		player.combo_step = mini(player.combo_step + 1, player._attack_hit + 1)
-	var capped_step: int = player.combo_step
-	# 等击 1 播完（起手400ms + 射击333ms）→ 应切击 2（Attack1 组合）
 	await create_timer(1.0).timeout
-	var next_anim: String = player.animated_sprite.animation
-	print("快速连按后 combo_step（期望 2）: ", capped_step)
-	print("击1播完后动画（期望 Attack1=击2，不是 Attack2=末击）: ", next_anim)
-
-	# 继续完整连招验证：逐击推进 5 段共 5 发
-	var seg_total := 0
-	for hit in range(2, 5):
+	var hit1_anim: String = player.animated_sprite.animation
+	# 击 2（纯射击，应直接是 attack1shootdown）
+	player.combo_step = 2
+	player._attack_hit = 2
+	player._change_state(player.State.attack1shootdown)
+	await create_timer(0.05).timeout
+	var hit2_anim: String = player.animated_sprite.animation
+	await create_timer(0.6).timeout
+	# 击 3~5 纯射击
+	for hit in range(3, 6):
 		player.combo_step = hit
 		player._attack_hit = hit
-		player._change_state(player.State.Attack1)
-		await create_timer(1.0).timeout
-		seg_total += count_bullets()
-	player.combo_step = 5
-	player._attack_hit = 5
-	player._change_state(player.State.Attack2)  # 末击 → Attack2 组合
+		player._change_state(player.State.attack1shootdown)
+		await create_timer(0.6).timeout
+	# 末击（击 6 = Attack2 组合）
+	player.combo_step = 6
+	player._attack_hit = 6
+	player._change_state(player.State.Attack2)
 	await create_timer(1.0).timeout
-	seg_total += count_bullets()
-	seg_total += 1  # 击1 的子弹（已在树上）
-	print("连招累计子弹数（期望 5）: ", seg_total)
+	print("击1播完动画（期望 attack1shootdown）: ", hit1_anim)
+	print("击2动画（期望 attack1shootdown，纯射击无起手）: ", hit2_anim)
+	print("一轮发射总数（期望 6）: ", spawn_counter[0])
 
 	player.queue_free()
 	await process_frame

@@ -23,7 +23,9 @@ func _run() -> void:
 	print("enemy hp before: ", enemy.stats.hp)
 	enemy.hp_changed.connect(func(old, new, maxv): _hit_log.append([old, new, maxv]))
 
-	# 真实攻击链路：切攻击状态 → 动画帧变化 → 发射子弹
+	# 真实攻击链路：模拟按 X（combo_step/_attack_hit）→ 切攻击状态 → 起手 → 自动射击 → 发射
+	player.combo_step = 1
+	player._attack_hit = 1
 	player._change_state(player.State.Attack1)
 
 	# 等子弹飞行命中（速度 700，距离 250 → ~0.36s；动画帧推进 ~0.2s 到射击帧）
