@@ -74,8 +74,8 @@ func _run() -> void:
 		if ch is ShellScript:
 			ch.queue_free()
 	await process_frame
-	var ground_y: float = player.global_position.y + 10.0
-	print("  玩家位置（setup 前）: ", player.global_position)
+	var ground_y: float = player._feet_y()
+	print("  玩家位置（setup 前）: ", player.global_position, "  feet_y: ", ground_y)
 	var shell = ShellScript.new()
 	shell.setup(player._shell_frames_cache, 1.0, ground_y, player.global_position + Vector2(46, -16))
 	root.add_child(shell)
@@ -86,13 +86,13 @@ func _run() -> void:
 	var p1: Vector2 = shell_obj.global_position
 	var moved := (p1 - p0).length() > 5.0
 	var went_up := p1.y < p0.y - 5.0
-	await create_timer(0.7).timeout  # 总 0.85s：已落地（~0.57s）
+	await create_timer(1.0).timeout  # 总 1.15s：已落地（~0.84s，从腰部抛到脚底）
 	var landed := is_instance_valid(shell_obj) and absf(shell_obj.global_position.y - ground_y) < 2.0
-	await create_timer(1.4).timeout  # 总 2.25s：超过 MAX_LIFE 2.0s → 消失
+	await create_timer(1.2).timeout  # 总 2.35s：超过 MAX_LIFE 2.0s → 消失
 	var gone := not is_instance_valid(shell_obj)
 	print("0.15s 后移动距离（期望 >5）: ", (p1 - p0).length(), "  先向上（期望 true）: ", went_up)
-	print("0.85s 已落地且停留（期望 true）: ", landed)
-	print("2.25s 后已消失（期望 true, 寿命 2s）: ", gone)
+	print("1.15s 已落地且停留（期望 true）: ", landed)
+	print("2.35s 后已消失（期望 true, 寿命 2s）: ", gone)
 
 	player.queue_free()
 	await process_frame

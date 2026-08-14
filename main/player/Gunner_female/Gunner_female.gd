@@ -213,7 +213,7 @@ func _eject_shells(count: int) -> void:
 	if _shell_frames_cache == null:
 		return
 	var facing_sign: float = 1.0 if not animated_sprite.flip_h else -1.0
-	var ground_y: float = global_position.y + 10.0  # 落地高度（玩家脚底，世界坐标）
+	var ground_y: float = _feet_y()  # 落地高度 = 角色视觉脚底（世界坐标）
 	var origin := _eject_origin(facing_sign)
 	for i in count:
 		var shell = ShellScript.new()
@@ -221,6 +221,19 @@ func _eject_shells(count: int) -> void:
 		# 弹壳抛向角色身后（-facing：与子弹飞行方向相反，从抛壳窗飞出）
 		shell.setup(_shell_frames_cache, -facing_sign, ground_y, origin)
 		get_parent().add_child(shell)
+
+
+## 角色视觉脚底 y（世界坐标）：玩家节点原点 + body 贴图半高。
+## 装备层身体 sprite 中心对齐节点原点（锚点修正后 position≈0），脚底 = 原点 + h/2；
+## 节点原点本身约在腰部，不能直接用 global_position.y
+func _feet_y() -> float:
+	var body_frames: Array = body_coords
+	var h: float = 120.0
+	var stay_clip: Variant = _anim_clips_data.get(_default_anim, {})
+	var start: int = int((stay_clip as Dictionary).get("start", 0)) if stay_clip is Dictionary else 0
+	if start >= 0 and start < body_frames.size() and body_frames[start] is Dictionary:
+		h = float((body_frames[start] as Dictionary).get("h", 120.0))
+	return global_position.y + h * 0.5
 
 
 ## 抛壳窗世界坐标：武器层 b sprite 的全局位置 + 抛壳窗偏移。
