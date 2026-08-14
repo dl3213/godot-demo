@@ -2,8 +2,8 @@ class_name ShellCasing extends Node2D
 ## 抛壳：从枪口抛出，抛物线飞行 + 旋转，落地后消失。
 ## 视觉用 AnimatedSprite2D（automaticshell 6 帧弹壳动画，SpriteFrames 由发射方加载注入）。
 
-const GRAVITY := 950.0
-const MAX_LIFE := 1.6
+const GRAVITY := 1300.0
+const MAX_LIFE := 1.2
 
 var _sprite: AnimatedSprite2D = null
 var _vel: Vector2 = Vector2.ZERO
@@ -12,14 +12,14 @@ var _ground_y: float = 0.0  # 落地高度（世界坐标）
 var _life: float = 0.0
 var _rested: bool = false
 var _rest_timer: float = 0.0  # 落地停留时间
-const REST_TIME := 0.6
+const REST_TIME := 0.4
 
 
 ## 初始化：frames = 弹壳动画（automaticshell），dir_sign = 朝向（1/-1），
 ## ground_y = 落地高度（世界坐标，由发射方传入玩家脚底 y）
 func setup(p_frames: SpriteFrames, dir_sign: float, p_ground_y: float) -> void:
-	_vel = Vector2(dir_sign * randf_range(110.0, 180.0), randf_range(-320.0, -240.0))
-	_spin = dir_sign * randf_range(8.0, 16.0)
+	_vel = Vector2(dir_sign * randf_range(160.0, 240.0), randf_range(-420.0, -320.0))
+	_spin = dir_sign * randf_range(10.0, 20.0)
 	_ground_y = p_ground_y
 	_sprite = AnimatedSprite2D.new()
 	_sprite.name = "Visual"
