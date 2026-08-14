@@ -55,12 +55,17 @@ const PART_NAMES: Dictionary = {
 var _dragging: bool = false
 var _drag_offset: Vector2 = Vector2.ZERO
 
+# 装备属性悬浮框（背包格鼠标移入显示）
+var _tooltip: Panel = null
+var _tooltip_label: Label = null
+
 
 ## 绑定玩家并构建槽位。注意：不在此刷新——_find_equip_ui() 早于 _apply_config()
 ## 执行，此时玩家装备配置尚未注入；刷新由 I 键显示分支 / switch_equip_part 触发。
 func setup(player: Node) -> void:
 	_player = player
 	_build_slots()
+	_build_tooltip()
 
 
 ## 按 SLOT_POSITIONS 创建槽位（TextureRect 28×28，对齐底图格子）。
@@ -105,6 +110,8 @@ func _build_bag_slots() -> void:
 		slot.position = BAG_START + Vector2(col * BAG_SLOT_SIZE.x, row * BAG_SLOT_SIZE.y)
 		slot.setup(i, _bag_bg_tex)
 		slot.right_clicked.connect(_on_bag_right_clicked)
+		slot.tooltip_requested.connect(_on_slot_tooltip_requested)
+		slot.tooltip_hide.connect(_on_slot_tooltip_hide)
 		add_child(slot)
 		_bag_slots.append(slot)
 	_build_bag_pagination()
@@ -175,6 +182,7 @@ func _collect_unworn_items() -> Array:
 				"name": e.get("name", eid),
 				"icon_frame": e.get("icon_frame"),
 				"order": int(e.get("order", BAG_ORDER_MISSING)),
+				"entry": e,  # 完整装备条目（tooltip 显示字段用）
 			})
 	items.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
 		return int(a.get("order", BAG_ORDER_MISSING)) < int(b.get("order", BAG_ORDER_MISSING)))
@@ -208,8 +216,10 @@ func _fill_bag_page() -> void:
 			var item: Dictionary = _bag_items[idx]
 			var tex: AtlasTexture = EquipIconLoader.make_icon(base_dir, item.get("icon_frame"))
 			slot.set_icon(tex)
+			slot.set_item_data(item)
 		else:
 			slot.set_icon(null)
+			slot.set_item_data({})
 
 
 func _update_page_label() -> void:
@@ -369,6 +379,81 @@ func _set_slot_placeholder_visible(slot: TextureRect, visible: bool) -> void:
 	var label := slot.get_node_or_null("Placeholder") as Label
 	if label:
 		label.visible = visible
+
+
+# ── 装备属性悬浮框（背包格鼠标移入）──
+
+## 构建黑底悬浮面板：随背包格 tooltip_requested/tooltip_hide 信号显示/隐藏。
+func _build_tooltip() -> void:
+	if _tooltip != null:
+		return
+	_tooltip = Panel.new()
+	_tooltip.name = "ItemTooltip"
+	_tooltip.visible = false
+	_tooltip.z_index = 200
+	_tooltip.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color(0.07, 0.07, 0.1, 0.95)
+	sb.set_border_width_all(1)
+	sb.border_color = Color(0.35, 0.28, 0.16)
+	sb.set_corner_radius_all(3)
+	_tooltip.add_theme_stylebox_override("panel", sb)
+	add_child(_tooltip)
+	_tooltip_label = Label.new()
+	_tooltip_label.name = "TipText"
+	_tooltip_label.add_theme_font_size_override("font_size", 11)
+	_tooltip_label.add_theme_color_override("font_color", Color(0.95, 0.88, 0.7))
+	_tooltip_label.position = Vector2(6, 4)
+	_tooltip_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_tooltip_label.autowrap_mode = TextServer.AUTOWRAP_ARBITRARY
+	_tooltip_label.custom_minimum_size = Vector2(220, 0)  # 长值（layers JSON）自动换行，防超宽
+	_tooltip.add_child(_tooltip_label)
+
+
+## 背包格鼠标移入：按装备条目全部字段生成键值对文本并显示悬浮框。
+func _on_slot_tooltip_requested(item: Dictionary, mouse_global_pos: Vector2) -> void:
+	if item.is_empty() or _tooltip == null:
+		return
+	const CONTENT_W := 220.0
+	_tooltip_label.text = _format_equip_fields(item)
+	var lines := _estimate_tooltip_lines(_tooltip_label.text, CONTENT_W)
+	var content_h := lines * 16.0 + 4.0
+	_tooltip_label.size = Vector2(CONTENT_W, content_h)
+	_tooltip_label.position = Vector2(6, 4)
+	_tooltip.size = Vector2(CONTENT_W + 12, content_h + 8)
+	# 鼠标右下方 14px，轻微防越界
+	var local := get_local_mouse_position() + Vector2(14, 14)
+	_tooltip.position = Vector2(maxf(4, local.x), maxf(4, local.y))
+	_tooltip.visible = true
+
+
+## 估算文本在 content_w 宽度下的 wrap 行数（fs=11：ASCII ≈5.5px、中文 ≈11px）。
+func _estimate_tooltip_lines(text: String, content_w: float) -> int:
+	var total := 0
+	for line: String in text.split("\n"):
+		var w := 0.0
+		for ch: String in line:
+			w += 5.5 if ch.unicode_at(0) < 128 else 11.0
+		total += maxi(1, ceili(w / content_w))
+	return total
+
+
+func _on_slot_tooltip_hide() -> void:
+	if _tooltip:
+		_tooltip.visible = false
+
+
+## 装备条目 → 多行 "字段: 值" 文本（嵌套 Dictionary/Array 用 JSON 缩进展开，超长值靠 Label wrap 换行）。
+func _format_equip_fields(item: Dictionary) -> String:
+	var entry: Variant = item.get("entry")
+	if not (entry is Dictionary):
+		return "(无数据)"
+	var lines: Array[String] = []
+	for key: String in (entry as Dictionary):
+		var v: Variant = (entry as Dictionary)[key]
+		var vs: String = JSON.stringify(v, "\t") if (v is Dictionary or v is Array) else str(v)
+		lines.append("%s: %s" % [key, vs])
+	return "\n".join(lines)
 
 
 # ── 拖拽（原 DraggablePanel 逻辑）──
