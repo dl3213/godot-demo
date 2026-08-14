@@ -202,10 +202,10 @@ func _eject_shells(count: int) -> void:
 	if _shell_frames_cache == null:
 		return
 	var facing_sign: float = 1.0 if not animated_sprite.flip_h else -1.0
+	var ground_y: float = global_position.y + 10.0  # 落地高度（玩家脚底，世界坐标）
 	for i in count:
 		var shell = ShellScript.new()
 		shell.name = "Shell"
-		var ground_y: float = global_position.y + 10.0  # 落地高度（脚底附近）
 		shell.setup(_shell_frames_cache, facing_sign, ground_y)
 		# 枪口下方抛出，随机散布
 		shell.global_position = global_position + Vector2(

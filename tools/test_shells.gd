@@ -65,6 +65,32 @@ func _run() -> void:
 	print("左轮：末击前树上壳数（期望 0，攒壳不抛）: ", rev_before_final)
 	print("左轮：末击后总抛壳（期望 5）: ", _shell_counter[0], "  树上（期望 5）: ", rev_after_final)
 
+	print("== 弹壳运动验证（抛物线飞行 + 落地静止）==")
+	for ch in root.get_children():
+		if ch is ShellScript:
+			ch.queue_free()
+	await process_frame
+	var ground_y: float = player.global_position.y + 10.0
+	print("  玩家位置（setup 前）: ", player.global_position)
+	var shell = ShellScript.new()
+	shell.setup(player._shell_frames_cache, 1.0, ground_y)
+	shell.global_position = player.global_position + Vector2(46, -16)
+	root.add_child(shell)
+	await process_frame
+	var p0: Vector2 = shell.global_position
+	var shell_obj: Node = shell
+	await create_timer(0.3).timeout
+	var p1: Vector2 = shell_obj.global_position
+	var moved := (p1 - p0).length() > 5.0
+	var went_up := p1.y < p0.y - 5.0
+	await create_timer(1.2).timeout
+	var p2: Vector2 = shell_obj.global_position
+	var landed := absf(p2.y - ground_y) < 2.0
+	print("0.3s 后移动距离（期望 >5）: ", (p1 - p0).length(), "  先向上（期望 true）: ", went_up)
+	print("落地后 y 接近地面（期望 true）: ", landed)
+	print("  诊断: p2.y=", p2.y, " ground=", ground_y, " valid=", is_instance_valid(shell_obj),
+		" shell_ground=", shell_obj._ground_y, " rested=", shell_obj._rested)
+
 	player.queue_free()
 	await process_frame
 	print("== DONE ==")
