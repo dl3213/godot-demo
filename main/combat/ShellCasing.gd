@@ -14,7 +14,6 @@ const VEL_Z := 100.0         # .ptl: z_axis 初速（向上抛 → 屏幕 y 负�
 const DECAY_TIME := 1.0      # .ptl: move_variable_1 = [v0, 0] → 1s 内线性减速到 0
 const SPAWN_RANGE := 80.0    # .ptl: random_range（生成位置随机范围，半径 40px）
 const SPEED_SCALE := 2.0     # 解包值单位换算校准：px/s 假设下弹道过小（仅 8px 高），×2 使飞行可见
-const SHELL_SCALE := 2.0     # 弹壳贴图仅 4-8px，放大显示
 
 var _sprite: AnimatedSprite2D = null
 var _vel: Vector2 = Vector2.ZERO
@@ -39,7 +38,6 @@ func setup(p_frames: SpriteFrames, dir_sign: float, p_ground_y: float, p_origin:
 	_sprite.centered = true
 	_sprite.z_index = 250
 	_sprite.flip_h = dir_sign < 0.0
-	_sprite.scale = Vector2.ONE * SHELL_SCALE
 	if p_frames and p_frames.get_animation_names().size() > 0:
 		_sprite.sprite_frames = p_frames
 		_sprite.play(String(p_frames.get_animation_names()[0]))
