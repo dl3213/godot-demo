@@ -52,11 +52,22 @@ func _get_max_combo() -> int:
 			return 1
 	return 2  # bowgun / musket / 默认
 
-## 一轮连招动画结构：前段 Attack1 起手（→自动 attack1shootdown），
-## 最后一击 Attack2 起手（→自动 attack2shootdown）。
-## 例：左轮 3 击 = (Attack1→a1s)×2 + (Attack2→a2s)×1
-func _attack_anim_name(step: int, max_combo: int) -> String:
-	return "Attack2" if step >= max_combo else "Attack1"
+## 一轮连招结构（击模型）：前段每击 = [Attack1 起手, attack1shootdown 射击]（自动衔接），
+## 最后一击 = [Attack2 起手, attack2shootdown 射击]。例：左轮 3 击 = (A1→a1s)×2 + (A2→a2s)×1
+func _attack_states_of_hit(hit: int, max_hits: int) -> Array:
+	if hit >= max_hits:
+		return [State.Attack2, State.attack2shootdown]
+	return [State.Attack1, State.attack1shootdown]
+
+
+## 女枪攻击状态全集（起手+射击 4 状态；状态名即动画名）
+func _get_attack_states() -> Array:
+	return [State.Attack1, State.attack1shootdown, State.Attack2, State.attack2shootdown]
+
+
+## 仅射击段为动作状态（进入时播放枪声）；起手姿态无声
+func _is_attack_action_state(state: State) -> bool:
+	return state in [State.attack1shootdown, State.attack2shootdown]
 
 
 ## 女枪使用预输入式连击（段播完切段 + 连击等待窗口），男鬼/女鬼保持打断式
@@ -148,19 +159,6 @@ func _on_shoot_anim_played() -> void:
 		return
 	if animated_sprite.animation in ["attack1shootdown", "attack2shootdown"]:
 		_spawn_bullet()
-
-
-## 一击多动画：起手段（Attack1/Attack2）播完 → 自动衔接射击段（同一击内，不等输入）
-func _on_attack_segment_finished(_state: State) -> bool:
-	var anim := animated_sprite.animation
-	if anim in ["Attack1", "Attack2"]:
-		var shoot_anim := "attack1shootdown" if anim == "Attack1" else "attack2shootdown"
-		if animated_sprite.sprite_frames and animated_sprite.sprite_frames.has_animation(shoot_anim):
-			animated_sprite.play(shoot_anim)
-			# 重新绑定段播完回调（ONE_SHOT 已被起手段消耗）
-			animated_sprite.animation_finished.connect(_on_anim_finished.bind(_state), CONNECT_ONE_SHOT)
-			return true
-	return false
 
 
 ## 从枪口发射当前武器子弹

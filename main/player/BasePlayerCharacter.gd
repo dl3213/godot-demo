@@ -10,8 +10,10 @@ enum State {
 	Stay,        # 待机 → 动画 "Stay"
 	Move,        # 移动 → 动画 "Move"（running 时 → "Dash"）
 	Dash,        # 冲刺 → 动画 "Dash"
-	Attack1,     # 攻击1 → 动画 "Attack1"
-	Attack2,     # 攻击2 → 动画 "Attack2"
+	Attack1,     # 攻击1起手 → 动画 "Attack1"
+	attack1shootdown,  # 攻击1射击 → 动画 "attack1shootdown"（女枪一击第二段，状态名=动画名）
+	Attack2,     # 攻击2起手/男鬼第2段 → 动画 "Attack2"
+	attack2shootdown,  # 攻击2射击 → 动画 "attack2shootdown"（女枪末击第二段）
 	Attack3,     # 攻击3 → 动画 "Attack3"
 	Attack4,     # 攻击4 → 动画 "Attack4"
 	Jump,        # 跳跃 → 动画 "Jump"
@@ -66,8 +68,9 @@ var current_state: State = State.Stay
 var previous_state: State = State.Stay
 
 # Combo
-var combo_step: int = 0
+var combo_step: int = 0        # 已输入的击数（X 每按一次 +1；进入第 N 击时 = N）
 var combo_timer: float = 0.0
+var _attack_hit: int = 0       # 当前正在播放的击数（段内自动推进时不变，用于本击结束判断）
 
 # Jump (2.5D Z-axis)
 var jump_z: float = 0.0
@@ -261,16 +264,24 @@ func _apply_config() -> void:
 	_frames_to_load = _collect_frames_for_anim(_default_anim) if Engine.is_editor_hint() else _collect_used_frame_indices()
 	log.info("BasePC 默认动画={} 需加载帧数={} editor={}", _default_anim, _frames_to_load.size(), Engine.is_editor_hint())
 
-## Return max combo steps (2, 3, or 4).
+## Return max combo hits (2, 3, or 4).
 func _get_max_combo() -> int:
 	return config.get("combo_count", 3)
 
-## Return all attack states for the current combo count.
+## 所有攻击状态（用于攻击分支判断）。近战默认 = 4 段（Attack1~4，状态名=动画名）；
+## 子类可覆盖（如女枪 = 起手+射击 4 状态）。
 func _get_attack_states() -> Array:
-	var states: Array = []
-	for i in range(_get_max_combo()):
-		states.append(_state_for_step(i + 1))
-	return states
+	return [State.Attack1, State.Attack2, State.Attack3, State.Attack4]
+
+## 第 hit 击（1-based）的状态序列：默认单状态 [AttackN]（近战一段一击）。
+## 女枪覆盖为一击两状态 [Attack1, attack1shootdown] 等（起手→射击自动衔接）。
+func _attack_states_of_hit(hit: int, max_hits: int) -> Array:
+	return [_state_for_step(hit)]
+
+## 该状态是否属于"动作状态"（进入时播放攻击音效）。默认所有攻击状态都是；
+## 女枪覆盖为仅射击段（起手无声）。
+func _is_attack_action_state(state: State) -> bool:
+	return true
 
 ## Map combo step (1-based) to State enum.
 func _state_for_step(step: int) -> State:
@@ -280,15 +291,6 @@ func _state_for_step(step: int) -> State:
 		3: return State.Attack3
 		4: return State.Attack4
 	return State.Attack1
-
-## Map State enum to combo step (1-based). Returns 0 if not an attack state.
-func _get_step_for_state(state: State) -> int:
-	match state:
-		State.Attack1: return 1
-		State.Attack2: return 2
-		State.Attack3: return 3
-		State.Attack4: return 4
-		_:             return 0
 
 # ============================================================================
 # Lifecycle
@@ -682,11 +684,6 @@ func _find_animation_case_insensitive(name: String) -> String:
 	return ""
 
 
-## 攻击段动画名 hook：子类可按 段号+总段数 返回动画名（返回空串用默认状态名映射）。
-func _attack_anim_name(step: int, max_combo: int) -> String:
-	return ""
-
-
 ## 连击模式开关：false=打断式（X 立即切段，男鬼/女鬼原行为）；true=预输入式（段播完切段 + 等待窗口）
 func _use_buffered_combo() -> bool:
 	return false
@@ -957,23 +954,26 @@ func _editor_set_animation(anim_name: String) -> void:
 # ============================================================================
 
 func _handle_input() -> void:
-	# Attack combo (X)
+	# Attack combo (X)：进入"击"（hit）的起始状态
 	if Input.is_action_just_pressed("attack"):
 		if current_state in [State.Stay, State.Move]:
 			combo_step = 1
-			_change_state(_state_for_step(1))
+			_attack_hit = 1
+			_change_state(_attack_states_of_hit(1, _get_max_combo())[0])
 		elif current_state == State.Jump and is_jumping:
 			_change_state(State.JumpAttack)
 		elif current_state in _get_attack_states() and combo_step < _get_max_combo():
 			combo_step += 1
 			if _use_buffered_combo():
 				# 预输入式（女枪）：播放中不切段（播完由 _on_anim_finished 切换）；
-				# 动画已播完停在末帧（连击等待窗口内）→ 立即切下一段
+				# 动画已播完停在末帧（连击等待窗口内）→ 立即切下一击
 				if not animated_sprite.is_playing():
-					_change_state(_state_for_step(combo_step))
+					_attack_hit = combo_step
+					_change_state(_attack_states_of_hit(combo_step, _get_max_combo())[0])
 			else:
-				# 打断式（男鬼/女鬼原行为）：X 按下立即切下一段
-				_change_state(_state_for_step(combo_step))
+				# 打断式（男鬼/女鬼原行为）：X 按下立即切下一击
+				_attack_hit = combo_step
+				_change_state(_attack_states_of_hit(combo_step, _get_max_combo())[0])
 			return
 
 	# Skill1 (Z)：主动技能（当前为男鬼剑上挑；攻击中 _try_use_skill 会拒绝）
@@ -1233,7 +1233,9 @@ func _change_state(new_state: State) -> void:
 	current_state = new_state
 	_update_move_sfx(new_state)
 	if new_state in _get_attack_states():
-		_play_attack_swing_sfx()
+		# 攻击音效仅"动作状态"播放（女枪仅射击段发声，起手无声）
+		if _is_attack_action_state(new_state):
+			_play_attack_swing_sfx()
 	_play_animation(new_state)
 
 
@@ -1389,11 +1391,8 @@ func _play_animation(state: State) -> void:
 			else:
 				anim_name = "Attack1"
 
-	# 攻击段动画 hook：子类可覆盖（按段号/总段数决定动画名，如女枪组合射击）
-	if state in _get_attack_states():
-		var custom := _attack_anim_name(_get_step_for_state(state), _get_max_combo())
-		if not custom.is_empty():
-			anim_name = custom
+	# 攻击状态：状态名即动画名（枚举成员名 = 动画名，如 attack1shootdown），无需映射。
+	# 发射等行为由子类监听动画播放（animation_changed）或 _is_attack_action_state 驱动。
 
 	if animated_sprite.sprite_frames and animated_sprite.sprite_frames.has_animation(anim_name):
 		animated_sprite.play(anim_name)
@@ -1411,18 +1410,20 @@ func _play_animation(state: State) -> void:
 		# 场景可能未提供 AttackHitBox，防御空引用
 		if is_instance_valid(attack_hit_box) and attack_hit_box.has_method(&"reset_hits"):
 			attack_hit_box.reset_hits()
-		# 新攻击段开始：重置攻击帧防重（重播同动画同帧也要重新回调 hook）
+		# 新攻击状态开始：重置攻击帧防重（重播同动画同帧也要重新回调 hook）
 		_last_attack_frame_key = ""
-		# 攻击动画开始播放回调（每次进入攻击动画调用一次；枪手子类在此发射子弹，
-		# 发射频率 = 动画播放次数，不再依赖 attack_frames 帧窗口）
-		_on_attack_anim_started(anim_name)
 	if state in attack_states + [State.SkillActive, State.Damage1, State.Down, State.Dead]:
-		animated_sprite.animation_finished.connect(_on_anim_finished.bind(state), CONNECT_ONE_SHOT)
+		# 打断式切段时旧动画未播完会导致同 callable 连接残留（Godot 按对象+方法判定相等，
+		# 忽略 bind 参数）——先检查再连接，避免重复连接报错
+		var bound := _on_anim_finished.bind(state)
+		if not animated_sprite.animation_finished.is_connected(bound):
+			animated_sprite.animation_finished.connect(bound, CONNECT_ONE_SHOT)
 	if state == State.SkillActive:
 		skill_playing = true
 	if state == State.Damage1:
 		skill_playing = false
-	if state in attack_states and _get_step_for_state(state) < _get_max_combo():
+	# 非末击进入时开启连击窗口（攻击中按 X 可追加下一击）
+	if state in attack_states and _attack_hit < _get_max_combo():
 		combo_timer = ATTACK_COMBO_WINDOW
 
 
@@ -1433,17 +1434,21 @@ func _on_anim_finished(_state: State) -> void:
 		return
 	var attack_states := _get_attack_states()
 	if _state in attack_states:
-		# 一击多动画 hook：子类可拦截"段播完"事件（如枪手起手段播完自动接射击段），
-		# 返回 true 表示已处理，跳过默认连段推进逻辑
-		if _on_attack_segment_finished(_state):
-			return
-		var current_step := _get_step_for_state(_state)
 		var max_combo := _get_max_combo()
+		var current_hit := _attack_hit  # 当前击（进入击时设置，段内自动推进不变）
+		var hit_states: Array = _attack_states_of_hit(current_hit, max_combo)
+		var seg_idx := hit_states.find(_state)
+		if seg_idx >= 0 and seg_idx < hit_states.size() - 1:
+			# 本击内还有下一段（女枪：起手 → 射击）→ 自动衔接，不消耗输入
+			_change_state(hit_states[seg_idx + 1])
+			return
+		# 本击结束
 		if _use_buffered_combo():
-			# 预输入式（女枪）：段播完 → 有预输入切下一段；否则进入连击等待窗口（动画停末帧）
-			if current_step > 0 and current_step < max_combo:
-				if combo_step > current_step:
-					_change_state(_state_for_step(current_step + 1))
+			# 预输入式（女枪）：有预输入（combo_step > 当前击）切下一击；否则进入连击等待窗口
+			if current_hit > 0 and current_hit < max_combo:
+				if combo_step > current_hit:
+					_attack_hit = combo_step
+					_change_state(_attack_states_of_hit(combo_step, max_combo)[0])
 				else:
 					combo_timer = _combo_hold_window()
 				return
@@ -1453,10 +1458,11 @@ func _on_anim_finished(_state: State) -> void:
 				return
 		else:
 			# 打断式（男鬼/女鬼原行为）
-			if current_step > 0 and current_step < max_combo and combo_step > current_step:
-				_change_state(_state_for_step(current_step + 1))
+			if current_hit > 0 and current_hit < max_combo and combo_step > current_hit:
+				_attack_hit = combo_step
+				_change_state(_attack_states_of_hit(combo_step, max_combo)[0])
 				return
-			elif current_step == max_combo or combo_step <= current_step:
+			elif current_hit >= max_combo or combo_step <= current_hit:
 				combo_step = 0
 				_change_state(State.Stay)
 				return
@@ -1637,18 +1643,6 @@ func _on_attack_area_entered(_area: Area2D) -> void:
 ## 如枪手在射击帧发射子弹）。同动画同帧只回调一次由调用侧保证（帧变化才触发）。
 func _on_attack_frame(_anim_name: String, _local_frame: int, _facing_sign: float) -> void:
 	pass
-
-
-## 攻击动画开始播放回调 hook：每次进入攻击动画（Attack1~4 及子类自定义动画）调用一次。
-## 枪手子类在此发射子弹（发射频率 = 动画播放次数），近战角色可忽略。
-func _on_attack_anim_started(_anim_name: String) -> void:
-	pass
-
-
-## 攻击段播完回调 hook：返回 true 表示子类已处理该事件（跳过默认连段推进）。
-## 用于"一击由多个动画组成"的角色（如枪手：起手段播完自动接射击段）。
-func _on_attack_segment_finished(_state: State) -> bool:
-	return false
 
 
 ## 近战判定开关 hook：返回 false 时攻击帧不激活 AttackHitBox（子弹类角色用），默认开启
