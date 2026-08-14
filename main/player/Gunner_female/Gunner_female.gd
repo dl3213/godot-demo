@@ -41,16 +41,20 @@ func _get_class_config() -> Dictionary:
 
 	return CharacterConfig.to_flat(cfg)
 
-## X 连击段数按武器类型（DNF 枪手手感：左轮三连发/自动连发多/手弩步枪单发/手炮一发）
+## X 连击段数按武器类型（每击 1 发子弹；前段 Attack1 组合循环，末击 Attack2 组合）
 func _get_max_combo() -> int:
 	match _get_weapon_type():
 		"revolver":
-			return 3
+			return 5
 		"automatic":
-			return 4
+			return 8
 		"hcannon":
-			return 1
-	return 2  # bowgun / musket / 默认
+			return 2
+		"bowgun":
+			return 10
+		"musket":
+			return 10
+	return 2  # 默认
 
 ## 一轮连招结构（击模型）：前段每击 = [Attack1 起手, attack1shootdown 射击]（自动衔接），
 ## 最后一击 = [Attack2 起手, attack2shootdown 射击]。例：左轮 3 击 = (A1→a1s)×2 + (A2→a2s)×1

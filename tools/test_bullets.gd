@@ -112,8 +112,10 @@ func _run() -> void:
 		player.animated_sprite.animation_finished.disconnect(conn["callable"])
 	player._change_state(player.State.Stay)
 	await create_timer(0.1).timeout
-	player.combo_step = 3
-	player._change_state(player.State.Attack3)  # 末击（combo=3）→ Attack2 起手
+	# 末击（combo=5）：起始状态 = Attack2（_attack_states_of_hit(5,5) = [Attack2, attack2shootdown]）
+	player.combo_step = 5
+	player._attack_hit = 5
+	player._change_state(player.State.Attack2)
 	await create_timer(0.25).timeout
 	var during_ready2 := count_bullets()
 	var anim_now2: String = player.animated_sprite.animation
@@ -122,7 +124,7 @@ func _run() -> void:
 	print("起手播放中动画=", anim_now2, " 子弹=", during_ready2, "（期望 0）")
 	print("射击段后子弹=", after_shoot2, "（期望 1）")
 
-	print("== 8. 完整 3 连段（revolver：Attack1 → attack1shootdown → Attack2 = 3 发）==")
+	print("== 8. 完整 5 连段（revolver：(Attack1→a1s)×4 + Attack2→a2s = 5 发）==")
 	for ch in root.get_children():
 		if ch is BulletScript:
 			ch.queue_free()
@@ -131,21 +133,20 @@ func _run() -> void:
 		player.animated_sprite.animation_finished.disconnect(conn["callable"])
 	player._change_state(player.State.Stay)
 	await create_timer(0.1).timeout
-	# 逐段切状态（模拟连段推进；每段动画播放应发射一发）
+	# 逐击切状态（模拟连段推进；每击动画播放应发射一发）
 	var seg_total := 0
-	player.combo_step = 1
-	player._change_state(player.State.Attack1)  # 段1 奇数击 → Attack1 组合
-	await create_timer(1.0).timeout             # 起手400ms + 射击333ms + 回调
-	seg_total += count_bullets()
-	player.combo_step = 2
-	player._change_state(player.State.Attack2)  # 段2 偶数击 → Attack2 组合
+	for hit in range(1, 5):
+		player.combo_step = hit
+		player._attack_hit = hit
+		player._change_state(player.State.Attack1)  # 前段起手 → 自动射击
+		await create_timer(1.0).timeout
+		seg_total += count_bullets()
+	player.combo_step = 5
+	player._attack_hit = 5
+	player._change_state(player.State.Attack2)  # 末击 → Attack2 组合
 	await create_timer(1.0).timeout
 	seg_total += count_bullets()
-	player.combo_step = 3
-	player._change_state(player.State.Attack3)  # 段3 奇数击 → Attack1 组合
-	await create_timer(1.0).timeout
-	seg_total += count_bullets()
-	print("连段累计子弹数（期望 3）: ", seg_total)
+	print("连段累计子弹数（期望 5）: ", seg_total)
 
 	player.queue_free()
 	await process_frame
