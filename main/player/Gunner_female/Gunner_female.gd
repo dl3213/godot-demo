@@ -3,6 +3,7 @@ class_name Gunner_female extends BasePlayerCharacter
 
 # 显式 preload（不依赖 class_name 缓存，headless/新文件环境均可用）
 const BulletScript := preload("res://main/combat/Bullet.gd")
+const ShellScript := preload("res://main/combat/ShellCasing.gd")
 
 static var instance: Gunner_female
 
@@ -149,6 +150,10 @@ const MUZZLE_OFFSET := Vector2(46, -16)
 const DEBUG_BULLET_LINE := true
 
 var _bullet_frames_cache: Dictionary = {}
+var _shell_frames_cache: SpriteFrames = null
+
+## 左轮攒壳计数：一轮内 a1s 射击攒壳，末击 a2s 一次性抛出之前所有弹壳
+var _shell_count: int = 0
 
 
 ## 近战判定关闭：女枪普攻伤害全部由子弹承担
@@ -166,15 +171,48 @@ func _process(delta: float) -> void:
 		queue_redraw()
 
 
-## 进入射击状态（attack1shootdown/attack2shootdown）→ 发射一发。
+## 进入射击状态（attack1shootdown/attack2shootdown）→ 发射一发 + 抛壳。
 ## 用状态切换而非 animation_changed：连续同名动画（中间连射 a1s×n）不触发动画切换信号，
 ## 但每次 _change_state 都会进入射击状态。
+## 抛壳规则：左轮攒壳（a1s 攒、末击 a2s 全抛）；自动手枪/步枪每射抛 1；手弩/手炮无壳
 func _change_state(new_state: State) -> void:
 	super(new_state)
 	if Engine.is_editor_hint():
 		return
 	if new_state in [State.attack1shootdown, State.attack2shootdown]:
 		_spawn_bullet()
+		var wtype := _get_weapon_type()
+		if wtype == "revolver":
+			if new_state == State.attack2shootdown:
+				_eject_shells(_shell_count)  # 末击抛出之前所有弹壳
+				_shell_count = 0
+			else:
+				_shell_count += 1  # 前段射击攒壳（弹巢）
+		elif wtype in ["automatic", "musket"]:
+			_eject_shells(1)  # 每次射击抛 1 个
+		# bowgun/hcannon：无弹壳
+
+
+## 抛出 count 个弹壳（随机偏移/速度散开）
+func _eject_shells(count: int) -> void:
+	if count <= 0:
+		return
+	if _shell_frames_cache == null:
+		_shell_frames_cache = _bullet_frames("automaticshell")
+	if _shell_frames_cache == null:
+		return
+	var facing_sign: float = 1.0 if not animated_sprite.flip_h else -1.0
+	for i in count:
+		var shell = ShellScript.new()
+		shell.name = "Shell"
+		var ground_y: float = global_position.y + 10.0  # 落地高度（脚底附近）
+		shell.setup(_shell_frames_cache, facing_sign, ground_y)
+		# 枪口下方抛出，随机散布
+		shell.global_position = global_position + Vector2(
+			MUZZLE_OFFSET.x * facing_sign + randf_range(-8.0, 8.0),
+			MUZZLE_OFFSET.y + randf_range(-4.0, 6.0)
+		)
+		get_parent().add_child(shell)
 
 
 ## 从枪口发射当前武器子弹
