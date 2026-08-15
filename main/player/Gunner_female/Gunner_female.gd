@@ -237,7 +237,10 @@ func _change_state(new_state: State) -> void:
 			_spawn_bullet()
 		var wtype := _get_weapon_type()
 		if wtype == "revolver":
+			var wbase := "res://main/player/Gunner_female/sound/weapon/"
 			if new_state == State.attack2shootdown:
+				# 最后一发：paning_02 收尾音
+				_play_action_sfx(wbase + "paning_02.ogg")
 				if show_shells:
 					_eject_shells(_shell_count)  # 末击抛出之前所有弹壳
 				_shell_count = 0
@@ -247,6 +250,9 @@ func _change_state(new_state: State) -> void:
 				_play_delayed_sfx(seq, 0.35,
 					"res://main/player/Gunner_female/sound/weapon/gun_rotate.ogg")
 			else:
+				# 第一发（弹巢空）时播 paning_01 起手音
+				if _shell_count == 0:
+					_play_action_sfx(wbase + "paning_01.ogg")
 				_shell_count += 1  # 前段射击攒壳（弹巢）
 		elif wtype in ["automatic", "musket"]:
 			if show_shells:
