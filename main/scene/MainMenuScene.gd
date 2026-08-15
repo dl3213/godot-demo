@@ -1,4 +1,4 @@
-﻿class_name MainMenuScene
+class_name MainMenuScene
 extends Node
 
 ##
@@ -130,7 +130,7 @@ func _start_bgm() -> void:
 
 
 func _on_start_pressed() -> void:
-	Global.bgmFadeOut(0.5)
+	EventBus.bgm_stop.emit(0.5)
 	preload("res://main/scene/LoadingScene.gd").goto(
 		preload("res://main/scene/CharacterSelectScene.gd").new(),
 		"character_select"
@@ -142,9 +142,8 @@ func _on_options_pressed() -> void:
 
 
 func _on_quit_pressed() -> void:
-	var tween := BgmManager.stop(0.3)
-	if tween:
-		await tween.finished
+	EventBus.bgm_stop.emit(0.3)
+	await get_tree().create_timer(0.3).timeout
 	get_tree().quit()
 
 

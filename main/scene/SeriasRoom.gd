@@ -92,7 +92,7 @@ func _start_bgm() -> void:
 	var start_idx := 0
 	if last_idx >= 0:
 		start_idx = (last_idx + 1) % BGM_LIST.size()
-	BgmManager.start_playlist(BGM_LIST, 1.5, start_idx)
+	AudioManager.start_playlist(BGM_LIST, 1.5, start_idx)
 
 
 func _bind_hud() -> void:
@@ -110,12 +110,12 @@ func _bind_hud() -> void:
 
 
 func _on_before_exit() -> void:
-	var idx: int = BgmManager.get_playlist_index()
+	var idx: int = AudioManager.get_playlist_index()
 	var cf := FileAccess.open("res://serias_bgm.cfg", FileAccess.WRITE)
 	if cf:
 		cf.store_string(str(idx))
 		cf.close()
-	BgmManager.stop_playlist(0.5)
+	AudioManager.stop_playlist(0.5)
 
 
 func _process(_delta: float) -> void:
@@ -236,6 +236,6 @@ func _exit_to_elvengard() -> void:
 	if elvengard == null:
 		push_error("SeriasRoom: 实例化 Elvengard.tscn 失败! 返回 null")
 		return
-	BgmManager.stop_playlist(0.5)
+	AudioManager.stop_playlist(0.5)
 	await get_tree().create_timer(0.55).timeout
 	SceneManager.goto(elvengard, "elvengard")

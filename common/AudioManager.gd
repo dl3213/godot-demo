@@ -1,0 +1,253 @@
+extends Node
+
+## 统一音频管理：固定 3 个播放器，事件驱动（EventBus 信号），可独立调音量/左右声道。
+##
+##   bgm   —— AudioStreamPlayer 单路（BGM 串行：播放列表/淡入淡出/循环）
+##   sfx   —— AudioStreamPlayer + AudioStreamPolyphonic 多声部（一次性短音效 + 单路循环槽）
+##   voice —— AudioStreamPlayer + AudioStreamPolyphonic 多声部（人物喊声）
+##
+## 事件接口（EventBus）：
+##   bgm_play / bgm_stop                    —— BGM 播放/停止（含淡入淡出）
+##   sfx_play(path, vol_db, pan)            —— 一次性音效
+##   voice_play(path, vol_db, pan)          —— 人物喊声
+##   sfx_loop_start(path, vol_db, pan)      —— 循环音效（新循环替换旧循环）
+##   sfx_loop_stop()                        —— 停止循环音效
+##   audio_bus_volume(bus, vol_db)          —— 通道音量（"bgm"/"sfx"/"voice"）
+##   audio_bus_pan(bus, pan)                —— 通道左右声道（-1~1）
+
+const MAX_POLYPHONY := 12
+
+const BUS_BGM := "bgm"
+const BUS_SFX := "sfx"
+const BUS_VOICE := "voice"
+
+var bgm_player: AudioStreamPlayer2D  # BGM 单路（2D player 提供左右声道；attenuation=0 纯 pan）
+var sfx_player: AudioStreamPlayer
+var voice_player: AudioStreamPlayer
+var _sfx_poly: AudioStreamPolyphonic
+var _voice_poly: AudioStreamPolyphonic
+
+# 各通道音量（dB）/ 声道（-1 左 ~ 1 右），默认 0dB / 居中。
+# sfx/voice 的声道 = 通道偏移 + 声部播放时的事件 pan（AudioStreamPlayer 无 pan 属性）
+var bgm_volume: float = 0.0
+var sfx_volume: float = 0.0
+var voice_volume: float = 0.0
+var bgm_pan: float = 0.0
+var sfx_pan: float = 0.0
+var voice_pan: float = 0.0
+
+# 循环音效槽（移动脚步等；同一时刻只有一个）
+var _loop_sfx_id: int = -1
+
+# BGM 播放列表
+var _bgm_current_path: String = ""
+var _bgm_playlist: Array[String] = []
+var _bgm_playlist_index: int = -1
+var _bgm_playlist_fade_in: float = 2.0
+
+
+func _ready() -> void:
+	bgm_player = AudioStreamPlayer2D.new()
+	bgm_player.name = "BGM"
+	bgm_player.attenuation = 0.0        # 无距离衰减
+	bgm_player.max_distance = 100000.0
+	bgm_player.panning_strength = 1.0   # 全 pan
+	sfx_player = AudioStreamPlayer.new()
+	sfx_player.name = "SFX"
+	voice_player = AudioStreamPlayer.new()
+	voice_player.name = "Voice"
+	_sfx_poly = AudioStreamPolyphonic.new()
+	_sfx_poly.polyphony = MAX_POLYPHONY
+	sfx_player.stream = _sfx_poly
+	_voice_poly = AudioStreamPolyphonic.new()
+	_voice_poly.polyphony = MAX_POLYPHONY
+	voice_player.stream = _voice_poly
+	add_child(bgm_player)
+	add_child(sfx_player)
+	add_child(voice_player)
+	bgm_player.finished.connect(_on_bgm_finished)
+	_apply_bus_settings()
+
+	EventBus.bgm_play.connect(_on_bgm_play)
+	EventBus.bgm_stop.connect(_on_bgm_stop)
+	EventBus.sfx_play.connect(_on_sfx_play)
+	EventBus.voice_play.connect(_on_voice_play)
+	EventBus.sfx_loop_start.connect(_on_sfx_loop_start)
+	EventBus.sfx_loop_stop.connect(_on_sfx_loop_stop)
+	EventBus.audio_bus_volume.connect(_on_bus_volume)
+	EventBus.audio_bus_pan.connect(_on_bus_pan)
+	log.info("AudioManager 初始化完成（bgm/sfx/voice 三通道）")
+
+
+# ============================================================================
+# 事件处理
+# ============================================================================
+
+func _on_bgm_play(path: String, fade_in: float = 2.0) -> void:
+	if path == _bgm_current_path and bgm_player.playing:
+		return
+	var audio := _load_audio(path)
+	if not audio:
+		return
+	audio.loop = true
+	_bgm_current_path = path
+	bgm_player.stop()
+	bgm_player.stream = audio
+	bgm_player.volume_db = -80.0
+	bgm_player.play()
+	var tween := bgm_player.create_tween()
+	tween.tween_property(bgm_player, "volume_db", bgm_volume, fade_in).set_ease(Tween.EASE_OUT)
+
+
+func _on_bgm_stop(fade_out: float) -> void:
+	if not bgm_player.playing:
+		return
+	_bgm_current_path = ""
+	var tween := bgm_player.create_tween()
+	tween.tween_property(bgm_player, "volume_db", -80.0, fade_out).set_ease(Tween.EASE_IN)
+
+
+func _on_sfx_play(path: String, volume_db: float = 0.0, pan: float = 0.0) -> void:
+	var stream := _load_audio(path)
+	if stream:
+		_play_poly(_sfx_poly, stream, volume_db, clampf(sfx_pan + pan, -1.0, 1.0))
+
+
+func _on_voice_play(path: String, volume_db: float = 0.0, pan: float = 0.0) -> void:
+	var stream := _load_audio(path)
+	if stream:
+		_play_poly(_voice_poly, stream, volume_db, clampf(voice_pan + pan, -1.0, 1.0))
+
+
+func _on_sfx_loop_start(path: String, volume_db: float = 0.0, pan: float = 0.0) -> void:
+	_stop_loop_sfx()
+	var stream := _load_audio(path)
+	if stream:
+		stream.loop = true
+		_loop_sfx_id = _play_poly(_sfx_poly, stream, volume_db, clampf(sfx_pan + pan, -1.0, 1.0))
+
+
+func _on_sfx_loop_stop() -> void:
+	_stop_loop_sfx()
+
+
+func _on_bus_volume(bus: String, volume_db: float) -> void:
+	match bus:
+		BUS_BGM:
+			bgm_volume = volume_db
+			bgm_player.volume_db = volume_db
+		BUS_SFX:
+			sfx_volume = volume_db
+			sfx_player.volume_db = volume_db
+		BUS_VOICE:
+			voice_volume = volume_db
+			voice_player.volume_db = volume_db
+
+
+func _on_bus_pan(bus: String, pan: float) -> void:
+	match bus:
+		BUS_BGM:
+			bgm_pan = pan
+			bgm_player.position.x = pan * 1000.0  # AudioStreamPlayer2D 位置驱动左右声道
+		BUS_SFX:
+			sfx_pan = pan  # 偏移叠加到后续声部播放（AudioStreamPlayer 无 pan 属性）
+		BUS_VOICE:
+			voice_pan = pan
+
+
+# ============================================================================
+# 查询接口
+# ============================================================================
+
+func is_loop_sfx_playing() -> bool:
+	if _loop_sfx_id < 0:
+		return false
+	var playback := sfx_player.get_stream_playback() as AudioStreamPlaybackPolyphonic
+	return playback != null and playback.is_stream_playing(_loop_sfx_id)
+
+
+# ============================================================================
+# BGM 播放列表（原 BgmManager 逻辑）
+# ============================================================================
+
+func start_playlist(list: Array[String], fade_in: float = 2.0, start_idx: int = 0) -> void:
+	if list.is_empty():
+		return
+	_bgm_playlist = list
+	_bgm_playlist_index = start_idx
+	_bgm_playlist_fade_in = fade_in
+	_play_bgm_current()
+
+
+func get_playlist_index() -> int:
+	return _bgm_playlist_index
+
+
+func stop_playlist(fade_out: float = 1.0) -> void:
+	_on_bgm_stop(fade_out)
+	_bgm_playlist = []
+	_bgm_playlist_index = -1
+
+
+func _play_bgm_current() -> void:
+	if _bgm_playlist.is_empty() or _bgm_playlist_index < 0 or _bgm_playlist_index >= _bgm_playlist.size():
+		return
+	_on_bgm_play(_bgm_playlist[_bgm_playlist_index], _bgm_playlist_fade_in)
+
+
+func _on_bgm_finished() -> void:
+	if _bgm_playlist.is_empty():
+		return
+	_bgm_playlist_index = (_bgm_playlist_index + 1) % _bgm_playlist.size()
+	_play_bgm_current()
+
+
+# ============================================================================
+# 内部
+# ============================================================================
+
+## 在 polyphonic 播放器上播放一个声部，返回声部 id（-1 失败）
+func _play_poly(poly: AudioStreamPolyphonic, stream: AudioStream, volume_db: float, pan: float) -> int:
+	var player := sfx_player if poly == _sfx_poly else voice_player
+	if not player.playing:
+		player.play()
+	var playback := player.get_stream_playback() as AudioStreamPlaybackPolyphonic
+	if playback == null:
+		return -1
+	return playback.play_stream(stream, volume_db, pan)
+
+
+func _stop_loop_sfx() -> void:
+	if _loop_sfx_id < 0:
+		return
+	var playback := sfx_player.get_stream_playback() as AudioStreamPlaybackPolyphonic
+	if playback != null:
+		playback.stop_stream(_loop_sfx_id)
+	_loop_sfx_id = -1
+
+
+func _apply_bus_settings() -> void:
+	bgm_player.volume_db = bgm_volume
+	sfx_player.volume_db = sfx_volume
+	voice_player.volume_db = voice_volume
+	bgm_player.position.x = bgm_pan * 1000.0
+
+
+func _load_audio(path: String) -> AudioStream:
+	if not FileAccess.file_exists(path):
+		push_error("AudioManager: 音效文件不存在 ", path)
+		return null
+	# mp3 手写字节加载（绕过 ResourceLoader 缓存，原 BgmManager 逻辑）
+	if path.get_extension().to_lower() == "mp3":
+		return _load_mp3(path)
+	return load(path) as AudioStream
+
+
+func _load_mp3(path: String) -> AudioStreamMP3:
+	var file := FileAccess.open(path, FileAccess.READ)
+	if not file:
+		push_error("AudioManager: 无法打开音频文件 ", path)
+		return null
+	var audio := AudioStreamMP3.new()
+	audio.data = file.get_buffer(file.get_length())
+	return audio

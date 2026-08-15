@@ -201,28 +201,17 @@ var _shell_frames_cache: SpriteFrames = null
 ## 左轮攒壳计数：一轮内 a1s 射击攒壳，末击 a2s 一次性抛出之前所有弹壳
 var _shell_count: int = 0
 
-## 左轮首尾音（paning_01/02）独立播放器：不占 _action_sfx（枪声/上膛序列会覆盖它，
-## 导致 paning 只响 0.1s 就被打断）
-var _paning_sfx: AudioStreamPlayer = null
-
 
 func _ready() -> void:
 	super()
-	_paning_sfx = AudioStreamPlayer.new()
-	_paning_sfx.name = "PaningSFX"
-	_paning_sfx.volume_db = -2.0  # paning 源音量 -24dB 偏小，略放大
-	add_child(_paning_sfx)
 
 
-## 左轮首尾音播放（独立通道，不打断枪声/延迟序列）
+## 左轮首尾音播放（事件驱动 → AudioManager.sfx 多声部，与枪声/序列音叠加）。
+## EventBus 运行时解析（--script/headless 编译期 autoload 名不可见）
 func _play_paning(path: String) -> void:
-	if _paning_sfx == null:
-		return
-	var stream: AudioStream = load(path) as AudioStream
-	if stream == null:
-		return
-	_paning_sfx.stream = stream
-	_paning_sfx.play()
+	var bus := get_tree().root.get_node_or_null("EventBus")
+	if bus:
+		bus.emit_signal("sfx_play", path, -2.0, 0.0)
 
 
 ## 近战判定关闭：女枪普攻伤害全部由子弹承担

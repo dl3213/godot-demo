@@ -22,7 +22,6 @@ var _ground_y: float = 0.0  # 落地高度（世界坐标）
 var _life: float = 0.0
 var _rested: bool = false  # 落地停留（躺地面至寿命结束）
 var _land_sfx_path: String = ""  # 落地音效路径（非空时落地播放；audio.xml GUN_CARTRIDGE_DROP）
-var _land_sfx: AudioStreamPlayer = null
 var _delay: float = 0.0  # 延迟激活（秒）：左轮末击依次抛壳用，延迟期间隐藏且不物理
 
 
@@ -86,17 +85,11 @@ func _physics_process(delta: float) -> void:
 		queue_free()
 
 
-## 落地音效（弹壳落地声，一次性播放）
+## 落地音效（弹壳落地声，事件驱动 → AudioManager.sfx 多声部，一次性）。
+## EventBus 运行时解析（--script/headless 编译期 autoload 名不可见）
 func _play_land_sfx() -> void:
 	if _land_sfx_path.is_empty():
 		return
-	if _land_sfx == null:
-		var stream: AudioStream = load(_land_sfx_path) as AudioStream
-		if stream == null:
-			return
-		_land_sfx = AudioStreamPlayer.new()
-		_land_sfx.name = "LandSFX"
-		_land_sfx.volume_db = -10.0
-		_land_sfx.stream = stream
-		add_child(_land_sfx)
-	_land_sfx.play()
+	var bus := get_tree().root.get_node_or_null("EventBus")
+	if bus:
+		bus.emit_signal("sfx_play", _land_sfx_path, -10.0, 0.0)

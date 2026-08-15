@@ -184,13 +184,10 @@ var _attack_frames_data: Dictionary = {}
 # 通用移动音效（DNF sounds_effect.npk，所有角色共用）
 const MOVE_SOUND_PATH: String = "res://assets/dnf/common/sound/stonewalk_01.ogg"  # 走路（WALK_STONE）
 const DASH_SOUND_PATH: String = "res://assets/dnf/common/sound/pub_run_01.ogg"    # 跑步（RUN_STONE_LOOP）
-var _move_sfx: AudioStreamPlayer = null
 
 # 通用跳跃音效（common/sound/，所有角色共用）
 const JUMP_SOUND_PATH: String = "res://assets/dnf/common/sound/pub_landing_01.ogg"    # 起跳
 const LANDING_SOUND_PATH: String = "res://assets/dnf/common/sound/pub_landing_02.ogg" # 落地
-var _action_sfx: AudioStreamPlayer = null  # 一次性短音效（跳跃/攻击/命中，不循环）
-var _voice_sfx: AudioStreamPlayer = null   # 独立人声播放器（攻击喊声，与动作音效可叠加）
 var _equip_ui: TextureRect = null          # 装备栏 UI（场景 EquipmentUI/EquipPanel，I 键 toggle）
 var _move_sfx_blocked_until_ms: int = 0    # 落地音效播放期间抑制移动音效（避免落地+走路声叠响）
 
@@ -324,8 +321,6 @@ func _ready() -> void:
 		return
 
 	log.info("BasePC._ready() IN  name={} class={}", name, get_class())
-	_setup_move_sfx()
-	_setup_action_sfx()
 	_find_equip_ui()
 	_apply_config()
 	_resolve_equipment_ids()
@@ -369,30 +364,14 @@ func _ready() -> void:
 	level_up.connect(_on_level_up)
 
 
-## 创建通用移动音效播放器（Move 播走路声 / Dash 播跑步声，所有角色共用）
-func _setup_move_sfx() -> void:
-	if Engine.is_editor_hint():
-		return
-	_move_sfx = AudioStreamPlayer.new()
-	_move_sfx.name = "MoveSFX"
-	_move_sfx.volume_db = -8.0
-	add_child(_move_sfx)
-
+## 移动音效（Move 走路声 / Dash 跑步声）：事件驱动 → AudioManager.sfx 循环槽
 func _play_move_sfx(path: String) -> void:
-	if _move_sfx == null:
-		return
-	var stream: AudioStream = load(path) as AudioStream
-	if stream == null:
-		return
-	if stream is AudioStreamOggVorbis:
-		(stream as AudioStreamOggVorbis).loop = true  # 移动期间循环播放
-	_move_sfx.stream = stream
-	_move_sfx.play()
+	var bus := _audio_bus()
+	if bus:
+		bus.emit_signal("sfx_loop_start", path, -8.0, 0.0)
 
 ## 移动状态进入/退出时控制音效（Move=走路声 / Dash=跑步声）
 func _update_move_sfx(state: State) -> void:
-	if _move_sfx == null:
-		return
 	# 落地音效播放期间：抑制移动音效启动（落地瞬间 _change_state(Move) 会走到这里，避免落地音+走路声叠响）
 	if state in [State.Move, State.Dash] and Time.get_ticks_msec() < _move_sfx_blocked_until_ms:
 		return
@@ -402,22 +381,11 @@ func _update_move_sfx(state: State) -> void:
 		State.Dash:
 			_play_move_sfx(DASH_SOUND_PATH)
 		_:
-			if _move_sfx.playing:
-				_move_sfx.stop()
-
-
-## 创建一次性短音效播放器（跳跃/攻击/命中，不循环）
-func _setup_action_sfx() -> void:
-	if Engine.is_editor_hint():
-		return
-	_action_sfx = AudioStreamPlayer.new()
-	_action_sfx.name = "ActionSFX"
-	_action_sfx.volume_db = -6.0
-	add_child(_action_sfx)
-	_voice_sfx = AudioStreamPlayer.new()
-	_voice_sfx.name = "VoiceSFX"
-	_voice_sfx.volume_db = -8.0
-	add_child(_voice_sfx)
+			var am := _audio_manager()
+			if am and am.is_loop_sfx_playing():
+				var bus := _audio_bus()
+				if bus:
+					bus.emit_signal("sfx_loop_stop")
 
 ## 查找场景中的装备栏 UI（EquipmentUI/EquipPanel），无则 I 键无效果
 func _find_equip_ui() -> void:
@@ -433,14 +401,21 @@ func _find_equip_ui() -> void:
 		if _equip_ui.has_method("setup"):
 			_equip_ui.setup(self)  # 构建槽位（不刷新：此时 _apply_config 尚未注入装备配置）
 
+## 一次性音效（跳跃/攻击/命中，事件驱动 → AudioManager.sfx 多声部）
 func _play_action_sfx(path: String) -> void:
-	if _action_sfx == null:
-		return
-	var stream: AudioStream = load(path) as AudioStream
-	if stream == null:
-		return
-	_action_sfx.stream = stream
-	_action_sfx.play()
+	var bus := _audio_bus()
+	if bus:
+		bus.emit_signal("sfx_play", path, -6.0, 0.0)
+
+
+## 事件总线（运行时解析：--script/headless 编译期 autoload 名不可见）
+func _audio_bus() -> Node:
+	return get_tree().root.get_node_or_null("EventBus")
+
+
+## 音频管理器（运行时解析）
+func _audio_manager() -> Node:
+	return get_tree().root.get_node_or_null("AudioManager")
 
 ## 起跳音效
 func _play_jump_sfx() -> void:
@@ -460,13 +435,12 @@ func _play_attack_swing_sfx() -> void:
 	if paths.is_empty():
 		return
 	_play_action_sfx(paths[randi() % paths.size()])
-	# 攻击喊声叠加（独立播放器，不打断武器音效）
+	# 攻击喊声叠加（事件驱动 → AudioManager.voice 通道，不打断音效）
 	var voices := _get_attack_voice_paths()
-	if not voices.is_empty() and _voice_sfx:
-		var stream: AudioStream = load(voices[randi() % voices.size()]) as AudioStream
-		if stream:
-			_voice_sfx.stream = stream
-			_voice_sfx.play()
+	if not voices.is_empty():
+		var bus := _audio_bus()
+		if bus:
+			bus.emit_signal("voice_play", voices[randi() % voices.size()], -8.0, 0.0)
 
 ## 攻击喊声音效（职业子类覆盖返回角色人声列表，随机选一；空则无喊声）
 func _get_attack_voice_paths() -> Array[String]:
@@ -779,7 +753,8 @@ func _process(delta: float) -> void:
 	# 落地音效抑制期结束后：若仍处于移动状态且移动音效未播，恢复走路/跑步声
 	if _move_sfx_blocked_until_ms > 0 and Time.get_ticks_msec() >= _move_sfx_blocked_until_ms:
 		_move_sfx_blocked_until_ms = 0
-		if _move_sfx and not _move_sfx.playing and current_state in [State.Move, State.Dash]:
+		var am := _audio_manager()
+		if (am == null or not am.is_loop_sfx_playing()) and current_state in [State.Move, State.Dash]:
 			_update_move_sfx(current_state)
 
 	# Jump Z-axis visual

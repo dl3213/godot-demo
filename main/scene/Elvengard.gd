@@ -108,7 +108,7 @@ func _on_seria_house_entered(body: Node) -> void:
 		push_error("Elvengard: 实例化 SeriasRoom.tscn 失败! 返回 null")
 		return
 	log.info("Elvengard: 实例化成功, 子节点={}", serias_room.get_child_count())
-	BgmManager.stop_playlist(0.5)
+	AudioManager.stop_playlist(0.5)
 	await get_tree().create_timer(0.55).timeout
 	SceneManager.goto(serias_room, "serias_room")
 

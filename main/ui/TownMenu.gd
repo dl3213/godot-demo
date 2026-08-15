@@ -114,7 +114,7 @@ func _on_dim_input(event: InputEvent) -> void:
 
 
 func _on_back_to_select() -> void:
-	BgmManager.stop_playlist(0.3)
+	AudioManager.stop_playlist(0.3)
 	await get_tree().create_timer(0.35).timeout
 	preload("res://main/scene/LoadingScene.gd").goto(
 		preload("res://main/scene/CharacterSelectScene.gd").new(),
@@ -123,6 +123,6 @@ func _on_back_to_select() -> void:
 
 
 func _on_quit() -> void:
-	BgmManager.stop_playlist(0.3)
+	AudioManager.stop_playlist(0.3)
 	await get_tree().create_timer(0.35).timeout
 	get_tree().quit()

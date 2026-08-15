@@ -25,7 +25,7 @@ boot_splash/use_filter=false
 
 Global="*res://common/Global.gd"
 EventBus="*res://common/EventBus.gd"
-BgmManager="*res://common/BgmManager.gd"
+AudioManager="*res://common/AudioManager.gd"
 SceneManager="*res://common/SceneManager.gd"
 GameWindow="*res://common/GameWindow.gd"
 UI="*res://common/UI.gd"
