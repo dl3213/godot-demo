@@ -71,6 +71,7 @@ def parse_ani(data: bytes):
             x = r32()
             y = r32()
             delay = None
+            sound = None
             prop_count = r16()
             for _ in range(prop_count):
                 pt = r16()
@@ -98,7 +99,13 @@ def parse_ani(data: bytes):
                 elif pt == DAMAGE_TYPE or pt == FLIP_TYPE:
                     r16()
                 elif pt == PLAY_SOUND:
-                    n = r32(); pos += n
+                    n = r32()
+                    if n > 0 and pos + n <= total:
+                        sound = data[pos:pos + n].decode('ascii', errors='replace')
+                    else:
+                        sound = None
+                    pos += n
+                    sounds.append(sound)
                 elif pt == SET_FLAG:
                     r32()
                 elif pt == LOOP_END:
@@ -110,7 +117,7 @@ def parse_ani(data: bytes):
                     return sprites, frames
             frames.append({
                 'path': sprites[img_id] if 0 <= img_id < len(sprites) else '?',
-                'param': img_param, 'x': x, 'y': y, 'delay': delay,
+                'param': img_param, 'x': x, 'y': y, 'delay': delay, 'sound': sound,
             })
         except EOFError:
             break  # 文件比声明略短，返回已解析帧
@@ -125,4 +132,5 @@ if __name__ == '__main__':
     print(f"资源路径({len(sprites)}): {sprites}")
     print(f"帧数: {len(frames)}")
     for i, f in enumerate(frames[:40]):
-        print(f"  [{i:3d}] {f['path']} param={f['param']} delay={f['delay']}ms ({1000/f['delay'] if f['delay'] else '?'}fps)")
+        extra: str = f" sound={f['sound']!r}" if f.get('sound') else ""
+        print(f"  [{i:3d}] {f['path']} param={f['param']} delay={f['delay']}ms ({1000/f['delay'] if f['delay'] else '?'}fps){extra}")
