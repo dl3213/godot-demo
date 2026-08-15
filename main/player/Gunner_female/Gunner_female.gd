@@ -156,25 +156,11 @@ func _get_attack_hit_sfx_paths() -> Array[String]:
 		"res://main/player/Gunner_female/sound/weapon/gun_hit_02.ogg",
 	]
 
-## 攻击喊声（sounds_char_gunner_f.npk 女枪语音，随机）：起手段/射击段/末击分开。
-## 普攻结构 A1→a1s×n→A2→a2s：起手（挥枪）用起手喊声，射击段（发射）用射击喊声，
-## 最后一发（末击 a2s，所有武器）用 fg_finalshot 收尾喊声
+## 攻击喊声：**暂不使用**（用户要求先关掉普攻人物音效）。
+## 恢复时用之前的三分逻辑：起手（fg_shot/fg_fshot/fg_spgun_01/fg_mvshot_01）、
+## 射击段（fg_fire/fg_hshot_01/fg_nshot/fg_shot）、末击 a2s（fg_finalshot_01/02 随机）
 func _get_attack_voice_paths() -> Array[String]:
-	var base := "res://main/player/Gunner_female/sound/char/"
-	if current_state == State.attack2shootdown:
-		# 最后一发：收尾喊声（所有武器共用）
-		return [base + "fg_finalshot_01.ogg", base + "fg_finalshot_02.ogg"]
-	if current_state == State.attack1shootdown:
-		# 射击段喊声（发射瞬间）
-		return [
-			base + "fg_fire.ogg", base + "fg_hshot_01.ogg",
-			base + "fg_nshot.ogg", base + "fg_shot.ogg",
-		]
-	# 起手段喊声（挥枪/举枪）
-	return [
-		base + "fg_shot.ogg", base + "fg_fshot.ogg",
-		base + "fg_spgun_01.ogg", base + "fg_mvshot_01.ogg",
-	]
+	return []
 
 
 # ============================================================================
@@ -248,11 +234,6 @@ func _change_state(new_state: State) -> void:
 				if show_shells:
 					_eject_shells(_shell_count)  # 末击抛出之前所有弹壳
 				_shell_count = 0
-				# 打完一轮收尾：0.35s 后转枪声（gun_rotate，西部片式收枪动作）
-				_sfx_seq += 1
-				var seq := _sfx_seq
-				_play_delayed_sfx(seq, 0.35,
-					"res://main/player/Gunner_female/sound/weapon/gun_rotate.ogg")
 			else:
 				# 第一发（弹巢空）时播 paning_01 起手音
 				if _shell_count == 0:
