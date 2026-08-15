@@ -124,6 +124,22 @@ func _get_attack_hit_sfx_paths() -> Array[String]:
 		"res://main/player/Gunner_female/sound/weapon/gun_hit_02.ogg",
 	]
 
+## 攻击喊声（sounds_char_gunner_f.npk 女枪语音，随机）：起手段与射击段分开。
+## 普攻结构 A1→a1s×n→A2→a2s：起手（挥枪）用起手喊声，射击段（发射）用射击喊声
+func _get_attack_voice_paths() -> Array[String]:
+	var base := "res://main/player/Gunner_female/sound/char/"
+	if current_state in [State.attack1shootdown, State.attack2shootdown]:
+		# 射击段喊声（发射瞬间）
+		return [
+			base + "fg_fire.ogg", base + "fg_hshot_01.ogg",
+			base + "fg_nshot.ogg", base + "fg_shot.ogg",
+		]
+	# 起手段喊声（挥枪/举枪）
+	return [
+		base + "fg_shot.ogg", base + "fg_fshot.ogg",
+		base + "fg_spgun_01.ogg", base + "fg_finalshot_01.ogg",
+	]
+
 
 # ============================================================================
 # 子弹系统：不同武器发射不同子弹（素材来自 bullet atlas，manifest v3）
