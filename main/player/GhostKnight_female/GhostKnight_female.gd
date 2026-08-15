@@ -77,3 +77,26 @@ func _get_attack_hit_sfx_paths() -> Array[String]:
 		base + "swd_hit_01.ogg", base + "swd_hit_02.ogg", base + "swd_hit_03.ogg",
 		base + "swd_hit_04.ogg", base + "swd_hit_05.ogg", base + "swd_hit_06.ogg", base + "swd_hit_07.ogg",
 	]
+
+## 攻击喊声（sounds_char_swordman_f.npk 的 sw_*atk 组）：按 4 段连招精确匹配——
+## 第 1/2/3/4 击分别用 sw_1atk/2atk/3atk/4atk（各段多变体随机）；
+## 第 4 击只有 professional（转职）版；跳攻用 sw_jumpatk
+## （State 枚举无 DashAttack；sw_dashatk 留待冲刺攻动画接入）
+func _get_attack_voice_paths() -> Array[String]:
+	var base := "res://main/player/GhostKnight_female/sound/char/"
+	match current_state:
+		State.Attack1:
+			return [base + "sw_1atk_01.ogg", base + "sw_1atk_02.ogg"]
+		State.Attack2:
+			return [
+				base + "sw_2atk_01.ogg", base + "sw_2atk_02.ogg", base + "sw_2atk_03.ogg",
+			]
+		State.Attack3:
+			return [
+				base + "sw_3atk_01.ogg", base + "sw_3atk_02.ogg", base + "sw_3atk_03.ogg",
+			]
+		State.Attack4:
+			return [base + "sw_4atk_professional_01.ogg", base + "sw_4atk_professional_02.ogg"]
+		State.JumpAttack:
+			return [base + "sw_jumpatk_01.ogg", base + "sw_jumpatk_02.ogg"]
+	return []

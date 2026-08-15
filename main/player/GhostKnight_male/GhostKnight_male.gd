@@ -73,13 +73,20 @@ func _get_attack_swing_sfx_paths() -> Array[String]:
 				base + "katb.ogg",
 			]
 
-## 攻击喊声（sounds_char_swordman.npk 的 sm_atk 组，随机）
+## 攻击喊声（sounds_char_swordman.npk 的 sm_atk 组）：按连段精确匹配——
+## 第 1/2/3 击分别用 sm_atk_01/02/03（DNF 原版每段固定喊声），跳攻用 sm_jumpatk 随机
 func _get_attack_voice_paths() -> Array[String]:
-	return [
-		"res://main/player/GhostKnight_male/sound/char/sm_atk_01.ogg",
-		"res://main/player/GhostKnight_male/sound/char/sm_atk_02.ogg",
-		"res://main/player/GhostKnight_male/sound/char/sm_atk_03.ogg",
-	]
+	var base := "res://main/player/GhostKnight_male/sound/char/"
+	match current_state:
+		State.Attack1:
+			return [base + "sm_atk_01.ogg"]
+		State.Attack2:
+			return [base + "sm_atk_02.ogg"]
+		State.Attack3:
+			return [base + "sm_atk_03.ogg"]
+		State.JumpAttack:
+			return [base + "sm_jumpatk_01.ogg", base + "sm_jumpatk_02.ogg"]
+	return []
 
 ## 普攻命中音效：按武器类型分派（kata_hit / minswd_hit / stick_hit / sqrswd_hit / beamswd_hit 组）
 func _get_attack_hit_sfx_paths() -> Array[String]:
