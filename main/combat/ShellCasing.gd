@@ -21,16 +21,21 @@ var _vel0: Vector2 = Vector2.ZERO  # 初始速度（线性衰减基准）
 var _ground_y: float = 0.0  # 落地高度（世界坐标）
 var _life: float = 0.0
 var _rested: bool = false  # 落地停留（躺地面至寿命结束）
+var _land_sfx_path: String = ""  # 落地音效路径（非空时落地播放；audio.xml GUN_CARTRIDGE_DROP）
+var _land_sfx: AudioStreamPlayer = null
 
 
-## setup(frames, dir_sign, ground_y, origin)：
+## setup(frames, dir_sign, ground_y, origin, land_sfx_path="")：
 ## frames = 弹壳动画（automaticshell），dir_sign = 朝向（1/-1，乘在后抛 x 上），
 ## ground_y = 落地高度（世界坐标，发射方传入玩家脚底 y），
-## origin = 抛壳窗世界坐标（发射点；生成时叠加 random_range 随机偏移）
-func setup(p_frames: SpriteFrames, dir_sign: float, p_ground_y: float, p_origin: Vector2) -> void:
+## origin = 抛壳窗世界坐标（发射点；生成时叠加 random_range 随机偏移），
+## land_sfx_path = 弹壳落地音效（GUN_CARTRIDGE_DROP；空串则无声）
+func setup(p_frames: SpriteFrames, dir_sign: float, p_ground_y: float, p_origin: Vector2,
+		p_land_sfx_path: String = "") -> void:
 	_vel = Vector2(dir_sign * VEL_X * SPEED_SCALE, -VEL_Z * SPEED_SCALE)  # 向后上方（屏幕 y 向上为负）
 	_vel0 = _vel
 	_ground_y = p_ground_y
+	_land_sfx_path = p_land_sfx_path
 	# random_range 是 DNF 3D 创建位置随机（x/y/z）；2D 下只随机水平 x（垂直保持抛壳窗高度，避免生成即落地）
 	global_position = p_origin + Vector2(randf_range(-SPAWN_RANGE, SPAWN_RANGE) * 0.5, 0.0)
 	_sprite = AnimatedSprite2D.new()
@@ -61,5 +66,22 @@ func _physics_process(delta: float) -> void:
 		global_position.y = _ground_y
 		_vel = Vector2.ZERO
 		_sprite.rotation = 0.0
+		_play_land_sfx()
 	elif _life > MAX_LIFE:
 		queue_free()
+
+
+## 落地音效（弹壳落地声，一次性播放）
+func _play_land_sfx() -> void:
+	if _land_sfx_path.is_empty():
+		return
+	if _land_sfx == null:
+		var stream: AudioStream = load(_land_sfx_path) as AudioStream
+		if stream == null:
+			return
+		_land_sfx = AudioStreamPlayer.new()
+		_land_sfx.name = "LandSFX"
+		_land_sfx.volume_db = -10.0
+		_land_sfx.stream = stream
+		add_child(_land_sfx)
+	_land_sfx.play()

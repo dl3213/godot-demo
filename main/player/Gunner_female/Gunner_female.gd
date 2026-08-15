@@ -89,33 +89,65 @@ func _use_buffered_combo() -> bool:
 func _combo_hold_window() -> float:
 	return 1.0
 
-## 普攻射击音效：按当前装备武器类型分派（revolver→wrevolver / automatic→9milli / bowgun→bowgun /
-## hcannon→hdcannon / musket→musket），对应 audio.xml 枪手（gunner）GROUP：
-## G_WREVOLVERA（女左轮）/ G_9MILLIA / G_BOWGUNA / G_HDCANNONA / G_MUSKETA + B 组单音
+## 普攻射击音效：按 audio.xml 组结构分派。
+## A 组（G_WREVOLVERA/G_9MILLIA/G_BOWGUNA/G_HDCANNONA/G_MUSKETA）= 普通射击音（2 变体随机）；
+## B 组（*_B）= 收尾单音（末击 A2/a2s 使用）。
+## 完整序列（见 _play_attack_swing_sfx 覆盖）：0s 枪声 + 0.1s 上膛 + 左轮 0.2s 转轮
 func _get_attack_swing_sfx_paths() -> Array[String]:
 	var base := "res://main/player/Gunner_female/sound/weapon/"
+	# 收尾（B 组）：末击起手/射击用单音；普通击用 A 组双变体
+	var is_final := current_state in [State.Attack2, State.attack2shootdown]
 	match _get_weapon_type():
 		"automatic":
-			return [
-				base + "9millia_01.ogg", base + "9millia_02.ogg", base + "9millib.ogg",
-			]
+			if is_final:
+				return [base + "9millib.ogg"]
+			return [base + "9millia_01.ogg", base + "9millia_02.ogg"]
 		"bowgun":
-			return [
-				base + "bowguna_01.ogg", base + "bowguna_02.ogg", base + "bowgunb.ogg",
-			]
+			if is_final:
+				return [base + "bowgunb.ogg"]
+			return [base + "bowguna_01.ogg", base + "bowguna_02.ogg"]
 		"hcannon":
-			return [
-				base + "hdcannona_01.ogg", base + "hdcannona_02.ogg", base + "hdcannonb.ogg",
-			]
+			if is_final:
+				return [base + "hdcannonb.ogg"]
+			return [base + "hdcannona_01.ogg", base + "hdcannona_02.ogg"]
 		"musket":
-			return [
-				base + "musketa_01.ogg", base + "musketa_02.ogg", base + "musketb.ogg",
-			]
-		# revolver / 默认 → 女枪左轮 wrevolver 组（w=女枪手，audio.xml G_WREVOLVERA）
+			if is_final:
+				return [base + "musketb.ogg"]
+			return [base + "musketa_01.ogg", base + "musketa_02.ogg"]
+		# revolver / 默认 → 女枪左轮组
 		_:
-			return [
-				base + "wrevolvera_01.ogg", base + "wrevolvera_02.ogg", base + "wrevolverb.ogg",
-			]
+			if is_final:
+				return [base + "wrevolverb.ogg"]
+			return [base + "wrevolvera_01.ogg", base + "wrevolvera_02.ogg"]
+
+## audio.xml 攻击音效序列：枪声（基类 super 播放 A/B 组 + 喊声）后，
+## 0.1s 上膛（GUN_RELOAD / BOWGUN_RELOAD）、左轮 0.2s 转轮（PISTON_ROTATE）。
+## 弹壳落地声由 ShellCasing 物理落地时播放（gun_cart_drop，比固定 0.7s 更准）。
+func _play_attack_swing_sfx() -> void:
+	super()  # 0s 枪声（A/B 组）+ 喊声叠加
+	_sfx_seq += 1
+	var seq := _sfx_seq
+	var base := "res://main/player/Gunner_female/sound/weapon/"
+	# 0.1s 上膛声（手弩用 BOWGUN_RELOAD）
+	var wtype := _get_weapon_type()
+	_play_delayed_sfx(seq, 0.1,
+		base + ("bowgun_reload.ogg" if wtype == "bowgun" else "gun_reload.ogg"))
+	# 左轮 0.2s 转轮声（PISTON_ROTATE）
+	if wtype == "revolver":
+		_play_delayed_sfx(seq, 0.2, base + "piston_rotate.ogg")
+
+## 攻击音效序列自增号：新攻击打断旧序列的延迟音效，避免连射时堆叠
+var _sfx_seq: int = 0
+
+
+## 延迟播放攻击序列音效（fire-and-forget 协程）；seq 过期（被新攻击打断）或节点失效则丢弃
+func _play_delayed_sfx(seq: int, delay: float, path: String) -> void:
+	if not is_inside_tree():
+		return
+	await get_tree().create_timer(delay).timeout
+	if not is_instance_valid(self) or seq != _sfx_seq:
+		return
+	_play_action_sfx(path)
 
 ## 普攻命中音效（通用枪械命中，随机）
 func _get_attack_hit_sfx_paths() -> Array[String]:
@@ -232,11 +264,15 @@ func _eject_shells(count: int) -> void:
 	var facing_sign: float = 1.0 if not animated_sprite.flip_h else -1.0
 	var ground_y: float = _feet_y()  # 落地高度 = 角色视觉脚底（世界坐标）
 	var origin := _eject_origin(facing_sign)
+	# 弹壳落地声（audio.xml GUN_CARTRIDGE_DROP；左轮弹巢无单壳落地声）
+	var land_sfx := "res://main/player/Gunner_female/sound/weapon/gun_cart_drop.ogg"
+	if _get_weapon_type() == "revolver":
+		land_sfx = ""
 	for i in count:
 		var shell = ShellScript.new()
 		shell.name = "Shell"
 		# 弹壳抛向角色身后（-facing：与子弹飞行方向相反，从抛壳窗飞出）
-		shell.setup(_shell_frames_cache, -facing_sign, ground_y, origin)
+		shell.setup(_shell_frames_cache, -facing_sign, ground_y, origin, land_sfx)
 		get_parent().add_child(shell)
 
 
