@@ -201,14 +201,33 @@ var _shell_frames_cache: SpriteFrames = null
 ## 左轮攒壳计数：一轮内 a1s 射击攒壳，末击 a2s 一次性抛出之前所有弹壳
 var _shell_count: int = 0
 
-
-## 近战判定关闭：女枪普攻伤害全部由子弹承担
-func _attack_hitbox_enabled(_anim_name: String) -> bool:
-	return false
+## 左轮首尾音（paning_01/02）独立播放器：不占 _action_sfx（枪声/上膛序列会覆盖它，
+## 导致 paning 只响 0.1s 就被打断）
+var _paning_sfx: AudioStreamPlayer = null
 
 
 func _ready() -> void:
 	super()
+	_paning_sfx = AudioStreamPlayer.new()
+	_paning_sfx.name = "PaningSFX"
+	_paning_sfx.volume_db = -2.0  # paning 源音量 -24dB 偏小，略放大
+	add_child(_paning_sfx)
+
+
+## 左轮首尾音播放（独立通道，不打断枪声/延迟序列）
+func _play_paning(path: String) -> void:
+	if _paning_sfx == null:
+		return
+	var stream: AudioStream = load(path) as AudioStream
+	if stream == null:
+		return
+	_paning_sfx.stream = stream
+	_paning_sfx.play()
+
+
+## 近战判定关闭：女枪普攻伤害全部由子弹承担
+func _attack_hitbox_enabled(_anim_name: String) -> bool:
+	return false
 
 
 func _process(delta: float) -> void:
@@ -222,6 +241,8 @@ func _process(delta: float) -> void:
 ## 但每次 _change_state 都会进入射击状态。
 ## 抛壳规则：左轮攒壳（a1s 攒、末击 a2s 全抛）；自动手枪/步枪每射抛 1；手弩/手炮无壳
 func _change_state(new_state: State) -> void:
+	if new_state == State.Attack1:
+		_shell_count = 0  # 新一轮起手：弹巢清零（防连招中断残留导致第一发不播 paning_01）
 	super(new_state)
 	if Engine.is_editor_hint():
 		return
@@ -232,15 +253,15 @@ func _change_state(new_state: State) -> void:
 		if wtype == "revolver":
 			var wbase := "res://main/player/Gunner_female/sound/weapon/"
 			if new_state == State.attack2shootdown:
-				# 最后一发：paning_02 收尾音
-				_play_action_sfx(wbase + "paning_02.ogg")
+				# 最后一发：paning_02 收尾音（独立播放器）
+				_play_paning(wbase + "paning_02.ogg")
 				if show_shells:
 					_eject_shells(_shell_count)  # 末击抛出之前所有弹壳
 				_shell_count = 0
 			else:
-				# 第一发（弹巢空）时播 paning_01 起手音
+				# 第一发（弹巢空）时播 paning_01 起手音（独立播放器）
 				if _shell_count == 0:
-					_play_action_sfx(wbase + "paning_01.ogg")
+					_play_paning(wbase + "paning_01.ogg")
 				_shell_count += 1  # 前段射击攒壳（弹巢）
 		elif wtype in ["automatic", "musket"]:
 			if show_shells:
