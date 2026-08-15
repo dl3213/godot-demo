@@ -156,11 +156,14 @@ func _get_attack_hit_sfx_paths() -> Array[String]:
 		"res://main/player/Gunner_female/sound/weapon/gun_hit_02.ogg",
 	]
 
-## 攻击喊声：**暂不使用**（用户要求先关掉普攻人物音效）。
-## 恢复时用之前的三分逻辑：起手（fg_shot/fg_fshot/fg_spgun_01/fg_mvshot_01）、
-## 射击段（fg_fire/fg_hshot_01/fg_nshot/fg_shot）、末击 a2s（fg_finalshot_01/02 随机）
+## 攻击喊声：仅最后一发（末击 a2s，所有武器）播 fg_finalshot 收尾喊声（随机之一）；
+## 起手/射击段的普攻喊声暂禁用（恢复时参考注释里的三分逻辑：
+## 起手 fg_shot/fg_fshot/fg_spgun_01/fg_mvshot_01、射击段 fg_fire/fg_hshot_01/fg_nshot/fg_shot）
 func _get_attack_voice_paths() -> Array[String]:
-	return []
+	if current_state != State.attack2shootdown:
+		return []
+	var base := "res://main/player/Gunner_female/sound/char/"
+	return [base + "fg_finalshot_01.ogg", base + "fg_finalshot_02.ogg"]
 
 
 # ============================================================================
