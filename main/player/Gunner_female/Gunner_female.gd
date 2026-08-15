@@ -241,6 +241,11 @@ func _change_state(new_state: State) -> void:
 				if show_shells:
 					_eject_shells(_shell_count)  # 末击抛出之前所有弹壳
 				_shell_count = 0
+				# 打完一轮收尾：0.35s 后转枪声（gun_rotate，西部片式收枪动作）
+				_sfx_seq += 1
+				var seq := _sfx_seq
+				_play_delayed_sfx(seq, 0.35,
+					"res://main/player/Gunner_female/sound/weapon/gun_rotate.ogg")
 			else:
 				_shell_count += 1  # 前段射击攒壳（弹巢）
 		elif wtype in ["automatic", "musket"]:
@@ -264,15 +269,18 @@ func _eject_shells(count: int) -> void:
 	var facing_sign: float = 1.0 if not animated_sprite.flip_h else -1.0
 	var ground_y: float = _feet_y()  # 落地高度 = 角色视觉脚底（世界坐标）
 	var origin := _eject_origin(facing_sign)
-	# 弹壳落地声（audio.xml GUN_CARTRIDGE_DROP；左轮弹巢无单壳落地声）
+	var wtype := _get_weapon_type()
+	# 弹壳落地声（audio.xml GUN_CARTRIDGE_DROP）；左轮打完一轮弹巢全抛
 	var land_sfx := "res://main/player/Gunner_female/sound/weapon/gun_cart_drop.ogg"
-	if _get_weapon_type() == "revolver":
-		land_sfx = ""
+	var stagger := 0.0
+	if wtype == "revolver":
+		# 左轮末击：弹巢 5 壳依次抛出（间隔 0.09s）→ 依次落地 → "叮叮叮"弹链串音
+		stagger = 0.09
 	for i in count:
 		var shell = ShellScript.new()
 		shell.name = "Shell"
 		# 弹壳抛向角色身后（-facing：与子弹飞行方向相反，从抛壳窗飞出）
-		shell.setup(_shell_frames_cache, -facing_sign, ground_y, origin, land_sfx)
+		shell.setup(_shell_frames_cache, -facing_sign, ground_y, origin, land_sfx, i * stagger)
 		get_parent().add_child(shell)
 
 

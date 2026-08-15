@@ -23,19 +23,22 @@ var _life: float = 0.0
 var _rested: bool = false  # 落地停留（躺地面至寿命结束）
 var _land_sfx_path: String = ""  # 落地音效路径（非空时落地播放；audio.xml GUN_CARTRIDGE_DROP）
 var _land_sfx: AudioStreamPlayer = null
+var _delay: float = 0.0  # 延迟激活（秒）：左轮末击依次抛壳用，延迟期间隐藏且不物理
 
 
-## setup(frames, dir_sign, ground_y, origin, land_sfx_path="")：
+## setup(frames, dir_sign, ground_y, origin, land_sfx_path="", delay=0.0)：
 ## frames = 弹壳动画（automaticshell），dir_sign = 朝向（1/-1，乘在后抛 x 上），
 ## ground_y = 落地高度（世界坐标，发射方传入玩家脚底 y），
 ## origin = 抛壳窗世界坐标（发射点；生成时叠加 random_range 随机偏移），
-## land_sfx_path = 弹壳落地音效（GUN_CARTRIDGE_DROP；空串则无声）
+## land_sfx_path = 弹壳落地音效（GUN_CARTRIDGE_DROP；空串则无声），
+## delay = 延迟激活秒数（左轮弹巢依次抛壳：间隔生成→间隔落地→"叮叮叮"串音）
 func setup(p_frames: SpriteFrames, dir_sign: float, p_ground_y: float, p_origin: Vector2,
-		p_land_sfx_path: String = "") -> void:
+		p_land_sfx_path: String = "", p_delay: float = 0.0) -> void:
 	_vel = Vector2(dir_sign * VEL_X * SPEED_SCALE, -VEL_Z * SPEED_SCALE)  # 向后上方（屏幕 y 向上为负）
 	_vel0 = _vel
 	_ground_y = p_ground_y
 	_land_sfx_path = p_land_sfx_path
+	_delay = p_delay
 	# random_range 是 DNF 3D 创建位置随机（x/y/z）；2D 下只随机水平 x（垂直保持抛壳窗高度，避免生成即落地）
 	global_position = p_origin + Vector2(randf_range(-SPAWN_RANGE, SPAWN_RANGE) * 0.5, 0.0)
 	_sprite = AnimatedSprite2D.new()
@@ -47,9 +50,21 @@ func setup(p_frames: SpriteFrames, dir_sign: float, p_ground_y: float, p_origin:
 		_sprite.sprite_frames = p_frames
 		_sprite.play(String(p_frames.get_animation_names()[0]))
 	add_child(_sprite)
+	# 延迟激活：隐藏并停物理，倒计时结束后恢复
+	if _delay > 0.0:
+		_sprite.visible = false
+		_vel = Vector2.ZERO
 
 
 func _physics_process(delta: float) -> void:
+	if _delay > 0.0:
+		_delay -= delta
+		if _delay > 0.0:
+			return
+		# 延迟结束：恢复物理与显示
+		_vel = _vel0
+		if _sprite:
+			_sprite.visible = true
 	_life += delta
 	if _rested:
 		# 落地停留：躺地面直到寿命结束
