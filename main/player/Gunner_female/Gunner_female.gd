@@ -162,6 +162,18 @@ func _get_skill_key(slot: int) -> String:
 		0: return "skill/atgunner/aerialknee.skl"
 	return ""
 
+## 技能清单（DNF 指令 → 技能）：Z=后撩踢、→→+Z=爆头一击、↓↑+Z=BBQ、
+## →↓+Z=钉刺射、→←→+Z=死亡锁链、←→+Z=C4炸弹
+func _get_skill_roster() -> Array[String]:
+	return [
+		"skill/atgunner/aerialknee.skl",
+		"skill/atgunner/headshot.skl",
+		"skill/atgunner/aerialgatling.skl",
+		"skill/atgunner/fastknee.skl",
+		"skill/atgunner/atgunner_killpoint.skl",
+		"skill/atgunner/c4remote.skl",
+	]
+
 ## 攻击喊声：仅最后一发（末击 a2s，所有武器）播 fg_finalshot 收尾喊声（随机之一）；
 ## 起手/射击段的普攻喊声暂禁用（恢复时参考注释里的三分逻辑：
 ## 起手 fg_shot/fg_fshot/fg_spgun_01/fg_mvshot_01、射击段 fg_fire/fg_hshot_01/fg_nshot/fg_shot）

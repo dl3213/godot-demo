@@ -81,6 +81,14 @@ var is_jumping: bool = false
 # Skills
 var skill_playing: bool = false
 var equipped_skills: Array[SkillData] = []
+
+## DNF 指令输入（方向序列缓冲 + 终结键匹配，→→+Z / ↓↑+Z 等）。
+## preload 而非 class_name 引用（--script/headless 全局类缓存未刷新时不可见）
+const DnfSkillInputScript := preload("res://main/player/DnfSkillInput.gd")
+var _skill_input = null
+## 指令签名（"R,R,Z" 等）→ skill key（由 _get_skill_roster + _skills.json command_seq 构建）
+var _skill_command_table: Dictionary = {}
+var _skill_roster_loaded: bool = false
 var current_skill_data: SkillData = null
 var _skill_anim_queue: Array[String] = []  # 多段技能动画序列（逐段播放，播完停在原地等按键）
 var _skill_combo_step: int = 0             # 技能当前段索引（多段按键：窗口内按技能键进下一段）
@@ -111,6 +119,8 @@ var _key_prev_right := false
 var _key_prev_up := false
 var _key_prev_down := false
 var _key_prev_z := false
+var _key_prev_x := false
+var _key_prev_space := false
 var _key_prev_i := false
 var _key_just_left := false
 var _key_just_right := false
@@ -324,6 +334,7 @@ func _ready() -> void:
 	_find_equip_ui()
 	_apply_config()
 	_resolve_equipment_ids()
+	_skill_input = DnfSkillInputScript.new()
 	log.info("BasePC  ANIM_DIR={}  ANIM_CLIPS={}  STATS={}  ATK_CFG={}", ANIM_DIR, ANIM_CLIPS_PATH, STATS_PATH, ATTACK_FRAME_CONFIG_PATH)
 	_build_nodes()
 	_build_effect_root()
@@ -929,6 +940,29 @@ func _editor_set_animation(anim_name: String) -> void:
 # ============================================================================
 
 func _handle_input() -> void:
+	# 指令输入喂入（方向边沿 + 终结键）：→→+Z / ↓↑+Z 等 DNF 指令技能
+	var just_dir := _get_just_pressed_dir()
+	var z_down := Input.is_key_pressed(KEY_Z)
+	var x_down := Input.is_key_pressed(KEY_X)
+	var space_down := Input.is_key_pressed(KEY_SPACE)
+	if _skill_input:
+		_skill_input.feed(just_dir, z_down and not _key_prev_z, x_down and not _key_prev_x,
+			space_down and not _key_prev_space, false)
+	# 终结键按下 → 先查指令表（命中则施放技能并返回；未命中走原逻辑）
+	if (z_down and not _key_prev_z) or (x_down and not _key_prev_x) or (space_down and not _key_prev_space):
+		var key := ""
+		if z_down and not _key_prev_z:
+			key = "Z"
+		elif x_down and not _key_prev_x:
+			key = "X"
+		elif space_down and not _key_prev_space:
+			key = "Space"
+		if key != "" and _try_cast_by_command(key):
+			_key_prev_z = z_down
+			_key_prev_x = x_down
+			_key_prev_space = space_down
+			return
+
 	# Attack combo (X)：进入"击"（hit）的起始状态
 	if Input.is_action_just_pressed("attack"):
 		if current_state in [State.Stay, State.Move]:
@@ -953,12 +987,13 @@ func _handle_input() -> void:
 				_change_state(_attack_states_of_hit(combo_step, _get_max_combo())[0])
 			return
 
-	# Skill1 (Z)：主动技能（当前为男鬼剑上挑；攻击中 _try_use_skill 会拒绝）
-	var z_pressed := Input.is_key_pressed(KEY_Z)
-	if z_pressed and not _key_prev_z:
+	# Skill1 (Z)：主动技能（无指令匹配时的兜底 = slot 0；攻击中 _try_use_skill 会拒绝）
+	if z_down and not _key_prev_z:
 		_trigger_skill(0)
-	_key_prev_z = z_pressed
-	if z_pressed:
+	_key_prev_z = z_down
+	_key_prev_x = x_down
+	_key_prev_space = space_down
+	if z_down:
 		return
 
 	# Jump (C)：攻击中不可跳跃打断（攻击锁定，仅 X 可追加连段）
@@ -1016,10 +1051,78 @@ func _handle_input() -> void:
 # Skill cast
 # ============================================================================
 
+## 指令施放：终结键按下时查指令表（方向缓冲 + 键），命中则施放技能。
+## 返回是否命中（命中后调用方不再走普攻/原 Z 逻辑）。
+func _try_cast_by_command(key: String) -> bool:
+	_build_skill_command_table()
+	if _skill_command_table.is_empty() or _skill_input == null:
+		return false
+	# 收集当前缓冲的方向序列，从长到短尝试匹配（仅非空序列；
+	# 纯键技能只在缓冲为空时兜底，避免 →→+Z 错配成纯 Z）
+	var dir_buf: Array = _skill_input.get_dir_buffer()
+	var best: String = ""
+	for cut in range(dir_buf.size(), 0, -1):
+		var seq: Array = dir_buf.slice(dir_buf.size() - cut)
+		var sig: String = _skill_seq_key(seq, key)
+		if _skill_command_table.has(sig):
+			best = _skill_command_table[sig]
+			break
+	if best == "" and dir_buf.is_empty():
+		var plain: String = _skill_seq_key([], key)
+		if _skill_command_table.has(plain):
+			best = _skill_command_table[plain]
+	if best == "":
+		return false
+	# 纯键技能（无方向）也允许（如 Z=上挑）——但优先方向指令
+	var skill := _build_skill_data(best)
+	if not skill:
+		return false
+	_try_cast_skill(skill)
+	_skill_input.clear()
+	return true
+
+
+## 指令签名：方向序列 + 终结键 → "R,R,Z"
+func _skill_seq_key(seq: Array, key: String) -> String:
+	if seq.is_empty():
+		return key
+	return ",".join(seq) + "," + key
+
+
+## 构建指令表：子类 _get_skill_roster 的技能 → _skills.json command_seq → 签名映射
+func _build_skill_command_table() -> void:
+	if _skill_roster_loaded:
+		return
+	_skill_roster_loaded = true
+	_skill_command_table.clear()
+	for skill_key: String in _get_skill_roster():
+		var entry: Variant = _get_skills_json().get(skill_key)
+		if entry is Dictionary:
+			var seq: Variant = (entry as Dictionary).get("command_seq")
+			if seq is Dictionary and not (seq as Dictionary).is_empty():
+				var dirs: Array = (seq as Dictionary).get("dirs", [])
+				var k: String = (seq as Dictionary).get("key", "")
+				if k != "":
+					_skill_command_table[_skill_seq_key(dirs, k)] = skill_key
+
+
+## 子类提供技能清单（skill key 列表，指令表构建用）；默认空
+func _get_skill_roster() -> Array[String]:
+	return []
+
+
 func _try_use_skill(slot: int) -> void:
 	if slot < 0 or slot >= equipped_skills.size():
 		return
 	var skill: SkillData = equipped_skills[slot]
+	if not skill:
+		return
+	_try_cast_skill(skill)
+
+
+## 施放技能核心（slot 与指令两条路径共用）：
+## 按键连段推进 / 状态与 MP 冷却检查 / 进入 SkillActive / 特效 / 音效
+func _try_cast_skill(skill: SkillData) -> void:
 	if not skill:
 		return
 
@@ -1071,6 +1174,23 @@ func _try_use_skill(slot: int) -> void:
 	if not fx.is_empty():
 		_play_skill_effect(fx)
 
+	# 技能音效（sound 字段 → AudioManager.sfx 事件）
+	_play_skill_sfx(skill.skill_id)
+
+
+## 技能音效：_skills.json 的 sound 字段（effect 音效 ogg），AudioManager.sfx 事件播放
+func _play_skill_sfx(skill_key: String) -> void:
+	var entry: Variant = _get_skills_json().get(skill_key)
+	if not (entry is Dictionary):
+		return
+	var snd: Variant = (entry as Dictionary).get("sound")
+	if not (snd is String) or snd == "":
+		return
+	var base: String = get_script().resource_path.get_base_dir().path_join("sound/effect/")
+	var bus: Node = get_tree().root.get_node_or_null("EventBus")
+	if bus:
+		bus.emit_signal("sfx_play", base + snd, 0.0, 0.0)
+
 
 ## 按槽位触发技能：子类 _get_skill_key 决定技能，缺 SkillData 时从 {职业}_skills.json 构建
 func _trigger_skill(slot: int) -> void:
@@ -1106,7 +1226,7 @@ func _get_skills_json() -> Dictionary:
 	return _skills_json
 
 
-## 从技能 JSON 构建 SkillData。PVF 解包无数值平衡数据，mp_cost/cooldown/damage 默认 0。
+## 从技能 JSON 构建 SkillData。MP/冷却来自 .skl [dungeon] 段提取（inject_skill_balance.py）。
 func _build_skill_data(skill_key: String) -> SkillData:
 	var entry: Variant = _get_skills_json().get(skill_key)
 	if not (entry is Dictionary):
@@ -1118,6 +1238,8 @@ func _build_skill_data(skill_key: String) -> SkillData:
 	sd.animation_names.assign(anims)
 	sd.animation_name = anims[0] if not anims.is_empty() else ""
 	sd.key_chain = (entry as Dictionary).get("key_chain", false)
+	sd.mp_cost = int((entry as Dictionary).get("mp_cost", 0))
+	sd.cooldown = float((entry as Dictionary).get("cooldown", 0.0))
 	return sd
 
 
