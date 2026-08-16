@@ -84,17 +84,9 @@ func _get_skill_key(slot: int) -> String:
 		0: return "skill/atswordman/liftslash.skl"
 	return ""
 
-## 技能清单（DNF 指令 → 技能）：Z=浮空击、↓→+Z=波动斩、←→+Z=十字剑、
-## ↓↑+Z=穿云破空剑、→→+Z=蛇腹剑舞、↑↑+Z=蛇腹剑灭
-func _get_skill_roster() -> Array[String]:
-	return [
-		"skill/atswordman/liftslash.skl",
-		"skill/atswordman/siryun.skl",
-		"skill/atswordman/gorecross.skl",
-		"skill/atswordman/thunderslash.skl",
-		"skill/atswordman/snakedance.skl",
-		"skill/atswordman/wildwhip.skl",
-	]
+## 转职列表（[0]=基础，[1..4]=转职）
+func _get_growtype_names() -> Array:
+	return ["鬼剑士", "驭剑士", "流浪武士", "契魔者", "暗殿骑士"]
 
 ## 攻击喊声（sounds_char_swordman_f.npk 的 sw_*atk 组）：按 4 段连招精确匹配——
 ## 第 1/2/3/4 击分别用 sw_1atk/2atk/3atk/4atk（各段多变体随机）；

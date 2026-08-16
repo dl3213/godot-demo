@@ -82,6 +82,10 @@ var is_jumping: bool = false
 var skill_playing: bool = false
 var equipped_skills: Array[SkillData] = []
 
+## 当前转职槽索引（0=基础职业，1~N=转职；见 _get_growtype_names）
+var growtype_index: int = 0
+var _key_prev_t := false
+
 ## DNF 指令输入（方向序列缓冲 + 终结键匹配，→→+Z / ↓↑+Z 等）。
 ## preload 而非 class_name 引用（--script/headless 全局类缓存未刷新时不可见）
 const DnfSkillInputScript := preload("res://main/player/DnfSkillInput.gd")
@@ -940,6 +944,14 @@ func _editor_set_animation(anim_name: String) -> void:
 # ============================================================================
 
 func _handle_input() -> void:
+	# 转职切换（T 键循环，0=基础 → 1..N 转职）
+	var t_down := Input.is_key_pressed(KEY_T)
+	if t_down and not _key_prev_t:
+		var names := _get_growtype_names()
+		if names.size() > 1:
+			set_growtype((growtype_index + 1) % names.size())
+	_key_prev_t = t_down
+
 	# 指令输入喂入（方向边沿 + 终结键）：→→+Z / ↓↑+Z 等 DNF 指令技能
 	var just_dir := _get_just_pressed_dir()
 	var z_down := Input.is_key_pressed(KEY_Z)
@@ -1089,21 +1101,64 @@ func _skill_seq_key(seq: Array, key: String) -> String:
 	return ",".join(seq) + "," + key
 
 
-## 构建指令表：子类 _get_skill_roster 的技能 → _skills.json command_seq → 签名映射
+## 构建指令表：按当前转职过滤技能（_skills.json command_seq + growtype 归属 +
+## 动画存在于 anim_clips），同指令冲突时保留更专属（growtype 槽数少）的技能
 func _build_skill_command_table() -> void:
 	if _skill_roster_loaded:
 		return
 	_skill_roster_loaded = true
 	_skill_command_table.clear()
-	for skill_key: String in _get_skill_roster():
+	var clips := _anim_clips_data
+	for skill_key: String in _get_skills_json():
 		var entry: Variant = _get_skills_json().get(skill_key)
-		if entry is Dictionary:
-			var seq: Variant = (entry as Dictionary).get("command_seq")
-			if seq is Dictionary and not (seq as Dictionary).is_empty():
-				var dirs: Array = (seq as Dictionary).get("dirs", [])
-				var k: String = (seq as Dictionary).get("key", "")
-				if k != "":
-					_skill_command_table[_skill_seq_key(dirs, k)] = skill_key
+		if not (entry is Dictionary):
+			continue
+		var d := entry as Dictionary
+		if d.get("type", "") != "[active]":
+			continue
+		var seq: Variant = d.get("command_seq")
+		if not (seq is Dictionary) or (seq as Dictionary).is_empty():
+			continue
+		# 转职归属：growtype 含当前槽或基础槽 0（JSON 数值解析为 float，int() 归一比较）
+		var gts: Array = d.get("growtype", [])
+		var in_growtype := false
+		for gv in gts:
+			if int(gv) == growtype_index or int(gv) == 0:
+				in_growtype = true
+				break
+		if not in_growtype:
+			continue
+		# 动画必须存在于 anim_clips（大小写敏感，与 _collect_frames_for_anim 一致）
+		var anims: Array = d.get("animation", [])
+		if anims.is_empty() or not clips.has(String(anims[0])):
+			continue
+		var dirs: Array = (seq as Dictionary).get("dirs", [])
+		var k: String = (seq as Dictionary).get("key", "")
+		if k == "":
+			continue
+		var sig: String = _skill_seq_key(dirs, k)
+		if not _skill_command_table.has(sig):
+			_skill_command_table[sig] = skill_key
+		elif gts.size() < (_get_skills_json().get(_skill_command_table[sig], {}) as Dictionary).get("growtype", []).size():
+			# 冲突：更专属（growtype 槽数更少）的技能胜出
+			_skill_command_table[sig] = skill_key
+
+
+## 切换转职：重建指令表（0=基础，1~N=转职索引）
+func set_growtype(idx: int) -> void:
+	if idx == growtype_index:
+		return
+	growtype_index = idx
+	_skill_roster_loaded = false
+	_build_skill_command_table()
+	var names := _get_growtype_names()
+	if idx >= 0 and idx < names.size():
+		log.info("转职切换: {}（槽 {}）", names[idx], idx)
+
+
+## 子类提供转职名列表（[0]=基础职业，[1..N]=转职）；默认空（无转职）
+func _get_growtype_names() -> Array:
+	return []
 
 
 ## 子类提供技能清单（skill key 列表，指令表构建用）；默认空

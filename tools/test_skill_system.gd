@@ -16,7 +16,10 @@ func _feed_dirs(player: Node, dirs: Array) -> void:
 
 
 func _check(player: Node, label: String, dirs: Array, key: String, expect_anim: String,
-		expect_mp_cost: int = -1) -> void:
+		expect_mp_cost: int = -1, growtype: int = 0) -> void:
+	if growtype > 0:
+		player.set_growtype(growtype)
+		player._build_skill_command_table()
 	var before: int = player.current_state
 	var hit: bool = await _try_cast(player, dirs, key)
 	await create_timer(0.2).timeout
@@ -41,7 +44,7 @@ func _run() -> void:
 		["GhostKnight_male", [], "Z", "Up_Attack", "上挑"],
 		["GhostKnight_female", [Vector2.DOWN, Vector2.RIGHT], "Z", "siryun", "波动斩"],
 		["GhostKnight_female", [], "Z", "liftslash", "浮空击"],
-		["Gunner_female", [Vector2.RIGHT, Vector2.RIGHT], "Z", "multiheadshotready", "爆头一击"],
+		["Gunner_female", [Vector2.RIGHT, Vector2.RIGHT], "Z", "multiheadshotready", "爆头一击", -1, 1],
 		["Gunner_female", [], "Z", "aerialknee", "后撩踢"],
 	]
 	for c in cases:
@@ -52,7 +55,8 @@ func _run() -> void:
 		player._change_state(player.State.Stay)
 		await process_frame
 		print("=== ", c[0], " -> ", c[4], " (", c[3], ")")
-		await _check(player, c[4], c[1], c[2], c[3])
+		await _check(player, c[4], c[1], c[2], c[3], c[5] if c.size() > 5 else -1,
+			c[6] if c.size() > 6 else 0)
 		player.queue_free()
 		await process_frame
 
