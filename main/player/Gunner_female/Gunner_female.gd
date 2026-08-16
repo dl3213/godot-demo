@@ -171,14 +171,16 @@ func _get_attack_voice_paths() -> Array[String]:
 # ============================================================================
 
 ## 各武器子弹参数：anim=素材名（bullet_atlas.json 的 anims 键）、speed=飞行速度 px/s、
-## range=射程 px、scale=视觉缩放（1.0 = 解包原始尺寸）、radius=圆形判定半径 px
+## range=射程 px、scale=视觉缩放（1.0 = 解包原始尺寸）、radius=圆形判定半径 px、
+## spread=散步角度（度，每发随机偏转 ±spread；PVF 无此数据，按 DNF 武器特性：
+## 左轮/步枪精准、自动手枪中等、手弩较快、手炮散射大）
 ## 手炮无独立子弹贴图（downbullethandcannon.ani 无 IMG），用枪口火焰 handcannon001 作炮弹视觉
 const BULLET_CFG := {
-	"revolver":  {"anim": "pistol",        "speed": 700.0, "range": 900.0,  "scale": 1.0, "radius": 12.0},
-	"automatic": {"anim": "1_tan_normal",  "speed": 760.0, "range": 850.0,  "scale": 1.0, "radius": 12.0},
-	"bowgun":    {"anim": "bowgun",        "speed": 950.0, "range": 950.0,  "scale": 1.0, "radius": 13.0},
-	"hcannon":   {"anim": "handcannon001", "speed": 380.0, "range": 700.0,  "scale": 1.0, "radius": 24.0},
-	"musket":    {"anim": "musket",        "speed": 820.0, "range": 1000.0, "scale": 1.0, "radius": 12.0},
+	"revolver":  {"anim": "pistol",        "speed": 700.0, "range": 900.0,  "scale": 1.0, "radius": 12.0, "spread": 1.0},
+	"automatic": {"anim": "1_tan_normal",  "speed": 760.0, "range": 850.0,  "scale": 1.0, "radius": 12.0, "spread": 2.0},
+	"bowgun":    {"anim": "bowgun",        "speed": 950.0, "range": 950.0,  "scale": 1.0, "radius": 13.0, "spread": 2.5},
+	"hcannon":   {"anim": "handcannon001", "speed": 380.0, "range": 700.0,  "scale": 1.0, "radius": 24.0, "spread": 5.0},
+	"musket":    {"anim": "musket",        "speed": 820.0, "range": 1000.0, "scale": 1.0, "radius": 12.0, "spread": 1.0},
 }
 
 ## 子弹素材加载目录（_load_effect_frames 前缀推导 → main/player/Gunner_female/effect/bullet/）
@@ -313,7 +315,8 @@ func _eject_origin(facing_sign: float) -> Vector2:
 	return global_position + Vector2(MUZZLE_OFFSET.x * facing_sign, MUZZLE_OFFSET.y)
 
 
-## 从枪口发射当前武器子弹
+## 从枪口发射当前武器子弹（带散步：PVF 无散布数据（客户端硬编码），
+## 按 DNF 武器特性设定——枪类准、手炮散步大）
 func _spawn_bullet() -> void:
 	var facing_sign: float = 1.0 if not animated_sprite.flip_h else -1.0
 	var wtype := _get_weapon_type()
@@ -322,11 +325,14 @@ func _spawn_bullet() -> void:
 	if frames == null:
 		log.error("子弹发射失败：{} 帧加载失败（检查 bullet atlas 是否打包）", cfg["anim"])
 		return
+	# 散步：方向在 facing 基础上随机偏转 ±spread 度（每发独立）
+	var spread_deg: float = float(cfg.get("spread", 0.0))
+	var dir := Vector2(facing_sign, 0.0).rotated(deg_to_rad(randf_range(-spread_deg, spread_deg)))
 	var bullet = BulletScript.new()
 	bullet.name = "Bullet"
 	bullet.damage = stats.attack  # 同步玩家攻击力（HitBox 伤害公式用）
 	bullet.setup(
-		self, Vector2(facing_sign, 0.0),
+		self, dir,
 		cfg["speed"], cfg["range"], cfg["scale"], cfg["radius"],
 		frames, cfg["anim"], _bullet_boxes(cfg["anim"])
 	)
@@ -385,12 +391,20 @@ func _draw() -> void:
 		return
 	if not DEBUG_BULLET_LINE:
 		return
-	# 枪口水平检测线：从枪口到射程末端，显示子弹飞行路径高度
+	# 枪口水平检测线：从枪口到射程末端，显示子弹飞行路径高度 + 散布扇形
 	var facing: float = 1.0 if not animated_sprite.flip_h else -1.0
 	var cfg: Dictionary = BULLET_CFG.get(_get_weapon_type(), BULLET_CFG["revolver"])
 	var muzzle := Vector2(MUZZLE_OFFSET.x * facing, MUZZLE_OFFSET.y)
 	var end := Vector2(muzzle.x + float(cfg["range"]) * facing, muzzle.y)
 	draw_line(muzzle, end, Color(1, 1, 0, 0.6), 1.0)
+	# 散布扇形（±spread 度，射程末端偏移）
+	var spread_deg: float = float(cfg.get("spread", 0.0))
+	if spread_deg > 0.0:
+		var center := Vector2(facing, 0.0)
+		var edge_a := center.rotated(deg_to_rad(-spread_deg)) * float(cfg["range"])
+		var edge_b := center.rotated(deg_to_rad(spread_deg)) * float(cfg["range"])
+		draw_line(muzzle, muzzle + edge_a, Color(1, 0.6, 0, 0.5), 1.0)
+		draw_line(muzzle, muzzle + edge_b, Color(1, 0.6, 0, 0.5), 1.0)
 	draw_circle(muzzle, 4.0, Color(1, 1, 0, 0.9))
 	draw_string(
 		ThemeDB.fallback_font, muzzle + Vector2(0, -14),

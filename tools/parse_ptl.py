@@ -92,6 +92,8 @@ def parse_ptl(data: bytes, table: list) -> list:
 
 
 if __name__ == "__main__":
+    # 控制台可能为 GBK，强制 UTF-8 输出（stringtable 含替换字符）
+    sys.stdout.reconfigure(encoding='utf-8', errors='replace')
     if len(sys.argv) < 2:
         print("用法: python tools/parse_ptl.py <file.ptl>"); sys.exit(1)
     table = load_string_table(STR_TABLE)
