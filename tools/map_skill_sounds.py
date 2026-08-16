@@ -17,12 +17,18 @@ import sys
 sys.stdout.reconfigure(encoding="utf-8")
 
 PROJ = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-SKILLS_DIR = os.path.join(PROJ, "assets", "skills")
+PLAYER_DIR = os.path.join(PROJ, "main", "player")
+# 角色: 目录名 → 文件名前缀（直接读写运行时 _skills.json）
+CHARS_DIR = {
+    "swordman": ("GhostKnight_male", "GhostKnight_male"),
+    "atswordman": ("GhostKnight_female", "GhostKnight_female"),
+    "atgunner": ("Gunner_female", "Gunner_female"),
+}
 
 SOUND_SRC = {
-    "swordman": "C:/Workspace/4dev/workspace/cpp-learing/dnf-like/assets/character/swordman/sound/effect",
-    "atswordman": "C:/Workspace/game/86??/86?????/SoundPacks/sounds_char_swordman_f_effect_output/sounds/char/swordman_f/effect",
-    "atgunner": "C:/Workspace/game/86??/86?????/SoundPacks/sounds_char_gunner_f_effect_output/sounds/char/gunner_f/effect",
+    "swordman": "C:/Workspace/4dev/godot/godot-demo/main/player/GhostKnight_male/sound/effect",   # 86幻境 sounds_char_swordman_effect.npk（375 个）
+    "atswordman": "C:/Workspace/4dev/godot/godot-demo/main/player/GhostKnight_female/sound/effect",  # sounds_char_swordman_f_effect.npk
+    "atgunner": "C:/Workspace/4dev/godot/godot-demo/main/player/Gunner_female/sound/effect",          # sounds_char_gunner_f_effect.npk
 }
 
 NO_SOUND_KEYWORDS = [
@@ -115,8 +121,8 @@ def match_sound(skl_name: str, ogg_names: list, aliases: dict):
 
 
 def main():
-    for char in ["swordman", "atswordman", "atgunner"]:
-        json_path = os.path.join(SKILLS_DIR, char + "_skills.json")
+    for char, (char_dir, char_name) in CHARS_DIR.items():
+        json_path = os.path.join(PLAYER_DIR, char_dir, char_name + "_skills.json")
         d = json.load(open(json_path, encoding="utf-8"))
         src = SOUND_SRC[char]
         if not os.path.isdir(src):
