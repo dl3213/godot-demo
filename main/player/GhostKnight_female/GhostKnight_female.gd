@@ -78,10 +78,10 @@ func _get_attack_hit_sfx_paths() -> Array[String]:
 		base + "swd_hit_04.ogg", base + "swd_hit_05.ogg", base + "swd_hit_06.ogg", base + "swd_hit_07.ogg",
 	]
 
-## 技能槽位 → 技能 key（槽 0 = 波动斩 siryun，单段动画 + 3 段特效）
+## 技能槽位 → 技能 key（槽 0 = 浮空击 liftslash：PVF command 字段唯一"操作指令 : Z"的技能）
 func _get_skill_key(slot: int) -> String:
 	match slot:
-		0: return "skill/atswordman/siryun.skl"
+		0: return "skill/atswordman/liftslash.skl"
 	return ""
 
 ## 攻击喊声（sounds_char_swordman_f.npk 的 sw_*atk 组）：按 4 段连招精确匹配——
