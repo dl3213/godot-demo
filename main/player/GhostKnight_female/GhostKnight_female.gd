@@ -78,6 +78,12 @@ func _get_attack_hit_sfx_paths() -> Array[String]:
 		base + "swd_hit_04.ogg", base + "swd_hit_05.ogg", base + "swd_hit_06.ogg", base + "swd_hit_07.ogg",
 	]
 
+## 技能槽位 → 技能 key（槽 0 = 波动斩 siryun，单段动画 + 3 段特效）
+func _get_skill_key(slot: int) -> String:
+	match slot:
+		0: return "skill/atswordman/siryun.skl"
+	return ""
+
 ## 攻击喊声（sounds_char_swordman_f.npk 的 sw_*atk 组）：按 4 段连招精确匹配——
 ## 第 1/2/3/4 击分别用 sw_1atk/2atk/3atk/4atk（各段多变体随机）；
 ## 第 4 击只有 professional（转职）版；跳攻用 sw_jumpatk

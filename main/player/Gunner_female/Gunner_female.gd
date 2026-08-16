@@ -156,6 +156,12 @@ func _get_attack_hit_sfx_paths() -> Array[String]:
 		"res://main/player/Gunner_female/sound/weapon/gun_hit_02.ogg",
 	]
 
+## 技能槽位 → 技能 key（槽 0 = 爆头一击 headshot，6 段动画自动连播 + headshot 特效）
+func _get_skill_key(slot: int) -> String:
+	match slot:
+		0: return "skill/atgunner/headshot.skl"
+	return ""
+
 ## 攻击喊声：仅最后一发（末击 a2s，所有武器）播 fg_finalshot 收尾喊声（随机之一）；
 ## 起手/射击段的普攻喊声暂禁用（恢复时参考注释里的三分逻辑：
 ## 起手 fg_shot/fg_fshot/fg_spgun_01/fg_mvshot_01、射击段 fg_fire/fg_hshot_01/fg_nshot/fg_shot）
