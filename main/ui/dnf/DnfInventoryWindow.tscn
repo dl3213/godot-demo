@@ -1,6 +1,27 @@
 [gd_scene format=3 uid="uid://dnfinv0000001"]
 
 [ext_resource type="Script" uid="uid://6wi3n0on5ykx" path="res://main/ui/dnf/DnfInventoryWindow.gd" id="1_script"]
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_titlebar"]
+bg_color = Color(0.11, 0.1, 0.09, 1)
+border_width_bottom = 1
+border_color = Color(0.35, 0.3, 0.22, 1)
+corner_radius_top_left = 2
+corner_radius_top_right = 2
+corner_radius_bottom_right = 2
+corner_radius_bottom_left = 2
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_tab_idle"]
+bg_color = Color(0.13, 0.12, 0.11, 1)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.35, 0.3, 0.22, 1)
+corner_radius_top_left = 2
+corner_radius_top_right = 2
+corner_radius_bottom_right = 2
+corner_radius_bottom_left = 2
+
 [node name="DnfInventoryWindow" type="Control" unique_id=1317701146]
 layout_mode = 3
 anchors_preset = 8
@@ -16,8 +37,87 @@ grow_horizontal = 2
 grow_vertical = 2
 script = ExtResource("1_script")
 
+[node name="TitleBar" type="Panel" parent="."]
+anchors_preset = 0
+offset_right = 254.0
+offset_bottom = 32.0
+mouse_filter = 0
+theme_override_styles/panel = SubResource("StyleBoxFlat_titlebar")
+
+[node name="Title" type="Label" parent="TitleBar"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+theme_override_colors/font_color = Color(0.91, 0.8, 0.49, 1)
+theme_override_font_sizes/font_size = 14
+text = "装备栏(I)"
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="BtnClose" type="Button" parent="TitleBar"]
+anchors_preset = 0
+offset_left = 230.0
+offset_top = 7.0
+offset_right = 248.0
+offset_bottom = 25.0
+theme_override_colors/font_color = Color(0.85, 0.72, 0.42, 1)
+theme_override_font_sizes/font_size = 12
+focus_mode = 0
+flat = true
+text = "✕"
+
+[node name="Tab装备栏" type="Button" parent="."]
+unique_name_in_owner = true
+anchors_preset = 0
+offset_left = 10.0
+offset_top = 36.0
+offset_right = 86.0
+offset_bottom = 58.0
+theme_override_colors/font_color = Color(0.62, 0.55, 0.4, 1)
+theme_override_font_sizes/font_size = 13
+theme_override_styles/normal = SubResource("StyleBoxFlat_tab_idle")
+theme_override_styles/hover = SubResource("StyleBoxFlat_tab_idle")
+theme_override_styles/pressed = SubResource("StyleBoxFlat_tab_idle")
+focus_mode = 0
+text = "装备栏"
+
+[node name="Tab装扮栏" type="Button" parent="."]
+unique_name_in_owner = true
+anchors_preset = 0
+offset_left = 90.0
+offset_top = 36.0
+offset_right = 166.0
+offset_bottom = 58.0
+theme_override_colors/font_color = Color(0.62, 0.55, 0.4, 1)
+theme_override_font_sizes/font_size = 13
+theme_override_styles/normal = SubResource("StyleBoxFlat_tab_idle")
+theme_override_styles/hover = SubResource("StyleBoxFlat_tab_idle")
+theme_override_styles/pressed = SubResource("StyleBoxFlat_tab_idle")
+focus_mode = 0
+text = "装扮栏"
+
+[node name="Tab宠物栏" type="Button" parent="."]
+unique_name_in_owner = true
+anchors_preset = 0
+offset_left = 170.0
+offset_top = 36.0
+offset_right = 246.0
+offset_bottom = 58.0
+theme_override_colors/font_color = Color(0.62, 0.55, 0.4, 1)
+theme_override_font_sizes/font_size = 13
+theme_override_styles/normal = SubResource("StyleBoxFlat_tab_idle")
+theme_override_styles/hover = SubResource("StyleBoxFlat_tab_idle")
+theme_override_styles/pressed = SubResource("StyleBoxFlat_tab_idle")
+focus_mode = 0
+text = "宠物栏"
+
 [node name="装备栏" type="Control" parent="." unique_id=1619876514]
 anchors_preset = 0
+offset_top = 64.0
 offset_right = 254.0
 offset_bottom = 556.0
 mouse_filter = 2
@@ -25,9 +125,9 @@ mouse_filter = 2
 [node name="BaseBoard" type="TextureRect" parent="装备栏" unique_id=2003723254]
 layout_mode = 0
 offset_left = 4.0
-offset_top = 34.0
+offset_top = 0.0
 offset_right = 250.0
-offset_bottom = 321.0
+offset_bottom = 287.0
 mouse_filter = 2
 texture = null
 expand_mode = 1
@@ -35,6 +135,7 @@ expand_mode = 1
 [node name="装扮栏" type="Control" parent="." unique_id=1240014656]
 visible = false
 anchors_preset = 0
+offset_top = 64.0
 offset_right = 254.0
 offset_bottom = 556.0
 mouse_filter = 2
@@ -42,9 +143,9 @@ mouse_filter = 2
 [node name="BaseBoard" type="TextureRect" parent="装扮栏" unique_id=982296782]
 layout_mode = 0
 offset_left = 4.0
-offset_top = 34.0
+offset_top = 0.0
 offset_right = 250.0
-offset_bottom = 349.0
+offset_bottom = 315.0
 mouse_filter = 2
 texture = null
 expand_mode = 1
@@ -52,6 +153,7 @@ expand_mode = 1
 [node name="宠物栏" type="Control" parent="." unique_id=1511666291]
 visible = false
 anchors_preset = 0
+offset_top = 64.0
 offset_right = 254.0
 offset_bottom = 556.0
 mouse_filter = 2
@@ -59,10 +161,12 @@ mouse_filter = 2
 [node name="BaseBoard" type="TextureRect" parent="宠物栏" unique_id=1455043374]
 layout_mode = 0
 offset_left = 4.0
-offset_top = 34.0
+offset_top = 0.0
 offset_right = 250.0
-offset_bottom = 348.0
+offset_bottom = 314.0
 mouse_filter = 2
 texture = null
 expand_mode = 1
 
+[connection signal="gui_input" from="TitleBar" to="." method="_on_titlebar_gui"]
+[connection signal="pressed" from="TitleBar/BtnClose" to="." method="_on_close_pressed"]
