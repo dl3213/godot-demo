@@ -9,15 +9,18 @@ class_name EquipmentPanel extends TextureRect
 var _player: Node = null          # 玩家引用（BasePlayerCharacter 或其子类），由 _find_equip_ui 注入
 var _slots: Dictionary = {}       # { part_name: TextureRect }
 
-# 背包区配置：8 列 × 4 行，每格 30×30（0049.png），图标 28×28 居中
-# BAG_START 对齐装扮栏面板（宽 246，8×30=240 居中留 3px 边距；y=156 面板底下方）
+# 背包区配置：8 列 × 4 行，对齐 itemwindow.png 底图原版背包网格
+# （底图格边框线 x=16..272 / y=174..302，含边框 32px 步进；格内可用 30×30）
 const BAG_COLS := 8
 const BAG_ROWS := 4
-const BAG_SLOT_SIZE := Vector2(30, 30)
+const BAG_CELL_STEP := Vector2(32, 32)   # 网格步进（含边框），对齐底图原版格子
+const BAG_SLOT_SIZE := Vector2(30, 30)   # BagSlot 尺寸（0049.png 原始大小，格内居中）
 const BAG_ICON_SIZE := 28
-const BAG_START := Vector2(3, 156)
+const BAG_START := Vector2(17, 175)      # 首格左上（边框线 +1 居中于 32px 格）
 const BAG_PAGE_SIZE := 32                    # 每页 32 格（BAG_COLS × BAG_ROWS）
 const BAG_ORDER_MISSING := 999999            # 无 order 属性的装备排尾部
+# 分页控件横排位置（窗口底部宠物长条框区域，原版未消费；金币栏 y≈310 会重叠不可用）
+const PAGINATION_Y := 362.0
 
 var _bag_slots: Array[BagSlot] = []   # 背包格（每格 = BagSlot 控件）
 var _bag_bg_tex: Texture2D = null     # 0049.png 物品格背景（懒加载）
@@ -27,22 +30,25 @@ var _btn_prev: Button = null
 var _btn_next: Button = null
 var _lbl_page: Label = null
 
-# 装扮栏 12 格布局（对齐 0011.png 底图格子，28×28，4×3）
-# 键 = 装备系统部位名（EQUIP_RENDER_ORDER 11 键全覆盖），值 = 格子左上角坐标（相对面板）
-# 列中心 x=122/155/188/221，行中心 y=43/77/111
+# 装扮栏 11 格布局（对齐 itemwindow.png 底图原版格子，28×28 槽居中于 32px 格）
+# 底图 = DNF 客户端 iteminventorywindow.img 帧0（291×410 经典金属窗口，
+# 由 tools/build_inventory_window.py 组装：中文标签 + 补画 L12/R10 预留扩展格）。
+# 键 = 装备系统部位名（EQUIP_RENDER_ORDER 11 键全覆盖），值 = 槽左上角（相对面板）。
+# 原版格子语义就近映射：L00上衣/L01长裤/L10鞋/L11腰带/R01项链/R11武器 直接对号；
+# 头部三件套集中顶行；R12 预留（原版勋章位，aura 光环可扩展）。
 const SLOT_POSITIONS: Dictionary = {
-	"growtype": Vector2(108, 29),  # 转职（光环上方，2026-08 底图补画格）
-	"hair":     Vector2(141, 29),  # 头部
-	"cap":      Vector2(174, 29),  # 帽子
-	"face":     Vector2(207, 29),  # 脸部
-	# "aura":   Vector2(108, 63),  # 光环（底图有格，装备系统暂无对应键 → 预留不建槽）
-	"neck":     Vector2(141, 63),  # 胸部
-	"coat":     Vector2(174, 63),  # 上衣
-	"skin":     Vector2(207, 63),  # 皮肤
-	"weapon":   Vector2(108, 97),  # 武器（光环下方，2026-08 底图补画格）
-	"belt":     Vector2(141, 97),  # 腰部
-	"pants":    Vector2(174, 97),  # 下装
-	"shoes":    Vector2(207, 97),  # 鞋
+	"growtype": Vector2(18, 47),   # 转职（左块行1，原版上衣位）
+	"hair":     Vector2(50, 47),   # 头部
+	"cap":      Vector2(82, 47),   # 帽子
+	"face":     Vector2(18, 79),   # 脸部（左块行2）
+	"neck":     Vector2(50, 79),   # 胸部/项链
+	"coat":     Vector2(82, 79),   # 上衣（L12 补画扩展格）
+	"skin":     Vector2(178, 47),  # 皮肤（R00 补画扩展格）
+	"belt":     Vector2(210, 47),  # 腰部
+	"pants":    Vector2(242, 47),  # 下装（原版戒指位）
+	"shoes":    Vector2(178, 79),  # 鞋（R10 补画扩展格）
+	"weapon":   Vector2(210, 79),  # 武器（✅ 原版武器位）
+	# "aura":   Vector2(242, 79),  # R12 预留（装备系统暂无对应键 → 不建槽）
 }
 
 # 部位中文名（空槽占位显示）
@@ -107,7 +113,7 @@ func _build_bag_slots() -> void:
 		var row := i / BAG_COLS
 		var slot := BagSlot.new()
 		slot.name = "BagSlot_%d" % i
-		slot.position = BAG_START + Vector2(col * BAG_SLOT_SIZE.x, row * BAG_SLOT_SIZE.y)
+		slot.position = BAG_START + Vector2(col * BAG_CELL_STEP.x, row * BAG_CELL_STEP.y)
 		slot.setup(i, _bag_bg_tex)
 		slot.right_clicked.connect(_on_bag_right_clicked)
 		slot.tooltip_requested.connect(_on_slot_tooltip_requested)
@@ -117,32 +123,32 @@ func _build_bag_slots() -> void:
 	_build_bag_pagination()
 
 
-## 分页控件：背包区下方「上页/页码/下页」。
+## 分页控件：窗口底部宠物长条框区域横排「上页/页码/下页」（PAGINATION_Y）。
 func _build_bag_pagination() -> void:
 	for child in get_children():
 		if child is Control and child.name.begins_with("BagPage"):
 			child.queue_free()
 	var btn_size := Vector2(40, 20)
-	var y := BAG_START.y + BAG_ROWS * BAG_SLOT_SIZE.y + 6  # 背包区底 + 6px
+	var y := PAGINATION_Y
 	_btn_prev = Button.new()
 	_btn_prev.name = "BagPagePrev"
 	_btn_prev.text = "上页"
-	_btn_prev.position = Vector2(BAG_START.x, y)
+	_btn_prev.position = Vector2(18, y)
 	_btn_prev.size = btn_size
 	_btn_prev.pressed.connect(_on_prev_page)
 	add_child(_btn_prev)
 	_lbl_page = Label.new()
 	_lbl_page.name = "BagPageLabel"
 	_lbl_page.text = "1/1"
-	_lbl_page.position = Vector2(BAG_START.x + 44, y)
-	_lbl_page.size = Vector2(152, 20)
+	_lbl_page.position = Vector2(70, y)
+	_lbl_page.size = Vector2(160, 20)
 	_lbl_page.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_lbl_page.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	add_child(_lbl_page)
 	_btn_next = Button.new()
 	_btn_next.name = "BagPageNext"
 	_btn_next.text = "下页"
-	_btn_next.position = Vector2(BAG_START.x + 200, y)
+	_btn_next.position = Vector2(235, y)
 	_btn_next.size = btn_size
 	_btn_next.pressed.connect(_on_next_page)
 	add_child(_btn_next)

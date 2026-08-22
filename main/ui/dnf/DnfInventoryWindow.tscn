@@ -1,0 +1,68 @@
+[gd_scene format=3 uid="uid://dnfinv0000001"]
+
+[ext_resource type="Script" uid="uid://6wi3n0on5ykx" path="res://main/ui/dnf/DnfInventoryWindow.gd" id="1_script"]
+[node name="DnfInventoryWindow" type="Control" unique_id=1317701146]
+layout_mode = 3
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -127.0
+offset_top = -278.0
+offset_right = 127.0
+offset_bottom = 278.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("1_script")
+
+[node name="装备栏" type="Control" parent="." unique_id=1619876514]
+anchors_preset = 0
+offset_right = 254.0
+offset_bottom = 556.0
+mouse_filter = 2
+
+[node name="BaseBoard" type="TextureRect" parent="装备栏" unique_id=2003723254]
+layout_mode = 0
+offset_left = 4.0
+offset_top = 34.0
+offset_right = 250.0
+offset_bottom = 321.0
+mouse_filter = 2
+texture = null
+expand_mode = 1
+
+[node name="装扮栏" type="Control" parent="." unique_id=1240014656]
+visible = false
+anchors_preset = 0
+offset_right = 254.0
+offset_bottom = 556.0
+mouse_filter = 2
+
+[node name="BaseBoard" type="TextureRect" parent="装扮栏" unique_id=982296782]
+layout_mode = 0
+offset_left = 4.0
+offset_top = 34.0
+offset_right = 250.0
+offset_bottom = 349.0
+mouse_filter = 2
+texture = null
+expand_mode = 1
+
+[node name="宠物栏" type="Control" parent="." unique_id=1511666291]
+visible = false
+anchors_preset = 0
+offset_right = 254.0
+offset_bottom = 556.0
+mouse_filter = 2
+
+[node name="BaseBoard" type="TextureRect" parent="宠物栏" unique_id=1455043374]
+layout_mode = 0
+offset_left = 4.0
+offset_top = 34.0
+offset_right = 250.0
+offset_bottom = 348.0
+mouse_filter = 2
+texture = null
+expand_mode = 1
+
