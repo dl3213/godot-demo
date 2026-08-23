@@ -126,6 +126,8 @@ var _key_prev_z := false
 var _key_prev_x := false
 var _key_prev_space := false
 var _key_prev_i := false
+var _key_prev_m := false
+var _key_prev_k := false
 var _key_just_left := false
 var _key_just_right := false
 var _key_just_up := false
@@ -202,7 +204,9 @@ const DASH_SOUND_PATH: String = "res://assets/dnf/common/sound/pub_run_01.ogg"  
 # 通用跳跃音效（common/sound/，所有角色共用）
 const JUMP_SOUND_PATH: String = "res://assets/dnf/common/sound/pub_landing_01.ogg"    # 起跳
 const LANDING_SOUND_PATH: String = "res://assets/dnf/common/sound/pub_landing_02.ogg" # 落地
-var _equip_ui: TextureRect = null          # 装备栏 UI（场景 EquipmentUI/EquipPanel，I 键 toggle）
+var _equip_ui: Control = null          # 装备栏 UI（优先 DnfInventoryWindow，兜底旧 EquipPanel；I 键 toggle）
+var _userinfo_ui: Control = null       # 个人信息窗口（UserInfoWindow；M 键 toggle）
+var _skillshop_ui: Control = null      # 技能栏窗口（SkillShopWindow；K 键 toggle）
 var _move_sfx_blocked_until_ms: int = 0    # 落地音效播放期间抑制移动音效（避免落地+走路声叠响）
 
 # 默认动画（取 state_animations.IDLE，缺省 Stay）+ 编辑器/运行时需加载的帧集合
@@ -335,9 +339,11 @@ func _ready() -> void:
 		return
 
 	log.info("BasePC._ready() IN  name={} class={}", name, get_class())
-	_find_equip_ui()
 	_apply_config()
 	_resolve_equipment_ids()
+	_find_equip_ui()  # 装备配置注入后绑定 UI，setup 即能显示当前穿戴
+	_find_userinfo_ui()  # 个人信息窗口绑定玩家
+	_find_skillshop_ui()  # 技能栏窗口绑定玩家（K 键呼出）
 	_skill_input = DnfSkillInputScript.new()
 	log.info("BasePC  ANIM_DIR={}  ANIM_CLIPS={}  STATS={}  ATK_CFG={}", ANIM_DIR, ANIM_CLIPS_PATH, STATS_PATH, ATTACK_FRAME_CONFIG_PATH)
 	_build_nodes()
@@ -410,11 +416,59 @@ func _find_equip_ui() -> void:
 	if canvas == null:
 		_equip_ui = null
 		return
-	_equip_ui = canvas.get_node_or_null("EquipPanel") as TextureRect
+	# 优先用 DnfInventoryWindow（新装备栏窗口，装扮页显示当前穿戴）；
+	# 旧 EquipPanel（EquipmentPanel）保留作 fallback，兼容未接入新窗口的 tscn。
+	_equip_ui = canvas.get_node_or_null("DnfInventory") as Control
+	if _equip_ui == null:
+		_equip_ui = canvas.get_node_or_null("EquipPanel") as Control
 	if _equip_ui:
 		_equip_ui.visible = false
 		if _equip_ui.has_method("setup"):
 			_equip_ui.setup(self)  # 构建槽位（不刷新：此时 _apply_config 尚未注入装备配置）
+
+
+## 查找挂在 EquipmentUI 下的个人信息窗口（UserInfo），绑定后调 setup。
+## 与 _find_equip_ui 类似：装备配置注入后再调用（_ready 已调整时序）。
+func _find_userinfo_ui() -> void:
+	if Engine.is_editor_hint():
+		return
+	var canvas := get_node_or_null("EquipmentUI") as CanvasLayer
+	if canvas == null:
+		_userinfo_ui = null
+		return
+	_userinfo_ui = canvas.get_node_or_null("UserInfo") as Control
+	if _userinfo_ui:
+		_userinfo_ui.visible = false
+		if _userinfo_ui.has_method("setup"):
+			_userinfo_ui.setup(self)  # 绑定玩家 + 填充属性面板
+
+
+## 查找/创建技能栏窗口（SkillShopWindow），绑定玩家后 K 键可呼出。
+## 优先复用场景中静态摆放的 SkillShop 节点；无则动态实例化并挂到 EquipmentUI。
+## 技能数据由 setup(self) 从玩家 _get_skills_json() 读取，按当前转职 growtype_index 过滤。
+func _find_skillshop_ui() -> void:
+	if Engine.is_editor_hint():
+		return
+	var canvas := get_node_or_null("EquipmentUI") as CanvasLayer
+	if canvas == null:
+		_skillshop_ui = null
+		return
+	# 优先复用场景中已有的 SkillShop 节点
+	_skillshop_ui = canvas.get_node_or_null("SkillShop") as Control
+	if _skillshop_ui == null:
+		# 动态创建：实例化 SkillShopWindow.tscn 并挂到 EquipmentUI
+		var packed: PackedScene = load("res://main/ui/dnf/SkillShopWindow.tscn")
+		if packed == null:
+			log.info("SkillShopWindow.tscn 加载失败，技能栏不可用")
+			return
+		_skillshop_ui = packed.instantiate()
+		_skillshop_ui.name = "SkillShop"
+		canvas.add_child(_skillshop_ui)
+	# 初始化：默认隐藏，setup 注入玩家引用并加载当前职业技能树
+	_skillshop_ui.visible = false
+	if _skillshop_ui.has_method("setup"):
+		_skillshop_ui.setup(self)
+	log.info("技能栏窗口已绑定玩家（K键呼出），当前转职槽={}", growtype_index)
 
 ## 一次性音效（跳跃/攻击/命中，事件驱动 → AudioManager.sfx 多声部）
 func _play_action_sfx(path: String) -> void:
@@ -745,6 +799,24 @@ func _process(delta: float) -> void:
 			if _equip_ui.visible and _equip_ui.has_method("refresh"):
 				_equip_ui.refresh()  # 打开时刷新当前穿戴图标
 	_key_prev_i = i_pressed
+
+	# M 键边沿检测：切换个人信息窗口显示/隐藏
+	var m_pressed := Input.is_key_pressed(KEY_M)
+	if m_pressed and not _key_prev_m:
+		if _userinfo_ui:
+			_userinfo_ui.visible = not _userinfo_ui.visible
+			if _userinfo_ui.visible and _userinfo_ui.has_method("refresh"):
+				_userinfo_ui.refresh()  # 打开时刷新属性面板
+	_key_prev_m = m_pressed
+
+	# K 键边沿检测：切换技能栏窗口显示/隐藏（打开时刷新转职+技能网格）
+	var k_pressed := Input.is_key_pressed(KEY_K)
+	if k_pressed and not _key_prev_k:
+		if _skillshop_ui:
+			_skillshop_ui.visible = not _skillshop_ui.visible
+			if _skillshop_ui.visible and _skillshop_ui.has_method("open"):
+				_skillshop_ui.open()  # 打开时重新读取玩家转职并重建技能网格
+	_key_prev_k = k_pressed
 
 	if running:
 		var dir := Vector2(

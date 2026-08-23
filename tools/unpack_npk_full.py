@@ -11,6 +11,7 @@ OUT_ROOT = r'C:/Workspace/4dev/godot/dnf-ui-frames'
 NPKS = [
     'sprite_interface2_auction.NPK',
     'sprite_interface2_common.NPK',
+    'sprite_interface2_ui_personalinformation.NPK',
 ]
 
 

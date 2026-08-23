@@ -4,6 +4,8 @@
 [ext_resource type="Script" uid="uid://ujrx7x66o2pg" path="res://main/player/CharacterDebug.gd" id="4"]
 [ext_resource type="Script" uid="uid://xcvg3e6o1hu4" path="res://main/player/HitboxDebug.gd" id="5"]
 [ext_resource type="Script" uid="uid://go9p7i13cerd2w" path="res://main/ui/EquipmentPanel.gd" id="7_equip_panel"]
+[ext_resource type="PackedScene" uid="uid://dnfinv0000001" path="res://main/ui/dnf/DnfInventoryWindow.tscn" id="8_dnf"]
+[ext_resource type="PackedScene" uid="uid://userinfo00001" path="res://main/ui/dnf/UserInfoWindow.tscn" id="9_userinfo"]
 
 [node name="GhostKnight_male" type="CharacterBody2D" unique_id=1570965276]
 script = ExtResource("1")
@@ -75,3 +77,9 @@ offset_bottom = 205.0
 mouse_filter = 0
 texture = null
 script = ExtResource("7_equip_panel")
+
+[node name="DnfInventory" parent="EquipmentUI" instance=ExtResource("8_dnf")]
+visible = false
+
+[node name="UserInfo" parent="EquipmentUI" instance=ExtResource("9_userinfo")]
+visible = false
