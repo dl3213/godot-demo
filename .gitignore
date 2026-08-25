@@ -36,8 +36,7 @@ assets/
 # Python ����
 __pycache__/
 *.pyc
-
-# ��ɫ������atlas png+json���� tools/dnf/pack_atlas.gd ���ɣ�
+ 
 # main/player �½�ɫͼƬ�ز�ȫ���Ƴ��汾���ƣ����ر�����
 main/player/**/*.png
 main/player/**/*.jpg
@@ -48,16 +47,14 @@ main/player/**/*.webp
 main/player/**/*.tga
 main/player/**/*.svg
 main/player/**/*.ico
-
-# main/player ��ɫ�زģ���Ƶ + ����ý���ļ�
+ 
 main/player/**/*.ogg
 main/player/**/*.wav
 main/player/**/*.mp3
 main/player/**/*.mp4
 main/player/**/*.webm
 main/player/**/*.bin
-
-# main/player ��ɫ�ز�Ŀ¼�����Դ/��Ч/ͼ�꣬ȫ���Ƴ��汾���ƣ����ر�����
+ 
 main/player/*/effect/
 main/player/*/growtype/
 main/player/*/icon/

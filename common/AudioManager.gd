@@ -170,6 +170,29 @@ func is_loop_sfx_playing() -> bool:
 # BGM 播放列表（原 BgmManager 逻辑）
 # ============================================================================
 
+## 单曲播放一次（不循环、不进播放列表），播完触发 bgm_player.finished。
+## 返回音频时长（秒）；加载失败返回 -1。
+func play_bgm_once(path: String, fade_in: float = 0.0) -> float:
+	_bgm_playlist = []
+	_bgm_playlist_index = -1
+	_bgm_current_path = ""
+	var audio := _load_audio(path)
+	if audio == null:
+		return -1.0
+	audio.loop = false
+	bgm_player.stop()
+	bgm_player.stream = audio
+	if fade_in > 0.0:
+		bgm_player.volume_db = -80.0
+		bgm_player.play()
+		var tween := bgm_player.create_tween()
+		tween.tween_property(bgm_player, "volume_db", bgm_volume, fade_in).set_ease(Tween.EASE_OUT)
+	else:
+		bgm_player.volume_db = bgm_volume
+		bgm_player.play()
+	return audio.get_length()
+
+
 func start_playlist(list: Array[String], fade_in: float = 2.0, start_idx: int = 0) -> void:
 	if list.is_empty():
 		return

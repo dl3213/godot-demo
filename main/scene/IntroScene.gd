@@ -14,20 +14,25 @@ const SCALE_INIT := 0.0
 
 const TIME_FADE := 1.2
 const TIME_SCALE := 1.2
-const TIME_GODOT_SHOW := 2.5
-const TIME_LOADING_SHOW := 2.5
+
+# 开场 BGM：场景各过渡阶段按时长平均切分，BGM 结束即场景结束
+const BGM_PATH := "res://assets/kof/kof97_ost.mp3"
+const PHASE_COUNT := 2
 
 enum Phase { GODOT, DNF, DONE }
 
 var _current_phase := Phase.GODOT
 var _can_skip := false
 var _cover: ColorRect = null
+var _bgm_length: float = 0.0
 
 var _loading_paths: Array[String] = []
 var _loading_loaded := false
 
 
 func _ready() -> void:
+	_start_bgm()
+
 	_cover = ColorRect.new()
 	_cover.color = Color.BLACK
 	_cover.size = r.windowSize()
@@ -42,6 +47,17 @@ func _ready() -> void:
 
 	await get_tree().create_timer(0.5).timeout
 	_can_skip = true
+
+
+func _start_bgm() -> void:
+	_bgm_length = AudioManager.play_bgm_once(BGM_PATH)
+	if _bgm_length < 0.0:
+		push_warning("Intro: BGM 加载失败 " + BGM_PATH)
+		_bgm_length = 0.0
+		return
+	# BGM 自然播完即结束场景（兜底；正常流程由序列计时驱动）
+	if not AudioManager.bgm_player.finished.is_connected(_go_next):
+		AudioManager.bgm_player.finished.connect(_go_next)
 
 
 func _input(event: InputEvent) -> void:
@@ -108,11 +124,15 @@ func _walk_dir(path: String, result: Array[String]) -> void:
 # ═══════════════════════════════════════════════════════
 
 func _run_sequence() -> void:
+	# 各过渡阶段平均切分 BGM 时长；阶段流程不变，停留时间按阶段总时长动态扣除
+	var bgm_length: float = 20.0 if _bgm_length <= 0.0 else _bgm_length
+	var phase_dur := bgm_length / float(PHASE_COUNT)
+
 	# ── Godot Engine ──
 	_build_godot()
 	await _fade_from_black()
 	_animate_scale("godot_title", "godot_sub")
-	await get_tree().create_timer(TIME_GODOT_SHOW).timeout
+	await get_tree().create_timer(phase_dur - TIME_FADE * 2.0).timeout
 	await _fade_to_black()
 
 	if _current_phase == Phase.DONE:
@@ -123,7 +143,7 @@ func _run_sequence() -> void:
 	_build_loading()
 	await _fade_from_black()
 	# Static display — no animation, same duration as before
-	await get_tree().create_timer(TIME_LOADING_SHOW).timeout
+	await get_tree().create_timer(phase_dur - TIME_FADE).timeout
 
 	_go_next()
 
