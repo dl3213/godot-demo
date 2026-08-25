@@ -2729,7 +2729,7 @@ func _load_effect_frames(dir: String, anim_name: String, frame_range: Array = []
 	var skill_name: String = rel_trimmed.get_slice("/", rel_trimmed.get_slice_count("/") - 1) if rel_trimmed.contains("/") else rel_trimmed
 	var manifest_path := _packed_prefix + rel + skill_name + "_atlas.json"
 	if not FileAccess.file_exists(manifest_path):
-		push_warning("特效未打包: " + skill_name + "（运行 tools/pack_atlas.gd）")
+		push_warning("特效未打包: " + skill_name + "（运行 tools/dnf/pack_atlas.gd）")
 		return null
 	var f := FileAccess.open(manifest_path, FileAccess.READ)
 	if not f:

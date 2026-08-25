@@ -32,7 +32,7 @@ var _lbl_page: Label = null
 
 # 装扮栏 11 格布局（对齐 itemwindow.png 底图原版格子，28×28 槽居中于 32px 格）
 # 底图 = DNF 客户端 iteminventorywindow.img 帧0（291×410 经典金属窗口，
-# 由 tools/build_inventory_window.py 组装：中文标签 + 补画 L12/R10 预留扩展格）。
+# 由 tools/dnf/build_inventory_window.py 组装：中文标签 + 补画 L12/R10 预留扩展格）。
 # 键 = 装备系统部位名（EQUIP_RENDER_ORDER 11 键全覆盖），值 = 槽左上角（相对面板）。
 # 原版格子语义就近映射：L00上衣/L01长裤/L10鞋/L11腰带/R01项链/R11武器 直接对号；
 # 头部三件套集中顶行；R12 预留（原版勋章位，aura 光环可扩展）。

@@ -44,9 +44,9 @@ func _get_skill_key(slot: int) -> String:
 		0: return "skill/swordman/upperslash.skl"
 	return ""
 
-## 转职列表（[0]=基础，[1..4]=转职；growtype 槽对应 _skills.json 的 growtype 字段）
+## 转职列表（[0]=基础，[1..5]=转职；growtype 槽对应 _skills.json 的 growtype 字段）
 func _get_growtype_names() -> Array:
-	return ["鬼剑士", "剑魂", "鬼泣", "狂战士", "阿修罗"]
+	return ["鬼剑士", "剑魂", "鬼泣", "狂战士", "阿修罗", "剑影"]
 
 ## 普攻挥击音效：按当前装备武器类型分派（katana→kata 组 / ssword→minswd / club→stick / hsword→sqrswd / beamsword→beamswd）
 func _get_attack_swing_sfx_paths() -> Array[String]:

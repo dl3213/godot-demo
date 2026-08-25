@@ -1,12 +1,12 @@
 #!/bin/bash
 # 提取一个 DNF IMG 层到项目结构：{套装}/{图层}/ 放逐帧 PNG，{套装}/{图层}_coords.json 放坐标。
 # img_to_png 已修复 LINK 变体（逐帧导出）；coords 若有 link 自动解析。
-# 用法: tools/extract_layer.sh <IMG路径> <套装目录(Windows)> <图层名>
+# 用法: tools/dnf/extract_layer.sh <IMG路径> <套装目录(Windows)> <图层名>
 IMG="$1"
 SET_DIR="$2"
 LAYER="$3"
 TOOLS="C:/Workspace/4dev/workspace/cpp-learing/dnf-like/src/tool/tools"
-PROJ_TOOLS="C:/Workspace/4dev/godot/godot-demo/tools"
+PROJ_TOOLS="C:/Workspace/4dev/godot/godot-demo/tools/dnf"
 TMP="$TOOLS/extract_tmp"
 
 if [ -z "$IMG" ] || [ -z "$SET_DIR" ] || [ -z "$LAYER" ]; then

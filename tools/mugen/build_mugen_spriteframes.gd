@@ -2,7 +2,7 @@ extends SceneTree
 ## MUGEN 角色 SpriteFrames 预生成工具
 ## 读 main/player/{角色}/ 的 anims.json + atlas_manifest.json → 生成 {角色}.spriteframes 资源
 ## tscn 引用该资源（编辑器打开直接加载，不做 @tool 实时构建）
-## 运行: Godot --headless --path . --script tools/build_mugen_spriteframes.gd <角色ID>
+## 运行: Godot --headless --path . --script tools/mugen/build_mugen_spriteframes.gd <角色ID>
 
 func _initialize() -> void:
 	call_deferred("_run")

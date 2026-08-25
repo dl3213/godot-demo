@@ -1,7 +1,7 @@
 @tool
 extends SceneTree
 ## 女枪子弹打包器：把 dnf-asset 里解出的子弹 PNG 打包成游戏用 atlas + manifest v3。
-## 用法: Godot --headless --path . --script tools/pack_bullets.gd
+## 用法: Godot --headless --path . --script tools/dnf/pack_bullets.gd
 ## 输入: {SOURCE_DIR}/{素材}/{素材}/0000.png + coords.json（素材名 = anim 名）
 ## 输出: main/player/Gunner_female/effect/bullet/bullet_atlas_{N}.png + bullet_atlas.json
 ## manifest 与技能特效 v3 一致（atlas_files/anims/frames），运行时复用 _load_effect_frames()。
@@ -174,7 +174,7 @@ func _pack() -> void:
 ## 读取子弹碰撞盒数据（bullet_boxes.json）；缺失时返回空字典（运行时 fallback 圆形判定）
 func _load_bullet_boxes() -> Dictionary:
 	if not FileAccess.file_exists(BOXES_JSON):
-		print("  [提示] 无 bullet_boxes.json（运行 tools/extract_bullet_boxes.py），判定盒为空")
+		print("  [提示] 无 bullet_boxes.json（运行 tools/dnf/extract_bullet_boxes.py），判定盒为空")
 		return {}
 	var f := FileAccess.open(BOXES_JSON, FileAccess.READ)
 	if not f:

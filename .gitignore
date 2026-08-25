@@ -18,6 +18,9 @@ Thumbs.db
 err.txt
 logs/
 
+# 会话临时区（AI 中间产物，可随时清空）
+.tmp/
+
 # Playwright MCP cache
 .playwright-mcp/
 
@@ -34,7 +37,7 @@ assets/
 __pycache__/
 *.pyc
 
-# ��ɫ������atlas png+json���� tools/pack_atlas.gd ���ɣ�
+# ��ɫ������atlas png+json���� tools/dnf/pack_atlas.gd ���ɣ�
 # main/player �½�ɫͼƬ�ز�ȫ���Ƴ��汾���ƣ����ر�����
 main/player/**/*.png
 main/player/**/*.jpg
@@ -60,3 +63,9 @@ main/player/*/growtype/
 main/player/*/icon/
 main/player/*/equipment/
 main/player/*/sound/
+
+# GDExtension build temp copies (Windows write-lock artifacts)
+addons/lua-gdextension/build/~*
+
+# Backup files
+*.bak

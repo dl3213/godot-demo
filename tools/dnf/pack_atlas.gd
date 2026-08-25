@@ -1,7 +1,7 @@
 @tool
 extends SceneTree
 ## 打包器 v2：扫描 assets/dnf/{char}/equipment/ 下所有部件/套装/图层，逐个打成 Atlas + Manifest。
-## 用法: Godot --headless --path . --script tools/pack_atlas.gd
+## 用法: Godot --headless --path . --script tools/dnf/pack_atlas.gd
 ## 输入: assets/dnf/{char}/equipment/{part}/{set}/{layer}/0000.png + {layer}_coords.json
 ##       以及 body: assets/dnf/{char}/equipment/skin/body/ + body_coords.json
 ## 输出: main/player/{char}/equipment/{part}/{set}/{layer}_atlas.png + {layer}_atlas.json

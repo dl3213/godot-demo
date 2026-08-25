@@ -2,7 +2,7 @@
 extends Node2D
 ## MUGEN 角色预览 —— Sprite2D(素材显示+位置) + Animation2D(AnimatedSprite2D 动画帧) + hitbox + debuginfo。
 ## 参照 DNF 三角色：Animation2D 驱动动画帧，Sprite2D 显示当前帧素材 + offset 定位。
-## SpriteFrames 由 tools/build_mugen_spriteframes.gd 预生成（.tres，263 动画，帧时长 ticks/60）。
+## SpriteFrames 由 tools/mugen/build_mugen_spriteframes.gd 预生成（.tres，263 动画，帧时长 ticks/60）。
 ## 编辑器/运行时统一用 _advance_frame 手动推进（编辑器 _process 运行，动画实时预览）。
 ##
 ## 基本招式（asd zxc）:

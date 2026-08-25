@@ -1,0 +1,3199 @@
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+"""dnf_tools.py — DNF 素材工具链单一入口（tools/dnf/ 20 个 Python 脚本机械合并）。
+
+运行方式:
+    python tools/dnf/dnf_tools.py <子命令> [参数...]
+
+子命令分组总览（28 个，平铺一级）:
+  【提取类】从 DNF 客户端 / PVF 提取数据为项目资产
+    chr-parser            #PVF_File 明文解析器冒烟自检（原 chr_parser.py，共享解析器）
+    extract-chr           三角色 .chr → 明文缓存 + chr_attributes JSON（原 extract_chr.py）
+    skl-skills            PVF .skl 批量反编译 → {职业}_skills.json（原 extract_skl_skills.py）
+    bullet-boxes          子弹 .ani ATTACK_BOX → bullet_boxes.json（原 extract_bullet_boxes.py）
+    item-icons-extract    NPK 装备图标 PNG + icon_map.json（原 extract_item_icons.py [icon_map.txt]）
+  【构建类】装备库合并 / 图集打包 / UI 底图组装 / 动画·配置构建
+    equip-merge           equip/ 散件 JSON → equipment.json 合并（原 merge_equip_json.py）
+    item-icons-pack       图标图集打包 + equipment.json 注入（原 pack_item_icons.py）
+    inventory-window      装备栏底图组装 itemwindow.png（原 build_inventory_window.py）
+    dnf-windows           DNF 四窗口复刻组装 dnf_*.png（原 build_dnf_windows.py）
+    parse-ani             二进制 .ani 解析 CLI（原 parse_ani.py <file.ani>，共享模块）
+    gunner-anims          女枪 anim_clips 构建（原 build_gunner_anims.py）
+    gunner-anims-rebuild  按 atgunner.chr 重建女枪 anim_clips（原 rebuild_gunner_anims.py）
+    anim-delays           三角色 anim_clips 补 delay 数组（原 add_anim_delays.py）
+    gunner-config         Gunner_female.json + 装备配置构建（原 build_gunner_config.py）
+    resolve-links         IMG coords LINK 结构解析（原 resolve_links.py <coords.json> <输出.json>）
+    parse-ptl             .ptl 粒子配置解析 CLI（原 parse_ptl.py <file.ptl>）
+    map-skill-sounds      （DEPRECATED，产物已随 AudioManager 删除，脚本保留）（原 map_skill_sounds.py）
+  【注入类】{职业}_skills.json 字段注入（原 inject_skills.py 三合一）
+    inject-growtype       .skl growtype → 转职归属字段（growtype/growtype_max_level）
+    inject-balance        .skl dungeon 段 → mp_cost/cooldown/level_info + command_seq 指令序列
+    inject-sound-ids      audio.xml EFFECT ID → sound_id 权威音效字段
+  【调查类】只读调查/校验，不修改任何文件（原 inspect.py 五合一）
+    pvf-search            ScriptFile 字符串层关键词搜索（pvf-search <目录> [关键词...]）
+    audio-xml             audio.xml EFFECT 表概览 + 内置关键词命中
+    skills-survey         三角色技能系统可行性统计（指令+动画+特效）
+    sounds-verify         _skills.json sound ↔ audio.xml EFFECT 权威 ID 交叉校验
+    sounds-diag           男鬼未命中 sound 的 audio.xml 模糊匹配诊断
+  【NPK 类】NPK/IMG 解包与 UI 部件导出（原 npk.py 三合一）
+    npk-full              NPKS 清单整包解码 → 全部 IMG 逐帧导出 PNG（dnf-ui-frames/）
+    npk-inventory         inventory 系 IMG 清单导出
+    npk-parts             img_to_png 导出缓存帧号表 → assets/ui/dnf_parts/<语义名>.png + 九宫格合成
+
+外部依赖:
+  - pvfUtility HTTP 服务 http://localhost:27000（需先手动启动）:
+    extract-chr / skl-skills / inject-growtype / inject-balance
+  - cpp-learing Node 工具（npk_decoder.js / img_to_png.js）:
+    item-icons-extract / npk-full / npk-inventory
+  - Pillow: item-icons-pack / inventory-window / dnf-windows / npk-parts
+  - requests: extract-chr / skl-skills / inject-growtype / inject-balance
+
+结构约定（机械合并规格）:
+  - 每个原脚本内容包进独立 Tool 类：模块级常量→类属性、函数→@staticmethod、
+    原 main()/__main__ 块→run(argv)（argv 为子命令后参数列表），函数体逐行保留；
+    原 import 关系消失，改为类间引用（如 ExtractChrTool 调 ChrParserTool.parse_pvf_tree、
+    AnimDelaysTool/GunnerAnimsTool/GunnerAnimsRebuildTool/GunnerConfigTool 调
+    ParseAniTool.parse_ani、GunnerConfigTool 调 GunnerAnimsTool.STATE_MAP/LOOP_ANIMS）
+  - 多脚本重复定义的公共常量提升至下方 PUBLIC CONSTANTS 区（数值/形态不同者不强并）
+  - 唯一逻辑改动点: extract-chr 的项目根推导适配（见 ExtractChrTool docstring）
+  - sys.stdout.reconfigure(utf-8) 统一收敛到 main() 开头执行一次
+"""
+
+import argparse
+import io
+import json
+import os
+import re
+import shutil
+import struct
+import subprocess
+import sys
+import time
+
+import requests
+
+from PIL import Image, ImageDraw, ImageFont
+
+# ============================================================================
+# PUBLIC CONSTANTS（多脚本重复定义的公共常量去重提升区）
+# ============================================================================
+
+# 项目根（原 inject_skills.py / inspect.py / npk.py 均以
+# os.path.dirname ×3(abspath(__file__)) 自 tools/dnf/ 上推三级求得，合并后统一于此计算）
+PROJ_ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+
+# 运行时玩家角色目录（原 inject_skills.py / inspect.py 同表达式定义；pack_item_icons.py
+# 的 PLAYER_ROOT 字面量与之等价）
+PLAYER_DIR = os.path.join(PROJ_ROOT, "main", "player")
+
+# pvfUtility WebApi 基地址（原 extract_chr.py / extract_skl_skills.py / inject_skills.py
+# 的 BASE，三处重复；需先手动启动 localhost:27000 服务）
+PVF_BASE_URL = "http://localhost:27000/Api/PvfUtiltiy"
+
+# DNF 客户端 audio.xml（原 inject_skills.py / inspect.py 的 AUDIO_XML）
+AUDIO_XML_PATH = r"C:/Workspace/game/86幻境/86幻境客户端/audio.xml"
+
+# Script_extracted/stringtable.bin（原 inspect.py / parse_ptl.py 的 STR_TABLE）
+STRING_TABLE_BIN = r"C:/Workspace/game/86幻境/86幻境客户端/Script_extracted/stringtable.bin"
+
+# DNF 客户端 ImagePacks2 目录（原 extract_item_icons.py / npk.py 的 NPK_DIR，字面量一致）
+IMAGE_PACKS2_DIR = r'C:/Workspace/game/86幻境/86幻境客户端/ImagePacks2'
+
+# DNF 指令方向映射（原 inject_skills.py / inspect.py 的 DIR_MAP）
+DIR_MAP = {"→": "R", "←": "L", "↑": "U", "↓": "D"}
+
+# 三角色目录名清单（原 inspect.py / pack_item_icons.py 的 CHARS，列表完全一致）
+THREE_CHARACTERS = ["GhostKnight_male", "GhostKnight_female", "Gunner_female"]
+
+
+# ============================================================================
+# chr_parser.py → ChrParserTool（共享解析器，被 extract-chr 引用）
+# ============================================================================
+
+class ChrParserTool:
+    """chr_parser.py — DNF #PVF_File 明文解析器（纯标准库，无第三方依赖）。
+
+    原用法:
+        python tools/dnf/chr_parser.py           # 冒烟自检：解析内嵌样例并打印节点
+        from chr_parser import parse_pvf_tree
+
+        nodes = parse_pvf_tree(text)         # text 为 #PVF_File 格式明文，返回顶层节列表
+
+    数据结构契约（parse_pvf_tree(text: str) -> list[dict]，每个节点为一个 dict）:
+        {"name": str, "inline": str, "values": list, "children": list}
+        - name:     节名（去掉方括号后的文本，如 "job" / "HP MAX" / "growtype 1"）
+        - inline:   节行 `[name] 尾随文本` 中的尾随文本，无尾随文本时默认为 ""
+        - values:   该节内值行列表（按出现顺序，经 to_scalar 转换）
+        - children: 嵌套子节列表（按出现顺序，重复同名单节为独立兄弟节点）
+
+    解析规则（对齐 C++ 参考实现 dnf-like/src/tool/pvf/PvfDocument.cpp）:
+        - 层级由 "是否有结束标签" 决定：第一遍全文件扫描所有 `[/name]` 行，
+          得到 end_tags 集合；某个节如果明文里存在对应的 `[/name]`，则该节
+          "有结束标签"（hasEndTag=true），会保持打开直到遇到 `[/name]`；
+          否则（hasEndTag=false）遇到下一个节行时自动关闭（弹出）。
+          因此真实 .chr 中绝大多数节（job/HP MAX/growtype N 等）都是顶层平铺，
+          只有 attack motion/weapon wav 等少数带 [/x] 的容器节保持嵌套。
+        - 节行 `[name]` 打开新节并入栈；`[name] xxx` 时尾随文本 xxx（strip 后）
+          存入 inline（节名只取第一个 ] 之前）
+        - 关闭标签 `[/name]` 弹出栈中所有连续同名的节（栈空忽略；也弹掉其上
+          方未闭合的子节）
+        - 普通文本行 strip 后非空 -> 值行，加入当前栈顶节的 values；
+          strip 后为空（空行/纯空白行）忽略
+        - 顶层（栈空）的普通文本行（如 "#PVF_File"）被忽略，不产生节点
+        - 文件末尾自动关闭所有未关闭的节
+
+    值行 to_scalar 转换:
+        - 纯整数字符串（"50"，可含负号）-> int
+        - 反引号包裹（`[swordman]`，首尾为 `）-> 去首尾反引号保留字符串
+        - 其他（含小数 "180.0"、含 tab 的多列行 "40\\t10"）-> 原样字符串（不拆分、不截断）
+
+    输入先做 CRLF 归一化（\\r\\n 与 \\r 统一为 \\n），\\r\\n 与 \\n 输入解析结果一致。
+    兼容 Python 3（3.9+，使用 list[dict] 注解）。
+    """
+
+    _INT_RE = re.compile(r"-?\d+")
+    _SECTION_RE = re.compile(r"^\[([^\]]+)\](.*)$")
+    _CLOSE_RE = re.compile(r"^\[/([^\]]+)\]$")
+
+    @staticmethod
+    def to_scalar(value):
+        """值行文本（已 strip）转标量：纯整数->int；反引号包裹->去反引号；其他原样字符串。"""
+        if len(value) >= 2 and value[0] == "`" and value[-1] == "`":
+            return value[1:-1]
+        if ChrParserTool._INT_RE.fullmatch(value):
+            return int(value)
+        return value
+
+    @staticmethod
+    def _collect_end_tags(text: str) -> set:
+        """第一遍扫描：收集所有 [/name] 关闭标签对应的节名（hasEndTag 集合）。"""
+        tags = set()
+        for raw_line in text.split("\n"):
+            line = raw_line.strip()
+            m = ChrParserTool._CLOSE_RE.match(line)
+            if m:
+                tags.add(m.group(1))
+        return tags
+
+    @staticmethod
+    def parse_pvf_tree(text: str) -> list[dict]:
+        """解析 #PVF_File 格式文本，返回顶层节节点列表（契约见文件头 docstring）。"""
+        # CRLF / 旧 Mac 换行统一归一化为 LF
+        text = text.replace("\r\n", "\n").replace("\r", "\n")
+        end_tags = ChrParserTool._collect_end_tags(text)
+
+        roots = []  # 顶层节列表
+        stack = []  # 当前打开节的栈，栈顶为最后一个元素
+
+        for raw_line in text.split("\n"):
+            line = raw_line.strip()
+            if not line:
+                continue
+
+            if line.startswith("[/"):
+                # 关闭标签：弹出栈顶；若新栈顶同名则继续弹出（对齐 C++ pop 语义，
+                # 弹掉同名节及其上方未闭合的子节）；栈空忽略
+                m = ChrParserTool._CLOSE_RE.match(line)
+                if m:
+                    close_name = m.group(1)
+                    if stack:
+                        stack.pop()
+                        while stack and stack[-1]["name"] == close_name:
+                            stack.pop()
+                continue
+
+            if line.startswith("["):
+                m = ChrParserTool._SECTION_RE.match(line)
+                if not m:
+                    # 无闭合方括号：按普通值行处理
+                    if stack:
+                        stack[-1]["values"].append(ChrParserTool.to_scalar(line))
+                    continue
+                # 节行：若栈顶节无 end tag（不在 end_tags 集合），先自动关闭
+                if stack and stack[-1]["name"] not in end_tags:
+                    stack.pop()
+                node = {
+                    "name": m.group(1),
+                    "inline": m.group(2).strip(),
+                    "values": [],
+                    "children": [],
+                }
+                if stack:
+                    stack[-1]["children"].append(node)
+                else:
+                    roots.append(node)
+                stack.append(node)
+                continue
+
+            # 普通值行：加入当前栈顶节 values；栈空（顶层）忽略
+            if stack:
+                stack[-1]["values"].append(ChrParserTool.to_scalar(line))
+
+        return roots
+
+    @staticmethod
+    def run(argv):
+        # 原 __main__ 冒烟自检：解析内嵌样例并打印结果
+        _sample = """#PVF_File
+[job]
+\t`[swordman]`
+
+[level]
+\t50
+
+[attack motion]
+\t`Animation/Attack1.ani`
+\t`Animation/Attack2.ani`
+[/attack motion]
+
+[node] etc motion
+"""
+        for _node in ChrParserTool.parse_pvf_tree(_sample):
+            print(_node)
+
+
+# ============================================================================
+# extract_chr.py → ExtractChrTool
+# ============================================================================
+
+class ExtractChrTool:
+    """提取 DNF .chr 角色属性文件 → 明文缓存 + 结构化 JSON（3a + 3b）。
+
+    数据源:
+    - pvfUtility WebApi (localhost:27000) 的 GetFileContent
+    - .chr 反编译结果为 #PVF_File 明文文本（UTF-8，含中文）
+
+    产出（两个阶段，一次脚本全部完成）:
+    - 3a: tools/{name}_chr_full.txt 明文缓存（如 tools/dnf/atgunner_chr_full.txt）
+      后续 rebuild_gunner_anims.py 等工具可直接复用此缓存
+    - 3b: assets/chr/{name}_chr.json 结构化 JSON（chr_parser.parse_pvf_tree +
+      extract_chr_text 语义提取），顶层键:
+      job / growtype_names / width / initial_value / growtypes /
+      motions / skills / attack_info / weapon / body_image_path / tree
+      其中 tree 为 parse_pvf_tree 完整原始树（全部数据可达，保真）。
+
+    用法: python tools/dnf/dnf_tools.py extract-chr
+
+    ⚠️ 合并适配（dnf_tools.py 全文件唯一逻辑改动点）: 原脚本从自身位置
+    （tools/dnf/extract_chr.py）以 TOOLS_DIR 中转变量上推两级求项目根；合并入
+    dnf_tools.py 后按合并规格统一改为从 dnf_tools.py 位置直接上推三级到项目根
+    （dnf_tools.py 同样位于 tools/dnf/，数值结果与原行为一致，仅表达式形式变化）。
+    """
+    TIMEOUT = 60
+
+    # 脚本所在目录（tools/dnf/，缓存输出到此；与 rebuild_gunner_anims.py 的 CHR_DUMP 一致）
+    TOOLS_DIR = os.path.dirname(os.path.abspath(__file__))
+    # 项目根: 合并后从 dnf_tools.py 位置上推三级（⚠️ 唯一逻辑改动点，见类 docstring）
+    PROJ = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+    # 3b 用: 结构化 JSON 输出目录
+    ASSET_OUT_DIR = os.path.join(PROJ, "assets", "chr")
+
+    # 三角色: PVF 内 .chr 路径 → 缓存文件名前缀
+    CHARS = [
+        ("character/swordman/swordman.chr", "swordman"),      # 男鬼剑 GhostKnight_male
+        ("character/swordman/atswordman.chr", "atswordman"),  # 女鬼剑 GhostKnight_female
+        ("character/gunner/atgunner.chr", "atgunner"),        # 女神枪 Gunner_female
+    ]
+
+    @staticmethod
+    def fetch_chr(pvf_path: str) -> str:
+        """GetFileContent: 反编译单个 .chr → #PVF_File 明文。
+
+        r.encoding = "utf-8" 保证中文正确解码（不依赖服务端响应头）。
+        resp.json()["Data"] 为真实字符串（真实换行 \\n），非转义序列。
+        失败时 raise 带清晰错误信息。
+        """
+        url = f"{PVF_BASE_URL}/GetFileContent"
+        params = {"filePath": pvf_path}
+        try:
+            r = requests.get(url, params=params, timeout=ExtractChrTool.TIMEOUT)
+        except requests.RequestException as e:
+            raise RuntimeError(f"请求失败: {pvf_path} -> {e}") from e
+        r.raise_for_status()
+        try:
+            data = r.json()["Data"]
+        except (ValueError, KeyError, TypeError) as e:
+            raise RuntimeError(f"响应解析失败: {pvf_path} (HTTP {r.status_code}) -> {e}") from e
+        if not isinstance(data, str) or not data:
+            raise RuntimeError(f"返回内容为空: {pvf_path} (Data={data!r})")
+        return data
+
+    _GROWTYPE_RE = re.compile(r"^growtype (\d+)$")
+    _MOTION_RE = re.compile(r"^(.+?) motion$")
+    _INFO_RE = re.compile(r"^(.+?) info$")
+    _INT_RE = re.compile(r"-?\d+")
+    _WEAPON_SECTION_NAMES = {
+        "weapon wav",
+        "weapon hit info",
+        "weapon skill info",
+        "upgrade weapon attack power rate",
+        "weapon durability decrease rate",
+    }
+
+    # 语义分组边界：遇到这些节名时，当前 growtype 块结束（开始新的顶层语义区）
+    _GROWTYPE_TERMINATORS = {"initial value", "job", "growtype name", "width"}
+
+    @staticmethod
+    def _first_value(node: dict):
+        """取节点 values 的第一个标量；values 为空时返回 None。"""
+        return node["values"][0] if node["values"] else None
+
+    @staticmethod
+    def _to_number(value):
+        """字符串标量转数值：整数->int，小数->float，其他原样。"""
+        if isinstance(value, (int, float)):
+            return value
+        if not isinstance(value, str):
+            return value
+        s = value.strip()
+        try:
+            if ExtractChrTool._INT_RE.fullmatch(s):
+                return int(s)
+            if re.fullmatch(r"-?\d+\.\d+", s):
+                return float(s)
+        except ValueError:
+            pass
+        return value
+
+    @staticmethod
+    def _collect_to_list(items: list) -> dict:
+        """同名节点合并为列表：{节名: [节点1, 节点2, ...]}。"""
+        out = {}
+        for node in items:
+            out.setdefault(node["name"], []).append(node)
+        return out
+
+    @staticmethod
+    def _parse_attrs(nodes: list) -> dict:
+        """属性节列表 -> {节名: 首标量数值}（如 {"HP MAX": 180.0, "move speed": 850.0}）。"""
+        attrs = {}
+        for node in nodes:
+            v = ExtractChrTool._first_value(node)
+            attrs[node["name"]] = ExtractChrTool._to_number(v) if v is not None else None
+        return attrs
+
+    @staticmethod
+    def extract_chr_text(text: str) -> dict:
+        """语义提取 #PVF_File 明文 → 结构化字典。
+
+        真实 .chr 明文是"hasEndTag 驱动的平铺节列表"（见 chr_parser），本函数按
+        顶层顺序 + 节名状态机恢复语义分组。
+
+        顶层键:
+        - job: [job] 节第一个值（to_scalar 去反引号，如 "[swordman]"）
+        - growtype_names: [growtype name] 节全部值（如 6 个转职名）
+        - width: [width] 节值行列表（多列行原样保留字符串）
+        - initial_value: [initial value] 之后的属性节 {节名: 数值}（到第一个 [skill] 止）
+        - skills: 第一个顶层 [skill] 节的值（角色基础技能表，多列行原样保留）
+        - growtypes: [{index, attributes, skill, module_damage_rate, awakening_name,
+                       awakening: {"awakening 1": {attributes, skill, module_damage_rate}, ...}}]
+        - motions: [xxx motion] 节 {节名: [节点 dict, ...]}（同名合并，values 已去反引号）
+        - attack_info: 非 weapon 组的 info 节 {节名: [节点 dict, ...]}
+        - weapon: weapon 组节 {节名: [节点 dict, ...]}（同名合并，如 6 个 weapon wav）
+        - body_image_path: [body image path] 节第一个值
+        - tree: parse_pvf_tree 完整原始树（保真，全部数据可达）
+        """
+        roots = ChrParserTool.parse_pvf_tree(text)
+
+        result = {}
+        names = [n["name"] for n in roots]
+
+        def first_value_of(name):
+            for n in roots:
+                if n["name"] == name:
+                    return ExtractChrTool._first_value(n)
+            return None
+
+        def values_of(name):
+            for n in roots:
+                if n["name"] == name:
+                    return list(n["values"])
+            return []
+
+        result["job"] = first_value_of("job")
+        result["growtype_names"] = values_of("growtype name")
+        result["width"] = values_of("width")
+
+        # ---- initial_value：从 [initial value] 之后顺序收集属性节，到第一个顶层 [skill] 止 ----
+        result["initial_value"] = {}
+        if "initial value" in names:
+            iv_idx = names.index("initial value")
+            collected = []
+            for n in roots[iv_idx + 1:]:
+                if n["name"] in ("skill",) or ExtractChrTool._GROWTYPE_RE.match(n["name"]):
+                    break
+                collected.append(n)
+            result["initial_value"] = ExtractChrTool._parse_attrs(collected)
+
+        # ---- skills：第一个顶层 [skill]（基础技能表） ----
+        base_skill = values_of("skill")
+        result["skills"] = base_skill
+
+        # ---- growtypes：顺序状态机 ----
+        growtypes = []
+        cur_gt = None
+        cur_aw = None  # 当前 awakening 子块名（"awakening 1"/"awakening 2"）或 None
+
+        def new_gt(index):
+            return {
+                "index": index,
+                "attributes": {},
+                "skill": [],
+                "module_damage_rate": None,
+                "awakening_name": [],
+                "awakening": {},
+            }
+
+        def new_aw(name):
+            return {
+                "name": name,
+                "attributes": {},
+                "skill": [],
+                "module_damage_rate": None,
+            }
+
+        for n in roots:
+            m = ExtractChrTool._GROWTYPE_RE.match(n["name"])
+            if m:
+                cur_gt = new_gt(int(m.group(1)))
+                cur_aw = None
+                growtypes.append(cur_gt)
+                continue
+            if cur_gt is None:
+                continue
+            if ExtractChrTool._MOTION_RE.match(n["name"]) or ExtractChrTool._INFO_RE.match(n["name"]) \
+                    or n["name"] in ExtractChrTool._WEAPON_SECTION_NAMES or n["name"] == "body image path":
+                break  # growtype 区结束，进入 motions/info/weapon 区
+
+            if n["name"] == "awakening name":
+                cur_aw = None
+                cur_gt["awakening_name"] = list(n["values"])
+            elif n["name"] in ("awakening 1", "awakening 2"):
+                cur_aw = n["name"]
+                cur_gt["awakening"].setdefault(cur_aw, new_aw(cur_aw))
+            elif n["name"] == "awakening skill":
+                target = cur_gt["awakening"].get(cur_aw) if cur_aw else None
+                if target is not None:
+                    target["skill"].extend(n["values"])
+            elif n["name"] == "skill":
+                cur_gt["skill"].extend(n["values"])
+            elif n["name"] == "module damage rate":
+                if cur_aw and cur_aw in cur_gt["awakening"]:
+                    cur_gt["awakening"][cur_aw]["module_damage_rate"] = list(n["values"])
+                else:
+                    cur_gt["module_damage_rate"] = list(n["values"])
+            elif n["name"] == "awakening name":
+                pass  # 已在上方处理
+            else:
+                # 属性节：归当前 awakening 子块（若在子块内）或 growtype 顶层
+                if cur_aw and cur_aw in cur_gt["awakening"]:
+                    cur_gt["awakening"][cur_aw]["attributes"][n["name"]] = ExtractChrTool._to_number(ExtractChrTool._first_value(n))
+                else:
+                    cur_gt["attributes"][n["name"]] = ExtractChrTool._to_number(ExtractChrTool._first_value(n))
+
+        result["growtypes"] = growtypes
+
+        # ---- motions / info / weapon：同名合并为列表 ----
+        result["motions"] = ExtractChrTool._collect_to_list(
+            [n for n in roots if ExtractChrTool._MOTION_RE.match(n["name"])]
+        )
+        result["attack_info"] = ExtractChrTool._collect_to_list(
+            [n for n in roots if ExtractChrTool._INFO_RE.match(n["name"]) and not n["name"].startswith("weapon ")]
+        )
+        result["weapon"] = ExtractChrTool._collect_to_list(
+            [n for n in roots if n["name"] in ExtractChrTool._WEAPON_SECTION_NAMES]
+        )
+
+        result["body_image_path"] = first_value_of("body image path")
+
+        result["tree"] = roots
+        return result
+
+    @staticmethod
+    def run(argv):
+        os.makedirs(ExtractChrTool.ASSET_OUT_DIR, exist_ok=True)
+        total_ok = 0
+        total_fail = 0
+
+        for pvf_path, name in ExtractChrTool.CHARS:
+            print(f"=== {pvf_path} ===")
+            try:
+                text = ExtractChrTool.fetch_chr(pvf_path)
+            except RuntimeError as e:
+                print(f"  跳过 {name}: {e}")
+                total_fail += 1
+                continue
+            # CRLF(\r\n) 归一化为 \n（resp.json()["Data"] 已是真实换行，此处兜底清洗）
+            text = text.replace("\r\n", "\n")
+
+            out_path = os.path.join(ExtractChrTool.TOOLS_DIR, f"{name}_chr_full.txt")
+            with open(out_path, "w", encoding="utf-8") as f:
+                f.write(text)
+            print(f"  写入 {out_path}")
+
+            char_count = len(text)
+            line_count = len(text.splitlines())
+            print(f"  字符数: {char_count}, 行数: {line_count}")
+
+            # 3b: 语义提取 → 结构化 JSON
+            try:
+                extracted = ExtractChrTool.extract_chr_text(text)
+            except Exception as e:
+                print(f"  跳过 {name}: 语义提取失败 -> {e}")
+                total_fail += 1
+                continue
+
+            entry = {"source": pvf_path, "character": name, **extracted}
+            json_path = os.path.join(ExtractChrTool.ASSET_OUT_DIR, f"{name}_chr.json")
+            with open(json_path, "w", encoding="utf-8") as f:
+                json.dump(entry, f, ensure_ascii=False, indent=1)
+            print(f"  写入 {json_path}")
+            print(
+                f"  growtypes: {len(extracted['growtypes'])}, "
+                f"motions: {len(extracted['motions'])}, "
+                f"skills: {len(extracted['skills'])}, "
+                f"attack_info: {len(extracted['attack_info'])}, "
+                f"weapon: {len(extracted['weapon'])}"
+            )
+            total_ok += 1
+
+        print(f"\n完成: 成功 {total_ok}/{len(ExtractChrTool.CHARS)}, 失败 {total_fail}")
+        if total_fail:
+            sys.exit(1)
+
+
+# ============================================================================
+# extract_skl_skills.py → SklSkillsTool
+# ============================================================================
+
+class SklSkillsTool:
+    """批量反编译 PVF .skl 技能定义 → 三角色完整技能 JSON。
+
+    数据源:
+    - pvfUtility WebApi (localhost:27000) 的 GetFileList + GetFileContents
+    - .skl 反编译结果为 #PVF_File 明文文本，本脚本解析为结构化字段
+
+    产出:
+    - assets/skills/{swordman,atswordman,atgunner}_skills.json
+      键: {目录}/{文件名}.skl（目录= skill/ 下的角色目录）
+      值: {name, name2, type, skill_class, explain, basic_explain,
+           purchase_cost, required_level, maximum_level,
+           icon_img, icon_index, command, feature_skill_index}
+
+    用法: python tools/dnf/dnf_tools.py skl-skills
+    """
+    # ⚠️ 原 PROJ 推导表达式原样保留（自 tools/dnf/ 上推两级 → tools/，历史行为）
+    PROJ = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    OUT_DIR = os.path.join(PROJ, "assets", "skills")
+
+    # 三角色: PVF 目录 → 输出文件名
+    CHARS = [
+        ("swordman", "swordman"),      # 男鬼剑 GhostKnight_male
+        ("atswordman", "atswordman"),  # 女鬼剑 GhostKnight_female
+        ("atgunner", "atgunner"),      # 女神枪 Gunner_female
+    ]
+
+    BATCH = 60  # GetFileContents 每批文件数
+    TIMEOUT = 60
+
+    @staticmethod
+    def get_file_list(char_dir: str) -> list:
+        """GetFileList: 返回 skill/{dir}/ 下全部 .skl 路径（含子目录）。"""
+        url = f"{PVF_BASE_URL}/GetFileList"
+        params = {"dirName": f"skill/{char_dir}", "returnType": 1}
+        r = requests.get(url, params=params, timeout=SklSkillsTool.TIMEOUT)
+        r.raise_for_status()
+        data = r.json()["Data"]
+        lines = [ln.strip() for ln in str(data).splitlines() if ln.strip()]
+        return lines
+
+    @staticmethod
+    def get_file_contents(paths: list) -> dict:
+        """GetFileContents: 批量反编译，返回 {path: #PVF_File 文本}。"""
+        body = {"FileList": paths, "UseCompatibleDecompiler": False}
+        r = requests.post(f"{PVF_BASE_URL}/GetFileContents", json=body, timeout=SklSkillsTool.TIMEOUT)
+        r.raise_for_status()
+        return r.json()["Data"]["FileContentData"]
+
+    @staticmethod
+    def parse_pvf_text(text: str) -> dict:
+        """解析 #PVF_File 文本 → 扁平字段 dict。
+
+        格式:
+            [section]
+            \t`string`\t24        (字符串值，反引号包裹，可能带 tab 后缀)
+            \t20                  (数字值)
+            [/section]            (可选的结束标记)
+
+        返回字段:
+            name/name2/explain/basic explain/type/skill class/purchase cost/
+            required level/maximum level/icon/command/feature skill index 等
+        """
+        result = {}
+        lines = text.splitlines()
+        i = 0
+        while i < len(lines):
+            line = lines[i].rstrip("\r")
+            stripped = line.strip()
+            if stripped.startswith("[") and stripped.endswith("]") and not stripped.startswith("[/"):
+                section = stripped[1:-1].strip()
+                values = []
+                i += 1
+                while i < len(lines):
+                    inner = lines[i].rstrip("\r")
+                    inner_s = inner.strip()
+                    if inner_s.startswith("[") and inner_s.endswith("]"):
+                        break  # 下一个 section / 结束标记
+                    if inner_s:
+                        values.append(inner_s)
+                    i += 1
+                result[section] = values
+            else:
+                i += 1
+        return result
+
+    @staticmethod
+    def parse_icon(field) -> dict:
+        """解析 [icon] 字段: 每行 `路径.img`\t索引 → 取首行。"""
+        if not field:
+            return {"icon_img": None, "icon_index": None}
+        first = field[0]
+        parts = first.split("\t")
+        img = parts[0].strip().strip("`")
+        idx = None
+        if len(parts) > 1:
+            try:
+                idx = int(parts[1].strip())
+            except ValueError:
+                idx = None
+        return {"icon_img": img, "icon_index": idx}
+
+    @staticmethod
+    def skill_to_entry(path: str, parsed: dict) -> dict:
+        """#PVF_File 解析结果 → 技能条目。"""
+        def first(key):
+            v = parsed.get(key)
+            return v[0] if v else None
+
+        def first_str(key):
+            v = first(key)
+            if v is None:
+                return None
+            return v.strip("`")
+
+        icon = SklSkillsTool.parse_icon(parsed.get("icon"))
+
+        return {
+            "name": first_str("name"),
+            "name2": first_str("name2"),
+            "type": first_str("type"),
+            "skill_class": SklSkillsTool._to_int(first("skill class")),
+            "explain": first_str("explain"),
+            "basic_explain": first_str("basic explain"),
+            "purchase_cost": SklSkillsTool._to_int(first("purchase cost")),
+            "required_level": SklSkillsTool._to_int(first("required level")),
+            "maximum_level": SklSkillsTool._to_int(first("maximum level")),
+            "icon_img": icon["icon_img"],
+            "icon_index": icon["icon_index"],
+            "command": first_str("command key explain") or (first("command") if first("command") and not first("command").startswith("{") else None),
+            "feature_skill_index": SklSkillsTool._to_int(first("feature skill index")),
+        }
+
+    @staticmethod
+    def _to_int(v):
+        try:
+            return int(v)
+        except (TypeError, ValueError):
+            return None
+
+    @staticmethod
+    def run(argv):
+        os.makedirs(SklSkillsTool.OUT_DIR, exist_ok=True)
+        total_ok = 0
+        total_fail = 0
+
+        for char_dir, out_name in SklSkillsTool.CHARS:
+            print(f"=== {char_dir} ===")
+            paths = SklSkillsTool.get_file_list(char_dir)
+            print(f"  清单: {len(paths)} 个文件")
+
+            entries = {}
+            failed = []
+            for i in range(0, len(paths), SklSkillsTool.BATCH):
+                batch = paths[i:i + SklSkillsTool.BATCH]
+                contents = SklSkillsTool.get_file_contents(batch)
+                for p in batch:
+                    text = contents.get(p)
+                    if not text:
+                        failed.append(p)
+                        continue
+                    parsed = SklSkillsTool.parse_pvf_text(text)
+                    entries[p] = SklSkillsTool.skill_to_entry(p, parsed)
+                print(f"  批次 {i // SklSkillsTool.BATCH + 1}/{(len(paths) + SklSkillsTool.BATCH - 1) // SklSkillsTool.BATCH}: {len(contents)} 返回")
+                time.sleep(0.3)
+
+            out_path = os.path.join(SklSkillsTool.OUT_DIR, f"{out_name}_skills.json")
+            with open(out_path, "w", encoding="utf-8") as f:
+                json.dump(entries, f, ensure_ascii=False, indent=1)
+            print(f"  写入 {out_path}: {len(entries)} 条")
+            if failed:
+                print(f"  ⚠️ 失败 {len(failed)}: {failed[:10]}")
+            total_ok += len(entries)
+            total_fail += len(failed)
+
+        print(f"\n完成: 成功 {total_ok}, 失败 {total_fail}")
+
+
+# ============================================================================
+# extract_bullet_boxes.py → BulletBoxesTool
+# ============================================================================
+
+class BulletBoxesTool:
+    """提取子弹 .ani 的 ATTACK_BOX → bullet_boxes.json（pack_bullets.gd 打包时注入 manifest）。
+
+    素材名 ↔ .ani 映射（子弹基础弹道动画；属性弹/技能弹无独立 .ani，无盒数据）：
+      pistol        ← bulletpistol.ani
+      bowgun        ← bulletbowgun.ani
+      musket        ← bulletmusket.ani
+      1_hand_dodge  ← downbullethandcannon.ani
+
+    .ani box 六元组 = (x1, y1, x2, y2, 附加, 附加)，前 4 个为判定矩形对角点
+    （DNF 子弹动画为"枪口朝左"画法，x1 > x2）。输出归一化为 {x, y, w, h}（x=min 最左）。
+
+    用法: python tools/dnf/dnf_tools.py bullet-boxes
+    输出: C:/Workspace/4dev/godot/dnf-asset/Gunner_female/effect/bullet/bullet_boxes.json
+    """
+    ANI_DIR = r'C:/Workspace/game/86幻境/86幻境客户端/Script_extracted/character/gunner/effect/animation'
+    OUT = r'C:/Workspace/4dev/godot/dnf-asset/Gunner_female/effect/bullet/bullet_boxes.json'
+
+    # 素材名 → .ani 文件名
+    ANIM_MAP = {
+        'pistol': 'bulletpistol.ani',
+        'bowgun': 'bulletbowgun.ani',
+        'musket': 'bulletmusket.ani',
+        '1_hand_dodge': 'downbullethandcannon.ani',
+    }
+
+    NO_DATA_TYPES = {2, 4, 5, 6, 14, 15, 18, 19, 20, 21, 22, 17, 25}
+    GLOBAL_PARAM_LEN = {0: 1, 1: 1, 3: 2, 28: 2, 18: 15}
+
+    @staticmethod
+    def parse_boxes(path):
+        """返回每帧的盒列表 [[{x,y,w,h},...], ...]，只取 ATTACK_BOX(15)。"""
+        data = open(path, 'rb').read()
+        pos = 0
+        total = len(data)
+
+        def r16():
+            nonlocal pos
+            v = struct.unpack_from('<H', data, pos)[0]; pos += 2
+            return v
+
+        def r32():
+            nonlocal pos
+            v = struct.unpack_from('<i', data, pos)[0]; pos += 4
+            return v
+
+        def r16s():
+            nonlocal pos
+            v = struct.unpack_from('<h', data, pos)[0]; pos += 2
+            return v
+
+        def rstr():
+            nonlocal pos
+            n = r32()
+            s = data[pos:pos + n].decode('ascii', errors='replace'); pos += n
+            return s
+
+        frames_count = r16()
+        res_count = r16()
+        for _ in range(res_count):
+            rstr()
+        params = r16()
+        for _ in range(params):
+            t = r16()
+            pos += BulletBoxesTool.GLOBAL_PARAM_LEN.get(t, 0)
+
+        frames = []
+        for _ in range(frames_count):
+            boxes = r16()
+            frame_boxes = []
+            for _ in range(boxes):
+                bt = r16()
+                vals = [r32() for _ in range(6)]
+                if bt == 15:  # ATTACK_BOX
+                    x1, y1, x2, y2 = vals[0], vals[1], vals[2], vals[3]
+                    frame_boxes.append({
+                        'x': min(x1, x2), 'y': min(y1, y2),
+                        'w': abs(x1 - x2), 'h': abs(y1 - y2),
+                    })
+            img_id = r16s()
+            if img_id >= 0:
+                r16()
+            r32(); r32()  # image pos x/y
+            prop_count = r16()
+            for _ in range(prop_count):
+                pt = r16()
+                if pt in BulletBoxesTool.NO_DATA_TYPES:
+                    continue
+                if pt in (0, 1, 10):
+                    pos += 1
+                elif pt == 3:
+                    pos += 2
+                elif pt == 7:
+                    pos += 8
+                elif pt in (8, 9):
+                    pos += 4
+                elif pt == 11:
+                    item = r16()
+                    pos += 3 if item == 5 else (4 if item == 6 else 0)
+                elif pt == 12:
+                    pos += 4
+                elif pt in (13, 24):
+                    pos += 2
+                elif pt == 16:
+                    n = r32(); pos += n
+                elif pt == 23:
+                    pos += 4
+                elif pt == 26:
+                    pos += 4
+                elif pt == 27:
+                    pos += 8
+                else:
+                    raise RuntimeError(f'未知属性 {pt}')
+            frames.append(frame_boxes)
+        return frames
+
+    @staticmethod
+    def run(argv):
+        result = {}
+        for anim, ani_name in BulletBoxesTool.ANIM_MAP.items():
+            path = os.path.join(BulletBoxesTool.ANI_DIR, ani_name)
+            if not os.path.exists(path):
+                print(f'[跳过] {anim}: {ani_name} 不存在')
+                continue
+            frames = BulletBoxesTool.parse_boxes(path)
+            result[anim] = frames
+            print(f'{anim}: {len(frames)} 帧, 盒数 {[len(f) for f in frames]}')
+            for i, fb in enumerate(frames):
+                for b in fb:
+                    print(f'   帧{i}: {b}')
+        os.makedirs(os.path.dirname(BulletBoxesTool.OUT), exist_ok=True)
+        with open(BulletBoxesTool.OUT, 'w', encoding='utf-8') as f:
+            json.dump(result, f, ensure_ascii=False, indent=1)
+        print(f'写入: {BulletBoxesTool.OUT}')
+
+
+# ============================================================================
+# extract_item_icons.py → ItemIconsExtractTool
+# ============================================================================
+
+class ItemIconsExtractTool:
+    """装备图标提取工具
+    ================
+    从 DNF 客户端 NPK 中提取装备图标（道具栏小图标），按装备 ID 输出 PNG。
+
+    流程：
+      1. 读 _icon_map.txt（装备 eid → IMG 路径 + 帧索引 的映射，由 dnf_icon_mapper 生成）
+      2. 汇总所需 NPK 清单，缺失的解包（npk_decoder.js）
+      3. 对每个 IMG 导出 PNG 帧（img_to_png.js），帧存 _frames/ 缓存
+      4. 按帧索引复制图标 → dnf-asset/item_icons/{角色}/{部位}/{eid}.png
+      5. 生成 icon_map.json（eid → 图标文件相对路径）
+
+    依赖（Node 工具，来自 cpp-learing 项目）：
+      npk_decoder.js / img_to_png.js  —— DNF NPK/IMG 解析器（MIT, ExtractorSharp）
+
+    用法：
+      python tools/dnf/dnf_tools.py item-icons-extract [icon_map.txt 路径]
+    """
+
+    # ---------- 硬编码路径（本机绑定，与 tools/ 其他脚本一致） ----------
+    NPK_DIR = IMAGE_PACKS2_DIR
+    TOOL_DIR = r'C:/Workspace/4dev/workspace/cpp-learing/dnf-like/src/tool/tools'
+    OUT_ROOT = r'C:/Workspace/4dev/godot/dnf-asset/item_icons'
+    FRAMES_DIR = os.path.join(OUT_ROOT, '_frames')   # IMG 帧缓存
+    ICON_MAP_JSON = os.path.join(OUT_ROOT, 'icon_map.json')
+
+    DEFAULT_MAP = r'C:/Workspace/4dev/godot/godot-demo/_icon_map.txt'
+
+    # IMG 路径前缀 → NPK 名（不含 .NPK）
+    NPK_PREFIX = [
+        ('item/avatar/swordman/',     'sprite_item_avatar_swordman'),
+        ('item/avatar/atswordman/',   'sprite_item_avatar_atswordman'),
+        ('item/avatar/atgunner/',     'sprite_item_avatar_atgunner'),
+        ('item/weapon/swordman/',     'sprite_item_weapon_swordman'),
+        ('item/weapon/gunner/',       'sprite_item_weapon_gunner'),
+        ('item/new_equipment/01_weapon/swordman/beamswd/', 'sprite_item_new_equipment_01_weapon_swordman_beamswd'),
+        ('item/new_equipment/01_weapon/swordman/club/',    'sprite_item_new_equipment_01_weapon_swordman_club'),
+        ('item/new_equipment/01_weapon/swordman/katana/',  'sprite_item_new_equipment_01_weapon_swordman_katana'),
+        ('item/new_equipment/01_weapon/swordman/lswd/',    'sprite_item_new_equipment_01_weapon_swordman_lswd'),
+        ('item/new_equipment/01_weapon/swordman/sswd/',    'sprite_item_new_equipment_01_weapon_swordman_sswd'),
+        ('item/new_equipment/01_weapon/gunner/revolver/',  'sprite_item_new_equipment_01_weapon_gunner_revolver'),
+        # 以下 NPK 客户端缺失（私服特有皮肤），映射存在但会跳过
+        ('character/atswordman/atequipment/avatar/icon/', None),
+        ('character/shizuku/skin/',    None),
+        ('character/shizuku/skin2/',   None),
+    ]
+
+    @staticmethod
+    def parse_icon_map(path):
+        """解析 _icon_map.txt → [ {char, slot, eid, img, frame} ]"""
+        entries = []
+        cur_char = None
+        for line in io.open(path, encoding='utf-8'):
+            line = line.strip()
+            if not line:
+                continue
+            m = re.match(r'^=== (\S+) \((\d+) 件成功\) ===$', line)
+            if m:
+                cur_char = m.group(1)
+                continue
+            if line.startswith('===') or '→' not in line:
+                continue
+            left, right = line.split('→', 1)
+            slot, eid = left.strip().split('.', 1)
+            m2 = re.match(r'^(.+\.img) #(\d+)$', right.strip())
+            if not m2:
+                continue
+            entries.append({
+                'char': cur_char, 'slot': slot, 'eid': eid,
+                'img': m2.group(1), 'frame': int(m2.group(2)),
+            })
+        return entries
+
+    @staticmethod
+    def npk_for(img_path):
+        """IMG 路径 → (NPK 名 or None, 是否跳过)"""
+        lower = img_path.lower()
+        for prefix, npk in ItemIconsExtractTool.NPK_PREFIX:
+            if lower.startswith(prefix):
+                return npk
+        return None
+
+    @staticmethod
+    def ensure_npk_unpacked(npk):
+        """解包 NPK → 返回 _output 目录；已解包则直接返回"""
+        out_dir = os.path.join(ItemIconsExtractTool.NPK_DIR, npk + '_output')
+        if os.path.isdir(out_dir):
+            return out_dir
+        print(f'[解包] {npk}.NPK')
+        r = subprocess.run(
+            ['node', os.path.join(ItemIconsExtractTool.TOOL_DIR, 'npk_decoder.js'),
+             os.path.join(ItemIconsExtractTool.NPK_DIR, npk + '.NPK')],
+            capture_output=True, text=True, encoding='utf-8', errors='replace')
+        if r.returncode != 0:
+            print('  ERR:', (r.stderr or r.stdout)[-500:])
+            return None
+        return out_dir if os.path.isdir(out_dir) else None
+
+    @staticmethod
+    def find_img_file(out_dir, img_basename, npk):
+        """在 _output 目录里定位 IMG 文件。
+
+        新 NPK 保留路径:  sprite/{原路径}/{basename}.img
+        老 NPK 平铺命名:  {npk}_{basename}.img
+        """
+        target = img_basename.lower()
+        flat = npk.lower() + '_' + target
+        for root, _dirs, files in os.walk(out_dir):
+            for f in files:
+                if f.lower() == target or f.lower() == flat:
+                    return os.path.join(root, f)
+        return None
+
+    @staticmethod
+    def export_frames(img_file, npk):
+        """IMG → PNG 帧，缓存到 _frames/{npk}/{img名}_png/；返回帧目录"""
+        base = os.path.splitext(os.path.basename(img_file))[0]
+        frame_dir = os.path.join(ItemIconsExtractTool.FRAMES_DIR, npk, base + '_png')
+        if os.path.isdir(frame_dir) and os.listdir(frame_dir):
+            return frame_dir
+        os.makedirs(frame_dir, exist_ok=True)
+        print(f'[导出帧] {os.path.basename(img_file)}')
+        r = subprocess.run(
+            ['node', os.path.join(ItemIconsExtractTool.TOOL_DIR, 'img_to_png.js'), img_file, frame_dir],
+            capture_output=True, text=True, encoding='utf-8', errors='replace')
+        if r.returncode != 0:
+            print('  ERR:', (r.stderr or r.stdout)[-500:])
+        return frame_dir
+
+    @staticmethod
+    def run(argv):
+        map_path = argv[0] if argv else ItemIconsExtractTool.DEFAULT_MAP
+        entries = ItemIconsExtractTool.parse_icon_map(map_path)
+        print(f'映射总数: {len(entries)}')
+
+        # 1. 按 NPK 分组
+        by_npk = {}
+        skipped = []
+        for e in entries:
+            npk = ItemIconsExtractTool.npk_for(e['img'])
+            if npk is None:
+                skipped.append(e)
+                continue
+            by_npk.setdefault(npk, []).append(e)
+        print(f'涉及 NPK: {len(by_npk)} 个，跳过(无NPK): {len(skipped)} 条')
+        for k in sorted(by_npk):
+            print(f'  {k}: {len(by_npk[k])} 条')
+
+        # 2. 解包 + 导出帧 + 复制图标
+        icon_map = {}
+        ok = fail = 0
+        for npk in sorted(by_npk):
+            out_dir = ItemIconsExtractTool.ensure_npk_unpacked(npk)
+            if not out_dir:
+                print(f'  !! {npk} 解包失败，跳过')
+                continue
+            # 每 NPK 内按 img 去重
+            for e in by_npk[npk]:
+                img_basename = os.path.basename(e['img'])
+                img_file = ItemIconsExtractTool.find_img_file(out_dir, img_basename, npk)
+                if not img_file:
+                    print(f'  !! 未找到 {e["img"]} → 实际文件 {img_basename}（{npk}）')
+                    fail += 1
+                    continue
+                frame_dir = ItemIconsExtractTool.export_frames(img_file, npk)
+                src = os.path.join(frame_dir, f'{e["frame"]:04d}.png')
+                if not os.path.isfile(src):
+                    print(f'  !! 帧缺失 {e["eid"]} ({img_basename} #{e["frame"]})')
+                    fail += 1
+                    continue
+                dst_dir = os.path.join(ItemIconsExtractTool.OUT_ROOT, e['char'], e['slot'])
+                os.makedirs(dst_dir, exist_ok=True)
+                dst = os.path.join(dst_dir, e['eid'] + '.png')
+                if not os.path.isfile(dst):
+                    shutil.copy2(src, dst)
+                rel = os.path.relpath(dst, ItemIconsExtractTool.OUT_ROOT).replace('\\', '/')
+                icon_map[f"{e['char']}/{e['slot']}/{e['eid']}"] = rel
+                ok += 1
+
+        # 3. 写 icon_map.json
+        with io.open(ItemIconsExtractTool.ICON_MAP_JSON, 'w', encoding='utf-8') as f:
+            json.dump(icon_map, f, ensure_ascii=False, indent=1)
+        print(f'\n成功 {ok} / 失败 {fail} / 跳过 {len(skipped)}')
+        print(f'图标目录: {ItemIconsExtractTool.OUT_ROOT}')
+        print(f'映射文件: {ItemIconsExtractTool.ICON_MAP_JSON}')
+
+
+# ============================================================================
+# merge_equip_json.py → EquipMergeTool
+# ============================================================================
+
+class EquipMergeTool:
+    """merge_equip_json.py — 将三角色 equip/ 下的散装 JSON 合并为各角色 equipment.json
+
+    背景：
+      做背包系统前先将装备配置合并为单一数据源。原结构每角色 10~11 个 JSON
+      （belt/cap/coat/face/hair/neck/pants/shoes/skin/weapon + 男鬼 growtype），
+      运行时需 10+ 次文件 IO 且无缓存。合并后外层按部位分组，一次读入内存字典。
+
+    输出结构（每角色一份）：
+      main/player/{角色}/equipment.json
+      {
+        "belt":   { "sm_belt0000": {...}, ... },
+        "cap":    { ... },
+        ...
+        "weapon": { "kat_27748": {...}, ... },
+        "growtype": { "jianshen": {...} }      # 仅男鬼剑存在
+      }
+
+    用法：
+      python tools/dnf/dnf_tools.py equip-merge
+    """
+    # ⚠️ 原 BASE_DIR 推导表达式原样保留（tools/dnf/../main/player → tools/main/player，历史行为）
+    BASE_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "main", "player")
+    ROLES = ["GhostKnight_male", "GhostKnight_female", "Gunner_female"]
+
+    @staticmethod
+    def merge_role(role: str) -> tuple[int, int]:
+        """合并单个角色 equip/*.json → equipment.json。返回 (原条目数, 合并后条目数)。"""
+        equip_dir = os.path.join(EquipMergeTool.BASE_DIR, role, "equip")
+        merged: dict = {}
+        src_count = 0
+
+        for fn in sorted(os.listdir(equip_dir)):
+            if not fn.endswith(".json"):
+                continue
+            part = fn[: -len(".json")]
+            with io.open(os.path.join(equip_dir, fn), encoding="utf-8-sig") as fh:
+                data = json.load(fh)
+            if not isinstance(data, dict):
+                raise ValueError(f"{role}/{fn} 顶层不是字典: {type(data).__name__}")
+            merged[part] = data
+            src_count += len(data)
+
+        out_path = os.path.join(EquipMergeTool.BASE_DIR, role, "equipment.json")
+        with io.open(out_path, "w", encoding="utf-8") as fh:
+            json.dump(merged, fh, ensure_ascii=False, indent=2, sort_keys=True)
+            fh.write("\n")
+
+        merged_count = sum(len(v) for v in merged.values())
+        print(f"[{role}] {src_count} 条 -> {out_path} ({merged_count} 条, {len(merged)} 个部位)")
+        return src_count, merged_count
+
+    @staticmethod
+    def run(argv) -> None:
+        total_ok = True
+        for role in EquipMergeTool.ROLES:
+            src, merged = EquipMergeTool.merge_role(role)
+            if src != merged:
+                total_ok = False
+                print(f"  !! 条目数不一致: 原 {src} vs 合并 {merged}")
+        print("全部完成" if total_ok else "存在不一致，请检查!")
+
+
+# ============================================================================
+# pack_item_icons.py → ItemIconsPackTool
+# ============================================================================
+
+class ItemIconsPackTool:
+    """装备图标打包器
+    ==============
+    把三角色的装备图标（28×28 PNG）分别打包成一个角色专用图标图集，
+    并给 equipment.json 每个装备条目补充图标路径 + 图集内下标属性。
+
+    输入：
+      dnf-asset/item_icons/icon_map.json    # 装备键 → 图标相对路径（如 GhostKnight_male/coat/sm_coat0000.png）
+      dnf-asset/item_icons/                 # 图标文件根目录
+
+    输出（每角色）：
+      main/player/{char}/icon_atlas.png     # 图标图集（shelf 装箱，1px padding，透明底）
+      main/player/{char}/icon_atlas.json    # manifest v3: {"atlas_files": [...], "frames": [{atlas,ax,ay,w,h}]}
+
+    equipment.json 注入（每装备条目）：
+      icon_atlas:  "icon_atlas.png"         # 图集文件名（相对角色目录）
+      icon_frame:  17                       # 该装备图标在图集 frames 数组中的下标
+
+    用法：
+      python tools/dnf/dnf_tools.py item-icons-pack
+    """
+
+    # ---------- 硬编码路径（本机绑定，与 tools/ 其他脚本一致） ----------
+    ICON_ROOT = r'C:/Workspace/4dev/godot/dnf-asset/item_icons'
+    ICON_MAP_JSON = os.path.join(ICON_ROOT, 'icon_map.json')
+    PLAYER_ROOT = r'C:/Workspace/4dev/godot/godot-demo/main/player'
+    CHARS = THREE_CHARACTERS
+
+    PAD = 1          # 图集内图标间距
+    MAX_ATLAS = 4096
+
+    @staticmethod
+    def load_equipment(char):
+        p = os.path.join(ItemIconsPackTool.PLAYER_ROOT, char, 'equipment.json')
+        return json.load(io.open(p, encoding='utf-8-sig'))
+
+    @staticmethod
+    def save_equipment(char, data):
+        p = os.path.join(ItemIconsPackTool.PLAYER_ROOT, char, 'equipment.json')
+        with io.open(p, 'w', encoding='utf-8') as f:
+            json.dump(data, f, ensure_ascii=False, indent=1)
+
+    @staticmethod
+    def pack_char(char, icon_map):
+        """打包单个角色的图标 → 图集 + manifest，返回 {装备键: 图集下标}"""
+        # 1. 收集该角色所有图标（按部位/名称排序保证确定性）
+        entries = []
+        for key, rel in icon_map.items():
+            if not key.startswith(char + '/'):
+                continue
+            entries.append((key, rel))
+        entries.sort(key=lambda x: x[0])
+
+        # 2. 加载图标并装箱（shelf）
+        items = []  # {key, img, w, h}
+        for key, rel in entries:
+            p = os.path.join(ItemIconsPackTool.ICON_ROOT, *rel.split('/'))
+            if not os.path.isfile(p):
+                print(f'  !! 图标缺失: {key} -> {rel}')
+                continue
+            img = Image.open(p).convert('RGBA')
+            items.append({'key': key, 'img': img, 'w': img.width, 'h': img.height})
+
+        # 3. shelf 装箱（单页，图标 28×28 很小，一页足够）
+        cur = Image.new('RGBA', (ItemIconsPackTool.MAX_ATLAS, ItemIconsPackTool.MAX_ATLAS), (0, 0, 0, 0))
+        x, y, row_h, max_x = 0, 0, 0, 0
+        frames = []
+        for it in items:
+            w, h = it['w'], it['h']
+            if x + w + ItemIconsPackTool.PAD * 2 > ItemIconsPackTool.MAX_ATLAS:
+                x = 0
+                y += row_h
+                row_h = 0
+            cur.paste(it['img'], (x + ItemIconsPackTool.PAD, y + ItemIconsPackTool.PAD), it['img'])
+            frames.append({'atlas': 0, 'ax': x + ItemIconsPackTool.PAD, 'ay': y + ItemIconsPackTool.PAD, 'w': w, 'h': h})
+            x += w + ItemIconsPackTool.PAD * 2
+            max_x = max(max_x, x)
+            row_h = max(row_h, h + ItemIconsPackTool.PAD * 2)
+        used_h = y + row_h
+        cur = cur.crop((0, 0, max(max_x, 1), max(used_h, 1)))
+
+        # 4. 输出
+        atlas_name = 'icon_atlas.png'
+        manifest_name = 'icon_atlas.json'
+        char_dir = os.path.join(ItemIconsPackTool.PLAYER_ROOT, char)
+        cur.save(os.path.join(char_dir, atlas_name))
+        manifest = {'atlas_files': [atlas_name], 'frames': frames}
+        with io.open(os.path.join(char_dir, manifest_name), 'w', encoding='utf-8') as f:
+            json.dump(manifest, f, ensure_ascii=False, indent=1)
+
+        # 5. 建立 装备键 → 图集下标 映射
+        key_to_frame = {items[i]['key']: i for i in range(len(items))}
+        print(f'{char}: {len(items)} 图标 → {atlas_name} ({cur.width}x{cur.height})')
+        return key_to_frame
+
+    @staticmethod
+    def inject_equipment(char, key_to_frame):
+        """给 equipment.json 每个装备注入 icon_atlas + icon_frame"""
+        data = ItemIconsPackTool.load_equipment(char)
+        injected = 0
+        for slot, items in data.items():
+            if not isinstance(items, dict):
+                continue
+            for eid, item in items.items():
+                if not isinstance(item, dict):
+                    continue
+                key = f'{char}/{slot}/{eid}'
+                if key in key_to_frame:
+                    item['icon_atlas'] = 'icon_atlas.png'
+                    item['icon_frame'] = key_to_frame[key]
+                    injected += 1
+        ItemIconsPackTool.save_equipment(char, data)
+        print(f'{char}: equipment.json 注入 {injected} 个图标属性')
+
+    @staticmethod
+    def run(argv):
+        icon_map = json.load(io.open(ItemIconsPackTool.ICON_MAP_JSON, encoding='utf-8'))
+        for char in ItemIconsPackTool.CHARS:
+            key_to_frame = ItemIconsPackTool.pack_char(char, icon_map)
+            ItemIconsPackTool.inject_equipment(char, key_to_frame)
+        print('\n打包完成')
+
+
+# ============================================================================
+# build_inventory_window.py → InventoryWindowTool
+# ============================================================================
+
+class InventoryWindowTool:
+    """装备栏底图组装脚本
+    ==================
+    源: DNF 客户端 iteminventorywindow.img 帧0（291×410 经典金属窗口）
+    组装:
+      1. 顶部韩文标签 '아이템드로어' → 覆盖为中文 '装扮栏'（金黄像素字+黑描边）
+      2. 补画 L12(80,77) / R10(177,77) 两个原版预留扩展槽边框
+         （复制相邻格整格 + 原生背景贴中心盖图标残留）
+    输出: assets/ui/inventory/itemwindow.png
+
+    用法: python tools/dnf/dnf_tools.py inventory-window
+    """
+    SRC = r'C:\Users\Developer\AppData\Local\Temp\opencode\inv_win\0000.png'
+    OUT = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+                       'assets', 'ui', 'inventory', 'itemwindow.png')
+    PREVIEW = r'C:\Users\Developer\AppData\Local\Temp\opencode\inv_win\_assembled.png'
+
+    # 标签区（韩文 아이템드로어 所在）：窗口右上凸出部分
+    LABEL_BOX = (150, 4, 272, 32)          # x0,y0,x1,y1（覆盖范围）
+    LABEL_TEXT = '装扮栏'
+    LABEL_COLOR = (232, 203, 125, 255)     # 原版金字色
+    LABEL_OUTLINE = (20, 16, 10, 255)
+    FONT_PATH = r'C:\Windows\Fonts\simhei.ttf'
+    FONT_SIZE = 17
+
+    # 预留扩展槽：dst=(格左上x, 格左上y) 32×32；src=采样源格左上
+    # 右块仅 2 列带框（x=208/240/272 竖线），x=176 列的 R00/R10 为无框扩展位，一并补画
+    EXTEND_SLOTS = [
+        {'dst': (80, 77),  'src': (48, 77),   'bg_from': (80, 45)},   # L12 ← 复制L11边框, 中心用L02下方原生背景
+        {'dst': (176, 45), 'src': (208, 45),  'bg_from': (176, 77)},  # R00 ← 复制R01边框
+        {'dst': (176, 77), 'src': (208, 77),  'bg_from': (176, 45)},  # R10 ← 复制R11边框
+    ]
+    CELL = 32          # 格子含边框尺寸
+    ICON_INSET = 5     # 图标区内缩（中心 22×22 用原生背景覆盖）
+
+    @staticmethod
+    def cover_label(im):
+        """用标签区周边的窗口顶栏纹理平铺覆盖韩文，再绘制中文。"""
+        px = im.load()
+        x0, y0, x1, y1 = InventoryWindowTool.LABEL_BOX
+        # 采样标签左侧同一行的顶栏纹理条（每行用 x=x0-6..x0-1 的 6px 平铺）
+        for y in range(y0, y1):
+            for x in range(x0, x1):
+                sx = x0 - 6 + (x - x0) % 6
+                px[x, y] = px[sx, y]
+        draw = ImageDraw.Draw(im)
+        font = ImageFont.truetype(InventoryWindowTool.FONT_PATH, InventoryWindowTool.FONT_SIZE)
+        bbox = draw.textbbox((0, 0), InventoryWindowTool.LABEL_TEXT, font=font)
+        tw, th = bbox[2] - bbox[0], bbox[3] - bbox[1]
+        tx = x0 + ((x1 - x0) - tw) // 2 - bbox[0]
+        ty = y0 + ((y1 - y0) - th) // 2 - bbox[1]
+        for dx, dy in [(-1, 0), (1, 0), (0, -1), (0, 1), (-1, -1), (1, 1), (-1, 1), (1, -1)]:
+            draw.text((tx + dx, ty + dy), InventoryWindowTool.LABEL_TEXT, font=font, fill=InventoryWindowTool.LABEL_OUTLINE)
+        draw.text((tx, ty), InventoryWindowTool.LABEL_TEXT, font=font, fill=InventoryWindowTool.LABEL_COLOR)
+
+    @staticmethod
+    def add_extend_slots(im):
+        """补画预留扩展槽：整格复制邻格边框，中心贴原生背景去图标。"""
+        for slot in InventoryWindowTool.EXTEND_SLOTS:
+            dx, dy = slot['dst']
+            sx, sy = slot['src']
+            bx, by = slot['bg_from']
+            tile = im.crop((sx, sy, sx + InventoryWindowTool.CELL, sy + InventoryWindowTool.CELL))            # 邻格整格（含边框+图标）
+            bg = im.crop((bx + InventoryWindowTool.ICON_INSET, by + InventoryWindowTool.ICON_INSET,
+                          bx + InventoryWindowTool.CELL - InventoryWindowTool.ICON_INSET, by + InventoryWindowTool.CELL - InventoryWindowTool.ICON_INSET))  # 原生背景块
+            # 中心贴回原生背景（盖掉采样源的图标），边缘留 5px 保住边框
+            tile.paste(bg, (InventoryWindowTool.ICON_INSET, InventoryWindowTool.ICON_INSET))
+            im.paste(tile, (dx, dy))
+
+    @staticmethod
+    def run(argv):
+        im = Image.open(InventoryWindowTool.SRC).convert('RGBA')
+        InventoryWindowTool.add_extend_slots(im)
+        InventoryWindowTool.cover_label(im)
+        os.makedirs(os.path.dirname(InventoryWindowTool.OUT), exist_ok=True)
+        im.save(InventoryWindowTool.OUT)
+        im.save(InventoryWindowTool.PREVIEW)
+        print('saved:', InventoryWindowTool.OUT)
+        print('preview:', InventoryWindowTool.PREVIEW, im.size)
+
+
+# ============================================================================
+# build_dnf_windows.py → DnfWindowsTool
+# ============================================================================
+
+class DnfWindowsTool:
+    """DNF 四窗口复刻组装脚本（PVF 权威数据驱动）
+    ==========================================
+    部件源（全部来自 86 幻境客户端 NPK 解包，帧号以 PVF ui 定义为准）:
+      Inventory.img        → inv_frames/    (newstyle_windows_inventory)
+      WindowCommon.img     → wc_frames/     (#213-221 九宫格, #12-15 整理钮, #26/27 标签条)
+      Profile.img          → profile_frames/(个人信息窗口底图 #0)
+      NewItemInventory.img → newinv_frames/ (宠物页右格 #15-17)
+      newuserinfo.img      → nuinfo_frames/ (宠物魔法阵 #13)
+      Inventory_tw.img     → tw_frames/     (货币框 #0/1)
+
+    布局真值: PVF ui 定义坐标 + 游戏截图 (dnf_screen.png) 对照。
+
+    输出: assets/ui/inventory/dnf_*.png
+    用法: python tools/dnf/dnf_tools.py dnf-windows
+    """
+    T = r'C:\Users\Developer\AppData\Local\Temp'
+    OUT = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+                       'assets', 'ui', 'inventory')
+    FONT = r'C:\Windows\Fonts\simhei.ttf'
+    GOLD = (232, 203, 125, 255)
+    GOLD_DIM = (200, 170, 100, 255)
+    OUTLINE = (15, 12, 8, 255)
+
+    @staticmethod
+    def F(src, n):
+        """取部件帧，不存在则报错"""
+        p = os.path.join(DnfWindowsTool.T, src, '%04d.png' % n)
+        if not os.path.exists(p):
+            raise FileNotFoundError(p)
+        return Image.open(p).convert('RGBA')
+
+    @staticmethod
+    def board9(w, h):
+        """WindowCommon 九宫格(#213-221)拉伸成 w×h 深色面板"""
+        row1 = [DnfWindowsTool.F('wc_frames', n) for n in (213, 214, 215)]
+        row2 = [DnfWindowsTool.F('wc_frames', n) for n in (216, 217, 218)]
+        row3 = [DnfWindowsTool.F('wc_frames', n) for n in (219, 220, 221)]
+        cw0, ch0 = row1[0].width, row1[0].height          # 12×13
+        cm, chm = row2[0].width, row2[0].height           # 12×2
+        canvas = Image.new('RGBA', (w, h))
+        iw, ih = w - cw0 * 2, h - ch0 - ch0               # 内区
+        # 三行: 上边/中(拉伸)/下边
+        ys = [(0, ch0), (ch0, h - ch0), (h - ch0, h)]
+        for (y0, y1), row in zip(ys, (row1, row2, row3)):
+            hh = y1 - y0
+            tile_l, tile_m, tile_r = row
+            canvas.paste(tile_l.resize((cw0, hh)), (0, y0))
+            if iw > 0:
+                canvas.paste(tile_m.resize((iw, hh)), (cw0, y0))
+            canvas.paste(tile_r.resize((cw0, hh)), (w - cw0, y0))
+        return canvas
+
+    @staticmethod
+    def text(draw, xy, s, size=13, color=GOLD, anchor='la'):
+        f = ImageFont.truetype(DnfWindowsTool.FONT, size)
+        draw.text(xy, s, font=f, fill=color, anchor=anchor,
+                  stroke_width=1, stroke_fill=DnfWindowsTool.OUTLINE)
+
+    @staticmethod
+    def label_btn(w, h, s, active=False, size=14):
+        """标签按钮：windowcommon #26(黑)/#27(蓝框选中) 拉伸 + 金字"""
+        base = DnfWindowsTool.F('wc_frames', 27 if active else 26).resize((w, h))
+        d = ImageDraw.Draw(base)
+        f = ImageFont.truetype(DnfWindowsTool.FONT, size)
+        tw = d.textbbox((0, 0), s, font=f)[2]
+        d.text(((w - tw) // 2, (h - size) // 2 - 2), s, font=f,
+               fill=DnfWindowsTool.GOLD if active else DnfWindowsTool.GOLD_DIM, stroke_width=1, stroke_fill=DnfWindowsTool.OUTLINE)
+        return base
+
+    @staticmethod
+    def cell28():
+        """28×28 物品格：inv#19 (32×32) 缩小到 30 再内缩——原版格子框"""
+        c = Image.new('RGBA', (28, 28))
+        src = DnfWindowsTool.F('inv_frames', 19).resize((30, 30))
+        c.paste(src.crop((1, 1, 29, 29)), (0, 0))
+        return c
+
+    @staticmethod
+    def build_inventory_item_page():
+        """装备栏·物品栏页整窗 V2
+        avatar 板 = 九宫格底 + PVF control_group 12 格原坐标（干净无残留文字）
+        背包 = 八宫格板 8×4 格；底部 重量/整理/三行货币"""
+        W, H = 254, 516
+        im = DnfWindowsTool.board9(W, H)
+        d = ImageDraw.Draw(im)
+        # ── 标题栏 ──
+        d.rectangle([0, 0, W - 1, 30], fill=(28, 26, 24, 255))
+        d.line([(0, 31), (W - 1, 31)], fill=(90, 78, 55, 255))
+        DnfWindowsTool.text(d, (W // 2, 8), '装备栏(I)', 15, anchor='ma')
+        d.text((W - 20, 6), '✕', font=ImageFont.truetype(DnfWindowsTool.FONT, 16), fill=(200, 190, 170, 255))
+        # ── 主标签行 ──
+        for i, (s, act) in enumerate([('物品栏', True), ('时装', False), ('宠物', False)]):
+            im.alpha_composite(DnfWindowsTool.label_btn(76, 26, s, act), (10 + i * 80, 36))
+        # ── avatar 板: 九宫格底 + PVF control_group 12 格原坐标 ──
+        av = DnfWindowsTool.board9(246, 156)
+        cells = [(3, 48), (35, 48), (3, 80), (35, 80), (3, 112),
+                 (177, 48), (209, 48), (177, 80), (209, 80), (209, 112),
+                 (42, 118), (170, 118)]
+        c28 = DnfWindowsTool.cell28()
+        for cx, cy in cells:
+            av.alpha_composite(c28, (cx, cy))
+        im.alpha_composite(av, (4, 68))
+        d = ImageDraw.Draw(im)
+        # ── 五分页标签 ──
+        pages = ['装备', '消耗品', '材料', '副职业', '任务']
+        pw = (W - 20) // len(pages)
+        for i, s in enumerate(pages):
+            im.alpha_composite(DnfWindowsTool.label_btn(pw, 22, s, i == 0, 11), (10 + i * pw, 232))
+        # ── 背包板: 九宫格 8×4 格 30px ──
+        bag = DnfWindowsTool.board9(246, 138)
+        bd = ImageDraw.Draw(bag)
+        for r in range(4):
+            for c in range(8):
+                x, y = 3 + c * 30.0, 4 + r * 32.0
+                bd.rectangle([x, y, x + 27, y + 27], outline=(58, 50, 38, 220))
+                bd.rectangle([x + 1, y + 1, x + 26, y + 26], fill=(18, 16, 14, 160))
+        im.alpha_composite(bag, (4, 262))
+        d = ImageDraw.Draw(im)
+        # ── 重量条 + 整理钮 ──
+        d.text((18, 410), '重量', font=ImageFont.truetype(DnfWindowsTool.FONT, 12), fill=DnfWindowsTool.GOLD_DIM)
+        d.rounded_rectangle([52, 410, 182, 424], 3, fill=(10, 10, 10, 255), outline=(70, 60, 45, 255))
+        btn = DnfWindowsTool.F('wc_frames', 12).resize((56, 20))
+        im.alpha_composite(btn, (188, 407))
+        DnfWindowsTool.text(d, (216, 409), '整理', 12, anchor='ma')
+        # ── 三行货币 (tw#0 黑条 ×3) ──
+        bar = DnfWindowsTool.F('tw_frames', 0)
+        rows = [('时装硬币', '0'), ('点 券', '4,284,392'), ('金 币', '1,657,471')]
+        for i, (k, v) in enumerate(rows):
+            y = 434 + i * 26
+            b = bar.resize((W - 24, 22))
+            im.alpha_composite(b, (12, y))
+            DnfWindowsTool.text(d, (20, y + 3), k, 11)
+            DnfWindowsTool.text(d, (W - 20, y + 3), v, 11, anchor='ra')
+        out = os.path.join(DnfWindowsTool.OUT, 'dnf_inventory.png')
+        im.save(out)
+        print('saved', out, im.size)
+        return im
+
+    @staticmethod
+    def run(argv):
+        # 原 __main__ 块
+        os.makedirs(DnfWindowsTool.OUT, exist_ok=True)
+        DnfWindowsTool.build_inventory_item_page()
+
+
+# ============================================================================
+# parse_ani.py → ParseAniTool（共享模块，被 gunner-anims/gunner-anims-rebuild/
+#                 anim-delays/gunner-config 引用）
+# ============================================================================
+
+class ParseAniTool:
+    """解析 DNF 二进制 .ani 文件，输出每帧的 IMG 路径 / imgParam / delay。
+
+    格式参考:
+    - dnf-like/src/tool/pvf/PvfAnimation.cpp（C++ 参考，SPECTRUM 未消费）
+    - NeroBlackstone/dfo-npk-extractor-bun/src/pvf/decoders/ani-binary.ts（TS 参考，SPECTRUM=15B）
+    原用法: python tools/dnf/parse_ani.py <file.ani>
+    """
+
+    # AnimationNodeType (PvfAnimation.h)
+    LOOP = 0; SHADOW = 1; COORD = 3; IMAGE_RATE = 7; IMAGE_ROTATE = 8; RGBA = 9
+    INTERPOLATION = 10; GRAPHIC_EFFECT = 11; DELAY = 12; DAMAGE_TYPE = 13
+    DAMAGE_BOX = 14; ATTACK_BOX = 15; PLAY_SOUND = 16; PRELOAD = 17; SPECTRUM = 18
+    SET_FLAG = 23; FLIP_TYPE = 24; LOOP_START = 25; LOOP_END = 26; CLIP = 27; OPERATION = 28
+
+    # 全局参数区数据长度（TS 版 ani-binary.ts 确认）
+    # LOOP/SHADOW=1B; COORD=2B; OPERATION=2B; SPECTRUM=15B(1+4+4+1+1+1+1+2); 其它=0B
+    GLOBAL_PARAM_LEN = {LOOP: 1, SHADOW: 1, COORD: 2, OPERATION: 2, SPECTRUM: 15}
+
+    NO_DATA_TYPES = {2, 4, 5, 6, DAMAGE_BOX, ATTACK_BOX, SPECTRUM, 19, 20, 21, 22, PRELOAD, LOOP_START}
+
+    @staticmethod
+    def parse_ani(data: bytes):
+        pos = 0
+        total = len(data)
+        def r8():
+            nonlocal pos;
+            if pos >= total: raise EOFError("r8 oob")
+            v = data[pos]; pos += 1; return v
+        def r16():
+            nonlocal pos
+            if pos + 2 > total: raise EOFError("r16 oob")
+            v = struct.unpack_from('<H', data, pos)[0]; pos += 2; return v
+        def r32():
+            nonlocal pos
+            if pos + 4 > total: raise EOFError("r32 oob")
+            v = struct.unpack_from('<i', data, pos)[0]; pos += 4; return v
+        def r16s():
+            nonlocal pos
+            if pos + 2 > total: raise EOFError("r16s oob")
+            v = struct.unpack_from('<h', data, pos)[0]; pos += 2; return v
+        def rfloat():
+            nonlocal pos
+            if pos + 4 > total: raise EOFError("rfloat oob")
+            v = struct.unpack_from('<f', data, pos)[0]; pos += 4; return v
+        def rstr():
+            nonlocal pos; n = r32(); s = data[pos:pos+n].decode('ascii', errors='replace'); pos += n; return s
+
+        frames_count = r16()
+        res_count = r16()
+        sprites = []
+        for _ in range(res_count):
+            sprites.append(rstr().lower())
+        params = r16()
+        for _ in range(params):
+            t = r16()
+            pos += ParseAniTool.GLOBAL_PARAM_LEN.get(t, 0)
+
+        frames = []
+        for i in range(frames_count):
+            try:
+                boxes = r16()
+                for _ in range(boxes):
+                    bt = r16()
+                    for _ in range(6):
+                        r32()
+                img_id = r16s()
+                img_param = r16() if img_id >= 0 else 0
+                x = r32()
+                y = r32()
+                delay = None
+                sound = None
+                prop_count = r16()
+                for _ in range(prop_count):
+                    pt = r16()
+                    if pt in ParseAniTool.NO_DATA_TYPES:
+                        continue
+                    if pt == ParseAniTool.LOOP or pt == ParseAniTool.SHADOW or pt == ParseAniTool.INTERPOLATION:
+                        r8()
+                    elif pt == ParseAniTool.COORD:
+                        r16()
+                    elif pt == ParseAniTool.IMAGE_RATE:
+                        rfloat(); rfloat()
+                    elif pt == ParseAniTool.IMAGE_ROTATE:
+                        r32()
+                    elif pt == ParseAniTool.RGBA:
+                        r32()
+                    elif pt == ParseAniTool.GRAPHIC_EFFECT:
+                        item = r16()
+                        # EffectItem: MONOCHROME=5: 3×uint8; SPACEDISTORT=6: 2×uint16; 其余(0~4)不消费数据
+                        if item == 5:
+                            r8(); r8(); r8()
+                        elif item == 6:
+                            r16(); r16()
+                    elif pt == ParseAniTool.DELAY:
+                        delay = r32()
+                    elif pt == ParseAniTool.DAMAGE_TYPE or pt == ParseAniTool.FLIP_TYPE:
+                        r16()
+                    elif pt == ParseAniTool.PLAY_SOUND:
+                        n = r32()
+                        if n > 0 and pos + n <= total:
+                            sound = data[pos:pos + n].decode('ascii', errors='replace')
+                        else:
+                            sound = None
+                        pos += n
+                        sounds.append(sound)
+                    elif pt == ParseAniTool.SET_FLAG:
+                        r32()
+                    elif pt == ParseAniTool.LOOP_END:
+                        r32()
+                    elif pt == ParseAniTool.CLIP:
+                        r16(); r16(); r16(); r16()
+                    else:
+                        print(f"  !! 未知属性类型 {pt} @ 帧 {i}", file=sys.stderr)
+                        return sprites, frames
+                frames.append({
+                    'path': sprites[img_id] if 0 <= img_id < len(sprites) else '?',
+                    'param': img_param, 'x': x, 'y': y, 'delay': delay, 'sound': sound,
+                })
+            except EOFError:
+                break  # 文件比声明略短，返回已解析帧
+        return sprites, frames
+
+    @staticmethod
+    def run(argv):
+        if len(argv) < 1:
+            print("用法: python tools/dnf/parse_ani.py <file.ani>"); sys.exit(1)
+        data = open(argv[0], 'rb').read()
+        sprites, frames = ParseAniTool.parse_ani(data)
+        print(f"资源路径({len(sprites)}): {sprites}")
+        print(f"帧数: {len(frames)}")
+        for i, f in enumerate(frames[:40]):
+            extra: str = f" sound={f['sound']!r}" if f.get('sound') else ""
+            print(f"  [{i:3d}] {f['path']} param={f['param']} delay={f['delay']}ms ({1000/f['delay'] if f['delay'] else '?'}fps){extra}")
+
+
+# ============================================================================
+# build_gunner_anims.py → GunnerAnimsTool
+# ============================================================================
+
+class GunnerAnimsTool:
+    """构建女枪手 anim_clips：解析基础状态对应的 .ani，输出 start/count/fps。
+
+    用法: python tools/dnf/dnf_tools.py gunner-anims
+    """
+    ANI_DIR = r"C:/Workspace/game/86幻境/86幻境客户端/Script_extracted/character/gunner/atanimation"
+
+    # 游戏状态 → 枪手 .ani 文件名（基础动作）
+    STATE_MAP = {
+        "Stay": "stay", "Move": "move", "Dash": "dash", "DashAttack": "dashattack",
+        "Attack1": "attack1", "Attack2": "attack2", "Attack3": None,
+        "Jump": "jump", "JumpAttack": "jumpattack", "Damage1": "damage1",
+        "Damage2": "damage2", "Down": "down", "Overturn": "overturn",
+        "Guard": "bulletguard", "Rest": "rest", "Sit": "sit",
+    }
+
+    # 循环类动画
+    LOOP_ANIMS = {"Stay", "Move", "Dash", "Rest", "Sit"}
+
+    # 多段组合动画：单个状态由多个 .ani 依次拼接（如跳攻 = ready+shoot+end）
+    MULTI_PART = {
+        "JumpAttack": ["jumpattackready", "jumpattackshoot", "jumpattackend"],
+    }
+
+    @staticmethod
+    def build():
+        clips = {}
+        for state, ani_name in GunnerAnimsTool.STATE_MAP.items():
+            if not ani_name:
+                print(f"{state}: (未映射，枪手无 attack3)")
+                continue
+            # 多段组合：取多个 .ani 的全部帧合并计算区间
+            ani_names = GunnerAnimsTool.MULTI_PART.get(state, [ani_name])
+            frames_all = []
+            for an in ani_names:
+                p = os.path.join(GunnerAnimsTool.ANI_DIR, an + ".ani")
+                if not os.path.exists(p):
+                    print(f"{state} <- {an}.ani: (缺失)")
+                    continue
+                data = open(p, "rb").read()
+                sprites, frames = ParseAniTool.parse_ani(data)
+                frames_all.extend(frames)
+            if not frames_all:
+                print(f"{state}: 无帧")
+                continue
+            frames = frames_all
+            params = [f["param"] for f in frames]
+            delays = [f["delay"] for f in frames if f["delay"]]
+            start = min(params)
+            end = max(params)
+            count = end - start + 1
+            # fps：排除 DNF 的"停住"标记（delay>=1000ms，通常是末尾帧），取真实帧的均值
+            real_delays = [d for d in delays if d < 1000]
+            if real_delays and count > 1:
+                fps = round(1000 / (sum(real_delays) / len(real_delays)), 2)
+            else:
+                fps = 8.0  # 1 帧动画或全 hold 时给默认
+            # 帧是否连续（无缺口）
+            contig = (count == len(set(params)))
+            clip = {"dir": "basic/" + ani_name, "start": start, "count": count, "fps": fps,
+                    "loop": state in GunnerAnimsTool.LOOP_ANIMS}
+            clips[state] = clip
+            print(f"{state} <- {ani_name}.ani: start={start} count={count} fps={fps} "
+                  f"loop={clip['loop']} 连续={contig} (params {min(params)}..{max(params)})")
+        return clips
+
+    @staticmethod
+    def run(argv):
+        GunnerAnimsTool.build()
+
+
+# ============================================================================
+# rebuild_gunner_anims.py → GunnerAnimsRebuildTool
+# ============================================================================
+
+class GunnerAnimsRebuildTool:
+    """按 atgunner.chr 的完整动画集重建女枪 anim_clips。
+    逐帧序列模型：每个动画 = body 帧序列(含复用) + 每帧时长(含 hold)，严格按 .ani 原文件。
+    用法: python tools/dnf/dnf_tools.py gunner-anims-rebuild
+    """
+    ANI_DIR = r"C:/Workspace/game/86幻境/86幻境客户端/Script_extracted/character/gunner/atanimation"
+    CHR_DUMP = r"C:/Workspace/4dev/godot/godot-demo/tools/dnf/atgunner_chr_full.txt"
+    GUNNER_JSON = r"C:/Workspace/4dev/godot/godot-demo/main/player/Gunner_female/Gunner_female.json"
+
+    # 基础状态 -> 单 .ani 文件（严格按原文件）
+    BASIC_SINGLE = {
+        "Attack1": "attack1", "Attack2": "attack2",
+        "Stay": "stay", "Move": "move", "Dash": "dash", "DashAttack": "dashattack",
+        "Jump": "jump", "Damage1": "damage1", "Damage2": "damage2",
+        "Down": "down", "Overturn": "overturn", "Guard": "bulletguard",
+        "Rest": "rest", "Sit": "sit",
+    }
+    # 多段组合：JumpAttack = ready+shoot+end（.chr etc motion 归为一组）
+    BASIC_MULTI = {
+        "JumpAttack": ["jumpattackready", "jumpattackshoot", "jumpattackend"],
+    }
+    LOOP_ANIMS = {"Stay", "Move", "Dash", "Rest", "Sit"}
+
+    @staticmethod
+    def read_frames(ani_name):
+        p = os.path.join(GunnerAnimsRebuildTool.ANI_DIR, ani_name + ".ani")
+        if not os.path.exists(p):
+            return None
+        data = open(p, "rb").read()
+        sprites, frames = ParseAniTool.parse_ani(data)
+        return (sprites, frames) if frames else None
+
+    @staticmethod
+    def make_clip(ani_names, loop, image_pos):
+        """拼出动画 clip —— 全部用简单模型 start/count/fps。"""
+        seq, raw_durs = [], []
+        for a in ani_names:
+            r = GunnerAnimsRebuildTool.read_frames(a)
+            if not r:
+                return None
+            for f in r[1]:
+                seq.append(f["param"])
+                raw_durs.append(f["delay"] if f["delay"] else 1000)
+        # fps = 平均真实帧率（排除 hold 不计入，仅作 SpriteFrames 基准）
+        real = [d for d in raw_durs if d < 1000]
+        fps = round(1000 / (sum(real) / len(real)), 2) if real and len(seq) > 1 else 8.0
+        return {
+            "dir": "basic/" + ani_names[0],
+            "start": min(seq),
+            "count": max(seq) - min(seq) + 1,
+            "fps": fps,
+            "loop": loop,
+            "image_pos": image_pos,
+        }
+
+    @staticmethod
+    def run(argv):
+        t = open(GunnerAnimsRebuildTool.CHR_DUMP, encoding="utf-8").read()
+        etc_m = re.search(r'\[node\] etc motion\n(.*?)(?=\n\s*\[node\])', t, re.S)
+        etc_anis = re.findall(r'str\[\d+\]=atanimation/(\w+)\.ani', etc_m.group(1)) if etc_m else []
+        etc_anis = list(dict.fromkeys(etc_anis))
+
+        clips = {}
+
+        # 基础状态（严格按原 .ani 单文件）
+        for state, a in GunnerAnimsRebuildTool.BASIC_SINGLE.items():
+            c = GunnerAnimsRebuildTool.make_clip([a], state in GunnerAnimsRebuildTool.LOOP_ANIMS, [-238, -327])
+            if c:
+                clips[state] = c
+                print(f"{state}: {('frames='+str(c['frames'])) if 'frames' in c else ('start='+str(c['start'])+' count='+str(c['count']))}")
+
+        # JumpAttack 多段
+        c = GunnerAnimsRebuildTool.make_clip(GunnerAnimsRebuildTool.BASIC_MULTI["JumpAttack"], False, [-238, -327])
+        if c:
+            clips["JumpAttack"] = c
+            print(f"JumpAttack: {('frames='+str(c['frames'])) if 'frames' in c else ('start='+str(c['start'])+' count='+str(c['count']))}")
+
+        # etc motion 里引用 gg_body 的动画（单文件逐帧）
+        skip = set(GunnerAnimsRebuildTool.BASIC_SINGLE.values()) | {"jumpattackready", "jumpattackshoot", "jumpattackend"}
+        for a in etc_anis:
+            if a in skip or a in ("attack1", "attack2", "jumpattack"):
+                continue
+            r = GunnerAnimsRebuildTool.read_frames(a)
+            if not r:
+                continue
+            if not r[0] or "gg_body" not in r[0][0]:
+                continue
+            c = GunnerAnimsRebuildTool.make_clip([a], False, [-238, -327])
+            if c:
+                clips[a] = c
+
+        d = json.load(open(GunnerAnimsRebuildTool.GUNNER_JSON, encoding="utf-8-sig"))
+        d["anim_clips"] = clips
+        json.dump(d, open(GunnerAnimsRebuildTool.GUNNER_JSON, "w", encoding="utf-8"), ensure_ascii=False, indent=2)
+        print(f"\n完成: anim_clips 共 {len(clips)} 个动画")
+
+
+# ============================================================================
+# add_anim_delays.py → AnimDelaysTool
+# ============================================================================
+
+class AnimDelaysTool:
+    """给三个角色(GhostKnight_male/female、Gunner_female)的 anim_clips 补充每帧 delay 数组。
+
+    delay[i] = body 帧 (start+i) 在对应 .ani 里所有条目的延迟之和（每条 hold 上限 1s）。
+    用法: python tools/dnf/dnf_tools.py anim-delays
+    """
+    BASE = r"C:/Workspace/game/86幻境/86幻境客户端/Script_extracted/character"
+    PROJ = r"C:/Workspace/4dev/godot/godot-demo/main/player"
+    HOLD_CAP_MS = 1000
+
+    # 角色 -> (json 路径, .ani 目录)
+    CHARACTERS = {
+        "GhostKnight_male":   (f"{PROJ}/GhostKnight_male/GhostKnight_male.json",   f"{BASE}/swordman/animation"),
+        "GhostKnight_female": (f"{PROJ}/GhostKnight_female/GhostKnight_female.json", f"{BASE}/swordman/atanimation"),
+        "Gunner_female":      (f"{PROJ}/Gunner_female/Gunner_female.json",          f"{BASE}/gunner/atanimation"),
+    }
+
+    @staticmethod
+    def ani_name_from_dir(d: str) -> str:
+        """dir 如 'basic/Stay' → 'stay'（.ani 文件名去扩展名、小写）。"""
+        if not d:
+            return ""
+        return d.replace("\\", "/").split("/")[-1].lower()
+
+    @staticmethod
+    def compute_delays(ani_path, start, count):
+        """返回 [start..start+count-1] 每个 body 帧的延迟(ms)数组。
+        帧延迟 = .ani 里该 param 所有条目的 delay 之和，每条 hold 上限 HOLD_CAP_MS。
+        """
+        if not os.path.exists(ani_path):
+            return None
+        data = open(ani_path, "rb").read()
+        try:
+            sprites, frames = ParseAniTool.parse_ani(data)
+        except Exception:
+            return None
+        per_frame = {}
+        for f in frames:
+            p = f["param"]
+            d = f["delay"] if f["delay"] else 100
+            d = min(d, AnimDelaysTool.HOLD_CAP_MS)  # hold 上限 1s
+            per_frame[p] = per_frame.get(p, 0) + d
+        result = []
+        for i in range(count):
+            idx = start + i
+            result.append(per_frame.get(idx, 100))  # 缺失帧给默认 100ms
+        return result
+
+    @staticmethod
+    def run(argv):
+        for char, (json_path, ani_dir) in AnimDelaysTool.CHARACTERS.items():
+            d = json.load(open(json_path, encoding="utf-8-sig"))
+            clips = d.get("anim_clips", {})
+            added = 0
+            missing = []
+            for key, clip in clips.items():
+                ani_name = AnimDelaysTool.ani_name_from_dir(clip.get("dir", ""))
+                start = clip.get("start", 0)
+                count = clip.get("count", 0)
+                if count <= 0 or not ani_name:
+                    missing.append(f"{key}(无dir/start)")
+                    continue
+                delays = AnimDelaysTool.compute_delays(f"{ani_dir}/{ani_name}.ani", start, count)
+                if delays is None:
+                    missing.append(f"{key}({ani_name}.ani缺失)")
+                    continue
+                clip["delay"] = delays
+                added += 1
+            json.dump(d, open(json_path, "w", encoding="utf-8"), ensure_ascii=False, indent=2)
+            print(f"{char}: 加了 delay 的 {added}/{len(clips)} 个, 缺 {missing[:5]}")
+            # 抽查
+            for k in ["Attack1", "Stay", "Move"]:
+                c = clips.get(k)
+                if c and "delay" in c:
+                    print(f"  {k}: start={c['start']} count={c['count']} delay={c['delay']}")
+
+
+# ============================================================================
+# build_gunner_config.py → GunnerConfigTool
+# ============================================================================
+
+class GunnerConfigTool:
+    """构建女枪手游戏配置：Gunner_female.json + equip/*.json。
+
+    - anim_clips 从 atanimation/*.ani 解析（gg_body 装备版）
+    - body_coords 从提取的 body_coords.json
+    - equipment 引用默认套装（0000）
+    用法: python tools/dnf/dnf_tools.py gunner-config
+    """
+    CHAR = "Gunner_female"
+    ANI_DIR = r"C:/Workspace/game/86幻境/86幻境客户端/Script_extracted/character/gunner/atanimation"
+    PROJ = r"C:/Workspace/4dev/godot/godot-demo"
+    ASSET_DIR = f"res://assets/dnf/{CHAR}/"
+
+    # 套装 → 层 → layer_variation（z 序，低=底层）
+    LAYER_VARIATION = {"a": 1800, "b": 900, "c": 2300, "d": 2500}
+
+    @staticmethod
+    def build_anim_clips():
+        clips = {}
+        for state, ani_name in GunnerAnimsTool.STATE_MAP.items():
+            if not ani_name:
+                continue
+            p = os.path.join(GunnerConfigTool.ANI_DIR, ani_name + ".ani")
+            if not os.path.exists(p):
+                print(f"  [缺] {state} <- {ani_name}.ani")
+                continue
+            _, frames = ParseAniTool.parse_ani(open(p, 'rb').read())
+            if not frames:
+                continue
+            params = [f['param'] for f in frames]
+            delays = [f['delay'] for f in frames if f['delay']]
+            start, end = min(params), max(params)
+            count = end - start + 1
+            real = [d for d in delays if d < 1000]
+            fps = round(1000 / (sum(real) / len(real)), 2) if real and count > 1 else 8.0
+            clips[state] = {
+                "dir": "basic/" + ani_name,
+                "start": start, "count": count, "fps": fps,
+                "loop": state in GunnerAnimsTool.LOOP_ANIMS,
+            }
+        return clips
+
+    @staticmethod
+    def build_equip_json():
+        """从提取的目录结构生成 equip/{part}.json（包含 base + 全部觉醒套装）"""
+        for part in ["coat", "cap", "hair", "face", "neck", "pants", "belt", "shoes"]:
+            part_root = os.path.join(GunnerConfigTool.PROJ, f"assets/dnf/{GunnerConfigTool.CHAR}/equipment/{part}")
+            if not os.path.isdir(part_root):
+                continue
+            data = {}
+            for set_id in sorted(os.listdir(part_root)):
+                set_dir = os.path.join(part_root, set_id)
+                if not os.path.isdir(set_dir):
+                    continue
+                layers = {}
+                for layer in sorted(os.listdir(set_dir)):
+                    coords = os.path.join(set_dir, f"{layer}_coords.json")
+                    frames = os.path.join(set_dir, layer)
+                    if not os.path.isdir(frames) or not os.path.isfile(coords):
+                        continue
+                    layers[layer] = {
+                        "frames_dir": f"{GunnerConfigTool.ASSET_DIR}equipment/{part}/{set_id}/{layer}/",
+                        "coords_path": f"{GunnerConfigTool.ASSET_DIR}equipment/{part}/{set_id}/{layer}_coords.json",
+                        "layer_variation": GunnerConfigTool.LAYER_VARIATION.get(layer, 1000),
+                    }
+                if layers:
+                    data[set_id] = {"id": set_id, "name": set_id, "equ_path": "", "layers": layers}
+            if not data:
+                continue
+            out = os.path.join(GunnerConfigTool.PROJ, f"main/player/{GunnerConfigTool.CHAR}/equip/{part}.json")
+            os.makedirs(os.path.dirname(out), exist_ok=True)
+            with open(out, 'w', encoding='utf-8') as f:
+                json.dump(data, f, ensure_ascii=False, indent=2)
+            print(f"  equip/{part}.json: {list(data)}")
+
+    @staticmethod
+    def run(argv):
+        print("=== 1. anim_clips ===")
+        clips = GunnerConfigTool.build_anim_clips()
+        for k, v in clips.items():
+            print(f"  {k}: start={v['start']} count={v['count']} fps={v['fps']}")
+
+        print("=== 2. body_coords ===")
+        body_coords = json.load(open(os.path.join(
+            GunnerConfigTool.PROJ, f"assets/dnf/{GunnerConfigTool.CHAR}/equipment/skin/body/body_coords.json"), encoding='utf-8'))['frames']
+        print(f"  body_coords: {len(body_coords)} 帧")
+
+        print("=== 3. equip JSON ===")
+        GunnerConfigTool.build_equip_json()
+
+        print("=== 4. Gunner_female.json ===")
+        config = {
+            "character_id": "f_gunner",
+            "label": "女枪手",
+            "config": {
+                "character_id": "f_gunner",
+                "stats_path": f"res://main/player/{GunnerConfigTool.CHAR}/{GunnerConfigTool.CHAR}_base.tres",
+                "asset_dir": GunnerConfigTool.ASSET_DIR,
+                "attack_frame_config_path": "res://config/gunner_attack_frames.json",
+                "params": {
+                    "speed": 320.0, "dash_speed": 560.0, "jump_height": 80.0,
+                    "jump_duration": 0.55, "attack_combo_window": 0.3, "combo_count": 2,
+                },
+                "collision": {
+                    "size": [28, 64], "hitbox_size": [55, 38], "hitbox_offset": [40, -30],
+                },
+                "visual": {
+                    "body_dir": f"{GunnerConfigTool.ASSET_DIR}equipment/skin/body/",
+                    "shadow_scale": [0.55, 0.25], "shadow_modulate": [0, 0, 0, 0.3],
+                    "animated_sprite_offset": [0, -40], "shadow_position": [0, 16],
+                },
+                "state_animations": {
+                    "IDLE": "Stay", "MOVE": "Move", "MOVE_RUNNING": "Dash", "DASH": "Dash",
+                    "ATTACK_1": "Attack1", "ATTACK_2": "Attack2",
+                    "JUMP": "Jump", "JUMP_ATTACK": "JumpAttack",
+                    "DAMAGE": "Damage1", "DOWN": "Down", "DEAD": "Down",
+                    "GUARD": "Guard", "REST": "Rest", "SIT": "Sit",
+                },
+                "state_audio": {},
+                "use_equip": True,
+                "equipment": {
+                    "skin": "body",
+                    "coat": "gg_coat0000", "cap": "gg_cap0000", "hair": "gg_hair0000",
+                    "face": "", "neck": "", "pants": "gg_pants0000", "belt": "",
+                    "shoes": "gg_shoes0000", "weapon": "", "growtype": "",
+                },
+                # 外观预置（default + 4 子职业觉醒套），像男女鬼剑士那样供切换
+                "枪手": {
+                    "coat": "gg_coat0000", "cap": "gg_cap0000", "hair": "gg_hair0000",
+                    "face": "", "neck": "", "pants": "gg_pants0000", "belt": "",
+                    "shoes": "gg_shoes0000", "weapon": "", "growtype": "",
+                },
+                "戰爭女神": {  # 漫游枪手
+                    "coat": "gg_coat8800", "cap": "gg_cap9900", "hair": "gg_hair8400",
+                    "face": "gg_face7700", "neck": "gg_neck8600", "pants": "gg_pants8600",
+                    "belt": "gg_belt7200", "shoes": "gg_shoes8000", "weapon": "", "growtype": "",
+                },
+                "機械之心": {  # 机械师
+                    "coat": "gg_coat8500", "cap": "gg_cap9600", "hair": "gg_hair8100",
+                    "face": "gg_face7400", "neck": "gg_neck8300", "pants": "gg_pants8300",
+                    "belt": "gg_belt6900", "shoes": "gg_shoes7700", "weapon": "", "growtype": "",
+                },
+                "沾血薔薇": {  # 弹药专家
+                    "coat": "gg_coat8900", "cap": "gg_cap10000", "hair": "gg_hair8500",
+                    "face": "gg_face7800", "neck": "gg_neck8700", "pants": "gg_pants8700",
+                    "belt": "gg_belt7300", "shoes": "gg_shoes8100", "weapon": "", "growtype": "",
+                },
+                "重炮掌控者": {  # 枪炮师
+                    "coat": "gg_coat8600", "cap": "gg_cap9700", "hair": "gg_hair8200",
+                    "face": "gg_face7500", "neck": "gg_neck8400", "pants": "gg_pants8400",
+                    "belt": "gg_belt7000", "shoes": "gg_shoes7800", "weapon": "", "growtype": "",
+                },
+            },
+            "anim_clips": clips,
+            "body_coords": body_coords,
+            "attack_frames": {},
+        }
+        out = os.path.join(GunnerConfigTool.PROJ, f"main/player/{GunnerConfigTool.CHAR}/{GunnerConfigTool.CHAR}.json")
+        with open(out, 'w', encoding='utf-8') as f:
+            json.dump(config, f, ensure_ascii=False, indent=1)
+        print(f"  已写 {out}")
+
+
+# ============================================================================
+# resolve_links.py → ResolveLinksTool
+# ============================================================================
+
+class ResolveLinksTool:
+    """解析 DNF IMG coords 的 LINK 结构：link 帧复用被引用帧的坐标。
+
+    img_to_png 已导出逐帧 PNG，这里只处理 coords：把 {"link":N} 的帧坐标
+    替换为被引用帧（N）的坐标，输出解析后的 coords JSON。
+
+    用法: python tools/dnf/dnf_tools.py resolve-links <coords.json> <输出.json>
+    """
+
+    @staticmethod
+    def resolve(coords_path: str, out_path: str):
+        coords = json.load(open(coords_path, encoding='utf-8'))
+        frames = coords.get('frames', [])
+        resolved = []
+        link_count = 0
+        for i, fr in enumerate(frames):
+            if isinstance(fr, dict) and 'link' in fr:
+                src = int(fr['link'])
+                if 0 <= src < len(resolved):
+                    resolved.append(dict(resolved[src]))
+                else:
+                    resolved.append({'x': 0, 'y': 0, 'w': 0, 'h': 0})
+                link_count += 1
+            else:
+                resolved.append(dict(fr) if isinstance(fr, dict) else {'x': 0, 'y': 0, 'w': 0, 'h': 0})
+        with open(out_path, 'w', encoding='utf-8') as f:
+            json.dump({"count": len(resolved), "frames": resolved}, f)
+        print(f"解析 {len(resolved)} 帧 coords, link {link_count} 处 -> {out_path}")
+        return link_count
+
+    @staticmethod
+    def run(argv):
+        if len(argv) < 2:
+            print("用法: resolve_links.py <coords.json> <输出.json>")
+            sys.exit(1)
+        ResolveLinksTool.resolve(argv[0], argv[1])
+
+
+# ============================================================================
+# parse_ptl.py → ParsePtlTool
+# ============================================================================
+
+class ParsePtlTool:
+    """解析 DNF 二进制 .ptl 粒子文件，输出完整参数（段名 + 值）。
+
+    格式参考 NeroBlackstone/dfo-npk-extractor-bun：
+    - ScriptFile: [B0 D0 魔数][每 5 字节一个 token: type(1B) + value(int32LE)]
+    - type 5/6/7/8/10 = stringtable.bin 字符串索引；2/3 = 整数；4 = float
+    - 段结构: [名称] 值... [/名称]
+
+    用法: python tools/dnf/dnf_tools.py parse-ptl <file.ptl>
+    """
+    STR_TABLE = STRING_TABLE_BIN
+
+    @staticmethod
+    def load_string_table(path: str) -> list:
+        """stringtable.bin: count + offsets[count+1] + 字符串（GBK）"""
+        data = open(path, "rb").read()
+        count = struct.unpack_from("<i", data, 0)[0]
+        table = []
+        for i in range(count):
+            start = struct.unpack_from("<i", data, 4 + i * 4)[0]
+            end = struct.unpack_from("<i", data, 4 + (i + 1) * 4)[0]
+            length = end - start
+            if length <= 0:
+                table.append("")
+                continue
+            raw = data[start + 4:start + 4 + length]
+            try:
+                s = raw.decode("gbk").strip()
+            except UnicodeDecodeError:
+                s = raw.decode("gbk", errors="replace").strip()
+            # 若首尾有空格则转小写（与参考实现一致）
+            table.append(s)
+        return table
+
+    @staticmethod
+    def parse_ptl(data: bytes, table: list) -> list:
+        if len(data) < 2 or data[:2] != b"\xb0\xd0":
+            print("!! 不是 ScriptFile（魔数 B0 D0）", file=sys.stderr)
+            return []
+        tokens = []
+        pos = 2
+        while pos + 5 <= len(data):
+            t = data[pos]
+            v = struct.unpack_from("<i", data, pos + 1)[0]
+            if t in (5, 6, 7, 8, 10):
+                s = table[v] if 0 <= v < len(table) else "?"
+                tokens.append((t, v, s))
+            elif t == 4:
+                f = struct.unpack_from("<f", data, pos + 1)[0]
+                tokens.append((t, f, None))
+            else:
+                tokens.append((t, v, None))
+            pos += 5
+        # 组装段结构：`[name]` 开段，`[/name]` 闭段；段内字符串 = 字段名，后续非字符串 token = 字段值
+        root = []
+        stack = []  # [(name, node_dict)]
+        i = 0
+        while i < len(tokens):
+            t, v, s = tokens[i]
+            if t in (5, 6, 7) and s:
+                if s.startswith("[/"):
+                    name = s[2:-1]
+                    if stack and stack[-1][0] == name:
+                        stack.pop()
+                    i += 1
+                    continue
+                name = s.replace("[", "").replace("]", "").replace(" ", "_")
+                node = {"name": name, "values": [], "children": []}
+                if stack:
+                    stack[-1][1]["children"].append(node)
+                else:
+                    root.append(node)
+                if s.startswith("["):  # [段名] → 压栈；普通字段名不进栈
+                    stack.append((name, node))
+                i += 1
+                # 收集值直到下一个字符串 token
+                while i < len(tokens) and tokens[i][0] not in (5, 6, 7):
+                    tv = tokens[i]
+                    if tv[0] in (2, 3):
+                        node["values"].append(tv[1])
+                    elif tv[0] == 4:
+                        node["values"].append(round(tv[1], 4))
+                    elif tv[0] == 10:
+                        node["values"].append(tv[2])
+                    i += 1
+                continue
+            i += 1
+        return root
+
+    @staticmethod
+    def run(argv):
+        # 原 __main__ 块（sys.stdout reconfigure 已收敛到总 main()）
+        if len(argv) < 1:
+            print("用法: python tools/dnf/parse_ptl.py <file.ptl>"); sys.exit(1)
+        table = ParsePtlTool.load_string_table(ParsePtlTool.STR_TABLE)
+        print(f"stringtable: {len(table)} 条")
+        data = open(argv[0], "rb").read()
+        nodes = ParsePtlTool.parse_ptl(data, table)
+        import json
+        print(json.dumps(nodes, ensure_ascii=False, indent=1))
+
+
+# ============================================================================
+# map_skill_sounds.py → MapSkillSoundsTool（⚠️ DEPRECATED 废弃脚本，保留备查：
+#   产物 config/audio_map.json 已随 AudioManager 重构删除（05129b0），勿再运行）
+# ============================================================================
+
+class MapSkillSoundsTool:
+    """?????? v2?.skl ??? -> ?? effect ?? ogg ?????
+
+    ⚠️ DEPRECATED: 本脚本已废弃（产物已删），仅保留备查。（合并时标注）
+
+    v2 ??:
+    1. ?? [active] ???????????/??/cancel ???????
+    2. ????: ? swordman_/atswordman_/gunner_ ???? ex/exp/at/vs ??
+    3. ??? ogg ?????
+    4. ?????
+
+    ??: ?? assets/skills/{??}_skills.json ? sound ??
+    """
+    # ⚠️ 原 PROJ 推导表达式原样保留（自 tools/dnf/ 上推两级 → tools/，历史行为；
+    #   与公共 PLAYER_DIR（项目根/main/player）不同值，不得强并）
+    PROJ = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    PLAYER_DIR = os.path.join(PROJ, "main", "player")
+    # 角色: 目录名 → 文件名前缀（直接读写运行时 _skills.json）
+    CHARS_DIR = {
+        "swordman": ("GhostKnight_male", "GhostKnight_male"),
+        "atswordman": ("GhostKnight_female", "GhostKnight_female"),
+        "atgunner": ("Gunner_female", "Gunner_female"),
+    }
+
+    SOUND_SRC = {
+        "swordman": "C:/Workspace/4dev/godot/godot-demo/main/player/GhostKnight_male/sound/effect",   # 86幻境 sounds_char_swordman_effect.npk（375 个）
+        "atswordman": "C:/Workspace/4dev/godot/godot-demo/main/player/GhostKnight_female/sound/effect",  # sounds_char_swordman_f_effect.npk
+        "atgunner": "C:/Workspace/4dev/godot/godot-demo/main/player/Gunner_female/sound/effect",          # sounds_char_gunner_f_effect.npk
+    }
+
+    NO_SOUND_KEYWORDS = [
+        "cancel", "mastery", "powerup", "tolerance", "criticalhit", "backattack",
+        "defence", "attackup", "defense", "maxup", "regenerate", "regenrate",
+        "fastequip", "mysticequip", "equip", "throwmastery", "jump", "durability",
+        "statusup", "experienceup", "conversion", "dollmaking", "disjoint",
+        "alchemy", "compound", "latent", "backstep", "quickstanding",
+        "opendisjointshop", "latentability", "superarmor", "weaponcombo",
+        "enchant", "throwitem", "physical", "magical", "element", "stuckup",
+        "flowmindpowerup", "bleedingmastery", "overpace", "fullbody", "status",
+        "evolve", "professional", "trace", "greed", "vintage", "oldfashioned",
+        "scaffold", "rapidstep", "budclimb", "nearblow", "drawsword", "backstepcutter",
+    ]
+
+    ALIASES = {
+        "guard": "guard", "tripleslash": "tripleslash", "ghoststep": "ghostgate",
+        "ghostrelease": "ghostgate", "normalwave": "wave", "releasewave": "wave",
+        "icewave": "icewave", "firewave": "firewave", "sacrifice": "sacri",
+        "khazan": "khazan", "saya": "saya", "bremen": "bremen",
+        "upperslash": "upper", "bloodblast": "bloodblast", "hardattack": "hardattack",
+        "darkfriendship": "dark", "tombstonerain": "tombstone",
+        "whiteghostslash": "whiteghost", "illusionslash": "illusionslash",
+        "momentaryslash": "momentary", "bloodsword": "bloodsword",
+        "gorecross": "gorecross", "hitback": "hitback", "outragebreak": "outrage",
+        "frenzy": "frenzy", "rapidmoveslash": "rapidmove", "bloodyrave": "bloodyrave",
+        "bloodyvigorous": "bloody", "kalla": "kalla", "mindflash": "mindflash",
+        "chargecrash": "chargecrash", "hopsmash": "hopsmash", "vaneslash": "vaneslash",
+        "grabblastblood": "grabblast", "hundredsword": "hundredsword",
+        "hellbenter": "hellbenter", "keiga": "keiga", "burster": "burster",
+        "blache": "blache", "defaneblood": "defaneblood", "ashenfork": "ashenfork",
+        "epidemicrasa": "epidemic", "bloodboom": "bloodboom",
+        "slashofboom": "slashofboom", "handlingsword": "handling",
+        "grandwave": "grandwave", "wavespinarea": "wavespin",
+        "standalonewave": "standalone", "tombstoneswamp": "tombstone",
+        "gigablade": "gigablade", "shadowbinding": "shadow", "shadowharvest": "shadow",
+        "shadowhiding": "shadow", "shadowpuppet": "shadow", "snakeshadow": "snake",
+        "souldrain": "souldrain", "innerblade": "innerblade",
+        "illusionblade": "illusion", "bladesoul": "bladesoul",
+        "blendingpain": "blending", "buckshot": "buckshot", "darkstrike": "dark",
+        "devilslash": "devil", "excalibur": "excalibur", "halfmoon": "halfmoon",
+        "moonlightslash": "moonlight", "mountaincrash": "mountaincrash",
+        "shatteredglass": "shattered", "spinslash": "spin", "starfall": "starfall",
+        "thunderslash": "thunder", "wildflower": "wildflower",
+        "liftslash": "liftslash", "changesword": "change", "clawblade": "claw",
+        "deadlycape": "deadlycape", "destroyer": "destroyer", "doomsday": "doomsday",
+        "earthpressure": "earthpressure", "fivecircle": "fivecircle",
+        "flowerbladedance": "flower", "gigaslash": "giga", "groupdance": "groupdance",
+        "hermittriplestep": "hermit", "immolation": "immolation", "jihad": "jihad",
+        "laevateinn": "laevateinn", "magicswordshoot": "magicsword",
+        "overblowslash": "overblow", "punishment": "punishment", "ragnarok": "ragnarok",
+        "shadowlancer": "shadowlance", "showdown": "showdown", "soarcut": "soarcut",
+        "splitdemonsword": "splitdemon", "ultimateblade": "ultimate",
+        "vespers": "vespers", "weaponcombo": "weaponcombo", "whipswordbal": "whip",
+        "wildwhip": "wildwhip", "drawsword": "drawsword",
+    }
+
+    @staticmethod
+    def norm(name: str) -> str:
+        n = name.lower()
+        for pfx in ["swordman_", "atswordman_", "atgunner_", "gunner_"]:
+            if n.startswith(pfx):
+                n = n[len(pfx):]
+                break
+        n = re.sub(r"(ex|exp|vs)\d*$", "", n)
+        n = re.sub(r"[\s_\-.]", "", n)
+        return n
+
+    @staticmethod
+    def match_sound(skl_name: str, ogg_names: list, aliases: dict):
+        base = os.path.basename(skl_name).replace(".skl", "")
+        n = MapSkillSoundsTool.norm(base)
+        if not n:
+            return None
+        for ogg in ogg_names:
+            on = MapSkillSoundsTool.norm(ogg.split("/")[-1])
+            if on.startswith(n) and len(on) > len(n):
+                return ogg.split("/")[-1]
+        if n in aliases:
+            alias = aliases[n]
+            for ogg in ogg_names:
+                on = MapSkillSoundsTool.norm(ogg.split("/")[-1])
+                if on.startswith(alias) and len(on) > len(alias):
+                    return ogg.split("/")[-1]
+        for ogg in ogg_names:
+            on = MapSkillSoundsTool.norm(ogg.split("/")[-1])
+            if n and n in on and len(on) > len(n):
+                return ogg.split("/")[-1]
+        return None
+
+    @staticmethod
+    def run(argv):
+        for char, (char_dir, char_name) in MapSkillSoundsTool.CHARS_DIR.items():
+            json_path = os.path.join(MapSkillSoundsTool.PLAYER_DIR, char_dir, char_name + "_skills.json")
+            d = json.load(open(json_path, encoding="utf-8"))
+            src = MapSkillSoundsTool.SOUND_SRC[char]
+            if not os.path.isdir(src):
+                print("?? %s ???????: %s" % (char, src))
+                continue
+            ogg_names = sorted(f for f in os.listdir(src) if f.endswith(".ogg"))
+            print("=== %s: %d ? effect ogg ===" % (char, len(ogg_names)))
+
+            active_total = 0
+            matched = 0
+            nomatch = []
+            for k, v in d.items():
+                v["sound"] = None
+                if v.get("type") != "[active]":
+                    continue
+                active_total += 1
+                base = os.path.basename(k).lower()
+                if any(kw in base for kw in MapSkillSoundsTool.NO_SOUND_KEYWORDS):
+                    continue
+                sound = MapSkillSoundsTool.match_sound(k, ogg_names, MapSkillSoundsTool.ALIASES)
+                v["sound"] = sound
+                if sound:
+                    matched += 1
+                else:
+                    nomatch.append(k)
+
+            with open(json_path, "w", encoding="utf-8") as f:
+                json.dump(d, f, ensure_ascii=False, indent=1)
+            print("  active %d ?, ?? %d, ??? %d" % (active_total, matched, len(nomatch)))
+            if nomatch:
+                print("  ?????: %s" % nomatch[:15])
+
+
+# ============================================================================
+# inject_skills.py → InjectGrowtypeTool / InjectBalanceTool / InjectSoundIdsTool
+# （三合一入口平铺拆分；pvfUtility 公共拉取函数归 InjectGrowtypeTool，
+#   InjectBalanceTool 跨类引用）
+# ============================================================================
+
+class InjectGrowtypeTool:
+    """inject_skills.py growtype 子命令 — 技能转职归属注入：
+    .skl [growtype maximum level] → growtype/growtype_max_level 字段
+    （值>0 的槽索引 = 该转职可学，0=基础职业）
+
+    依赖: 需先启动 pvfUtility（HTTP localhost:27000）。
+    用法: python tools/dnf/dnf_tools.py inject-growtype
+    """
+    CHARS = [
+        ("swordman", "GhostKnight_male", "GhostKnight_male"),
+        ("atswordman", "GhostKnight_female", "GhostKnight_female"),
+        ("atgunner", "Gunner_female", "Gunner_female"),
+    ]
+    BATCH = 60
+    TIMEOUT = 60
+
+    # ---------- pvfUtility 公共拉取（原 inject_skills.py 公共段，balance 子命令跨类复用） ----------
+
+    @staticmethod
+    def get_file_list(char_dir: str) -> list:
+        r = requests.get(f"{PVF_BASE_URL}/GetFileList",
+                         params={"dirName": f"skill/{char_dir}", "returnType": 1}, timeout=InjectGrowtypeTool.TIMEOUT)
+        r.raise_for_status()
+        return [ln.strip() for ln in str(r.json()["Data"]).splitlines() if ln.strip()]
+
+    @staticmethod
+    def get_file_contents(paths: list) -> dict:
+        r = requests.post(f"{PVF_BASE_URL}/GetFileContents",
+                          json={"FileList": paths, "UseCompatibleDecompiler": False}, timeout=InjectGrowtypeTool.TIMEOUT)
+        r.raise_for_status()
+        return r.json()["Data"]["FileContentData"]
+
+    @staticmethod
+    def fetch_skill_texts(char_dir: str, label: str) -> dict:
+        """分批拉取 skill/{char_dir} 全部 .skl 明文 → {path: text}。"""
+        paths = InjectGrowtypeTool.get_file_list(char_dir)
+        print(f"=== {label}: {len(paths)} 个 .skl ===")
+        out = {}
+        for i in range(0, len(paths), InjectGrowtypeTool.BATCH):
+            batch = paths[i:i + InjectGrowtypeTool.BATCH]
+            try:
+                contents = InjectGrowtypeTool.get_file_contents(batch)
+            except Exception as e:
+                print(f"  批次失败: {e}")
+                continue
+            for p in batch:
+                text = contents.get(p)
+                if text:
+                    out[p] = text
+            time.sleep(0.2)
+        return out
+
+    # ---------- growtype ----------
+
+    @staticmethod
+    def parse_growtype(text: str):
+        """从 #PVF_File 明文提取 [growtype maximum level] 数组。"""
+        lines = text.splitlines()
+        i = 0
+        while i < len(lines):
+            s = lines[i].strip()
+            if s == "[growtype maximum level]":
+                vals = []
+                i += 1
+                while i < len(lines):
+                    inner = lines[i].strip()
+                    if inner.startswith("["):
+                        break
+                    if inner:
+                        # 值行格式: \t0\t50\t0\t0\t0\t0（tab 分隔多值）
+                        for x in inner.split("\t"):
+                            x = x.strip().strip("`")
+                            if x:
+                                try:
+                                    vals.append(int(float(x)))
+                                except ValueError:
+                                    pass
+                    i += 1
+                return vals
+            i += 1
+        return None
+
+    @staticmethod
+    def run(argv):
+        for char_dir, player_dir, player_name in InjectGrowtypeTool.CHARS:
+            json_path = os.path.join(PLAYER_DIR, player_dir, player_name + "_skills.json")
+            sk = json.load(open(json_path, encoding="utf-8"))
+            texts = InjectGrowtypeTool.fetch_skill_texts(char_dir, player_name)
+            growtype_map = {p: gt for p, t in texts.items() if (gt := InjectGrowtypeTool.parse_growtype(t))}
+            print(f"  提取转职数据 {len(growtype_map)} 个技能")
+
+            n = 0
+            stats = {}
+            for key, v in sk.items():
+                gt = growtype_map.get(key)
+                if gt is None:
+                    continue
+                v["growtype_max_level"] = gt
+                idx = [i for i, x in enumerate(gt) if x > 0]
+                v["growtype"] = idx
+                n += 1
+                for i in idx:
+                    stats[i] = stats.get(i, 0) + 1
+            with open(json_path, "w", encoding="utf-8") as f:
+                json.dump(sk, f, ensure_ascii=False, indent=1)
+            print(f"  注入 {n} 个 | 转职槽分布（0=基础）: {dict(sorted(stats.items()))}")
+
+
+class InjectBalanceTool:
+    """inject_skills.py balance 子命令 — 平衡数据 + 指令序列注入：
+    .skl [dungeon] 段 → mp_cost/cooldown/level_info；
+    command 文本 → command_seq {"dirs": ["R","L","R"], "key": "Z"}
+    （→↑↓← 映射 R/U/D/L；按住/动作中/被攻击中等特殊指令置空）
+
+    依赖: 需先启动 pvfUtility（HTTP localhost:27000）。
+    用法: python tools/dnf/dnf_tools.py inject-balance
+    """
+
+    # ---------- balance ----------
+
+    @staticmethod
+    def parse_balance(text: str) -> dict:
+        """从 #PVF_File 明文提取 [dungeon] 段的消耗/冷却/等级数据。"""
+        out = {}
+        in_dungeon = False
+        lines = text.splitlines()
+        i = 0
+        while i < len(lines):
+            s = lines[i].strip()
+            if s == "[dungeon]":
+                in_dungeon = True
+                i += 1
+                continue
+            if in_dungeon and s.startswith("[") and s.endswith("]") and not s.startswith("[/"):
+                name = s[1:-1].strip()
+                vals = []
+                i += 1
+                while i < len(lines):
+                    inner = lines[i].strip()
+                    if inner.startswith("["):
+                        break
+                    if inner:
+                        # 数值行可能带反引号字符串（如 `100`）或纯数字
+                        vals.append(inner.strip("`").split("\t")[0])
+                    i += 1
+                if name in ("consume MP", "cool time", "level info"):
+                    out[name] = vals
+                continue
+            if in_dungeon and s.startswith("["):
+                in_dungeon = False
+            i += 1
+        return out
+
+    @staticmethod
+    def parse_command(cmd: str):
+        """解析 DNF 指令 → (dirs, key) 或 None。"""
+        if not cmd:
+            return None
+        cmd = cmd.replace("操作指令", "").replace(":", "").replace("：", "").replace(" ", "")
+        if any(k in cmd for k in ["动作中", "被攻击", "被背击", "跳跃状态", "按住稍停", "流心", "按住状态"]):
+            return None
+        m = re.match(r"^(.*?)[+＋]([A-Za-z]+)$", cmd)
+        if not m:
+            if re.fullmatch(r"(Z|X|Space|C)", cmd):
+                return ([], cmd)
+            return None
+        seq, key = m.group(1), m.group(2)
+        if not re.fullmatch(r"(Z|X|Space|C)", key):
+            return None
+        dirs = [DIR_MAP.get(ch) for ch in seq]
+        if any(d is None for d in dirs):
+            return None
+        return (dirs, key)
+
+    @staticmethod
+    def to_int(v):
+        try:
+            return int(float(v))
+        except (TypeError, ValueError):
+            return None
+
+    @staticmethod
+    def run(argv):
+        for char_dir, player_dir, player_name in InjectGrowtypeTool.CHARS:
+            json_path = os.path.join(PLAYER_DIR, player_dir, player_name + "_skills.json")
+            sk = json.load(open(json_path, encoding="utf-8"))
+            texts = InjectGrowtypeTool.fetch_skill_texts(char_dir, player_name)
+            balance = {p: b for p, t in texts.items() if (b := InjectBalanceTool.parse_balance(t))}
+            print(f"  提取平衡数据 {len(balance)} 个技能")
+
+            # 注入
+            mp_n = cd_n = cmd_n = 0
+            for key, v in sk.items():
+                b = balance.get(key)
+                if b:
+                    mp = InjectBalanceTool.to_int(b.get("consume MP", [None])[0]) if b.get("consume MP") else None
+                    cd = InjectBalanceTool.to_int(b.get("cool time", [None])[0]) if b.get("cool time") else None
+                    if mp is not None:
+                        v["mp_cost"] = mp
+                        mp_n += 1
+                    if cd is not None:
+                        v["cooldown"] = cd / 1000.0
+                        cd_n += 1
+                    if "level info" in b:
+                        v["level_info"] = [InjectBalanceTool.to_int(x) for x in b["level info"]]
+                parsed = InjectBalanceTool.parse_command(v.get("command") or "")
+                if parsed:
+                    v["command_seq"] = {"dirs": parsed[0], "key": parsed[1]}
+                    cmd_n += 1
+                else:
+                    v["command_seq"] = None
+            with open(json_path, "w", encoding="utf-8") as f:
+                json.dump(sk, f, ensure_ascii=False, indent=1)
+            print(f"  mp_cost {mp_n} / cooldown {cd_n} / command_seq {cmd_n} 注入完成")
+
+
+class InjectSoundIdsTool:
+    """inject_skills.py sound-ids 子命令 — audio.xml 权威音效 ID 注入：
+    <EFFECT FILE ID> 按 sound 文件名匹配 → sound_id 字段
+
+    用法: python tools/dnf/dnf_tools.py inject-sound-ids
+    """
+
+    @staticmethod
+    def run(argv):
+        raw = open(AUDIO_XML_PATH, encoding="utf-8").read()
+        # 文件名（小写）→ ID
+        file_to_id = {}
+        for f, i in re.findall(r'<EFFECT[^>]*FILE="([^"]+)"[^>]*ID="([^"]+)"[^>]*/>', raw):
+            file_to_id[f.replace("\\", "/").split("/")[-1].lower()] = i
+
+        for c in ["GhostKnight_male", "GhostKnight_female", "Gunner_female"]:
+            path = os.path.join(PLAYER_DIR, c, c + "_skills.json")
+            sk = json.load(open(path, encoding="utf-8"))
+            total = hit = 0
+            for v in sk.values():
+                s = v.get("sound")
+                if not s:
+                    continue
+                total += 1
+                sid = file_to_id.get(s.lower())
+                if sid:
+                    v["sound_id"] = sid
+                    hit += 1
+            with open(path, "w", encoding="utf-8") as f:
+                json.dump(sk, f, ensure_ascii=False, indent=1)
+            print(f"{c}: sound {total} 个 -> 注入权威 sound_id {hit} 个")
+
+
+# ============================================================================
+# inspect.py → PvfSearchTool / AudioXmlTool / SkillsSurveyTool /
+#              SoundsVerifyTool / SoundsDiagTool（五合一入口平铺拆分；
+#              load_audio_entries 归 AudioXmlTool，其余跨类引用）
+# ============================================================================
+
+class PvfSearchTool:
+    """inspect.py pvf 子命令 — PVF ScriptFile 二进制 token 流 → stringtable.bin
+    还原字符串后搜索（支持 .skl/.atk/.equ/.ptl/.als/.lst/.act/.nut/.chr/.stk/.lay）
+
+    用法: python tools/dnf/dnf_tools.py pvf-search <目录> [关键词...]
+    """
+
+    SCRIPT_EXTS = {".skl", ".atk", ".equ", ".ptl", ".als", ".lst", ".act", ".nut", ".chr", ".stk", ".lay"}
+
+    PVF_KEYWORDS = ["spread", "scatter", "accuracy", "bullet", "shot", "pierce", "penetr",
+                    "散步", "散射", "弹道", "命中", "spread_", "angle", "random_angle"]
+
+    @staticmethod
+    def load_string_table(path: str) -> list:
+        data = open(path, "rb").read()
+        count = struct.unpack_from("<i", data, 0)[0]
+        table = []
+        for i in range(count):
+            start = struct.unpack_from("<i", data, 4 + i * 4)[0]
+            end = struct.unpack_from("<i", data, 4 + (i + 1) * 4)[0]
+            length = end - start
+            if length <= 0:
+                table.append("")
+                continue
+            raw = data[start + 4:start + 4 + length]
+            try:
+                s = raw.decode("gbk").strip()
+            except UnicodeDecodeError:
+                s = raw.decode("gbk", errors="replace").strip()
+            table.append(s)
+        return table
+
+    @staticmethod
+    def extract_strings(data: bytes, table: list) -> list:
+        """解析 token 流，返回所有字符串 token（按出现顺序）"""
+        if len(data) < 2 or data[:2] != b"\xb0\xd0":
+            return []
+        out = []
+        pos = 2
+        while pos + 5 <= len(data):
+            t = data[pos]
+            v = struct.unpack_from("<i", data, pos + 1)[0]
+            if t in (5, 6, 7, 8, 10):
+                s = table[v] if 0 <= v < len(table) else ""
+                if s:
+                    out.append(s)
+            pos += 5
+        return out
+
+    @staticmethod
+    def scan_pvf(root: str, keywords: list, limit: int = 40) -> int:
+        table = PvfSearchTool.load_string_table(STRING_TABLE_BIN)
+        print(f"stringtable: {len(table)} 条，关键词: {keywords}")
+        hits = 0
+        total = 0
+        for dirpath, _dirs, files in os.walk(root):
+            for fn in files:
+                ext = os.path.splitext(fn)[1].lower()
+                if ext not in PvfSearchTool.SCRIPT_EXTS:
+                    continue
+                path = os.path.join(dirpath, fn)
+                try:
+                    data = open(path, "rb").read()
+                except OSError:
+                    continue
+                total += 1
+                strings = PvfSearchTool.extract_strings(data, table)
+                if not strings:
+                    continue
+                matched = []
+                for s in strings:
+                    low = s.lower()
+                    for kw in keywords:
+                        if kw in low:
+                            matched.append(s)
+                            break
+                if matched:
+                    hits += 1
+                    if hits <= limit:
+                        print(f"\n### {os.path.relpath(path, root)}")
+                        for s in matched[:8]:
+                            print(f"    {s[:120]}")
+        print(f"\n扫描 {total} 个 ScriptFile，命中 {hits} 个文件")
+        return hits
+
+    @staticmethod
+    def run(argv):
+        if not argv:
+            print("用法: python tools/dnf/inspect.py pvf <目录> [关键词...]（合并后: dnf_tools.py pvf-search <目录> [关键词...]）")
+            sys.exit(2)
+        directory = argv[0]
+        keywords = argv[1:] if len(argv) > 1 else PvfSearchTool.PVF_KEYWORDS
+        PvfSearchTool.scan_pvf(directory, [k.lower() for k in keywords])
+
+
+class AudioXmlTool:
+    """inspect.py audio-xml 子命令 — audio.xml EFFECT 表概览 + 内置技能音效关键词命中（ID→FILE）
+
+    用法: python tools/dnf/dnf_tools.py audio-xml
+    """
+
+    AUDIO_KEYWORDS = ["kill_point", "siryun", "headshot", "upper_slash", "aerialknee",
+                      "liftslash", "multihead", "backstep", "grenade"]
+
+    @staticmethod
+    def load_audio_entries():
+        """audio.xml → [(完整FILE路径, ID)] 与 FILE 名(去路径小写)→ID 映射。"""
+        raw = open(AUDIO_XML_PATH, encoding="utf-8").read()
+        entries = [(f.replace("\\", "/"), i)
+                   for f, i in re.findall(r'<EFFECT[^>]*FILE="([^"]+)"[^>]*ID="([^"]+)"[^>]*/>', raw)]
+        file_to_id = {f.split("/")[-1].lower(): i for f, i in entries}
+        return entries, file_to_id
+
+    @staticmethod
+    def run(argv):
+        entries, _ = AudioXmlTool.load_audio_entries()
+        print("EFFECT 总数:", len(entries))
+        print("解析条目:", len(entries))
+        for kw in AudioXmlTool.AUDIO_KEYWORDS:
+            hits = [(i, f) for f, i in entries if kw.lower() in i.lower()]
+            print(f"=== {kw} : {len(hits)} 条")
+            for i, f in hits[:8]:
+                print(f"    ID={i} FILE={f}")
+
+
+class SkillsSurveyTool:
+    """inspect.py skills 子命令 — 三角色技能系统可行性统计（指令可解析+动画在 anim_clips+特效已打包）
+
+    用法: python tools/dnf/dnf_tools.py skills-survey
+    """
+
+    @staticmethod
+    def parse_cmd(cmd: str):
+        """解析 DNF 指令文本 → (方向序列, 终结键) 或 None。支持 →→+Z、↓↑+Z、Z、↑(按住)+Z。"""
+        if not cmd:
+            return None
+        cmd = cmd.replace("操作指令", "").replace(":", "").replace("：", "").replace(" ", "")
+        # 特殊前置（动作中/被攻击中/跳跃状态/流心动作）暂不支持 → None
+        if any(k in cmd for k in ["动作中", "被攻击", "被背击", "跳跃状态", "按住稍停", "流心"]):
+            return None
+        m = re.match(r"^(.*?)[+＋]([A-Za-z]+)$", cmd)
+        if not m:
+            # 无方向序列：纯键（Z / Space / X）
+            if re.fullmatch(r"(Z|X|Space|C)", cmd):
+                return ([], cmd)
+            return None
+        seq, key = m.group(1), m.group(2)
+        if not re.fullmatch(r"(Z|X|Space|C)", key):
+            return None
+        dirs = [DIR_MAP.get(ch) for ch in seq]
+        if any(d is None for d in dirs):
+            return None
+        return (dirs, key)
+
+    @staticmethod
+    def run(argv):
+        for c in THREE_CHARACTERS:
+            cfg = json.load(open(os.path.join(PLAYER_DIR, c, c + ".json"), encoding="utf-8"))
+            clips = {k.lower() for k in cfg.get("anim_clips", {})}
+            sk = json.load(open(os.path.join(PLAYER_DIR, c, c + "_skills.json"), encoding="utf-8"))
+            eff_dir = os.path.join(PLAYER_DIR, c, "effect")
+            packed = set(os.listdir(eff_dir)) if os.path.isdir(eff_dir) else set()
+            ok = []
+            for key, v in sk.items():
+                if v.get("type") != "[active]":
+                    continue
+                parsed = SkillsSurveyTool.parse_cmd(v.get("command") or "")
+                if not parsed:
+                    continue
+                anims = v.get("animation") or []
+                if not anims or anims[0].lower() not in clips:
+                    continue
+                fx = v.get("effect") or {}
+                fx_dir = (fx.get("dir") or "").rstrip("/").split("/")[-1]
+                if fx_dir and fx_dir not in packed:
+                    continue
+                ok.append((key.split("/")[-1], v.get("name"), parsed, len(anims), v.get("sound") or ""))
+            print(f"=== {c}: 可用技能 {len(ok)} 个")
+            for name, cn, parsed, na, snd in ok[:25]:
+                dirs, key = parsed
+                print(f"    {name} <- {''.join(dirs)}+{key} | anim={na}段 sound={snd.split('/')[-1] if snd else '-'}")
+
+
+class SoundsVerifyTool:
+    """inspect.py sounds 子命令 — _skills.json sound 字段 ↔ audio.xml EFFECT 权威 ID 交叉校验
+
+    用法: python tools/dnf/dnf_tools.py sounds-verify
+    """
+
+    @staticmethod
+    def run(argv):
+        _, file_to_id = AudioXmlTool.load_audio_entries()
+        for c in THREE_CHARACTERS:
+            sk = json.load(open(os.path.join(PLAYER_DIR, c, c + "_skills.json"), encoding="utf-8"))
+            total = matched = 0
+            missing = []
+            for k, v in sk.items():
+                s = v.get("sound")
+                if not s:
+                    continue
+                total += 1
+                sid = file_to_id.get(s.lower())
+                if sid:
+                    matched += 1
+                else:
+                    missing.append((k.split("/")[-1], s))
+            print(f"=== {c}: sound {total} 个 | audio.xml 权威命中 {matched} | 未命中 {len(missing)}")
+            for m in missing[:10]:
+                print("   MISS:", m)
+
+
+class SoundsDiagTool:
+    """inspect.py sounds-diag 子命令 — 男鬼未命中 sound 的 audio.xml 模糊匹配诊断
+
+    用法: python tools/dnf/dnf_tools.py sounds-diag
+    """
+
+    @staticmethod
+    def run(argv):
+        entries, _ = AudioXmlTool.load_audio_entries()
+        # 文件名（小写，去扩展名、去下划线）→ ID
+        norm_map = {}
+        for f, i in entries:
+            base = f.split("/")[-1].lower().replace(".ogg", "").replace("_", "")
+            norm_map.setdefault(base, []).append((i, f))
+
+        sk = json.load(open(os.path.join(PLAYER_DIR, "GhostKnight_male", "GhostKnight_male_skills.json"),
+                            encoding="utf-8"))
+        miss_list = []
+        for k, v in sk.items():
+            s = v.get("sound")
+            if not s:
+                continue
+            if not any(s.lower() == f.split("/")[-1].lower() for f, _ in entries):
+                miss_list.append((k.split("/")[-1], s))
+
+        print(f"未命中 {len(miss_list)} 个，模糊匹配：")
+        for skill, snd in miss_list[:20]:
+            n = snd.lower().replace(".ogg", "").replace("_", "")
+            hits = norm_map.get(n, [])
+            if hits:
+                print(f"  {skill}: {snd} -> 相似 {hits[:3]}")
+            else:
+                print(f"  {skill}: {snd} -> audio.xml 无相似（可能音效不在 audio.xml）")
+
+
+# ============================================================================
+# npk.py → NpkFullTool / NpkInventoryTool / NpkPartsTool（三合一入口平铺拆分；
+#          subprocess 包装 run()/png_count() 归 NpkFullTool——原 helper 名 run 与
+#          Tool 入口名冲突，更名 node_run，其余逐行保留）
+# ============================================================================
+
+class NpkFullTool:
+    """npk.py full 子命令 — NPK 完整解包流水线：npk_decoder 解包内置 NPKS 清单
+    → 全部 IMG 逐帧导出 PNG（持久归档 OUT_ROOT，UI 窗口素材来源 c62cf124）
+
+    用法: python tools/dnf/dnf_tools.py npk-full
+    """
+
+    DECODER = r'C:/Workspace/4dev/workspace/cpp-learing/dnf-like/src/tool/tools/npk_decoder.js'
+    IMG2PNG = r'C:/Workspace/4dev/workspace/cpp-learing/dnf-like/src/tool/tools/img_to_png.js'
+    NPK_DIR = IMAGE_PACKS2_DIR
+    OUT_ROOT = r'C:/Workspace/4dev/godot/dnf-ui-frames'
+
+    NPKS = [
+        'sprite_interface2_auction.NPK',
+        'sprite_interface2_common.NPK',
+        'sprite_interface2_ui_personalinformation.NPK',
+    ]
+
+    @staticmethod
+    def node_run(cmd):
+        r = subprocess.run(cmd, capture_output=True, text=True, encoding='utf-8', errors='replace')
+        return r.returncode, (r.stdout or '') + (r.stderr or '')
+
+    @staticmethod
+    def png_count(out):
+        return len([f for f in os.listdir(out) if f.endswith('.png')]) if os.path.isdir(out) else 0
+
+    # ---------- full ----------
+
+    @staticmethod
+    def find_imgs(out_dir):
+        imgs = []
+        for dp, _dn, fn in os.walk(out_dir):
+            for f in fn:
+                if f.lower().endswith('.img'):
+                    imgs.append(os.path.join(dp, f))
+        return sorted(set(imgs))
+
+    @staticmethod
+    def run(argv):
+        for npk in NpkFullTool.NPKS:
+            name = os.path.splitext(npk)[0]
+            npk_path = os.path.join(NpkFullTool.NPK_DIR, npk)
+            out_dir = os.path.join(NpkFullTool.NPK_DIR, name + '_output')
+            print(f'===== {npk} =====')
+            if not os.path.isdir(out_dir):
+                code, log = NpkFullTool.node_run(['node', NpkFullTool.DECODER, npk_path])
+                print(f'  decode: exit={code}, output={out_dir} exists={os.path.isdir(out_dir)}')
+                if code != 0:
+                    print('  LOG:', log[-400:])
+                    continue
+            else:
+                print('  decode: 已解包，跳过')
+            imgs = NpkFullTool.find_imgs(out_dir)
+            print(f'  IMG 文件 {len(imgs)} 个')
+            for img in imgs:
+                base = os.path.splitext(os.path.basename(img))[0]
+                # 去掉 NPK 名前缀（老式平铺命名 sprite_interface2_common_xxx.img → xxx）
+                short = base
+                if base.lower().startswith(name.lower() + '_'):
+                    short = base[len(name) + 1:]
+                out = os.path.join(NpkFullTool.OUT_ROOT, short)
+                code, log = NpkFullTool.node_run(['node', NpkFullTool.IMG2PNG, img, out])
+                n = NpkFullTool.png_count(out)
+                mark = 'OK' if code == 0 and n else 'FAIL'
+                print(f'    [{mark}] {short:<28} {n:>4} 帧')
+                if mark == 'FAIL':
+                    print('        LOG:', (log or '').strip().splitlines()[-1][:160] if log.strip() else '')
+
+
+class NpkInventoryTool:
+    """npk.py inventory 子命令 — inventory 系 IMG 指定清单导出
+    （JOBS 表：解包目录+IMG 名 → OUT_ROOT 子目录）
+
+    用法: python tools/dnf/dnf_tools.py npk-inventory
+    """
+
+    # (IMG 所在解包目录, IMG 文件名, 输出子目录)
+    INVENTORY_JOBS = [
+        ('sprite_interface_newstyle_windows_inventory_output',
+         'sprite_interface_newstyle_windows_inventory_inventory.img', 'inventory'),
+        ('sprite_interface_newstyle_windows_inventory_output',
+         'sprite_interface_newstyle_windows_inventory_inventory_cn.img', 'inventory_cn'),
+        ('sprite_interface_newstyle_windows_inventory_output',
+         'sprite_interface_newstyle_windows_inventory_inventory_tw.img', 'inventory_tw'),
+        ('sprite_interface_newstyle_windows_inventory_output',
+         'sprite_interface_newstyle_windows_inventory_epiceffect.img', 'epiceffect'),
+        ('sprite_interface_newstyle_windows_inventory_output',
+         'sprite_interface_newstyle_windows_inventory_slot_add_effect.img', 'slot_add_effect'),
+        ('sprite_interface_newstyle_windows_inventory(ex)_output',
+         'sprite_interface_newstyle_windows_inventory_inventory.img', 'ex_inventory'),
+        ('sprite_interface_newstyle_windows_inventory(ex)_output',
+         'sprite_interface_newstyle_windows_inventory_inventory_tw.img', 'ex_inventory_tw'),
+        ('sprite_interface_newstyle_windows_inventory(ex)_output',
+         'sprite_interface_newstyle_windows_inventory_slot_add_effect.img', 'ex_slot_add_effect'),
+    ]
+
+    @staticmethod
+    def run(argv):
+        total = 0
+        for subdir, img_name, out_name in NpkInventoryTool.INVENTORY_JOBS:
+            img = os.path.join(IMAGE_PACKS2_DIR, subdir, img_name)
+            out = os.path.join(NpkFullTool.OUT_ROOT, out_name)
+            if not os.path.exists(img):
+                print(f'!! IMG 缺失: {img}')
+                continue
+            r = subprocess.run(['node', NpkFullTool.IMG2PNG, img, out],
+                               capture_output=True, text=True, encoding='utf-8', errors='replace')
+            last = (r.stdout or '').strip().splitlines()[-1] if (r.stdout or '').strip() else 'ERR'
+            n = NpkFullTool.png_count(out)
+            total += n
+            print(f'{out_name:<20} {n:>4} 帧   [{last[-40:]}]')
+        print(f'\n合计 {total} 帧 → {NpkFullTool.OUT_ROOT}')
+
+
+class NpkPartsTool:
+    """npk.py parts 子命令 — UI 部件导出器：%TEMP%/img_to_png 导出缓存按 PARTS 帧号表
+    拷贝为 Godot 独立纹理资产 → assets/ui/dnf_parts/<语义名>.png，并反向合成九宫格源图。
+    不做拼接——组合交给 Godot 场景（NinePatchRect/TextureRect/Button）。
+    需先跑过 img_to_png 导出（wc_frames/inv_frames/tw_frames/profile_frames/newinv_frames/nuinfo_frames）。
+
+    用法: python tools/dnf/dnf_tools.py npk-parts
+    """
+
+    # %TEMP% img_to_png 导出缓存目录名
+    T_FRAMES = r'C:\Users\Developer\AppData\Local\Temp'
+
+    # (源目录, 帧号, 输出名)  —— 帧号依据 PVF ui 定义与视觉比对
+    PARTS = [
+        # ── WindowCommon：窗口九宫格（board image #213-221，四角/边/心）──
+        ('wc_frames', 213, 'board_tl'),
+        ('wc_frames', 214, 'board_tm'),
+        ('wc_frames', 215, 'board_tr'),
+        ('wc_frames', 216, 'board_ml'),
+        ('wc_frames', 217, 'board_mm'),
+        ('wc_frames', 218, 'board_mr'),
+        ('wc_frames', 219, 'board_bl'),
+        ('wc_frames', 220, 'board_bm'),
+        ('wc_frames', 221, 'board_br'),
+        # ── WindowCommon：按钮 ──
+        ('wc_frames', 12, 'btn_sort_normal'),      # 整理钮 蓝底
+        ('wc_frames', 13, 'btn_sort_hover'),       # 整理钮 亮蓝
+        ('wc_frames', 26, 'tab_dark'),             # 深色条(216x40 标签/按钮底)
+        ('wc_frames', 27, 'tab_active'),           # 蓝框条(216x40 选中态)
+        # ── Inventory：装备栏 ──
+        ('inv_frames', 11, 'panel_avatar'),        # avatar 穿戴区底板(246x156 含立绘背景)
+        ('inv_frames', 12, 'panel_creature'),      # 宠物页底板(246x141)
+        ('inv_frames', 19, 'cell_gold'),           # 32×32 金框格(金币框/特殊格)
+        ('inv_frames', 20, 'cell_blue'),           # 32×32 蓝框格
+        ('inv_frames', 21, 'panel_bag'),           # 物品页背包板(238x96)
+        ('inv_frames', 1,  'weight_fill'),         # 重量条红色进度(122x7)
+        ('inv_frames', 2,  'weight_slot'),         # 重量条黑色槽
+        ('inv_frames', 18, 'deco_magic_circle'),   # 魔阵装饰(110x46 LINEARDODGE)
+        # ── Inventory_tw：底部货币行 ──
+        ('tw_frames', 0, 'bar_currency'),          # 行背景框(左栏)
+        ('tw_frames', 1, 'bar_currency_b'),        # 行背景框(右栏变体)
+        ('tw_frames', 2, 'bar_currency_s'),        # 短条变体
+        ('tw_frames', 4, 'icon_token'),            # 代币券 C 图标
+        ('tw_frames', 5, 'icon_point'),            # 点券 C 图标(黄)
+        ('tw_frames', 6, 'icon_rabbit'),           # 活动/兔子图标
+        ('tw_frames', 7, 'icon_gold'),             # 金币堆图标
+        # ── Profile：个人信息窗（后续窗口用，先备齐）──
+        ('profile_frames', 0,  'panel_userinfo'),  # 个人信息窗口底图
+        ('profile_frames', 14, 'stat_icons'),      # 属性小图标集
+        ('profile_frames', 27, 'frame_badge_a'),   # 徽章框A
+        ('profile_frames', 28, 'frame_badge_b'),   # 徽章框B
+        # ── 宠物页（后续）──
+        ('newinv_frames', 15, 'pet_side_a'),
+        ('newinv_frames', 16, 'pet_side_b'),
+        ('newinv_frames', 17, 'pet_side_c'),
+        ('nuinfo_frames', 13, 'pet_circle'),       # 宠物魔法阵底座
+    ]
+
+    PARTS_OUT = os.path.join(PROJ_ROOT, 'assets', 'ui', 'dnf_parts')
+
+    @staticmethod
+    def synthesize_board(out_dir):
+        """九宫格 9 片 → 反向合成单张源图 board_source.png (26×27)，
+        供 Godot NinePatchRect 使用（patch_margin: l/r=12, t/b=13）"""
+        from PIL import Image as I
+        def g(name):
+            p = os.path.join(out_dir, name + '.png')
+            return I.open(p).convert('RGBA')
+        tl, tm, tr = g('board_tl'), g('board_tm'), g('board_tr')
+        ml, mm, mr = g('board_ml'), g('board_mm'), g('board_mr')
+        bl, bm, br = g('board_bl'), g('board_bm'), g('board_br')
+        cw, ch = tl.size                      # 12×13
+        mw, mh = tm.size[0], ml.size[1]       # 中段原尺寸
+        W, H = cw * 2 + mw, ch * 2 + mh
+        canvas = I.new('RGBA', (W, H))
+        for img, x, y in [(tl,0,0),(tm,cw,0),(tr,W-cw,0),
+                          (ml,0,ch),(mm,cw,ch),(mr,W-cw,ch),
+                          (bl,0,H-ch),(bm,cw,H-ch),(br,W-cw,H-ch)]:
+            canvas.paste(img, (x, y))
+        canvas.save(os.path.join(out_dir, 'board_source.png'))
+        print('synthesize board_source.png', canvas.size)
+
+    @staticmethod
+    def run(argv):
+        os.makedirs(NpkPartsTool.PARTS_OUT, exist_ok=True)
+        ok = fail = 0
+        for src, n, name in NpkPartsTool.PARTS:
+            p = os.path.join(NpkPartsTool.T_FRAMES, src, '%04d.png' % n)
+            if not os.path.exists(p):
+                print('!! MISSING', src, n, '->', name)
+                fail += 1
+                continue
+            shutil.copy2(p, os.path.join(NpkPartsTool.PARTS_OUT, name + '.png'))
+            ok += 1
+        import PIL  # noqa 确保 PIL 可用
+        NpkPartsTool.synthesize_board(NpkPartsTool.PARTS_OUT)
+        print(f'导出 {ok} / 缺失 {fail} → {NpkPartsTool.PARTS_OUT}')
+
+
+# ============================================================================
+# 总入口：28 个子命令平铺注册（argparse choices 分发，argv 透传各 Tool.run）
+# ============================================================================
+
+SUBCOMMANDS = {
+    # 提取类
+    "chr-parser": ChrParserTool,
+    "extract-chr": ExtractChrTool,
+    "skl-skills": SklSkillsTool,
+    "bullet-boxes": BulletBoxesTool,
+    "item-icons-extract": ItemIconsExtractTool,
+    # 构建类
+    "equip-merge": EquipMergeTool,
+    "item-icons-pack": ItemIconsPackTool,
+    "inventory-window": InventoryWindowTool,
+    "dnf-windows": DnfWindowsTool,
+    "parse-ani": ParseAniTool,
+    "gunner-anims": GunnerAnimsTool,
+    "gunner-anims-rebuild": GunnerAnimsRebuildTool,
+    "anim-delays": AnimDelaysTool,
+    "gunner-config": GunnerConfigTool,
+    "resolve-links": ResolveLinksTool,
+    "parse-ptl": ParsePtlTool,
+    "map-skill-sounds": MapSkillSoundsTool,
+    # 注入类（原 inject_skills.py 三合一）
+    "inject-growtype": InjectGrowtypeTool,
+    "inject-balance": InjectBalanceTool,
+    "inject-sound-ids": InjectSoundIdsTool,
+    # 调查类（原 inspect.py 五合一）
+    "pvf-search": PvfSearchTool,
+    "audio-xml": AudioXmlTool,
+    "skills-survey": SkillsSurveyTool,
+    "sounds-verify": SoundsVerifyTool,
+    "sounds-diag": SoundsDiagTool,
+    # NPK 类（原 npk.py 三合一）
+    "npk-full": NpkFullTool,
+    "npk-inventory": NpkInventoryTool,
+    "npk-parts": NpkPartsTool,
+}
+
+EPILOG = """子命令分组与参数速查（来源: tools/dnf/ 20 个 Python 脚本机械合并）:
+  【提取类】
+    chr-parser                              冒烟自检（无参数）
+    extract-chr                             .chr → 明文缓存+JSON（需 pvfUtility localhost:27000）
+    skl-skills                              .skl 批量反编译 → *_skills.json（需 pvfUtility）
+    bullet-boxes                            子弹判定盒提取（无参数）
+    item-icons-extract [icon_map.txt]       装备图标 PNG + icon_map.json（默认 _icon_map.txt）
+  【构建类】
+    equip-merge                             equip/*.json → equipment.json（无参数）
+    item-icons-pack                         图标图集打包 + equipment.json 注入（无参数）
+    inventory-window                        装备栏底图组装（无参数）
+    dnf-windows                             DNF 四窗口复刻组装（无参数）
+    parse-ani <file.ani>                    二进制 .ani 解析
+    gunner-anims                            女枪 anim_clips 构建（无参数）
+    gunner-anims-rebuild                    按 atgunner.chr 重建 anim_clips（无参数）
+    anim-delays                             anim_clips 补 delay 数组（无参数）
+    gunner-config                           Gunner_female.json + 装备配置构建（无参数）
+    resolve-links <coords.json> <输出.json> coords LINK 结构解析
+    parse-ptl <file.ptl>                    .ptl 粒子配置解析
+    map-skill-sounds                        ⚠️ DEPRECATED 废弃保留，勿运行
+  【注入类】（growtype/balance 需 pvfUtility localhost:27000）
+    inject-growtype                         .skl growtype → 转职归属字段
+    inject-balance                          .skl dungeon 段 → MP/冷却/command_seq
+    inject-sound-ids                        audio.xml EFFECT ID → sound_id 字段
+  【调查类】（只读，不修改任何文件）
+    pvf-search <目录> [关键词...]           ScriptFile 字符串层关键词搜索
+    audio-xml                               audio.xml EFFECT 表概览 + 关键词命中
+    skills-survey                           三角色技能系统可行性统计
+    sounds-verify                           sound ↔ audio.xml 权威 ID 交叉校验
+    sounds-diag                             男鬼未命中音效模糊诊断
+  【NPK 类】（依赖 cpp-learing Node 工具）
+    npk-full                                NPKS 清单整包解码 → 全 IMG 逐帧导出
+    npk-inventory                           inventory 系 IMG 清单导出
+    npk-parts                               导出缓存帧号表 → assets/ui/dnf_parts 部件导出
+"""
+
+
+def main():
+    sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+    ap = argparse.ArgumentParser(
+        prog="python tools/dnf/dnf_tools.py",
+        description="DNF 素材工具链单一入口（tools/dnf/ 20 个 Python 脚本机械合并，28 个平铺子命令）",
+        epilog=EPILOG,
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+    )
+    ap.add_argument("command", choices=list(SUBCOMMANDS), metavar="command",
+                    help="子命令（--help 查看分组总览；用法详见底部速查）")
+    ns, rest = ap.parse_known_args()
+    SUBCOMMANDS[ns.command].run(rest)
+
+
+if __name__ == "__main__":
+    main()
