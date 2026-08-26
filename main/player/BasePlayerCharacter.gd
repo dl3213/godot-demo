@@ -50,14 +50,8 @@ var DATA_DIR: String = ""
 var ANIM_CLIPS_PATH: String = ""
 var ATTACK_FRAME_CONFIG_PATH: String = ""
 var STATS_PATH: String = ""
-var HITBOX_OFFSET: Vector2 = Vector2(40, -30)
-var HITBOX_SIZE: Vector2 = Vector2(55, 38)
-var COLLISION_SIZE: Vector2 = Vector2(28, 64)
-
 # Node references
 var animated_sprite: AnimatedSprite2D
-var attack_hit_box: Area2D
-var hurt_box: HurtBox
 var debug_node: CharacterDebug
 # 可见角色渲染层（Equipment 装备根）。运行时 animated_sprite 隐藏（纯动画驱动），
 # 实际可见的是 Equipment 下的 skin/coat/weapon 层——跳跃 Z 位移必须作用到这里。
@@ -250,9 +244,6 @@ func _apply_config() -> void:
 	ANIM_CLIPS_PATH = config.get("anim_clips_path", ASSET_DIR + "anim_clips.json")
 	ATTACK_FRAME_CONFIG_PATH = config.get("attack_frame_config_path", "")
 	STATS_PATH = config.get("stats_path", "")
-	HITBOX_OFFSET = config.get("hitbox_offset", Vector2(40, -30))
-	HITBOX_SIZE = config.get("hitbox_size", Vector2(55, 38))
-	COLLISION_SIZE = config.get("collision_size", Vector2(28, 64))
 	SPEED = config.get("speed", 340.0)
 	DASH_SPEED = config.get("dash_speed", 620.0)
 	JUMP_HEIGHT = config.get("jump_height", 85.0)
@@ -543,8 +534,6 @@ func _get_weapon_type() -> String:
 func _build_nodes() -> void:
 	if has_node("AnimatedSprite2D"):
 		animated_sprite = $AnimatedSprite2D
-		hurt_box = $HurtBox if has_node("HurtBox") else null
-		attack_hit_box = $AttackHitBox if has_node("AttackHitBox") else null
 		if not Engine.is_editor_hint():
 			animated_sprite.visible = false
 		# 动态创建装备节点（如场景已有同名节点则复用）
@@ -606,9 +595,6 @@ func _build_nodes() -> void:
 						if sprite is Sprite2D:
 							sprite.queue_free()
 		visual_root = $Equipment if has_node("Equipment") else null
-		# 场景提供 AnimatedSprite2D 时下方全构造被跳过，攻击箱/受击箱若场景未摆放则动态补齐
-		#（三个职业 tscn 均无 AttackHitBox/HurtBox 节点，缺失会导致攻击判定/受击判定失效）
-		_ensure_combat_boxes()
 		return
 
 	# AnimatedSprite2D
@@ -653,45 +639,6 @@ func _build_nodes() -> void:
 
 		# 确保部件容器顺序与渲染顺序一致（不依赖 config 键顺序）
 		_reorder_equip_containers(equip_root)
-
-	# Collision
-	var collision := CollisionShape2D.new()
-	var rect := RectangleShape2D.new()
-	rect.size = COLLISION_SIZE
-	collision.shape = rect
-	add_child(collision)
-
-	# 攻击箱/受击箱（全构造路径：场景未提供 AnimatedSprite2D 时）
-	_ensure_combat_boxes()
-
-
-## 动态补齐攻击箱（AttackHitBox）与受击箱（HurtBox）：场景未摆放时创建。
-## 攻击箱 layer=4/mask=64（玩家攻击 → 敌人受击），受击箱 layer=32/mask=8（敌人攻击 → 玩家受击）。
-func _ensure_combat_boxes() -> void:
-	if not is_instance_valid(attack_hit_box):
-		attack_hit_box = Area2D.new()
-		attack_hit_box.collision_layer = 4
-		attack_hit_box.collision_mask = 64
-		attack_hit_box.monitoring = false
-		attack_hit_box.area_entered.connect(_on_attack_area_entered)
-		var hit_rect := RectangleShape2D.new()
-		hit_rect.size = HITBOX_SIZE
-		var hit_collision := CollisionShape2D.new()
-		hit_collision.shape = hit_rect
-		attack_hit_box.add_child(hit_collision)
-		add_child(attack_hit_box)
-	if not is_instance_valid(hurt_box):
-		hurt_box = HurtBox.new()
-		hurt_box.collision_layer = 32
-		hurt_box.collision_mask = 8
-		if stats:
-			hurt_box.owner_stats = stats
-		var hurt_rect := RectangleShape2D.new()
-		hurt_rect.size = COLLISION_SIZE
-		var hurt_collision := CollisionShape2D.new()
-		hurt_collision.shape = hurt_rect
-		hurt_box.add_child(hurt_collision)
-		add_child(hurt_box)
 
 
 ## 创建角色调试节点（F3 切换显示）：展示状态机当前/上一状态、连击、冲刺、
@@ -747,27 +694,6 @@ func _combo_hold_window() -> float:
 func set_active(active: bool) -> void:
 	visible = active
 	process_mode = PROCESS_MODE_INHERIT if active else PROCESS_MODE_DISABLED
-
-
-# ============================================================================
-# Editor hitbox visualization
-# ============================================================================
-
-func _draw() -> void:
-	if not Engine.is_editor_hint():
-		return
-	if not attack_hit_box:
-		return
-	if not attack_hit_box.monitoring:
-		return
-	var pos := attack_hit_box.position
-	var hit_collision := attack_hit_box.get_child(0) as CollisionShape2D
-	if not hit_collision or not (hit_collision.shape is RectangleShape2D):
-		return
-	var size: Vector2 = hit_collision.shape.size
-	var rect := Rect2(pos - size * 0.5, size)
-	draw_rect(rect, Color(1, 0, 0, 0.25), true)
-	draw_rect(rect, Color(1, 0, 0, 0.6), false, 1.0)
 
 
 # ============================================================================
@@ -1482,8 +1408,6 @@ func _on_damage_received(damage: float, knockback: Vector2) -> void:
 
 
 func _start_hurt_effects() -> void:
-	if is_instance_valid(hurt_box):
-		hurt_box.monitoring = false
 	var tween := create_tween().set_loops(3)
 	tween.tween_property(animated_sprite, "modulate", Color.RED, stats.hit_stun_duration / 6)
 	tween.tween_property(animated_sprite, "modulate", Color.WHITE, stats.hit_stun_duration / 6)
@@ -1492,14 +1416,10 @@ func _start_hurt_effects() -> void:
 
 func _on_hurt_effects_end() -> void:
 	animated_sprite.modulate = Color.WHITE
-	if is_instance_valid(hurt_box):
-		hurt_box.monitoring = true
 
 
 func _cleanup_damage_state() -> void:
 	animated_sprite.modulate = Color.WHITE
-	if is_instance_valid(hurt_box):
-		hurt_box.monitoring = true
 
 
 # ============================================================================
@@ -1511,8 +1431,6 @@ func _on_died() -> void:
 		return
 	_change_state(State.Dead)
 	velocity = Vector2.ZERO
-	if is_instance_valid(hurt_box):
-		hurt_box.monitoring = false
 	_show_death_overlay()
 	death_timer = DEATH_WAIT_TIME
 
@@ -1571,8 +1489,6 @@ func _respawn_from_save() -> void:
 	if is_instance_valid(visual_root):
 		visual_root.position.y = 0.0
 
-	if is_instance_valid(hurt_box):
-		hurt_box.monitoring = true
 	animated_sprite.modulate = Color.WHITE
 	_change_state(State.Stay)
 
@@ -1633,9 +1549,6 @@ func _play_animation(state: State) -> void:
 	animated_sprite.speed_scale = _jump_speed_scale(anim_name, state)
 	var attack_states := _get_attack_states()
 	if state in attack_states:
-		# 场景可能未提供 AttackHitBox，防御空引用
-		if is_instance_valid(attack_hit_box) and attack_hit_box.has_method(&"reset_hits"):
-			attack_hit_box.reset_hits()
 		# 新攻击状态开始：重置攻击帧防重（重播同动画同帧也要重新回调 hook）
 		_last_attack_frame_key = ""
 	if state in attack_states + [State.SkillActive, State.Damage1, State.Down, State.Dead]:
@@ -1761,31 +1674,6 @@ func _on_animated_frame_changed() -> void:
 	var seq: Array = anim_frame_seq.get(anim_name, [])
 	var actual_idx: int = int(seq[local_frame]) if not seq.is_empty() and local_frame < seq.size() else start_frame + local_frame
 
-	if attack_hit_box:
-		var facing_sign: float = 1.0 if not animated_sprite.flip_h else -1.0
-		# 攻击判定：仅攻击动画激活（attack_frame_config = 手工 attack_frames 帧范围）。
-		# .ani 的 DAMAGE BOX 是受击碰撞箱（hurtbox），不用于攻击判定——攻击箱用
-		# 固定 HITBOX_OFFSET/SIZE（或将来独立的攻击 box 数据）。
-		if anim_name in attack_frame_config:
-			var frame_range: Array = attack_frame_config[anim_name]
-			var frame_active := (
-				local_frame >= int(frame_range[0]) and local_frame <= int(frame_range[1])
-			)
-			# 近战判定开关：枪手类角色关闭（改由子弹承担伤害），近战角色默认开启
-			attack_hit_box.monitoring = frame_active and _attack_hitbox_enabled(anim_name)
-			if frame_active:
-				_update_hitbox_frame(anim_name, local_frame, facing_sign)
-				# 同帧防重：_on_animated_frame_changed 会被多处直接调用，仅帧变化时回调 hook
-				var atk_key := anim_name + ":" + str(local_frame)
-				if atk_key != _last_attack_frame_key:
-					_last_attack_frame_key = atk_key
-					_on_attack_frame(anim_name, local_frame, facing_sign)
-		else:
-			attack_hit_box.monitoring = false
-
-	# DAMAGE BOX = 受击碰撞箱：每帧同步角色受击判定（随动画姿态变化）
-	_update_hurtbox_frame(anim_name, local_frame)
-
 	# body 渲染已移交给 skin 装备层
 
 	# 初始化身体锚点参考（默认动画首帧 body 中心，对应 .ani 的 IMAGE_POS 恒定锚点）
@@ -1845,25 +1733,9 @@ func _on_animated_frame_changed() -> void:
 					spr.texture = null
 					spr.position = Vector2.ZERO
 
-	# Editor hitbox overlay refresh
-	queue_redraw()
 
-
-# ============================================================================
-# Per-frame hitbox update
-# ============================================================================
-
-func _update_hitbox_frame(anim_name: String, local_frame: int, facing_sign: float) -> void:
-	# 攻击判定：固定位置/尺寸（.ani DAMAGE BOX 是受击箱，不用于攻击）
-	attack_hit_box.position = Vector2(HITBOX_OFFSET.x * facing_sign, HITBOX_OFFSET.y)
-	var hit_collision := attack_hit_box.get_child(0) as CollisionShape2D
-	if hit_collision and hit_collision.shape is RectangleShape2D:
-		hit_collision.shape.size = HITBOX_SIZE
-
-
-## 攻击箱命中敌人（HurtBox 进入）时播放武器命中音效
-func _on_attack_area_entered(_area: Area2D) -> void:
-	_play_attack_hit_sfx()
+func _draw() -> void:
+	pass
 
 
 ## 攻击激活帧回调 hook：attack_frame_config 帧范围内每帧调用（子类可覆盖，
@@ -1875,40 +1747,6 @@ func _on_attack_frame(_anim_name: String, _local_frame: int, _facing_sign: float
 ## 近战判定开关 hook：返回 false 时攻击帧不激活 AttackHitBox（子弹类角色用），默认开启
 func _attack_hitbox_enabled(_anim_name: String) -> bool:
 	return true
-
-
-## DAMAGE BOX → 受击碰撞箱：每帧把角色的受击判定同步到该动画/帧的 box 并集
-## hitboxes 已整合进 anim_clips[anim].hitboxes（动画属性内嵌，不再独立顶层键）
-func _update_hurtbox_frame(anim_name: String, local_frame: int) -> void:
-	if hurt_box == null:
-		return
-	var clip: Variant = _anim_clips_data.get(anim_name)
-	if not (clip is Dictionary):
-		return
-	var box_data: Variant = (clip as Dictionary).get("hitboxes")
-	if not (box_data is Dictionary):
-		return
-	var combined := _combined_box((box_data as Dictionary).get(str(local_frame)))
-	if combined.is_empty():
-		# 该动画无 DAMAGE BOX：受击箱重置为默认，避免残留上一动画的尺寸
-		hurt_box.position = Vector2.ZERO
-		var reset_col := hurt_box.get_child(0) as CollisionShape2D
-		if reset_col and reset_col.shape is RectangleShape2D:
-			reset_col.shape.size = COLLISION_SIZE
-		return
-	var facing_sign: float = 1.0 if not animated_sprite.flip_h else -1.0
-	# 受击箱位置叠加 image_pos 差值（渲染锚点按此平移，与装备层对齐）
-	var delta := _image_pos_delta(anim_name)
-	hurt_box.position = Vector2(
-		(float(combined.get("x", 0.0)) - delta.x) * facing_sign,
-		float(combined.get("y", 0.0)) - delta.y
-	)
-	var collision := hurt_box.get_child(0) as CollisionShape2D
-	if collision and collision.shape is RectangleShape2D:
-		collision.shape.size = Vector2(
-			float(combined.get("w", COLLISION_SIZE.x)),
-			float(combined.get("h", COLLISION_SIZE.y))
-		)
 
 
 ## 当前动画 image_pos 相对 Stay 的差值（渲染锚点 _ref_center 按此平移）

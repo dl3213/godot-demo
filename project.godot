@@ -32,7 +32,7 @@ UI="*res://common/UI.gd"
 
 [debug]
 
-shapes/collision/visible_collision_shapes=true
+shapes/collision/visible_collision_shapes=false
 
 [display]
 
