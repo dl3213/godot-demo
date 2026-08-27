@@ -1,66 +1,15 @@
 [gd_scene format=3 uid="uid://bqfk6fo4d8t5i"]
 
-[ext_resource type="Script" uid="uid://b740rodjpfmff" path="res://main/ui/GameHUD.gd" id="1_86qy8"]
+[ext_resource type="Script" uid="uid://bp40kjeou2vof" path="res://main/ui/GameHUD.gd" id="1_86qy8"]
 [node name="GameHUD" type="CanvasLayer" unique_id=962156168]
 layer = 100
 script = ExtResource("1_86qy8")
 
 [node name="BgFrame" type="TextureRect" parent="." unique_id=574386088]
-offset_left = 75.0
-offset_top = 527.0
-offset_right = 1008.0
-offset_bottom = 637.0
-mouse_filter = 2
-texture = null
-stretch_mode = 2
-
-[node name="HpBar" type="Control" parent="." unique_id=523912382]
-layout_mode = 3
-anchors_preset = 0
-offset_left = 23.0
-offset_top = 126.0
-offset_right = 303.0
-offset_bottom = 156.0
-mouse_filter = 2
-
-[node name="HpFrame" type="TextureRect" parent="HpBar" unique_id=1324118400]
-layout_mode = 0
-offset_right = 280.0
-offset_bottom = 56.0
-mouse_filter = 2
-texture = null
-stretch_mode = 2
-
-[node name="MpBar" type="Control" parent="." unique_id=1525679006]
-layout_mode = 3
-anchors_preset = 0
-offset_left = 20.0
-offset_top = 50.0
-offset_right = 300.0
-offset_bottom = 70.0
-mouse_filter = 2
-
-[node name="MpFrame" type="TextureRect" parent="MpBar" unique_id=1535346724]
-layout_mode = 0
-offset_right = 280.0
-offset_bottom = 56.0
-mouse_filter = 2
-texture = null
-stretch_mode = 2
-
-[node name="SpBar" type="Control" parent="." unique_id=1970112086]
-layout_mode = 3
-anchors_preset = 0
-offset_left = 20.0
-offset_top = 75.0
-offset_right = 300.0
-offset_bottom = 87.0
-mouse_filter = 2
-
-[node name="SpFill" type="TextureRect" parent="SpBar" unique_id=1966917997]
-layout_mode = 0
-offset_right = 280.0
-offset_bottom = 12.0
+offset_left = 86.0
+offset_top = 490.0
+offset_right = 1019.0
+offset_bottom = 600.0
 mouse_filter = 2
 texture = null
 stretch_mode = 2

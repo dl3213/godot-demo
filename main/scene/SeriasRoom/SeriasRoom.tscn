@@ -1,12 +1,12 @@
 [gd_scene format=3 uid="uid://bbh6apds70ryu"]
 
-[ext_resource type="Script" uid="uid://b85n5jbrq4r7x" path="res://main/scene/SeriasRoom.gd" id="1"]
+[ext_resource type="Script" uid="uid://b2ysxsir6j0bi" path="res://main/scene/SeriasRoom/SeriasRoom.gd" id="1"]
 [ext_resource type="PackedScene" uid="uid://0xglrl2miv7c" path="res://main/npc/Seria/Seria.tscn" id="3"]
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_upper"]
-size = Vector2(1066, 322)
+size = Vector2(1119, 300)
 
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_lower"]
-size = Vector2(1066, 322)
+size = Vector2(1119, 300)
 
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_exit"]
 size = Vector2(253, 80)
@@ -15,20 +15,61 @@ size = Vector2(253, 80)
 script = ExtResource("1")
 
 [node name="BG" type="Sprite2D" parent="." unique_id=720546768]
-position = Vector2(533, 322)
 texture = null
+centered = false
 
 [node name="RoomLight" type="AnimatedSprite2D" parent="." unique_id=75336541]
-position = Vector2(533, 322)
+position = Vector2(551, 223)
 sprite_frames = null
 animation = &"idle"
 
 [node name="LeftDoor" type="Sprite2D" parent="." unique_id=1617221490]
+visible = false
 position = Vector2(65, 366)
 texture = null
 
-[node name="AddBottom" type="Sprite2D" parent="." unique_id=1150207224]
-position = Vector2(541, 679)
+[node name="GateNew" type="Sprite2D" parent="." unique_id=1293865736]
+position = Vector2(437, 505)
+texture = null
+flip_h = true
+
+[node name="GateNewEff" type="AnimatedSprite2D" parent="." unique_id=1907577870]
+position = Vector2(443, 470)
+sprite_frames = null
+animation = &"idle"
+flip_h = true
+
+[node name="GateNewGlow" type="AnimatedSprite2D" parent="." unique_id=1040650489]
+position = Vector2(443, 470)
+sprite_frames = null
+animation = &"idle"
+flip_h = true
+
+[node name="GateNewR" type="Sprite2D" parent="." unique_id=912344049]
+position = Vector2(682, 505)
+texture = null
+
+[node name="GateNewEffR" type="AnimatedSprite2D" parent="." unique_id=962562533]
+position = Vector2(676, 470)
+sprite_frames = null
+animation = &"idle"
+
+[node name="GateNewGlowR" type="AnimatedSprite2D" parent="." unique_id=571217046]
+position = Vector2(676, 470)
+sprite_frames = null
+animation = &"idle"
+
+[node name="TeraniteBox" type="Sprite2D" parent="." unique_id=65173773]
+position = Vector2(340, 398)
+texture = null
+
+[node name="TeraniteBoxEff" type="AnimatedSprite2D" parent="." unique_id=908027233]
+position = Vector2(340, 398)
+sprite_frames = null
+animation = &"idle"
+
+[node name="PostBox" type="Sprite2D" parent="." unique_id=516012626]
+position = Vector2(868, 373)
 texture = null
 
 [node name="Flower1" type="AnimatedSprite2D" parent="." unique_id=960094543]
@@ -60,7 +101,6 @@ sprite_frames = null
 animation = &"idle"
 
 [node name="VendingMachine" type="AnimatedSprite2D" parent="." unique_id=599965183]
-visible = false
 position = Vector2(1201, 433)
 sprite_frames = null
 animation = &"idle"
@@ -79,23 +119,26 @@ animation = &"idle"
 [node name="PlayerContainer" type="Node2D" parent="." unique_id=2044505357]
 
 [node name="Camera2D" type="Camera2D" parent="." unique_id=1561243477]
-position = Vector2(533, 322)
+position = Vector2(559.5, 300)
 position_smoothing_enabled = true
 position_smoothing_speed = 8.0
 
 [node name="UpperZone" type="Area2D" parent="." unique_id=1568846668]
+visible = false
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="UpperZone" unique_id=275279212]
-position = Vector2(533, 161)
+position = Vector2(559.5, 150)
 shape = SubResource("RectangleShape2D_upper")
 
 [node name="LowerZone" type="Area2D" parent="." unique_id=2034213876]
+visible = false
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="LowerZone" unique_id=445947570]
-position = Vector2(533, 483)
+position = Vector2(559.5, 450)
 shape = SubResource("RectangleShape2D_lower")
 
 [node name="ExitArea" type="Area2D" parent="." unique_id=2034804944]
+visible = false
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="ExitArea" unique_id=528734815]
 position = Vector2(534.5, 590)

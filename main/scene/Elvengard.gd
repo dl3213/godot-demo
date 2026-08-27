@@ -103,7 +103,7 @@ func _on_seria_house_entered(body: Node) -> void:
 	_enter_triggered = true
 	log.info("Elvengard: 进入赛利亚房间, 玩家位置={}", body.position)
 	# 在 await 之前先实例化场景
-	var serias_room := preload("res://main/scene/SeriasRoom.tscn").instantiate()
+	var serias_room := preload("res://main/scene/SeriasRoom/SeriasRoom.tscn").instantiate()
 	if serias_room == null:
 		push_error("Elvengard: 实例化 SeriasRoom.tscn 失败! 返回 null")
 		return

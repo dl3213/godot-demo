@@ -3,17 +3,17 @@ extends Node2D
 ## 赛利亚房间场景
 ## 背景图居中固定，角色在背景图范围内自由移动
 
-const BG_W: float = 1066.0
-const BG_H: float = 644.0
+const BG_W: float = 1119.0
+const BG_H: float = 600.0
 const MARGIN: float = 40.0
 ## LowerZone 顶部/底部 Y（从碰撞箱动态读取）
 var _lower_zone_top: float
 var _lower_zone_bottom: float
 
 const BGM_LIST: Array[String] = [
-	"res://assets/dnf/serias_room/bgm/Dungeon and Fighter - 赛丽亚的旅馆(ACT.1-ACT.4) - gate.mp3",
-	"res://assets/dnf/serias_room/bgm/Dungeon and Fighter - 赛丽亚的旅馆(ACT.5-大转移前) - gate new.mp3",
-	"res://assets/dnf/serias_room/bgm/Dungeon and Fighter - 赛丽亚的旅馆(大转移) - seria gate.mp3",
+	"res://main/scene/SeriasRoom/assets/bgm/Dungeon and Fighter - 赛丽亚的旅馆(ACT.1-ACT.4) - gate.mp3",
+	"res://main/scene/SeriasRoom/assets/bgm/Dungeon and Fighter - 赛丽亚的旅馆(ACT.5-大转移前) - gate new.mp3",
+	"res://main/scene/SeriasRoom/assets/bgm/Dungeon and Fighter - 赛丽亚的旅馆(大转移) - seria gate.mp3",
 ]
 
 @onready var _player_container: Node2D = $PlayerContainer

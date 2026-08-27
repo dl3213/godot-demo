@@ -16,10 +16,10 @@ static var instance: GameHUD
 
 var _player: Node  # duck-typed, 必须含 stats + hp_changed 信号
 
-# 场景节点引用
-@onready var _hp_frame: TextureRect = $HpBar/HpFrame
-@onready var _mp_frame: TextureRect = $MpBar/MpFrame
-@onready var _sp_fill: TextureRect = $SpBar/SpFill
+# 场景节点引用（UI 重排时可删除对应节点，缺失时优雅降级）
+@onready var _hp_frame: TextureRect = get_node_or_null("HpBar/HpFrame")
+@onready var _mp_frame: TextureRect = get_node_or_null("MpBar/MpFrame")
+@onready var _sp_fill: TextureRect = get_node_or_null("SpBar/SpFill")
 
 # 动态填充条（HP/MP 底框贴图之上叠加，tscn 未预制）
 var _hp_fill: ColorRect
@@ -36,20 +36,25 @@ func _ready() -> void:
 
 
 func _build_fill_bars() -> void:
+	# 节点缺失（UI 重排中）时不构建填充条，避免访问 null
+	var hp_bar := get_node_or_null("HpBar") as Control
+	var mp_bar := get_node_or_null("MpBar") as Control
+	if _hp_frame == null or _mp_frame == null or hp_bar == null or mp_bar == null:
+		return
 	# HP 填充：对齐 HpFrame（280x56 底框），左侧开始，宽度随 hp 比例
 	_hp_fill = ColorRect.new()
 	_hp_fill.color = Color(0.85, 0.12, 0.12, 0.9)
 	_hp_fill.position = Vector2(3, 3)
 	_hp_fill.size = Vector2(_hp_frame.size.x - 6, 12)
 	_hp_fill.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	$HpBar.add_child(_hp_fill)
+	hp_bar.add_child(_hp_fill)
 
 	_mp_fill = ColorRect.new()
 	_mp_fill.color = Color(0.15, 0.4, 0.9, 0.9)
 	_mp_fill.position = Vector2(3, 3)
 	_mp_fill.size = Vector2(_mp_frame.size.x - 6, 12)
 	_mp_fill.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	$MpBar.add_child(_mp_fill)
+	mp_bar.add_child(_mp_fill)
 
 
 func _process(_delta: float) -> void:
@@ -106,6 +111,8 @@ func bind_player(player: Node) -> void:
 # ═══════════════════════════════════════════════════════
 
 func _on_hp_changed(_old: float, new_val: float, max_val: float) -> void:
+	if _hp_fill == null or _hp_frame == null:
+		return
 	if max_val <= 0:
 		return
 	var ratio := clampf(new_val / max_val, 0.0, 1.0)
@@ -114,6 +121,8 @@ func _on_hp_changed(_old: float, new_val: float, max_val: float) -> void:
 
 
 func _on_mp_changed(_old: float, new_val: float, max_val: float) -> void:
+	if _mp_fill == null or _mp_frame == null:
+		return
 	if max_val <= 0:
 		return
 	var ratio := clampf(new_val / max_val, 0.0, 1.0)
@@ -122,12 +131,17 @@ func _on_mp_changed(_old: float, new_val: float, max_val: float) -> void:
 
 
 func _on_sp_changed(_old: float, new_val: float, max_val: float) -> void:
+	if _sp_fill == null:
+		return
 	if max_val <= 0:
 		return
 	_sp_fill.scale.x = clampf(new_val / max_val, 0.0, 1.0)
 
 
 func _on_player_died() -> void:
-	_hp_fill.visible = false
-	_mp_fill.visible = false
-	_sp_fill.visible = false
+	if _hp_fill:
+		_hp_fill.visible = false
+	if _mp_fill:
+		_mp_fill.visible = false
+	if _sp_fill:
+		_sp_fill.visible = false

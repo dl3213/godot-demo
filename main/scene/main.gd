@@ -1,4 +1,4 @@
-﻿extends Node
+extends Node
 
 ##
 
@@ -7,7 +7,7 @@ func _ready() -> void:
 	log.info("OS Name = {}", OS.get_name())
 	log.info("Screen Resolution: {} x {}", r.windowSize())
 
-	GameWindow.size(1066, 644)
+	GameWindow.size(1119, 600)
 	var screen_size := DisplayServer.screen_get_size()
 	var win_pos := (screen_size - Vector2i(1920, 1080)) / 2
 	DisplayServer.window_set_position(win_pos)

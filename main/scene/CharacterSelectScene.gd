@@ -1,4 +1,4 @@
-﻿class_name CharacterSelectScene
+class_name CharacterSelectScene
 extends Control
 
 ##
@@ -760,7 +760,7 @@ func _switch_by_scene_id(scene_id: String) -> void:
 		var arena := preload("res://main/scene/arena.tscn").instantiate()
 		SceneManager.goto(arena, scene_id)
 	elif scene_id == "serias_room":
-		var room := preload("res://main/scene/SeriasRoom.tscn").instantiate()
+		var room := preload("res://main/scene/SeriasRoom/SeriasRoom.tscn").instantiate()
 		SceneManager.goto(room, scene_id)
 	else:
 			var placeholder := _build_placeholder(scene_id)
