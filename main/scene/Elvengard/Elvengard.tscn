@@ -294,22 +294,17 @@ texture = null
 centered = false
 
 [node name="BigTree" type="Sprite2D" parent="Decorations" unique_id=856202039]
-position = Vector2(1050, 165)
+position = Vector2(1179, -48)
 texture = null
 centered = false
 
 [node name="StoneMush" type="Sprite2D" parent="Decorations" unique_id=65040063]
-position = Vector2(650, 370)
+position = Vector2(816, 511)
 texture = null
 centered = false
 
 [node name="StoneMushB" type="Sprite2D" parent="Decorations" unique_id=861451748]
-position = Vector2(1030, 370)
-texture = null
-centered = false
-
-[node name="TowerFlag" type="Sprite2D" parent="Decorations" unique_id=1455002934]
-position = Vector2(900, 300)
+position = Vector2(1461, 268)
 texture = null
 centered = false
 
@@ -337,7 +332,7 @@ centered = false
 position = Vector2(445, 300)
 
 [node name="DJ" parent="." unique_id=1687386601 instance=ExtResource("7")]
-position = Vector2(1335, 300)
+position = Vector2(1421, 307)
 
 [node name="PlayerContainer" type="Node2D" parent="." unique_id=973246517]
 

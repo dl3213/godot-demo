@@ -40,9 +40,9 @@ func _ready() -> void:
 		_player_instance.name if is_instance_valid(_player_instance) else "null",
 		_player_instance.get_parent().name if is_instance_valid(_player_instance) and _player_instance.get_parent() else "null")
 
-	# 摄像机水平跟随，无硬边界限制（物理墙壁已在场景中布置）
-	_camera.limit_left = -100000
-	_camera.limit_right = 100000
+	# 摄像机水平边界=场景范围（左 0 / 右 2688 草带宽度），不拍到场景外灰色
+	_camera.limit_left = 0
+	_camera.limit_right = 2688
 
 	# 赛利亚房间入口（延迟 0.15 秒连接，避免从赛利亚房返回时原地触发）
 	get_tree().create_timer(0.15).timeout.connect(_connect_entrance, CONNECT_ONE_SHOT)
