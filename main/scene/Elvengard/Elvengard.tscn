@@ -350,12 +350,6 @@ position = Vector2(1052.000000, 410.000000)
 sprite_frames = null
 animation = &"idle"
 
-[node name="EventCircle" type="AnimatedSprite2D" parent="Decorations"]
-z_index = 1
-position = Vector2(620.000000, 340.000000)
-sprite_frames = null
-animation = &"idle"
-
 [node name="Linus" parent="." instance=ExtResource("6")]
 position = Vector2(445, 300)
 
