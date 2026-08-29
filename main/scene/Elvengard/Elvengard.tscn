@@ -269,7 +269,7 @@ sprite_frames = null
 animation = &"idle"
 
 [node name="Blacksmith" type="AnimatedSprite2D" parent="Decorations"]
-z_index = -2
+z_index = -1
 position = Vector2(340.000000, 325.000000)
 sprite_frames = null
 animation = &"idle"
