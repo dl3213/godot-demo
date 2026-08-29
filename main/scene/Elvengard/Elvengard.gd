@@ -18,7 +18,7 @@ const SCENE_RIGHT: float = 2016.0
 @onready var _player_container: Node2D = $PlayerContainer
 @onready var _camera: Camera2D = $Camera2D
 @onready var _bgm: AudioStreamPlayer = $BGM
-@onready var _entrance_area: Area2D = $SeriaHouse/EntranceArea
+@onready var _entrance_area: Area2D = $Decorations/TreeGate/EntranceArea
 
 var _player_instance: Node = null
 var _enter_triggered := false
