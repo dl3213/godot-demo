@@ -25,10 +25,7 @@ const BGM_LIST: Array[String] = [
 const LEGS_LOCAL: Vector2 = Vector2(4.5, -14.5)
 const LEGS_HALF: Vector2 = Vector2(22.5, 24.5)  # size 45×49 的一半
 
-var _player_instance: Node = null
-var _exit_triggered := false
-var _player_in_exit_zone := false
-var _hud_bound := false
+	var _player_instance: Node = null
 
 
 func _ready() -> void:
@@ -42,7 +39,6 @@ func _ready() -> void:
 	_force_restart_animations()
 
 	_spawn_player()
-	call_deferred("_bind_hud")
 	log.info("SeriasRoom: 玩家已生成 _player_instance={} 父节点={}",
 		_player_instance.name if is_instance_valid(_player_instance) else "null",
 		_player_instance.get_parent().name if is_instance_valid(_player_instance) and _player_instance.get_parent() else "null")
@@ -93,20 +89,6 @@ func _start_bgm() -> void:
 	if last_idx >= 0:
 		start_idx = (last_idx + 1) % BGM_LIST.size()
 	AudioManager.start_playlist(BGM_LIST, 1.5, start_idx)
-
-
-func _bind_hud() -> void:
-	if _hud_bound:
-		return
-	if not is_instance_valid(_player_instance):
-		return
-	_hud_bound = true
-	var hud := GameHUD.instance if is_instance_valid(GameHUD.instance) else null
-	if not hud:
-		log.info("SeriasRoom: GameHUD 未就绪，就地创建")
-		hud = preload("res://main/ui/GameHUD.tscn").instantiate()
-		get_tree().root.add_child(hud)
-	hud.bind_player(_player_instance)
 
 
 func _on_before_exit() -> void:

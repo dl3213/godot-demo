@@ -22,7 +22,6 @@ const SCENE_RIGHT: float = 2016.0
 
 var _player_instance: Node = null
 var _enter_triggered := false
-var _hud_bound := false
 
 
 func _ready() -> void:
@@ -37,7 +36,6 @@ func _ready() -> void:
 
 	# 玩家
 	_spawn_player()
-	call_deferred("_bind_hud")
 	log.info("Elvengard: 玩家已生成 _player_instance={} 父节点={}",
 		_player_instance.name if is_instance_valid(_player_instance) else "null",
 		_player_instance.get_parent().name if is_instance_valid(_player_instance) and _player_instance.get_parent() else "null")
@@ -79,20 +77,6 @@ func _process(_delta: float) -> void:
 
 func _on_before_exit() -> void:
 	_bgm.stop()
-
-
-func _bind_hud() -> void:
-	if _hud_bound:
-		return
-	if not is_instance_valid(_player_instance):
-		return
-	_hud_bound = true
-	var hud := GameHUD.instance if is_instance_valid(GameHUD.instance) else null
-	if not hud:
-		log.info("Elvengard: GameHUD 未就绪，就地创建")
-		hud = preload("res://main/ui/GameHUD.tscn").instantiate()
-		get_tree().root.add_child(hud)
-	hud.bind_player(_player_instance)
 
 
 func _on_seria_house_entered(body: Node) -> void:
