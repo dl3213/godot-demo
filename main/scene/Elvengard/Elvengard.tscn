@@ -148,7 +148,7 @@ texture = null
 centered = false
 
 [node name="BigTreeL" type="Sprite2D" parent="Decorations"]
-z_index = -6
+z_index = -2
 position = Vector2(1171, 173.0)
 texture = null
 centered = false
