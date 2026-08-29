@@ -262,18 +262,6 @@ z_index = -5
 position = Vector2(800, 215)
 texture = null
 
-[node name="WaveA" type="AnimatedSprite2D" parent="Decorations"]
-z_index = 1
-position = Vector2(775.000000, 166.000000)
-sprite_frames = null
-animation = &"idle"
-
-[node name="WaveB" type="AnimatedSprite2D" parent="Decorations"]
-z_index = 1
-position = Vector2(775.000000, 166.000000)
-sprite_frames = null
-animation = &"idle"
-
 [node name="Blacksmith" type="AnimatedSprite2D" parent="Decorations"]
 z_index = -2
 position = Vector2(340.000000, 325.000000)
@@ -289,18 +277,6 @@ animation = &"idle"
 [node name="Banner" type="Sprite2D" parent="Decorations"]
 z_index = -1
 position = Vector2(23.000000, 164.000000)
-texture = null
-centered = false
-
-[node name="Sign" type="Sprite2D" parent="Decorations"]
-z_index = -1
-position = Vector2(1061.000000, 300.000000)
-texture = null
-centered = false
-
-[node name="Sgate" type="Sprite2D" parent="Decorations"]
-z_index = -1
-position = Vector2(600.000000, 420.000000)
 texture = null
 centered = false
 
