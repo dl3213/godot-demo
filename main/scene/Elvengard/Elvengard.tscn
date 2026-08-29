@@ -1,0 +1,281 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://main/scene/Elvengard/Elvengard.gd" id="1"]
+[ext_resource type="PackedScene" path="res://main/npc/Linus/Linus.tscn" id="9"]
+[ext_resource type="PackedScene" path="res://main/npc/DJ/DJ.tscn" id="10"]
+[sub_resource type="RectangleShape2D" id="RectEntrance"]
+size = Vector2(68, 135)
+
+[node name="Elvengard" type="Node2D"]
+script = ExtResource("1")
+
+[node name="FarLayer" type="Node2D" parent="."]
+z_index = -10
+
+[node name="Far0" type="Sprite2D" parent="FarLayer"]
+position = Vector2(0, 0)
+texture = null
+centered = false
+
+[node name="Far1" type="Sprite2D" parent="FarLayer"]
+position = Vector2(640, 0)
+texture = null
+centered = false
+
+[node name="Far2" type="Sprite2D" parent="FarLayer"]
+position = Vector2(1280, 0)
+texture = null
+centered = false
+
+[node name="Far3" type="Sprite2D" parent="FarLayer"]
+position = Vector2(1920, 0)
+texture = null
+centered = false
+
+[node name="MidLayer" type="Node2D" parent="."]
+z_index = -5
+
+[node name="Mid0" type="Sprite2D" parent="MidLayer"]
+position = Vector2(0, 80)
+texture = null
+centered = false
+
+[node name="Mid1" type="Sprite2D" parent="MidLayer"]
+position = Vector2(640, 80)
+texture = null
+centered = false
+
+[node name="Mid2" type="Sprite2D" parent="MidLayer"]
+position = Vector2(1280, 80)
+texture = null
+centered = false
+
+[node name="Mid3" type="Sprite2D" parent="MidLayer"]
+position = Vector2(1920, 80)
+texture = null
+centered = false
+
+[node name="GroundLayer" type="Node2D" parent="."]
+z_index = -3
+
+[node name="G0" type="Sprite2D" parent="GroundLayer"]
+position = Vector2(0, 0)
+texture = null
+centered = false
+
+[node name="G1" type="Sprite2D" parent="GroundLayer"]
+position = Vector2(224, 0)
+texture = null
+centered = false
+
+[node name="G2" type="Sprite2D" parent="GroundLayer"]
+position = Vector2(448, 0)
+texture = null
+centered = false
+
+[node name="G3" type="Sprite2D" parent="GroundLayer"]
+position = Vector2(672, 0)
+texture = null
+centered = false
+
+[node name="G4" type="Sprite2D" parent="GroundLayer"]
+position = Vector2(896, 0)
+texture = null
+centered = false
+
+[node name="G5" type="Sprite2D" parent="GroundLayer"]
+position = Vector2(1120, 0)
+texture = null
+centered = false
+
+[node name="G6" type="Sprite2D" parent="GroundLayer"]
+position = Vector2(1344, 0)
+texture = null
+centered = false
+
+[node name="G7" type="Sprite2D" parent="GroundLayer"]
+position = Vector2(1568, 0)
+texture = null
+centered = false
+
+[node name="G8" type="Sprite2D" parent="GroundLayer"]
+position = Vector2(1792, 0)
+texture = null
+centered = false
+
+[node name="G9" type="Sprite2D" parent="GroundLayer"]
+position = Vector2(2016, 0)
+texture = null
+centered = false
+
+
+[node name="Decorations" type="Node2D" parent="."]
+
+[node name="PillarA" type="Sprite2D" parent="Decorations"]
+z_index = -2
+position = Vector2(39, 349.0)
+texture = null
+centered = false
+
+[node name="PillarB" type="Sprite2D" parent="Decorations"]
+z_index = -2
+position = Vector2(259, 349.0)
+texture = null
+centered = false
+
+[node name="Blacksmith" type="AnimatedSprite2D" parent="Decorations"]
+z_index = -2
+position = Vector2(152, 302.0)
+sprite_frames = null
+animation = &"idle"
+
+[node name="Flag" type="AnimatedSprite2D" parent="Decorations"]
+z_index = 1
+position = Vector2(518, 275.0)
+sprite_frames = null
+animation = &"idle"
+
+[node name="Sign" type="Sprite2D" parent="Decorations"]
+z_index = -1
+position = Vector2(658, 311.0)
+texture = null
+centered = false
+
+[node name="Market" type="Sprite2D" parent="Decorations"]
+z_index = -2
+position = Vector2(812, 288.0)
+texture = null
+centered = false
+
+[node name="BigTreeL" type="Sprite2D" parent="Decorations"]
+z_index = -6
+position = Vector2(1171, 173.0)
+texture = null
+centered = false
+
+[node name="ElvenGate" type="Sprite2D" parent="Decorations"]
+z_index = -1
+position = Vector2(1129, 301.0)
+texture = null
+centered = false
+
+[node name="ElvenGateTop" type="Sprite2D" parent="Decorations"]
+z_index = -1
+position = Vector2(1218, 261.0)
+texture = null
+centered = false
+
+[node name="GateGlow" type="AnimatedSprite2D" parent="Decorations"]
+z_index = 1
+position = Vector2(1150, 296.0)
+sprite_frames = null
+animation = &"idle"
+
+[node name="TowerFlagA" type="Sprite2D" parent="Decorations"]
+z_index = -2
+position = Vector2(1394, 167.0)
+texture = null
+centered = false
+
+[node name="TowerFlagB" type="Sprite2D" parent="Decorations"]
+z_index = -2
+position = Vector2(2074, 167.0)
+texture = null
+centered = false
+
+[node name="MushL" type="Sprite2D" parent="Decorations"]
+z_index = -1
+position = Vector2(1571, 343.0)
+texture = null
+centered = false
+
+[node name="MushR" type="Sprite2D" parent="Decorations"]
+z_index = -1
+position = Vector2(1971, 343.0)
+texture = null
+centered = false
+
+[node name="Stump" type="Sprite2D" parent="Decorations"]
+z_index = -1
+position = Vector2(1705, 284.0)
+texture = null
+centered = false
+
+[node name="GrassA" type="Sprite2D" parent="Decorations"]
+z_index = -1
+position = Vector2(168, 361.0)
+texture = null
+centered = false
+
+[node name="GrassB" type="Sprite2D" parent="Decorations"]
+z_index = -1
+position = Vector2(408, 361.0)
+texture = null
+centered = false
+
+[node name="GrassC" type="Sprite2D" parent="Decorations"]
+z_index = -1
+position = Vector2(748, 361.0)
+texture = null
+centered = false
+
+[node name="GrassD" type="Sprite2D" parent="Decorations"]
+z_index = -1
+position = Vector2(1248, 361.0)
+texture = null
+centered = false
+
+[node name="EventCircle" type="AnimatedSprite2D" parent="Decorations"]
+z_index = 1
+position = Vector2(700, 332.0)
+sprite_frames = null
+animation = &"idle"
+
+[node name="EventCircleB" type="AnimatedSprite2D" parent="Decorations"]
+z_index = 1
+position = Vector2(1640, 332.0)
+sprite_frames = null
+animation = &"idle"
+
+[node name="GateDoor" type="AnimatedSprite2D" parent="Decorations"]
+z_index = 0
+position = Vector2(1150, 298.0)
+sprite_frames = null
+animation = &"idle"
+
+[node name="ElvenLight" type="AnimatedSprite2D" parent="Decorations"]
+z_index = 1
+position = Vector2(1150, 296.0)
+sprite_frames = null
+animation = &"idle"
+
+[node name="SeriaHouse" type="Node2D" parent="."]
+
+[node name="Sprite2D" type="Sprite2D" parent="SeriaHouse"]
+position = Vector2(654, 0)
+texture = null
+centered = false
+
+[node name="EntranceArea" type="Area2D" parent="SeriaHouse"]
+position = Vector2(879, 298)
+
+[node name="EntranceCollision" type="CollisionShape2D" parent="SeriaHouse/EntranceArea"]
+position = Vector2(-2, -3)
+shape = SubResource("RectEntrance")
+
+[node name="Linus" parent="." instance=ExtResource("9")]
+position = Vector2(315, 315)
+
+[node name="DJ" parent="." instance=ExtResource("10")]
+position = Vector2(1335, 319.5)
+
+[node name="PlayerContainer" type="Node2D" parent="."]
+
+[node name="Camera2D" type="Camera2D" parent="."]
+position = Vector2(559.5, 300)
+position_smoothing_enabled = true
+
+[node name="BGM" type="AudioStreamPlayer" parent="."]
+stream = null
+volume_db = -10.0
+autoplay = true

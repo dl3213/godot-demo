@@ -29,7 +29,7 @@ position = Vector2(65, 366)
 texture = null
 
 [node name="GateNew" type="Sprite2D" parent="." unique_id=1293865736]
-position = Vector2(437, 505)
+position = Vector2(437, 515)
 texture = null
 flip_h = true
 
@@ -46,7 +46,7 @@ animation = &"idle"
 flip_h = true
 
 [node name="GateNewR" type="Sprite2D" parent="." unique_id=912344049]
-position = Vector2(682, 505)
+position = Vector2(682, 516)
 texture = null
 
 [node name="GateNewEffR" type="AnimatedSprite2D" parent="." unique_id=962562533]
@@ -64,6 +64,7 @@ position = Vector2(340, 398)
 texture = null
 
 [node name="TeraniteBoxEff" type="AnimatedSprite2D" parent="." unique_id=908027233]
+z_index = 1
 position = Vector2(340, 398)
 sprite_frames = null
 animation = &"idle"

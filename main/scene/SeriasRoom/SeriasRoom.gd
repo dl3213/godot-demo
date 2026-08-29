@@ -228,7 +228,7 @@ func _exit_to_elvengard() -> void:
 	# EntranceArea 中心 (877, 295), Y 用地面行走边界
 	Global.player_spawn_override = Vector2(877, 328)
 	# 绕过缓存重新加载场景
-	var packed = ResourceLoader.load("res://main/scene/Elvengard.tscn", "PackedScene", ResourceLoader.CACHE_MODE_IGNORE) as PackedScene
+	var packed = ResourceLoader.load("res://main/scene/Elvengard/Elvengard.tscn", "PackedScene", ResourceLoader.CACHE_MODE_IGNORE) as PackedScene
 	if packed == null:
 		push_error("SeriasRoom: 加载 Elvengard.tscn 失败!")
 		return
