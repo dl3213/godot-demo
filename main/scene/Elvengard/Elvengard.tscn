@@ -259,33 +259,38 @@ centered = false
 
 [node name="SeriaGate" type="Sprite2D" parent="Decorations"]
 z_index = -5
-position = Vector2(776, 20)
+position = Vector2(800, 215)
 texture = null
-centered = false
 
 [node name="GateGlow" type="AnimatedSprite2D" parent="Decorations"]
 z_index = 1
-position = Vector2(776.000000, 250.000000)
+position = Vector2(795.000000, 295.000000)
 sprite_frames = null
 animation = &"idle"
 
 [node name="GateLight" type="AnimatedSprite2D" parent="Decorations"]
 z_index = 1
-position = Vector2(776.000000, 250.000000)
+position = Vector2(795.000000, 295.000000)
 sprite_frames = null
 animation = &"idle"
 
 [node name="Blacksmith" type="AnimatedSprite2D" parent="Decorations"]
 z_index = -2
-position = Vector2(382.000000, 300.000000)
+position = Vector2(340.000000, 325.000000)
 sprite_frames = null
 animation = &"idle"
 
 [node name="Flag" type="AnimatedSprite2D" parent="Decorations"]
 z_index = 1
-position = Vector2(495.000000, 240.000000)
+position = Vector2(480.000000, 245.000000)
 sprite_frames = null
 animation = &"idle"
+
+[node name="Banner" type="Sprite2D" parent="Decorations"]
+z_index = -1
+position = Vector2(23.000000, 164.000000)
+texture = null
+centered = false
 
 [node name="Sign" type="Sprite2D" parent="Decorations"]
 z_index = -1
@@ -295,49 +300,37 @@ centered = false
 
 [node name="Sgate" type="Sprite2D" parent="Decorations"]
 z_index = -1
-position = Vector2(1094.000000, 399.000000)
+position = Vector2(600.000000, 420.000000)
 texture = null
 centered = false
 
 [node name="BigTree" type="Sprite2D" parent="Decorations"]
 z_index = -6
-position = Vector2(1240.000000, 0.000000)
-texture = null
-centered = false
-
-[node name="LtwHouse" type="Sprite2D" parent="Decorations"]
-z_index = -2
-position = Vector2(126.000000, 300.000000)
-texture = null
-centered = false
-
-[node name="RdgHouse" type="Sprite2D" parent="Decorations"]
-z_index = -2
-position = Vector2(1443.000000, 300.000000)
+position = Vector2(1050.000000, 165.000000)
 texture = null
 centered = false
 
 [node name="StoneMush" type="Sprite2D" parent="Decorations"]
 z_index = -1
-position = Vector2(308.000000, 400.000000)
+position = Vector2(650.000000, 370.000000)
 texture = null
 centered = false
 
 [node name="StoneMushB" type="Sprite2D" parent="Decorations"]
 z_index = -1
-position = Vector2(1590.000000, 400.000000)
+position = Vector2(1030.000000, 370.000000)
 texture = null
 centered = false
 
 [node name="Pillar" type="Sprite2D" parent="Decorations"]
 z_index = -1
-position = Vector2(130.000000, 330.000000)
+position = Vector2(127.000000, 330.000000)
 texture = null
 centered = false
 
 [node name="TowerFlag" type="Sprite2D" parent="Decorations"]
 z_index = -1
-position = Vector2(1420.000000, 260.000000)
+position = Vector2(900.000000, 300.000000)
 texture = null
 centered = false
 
