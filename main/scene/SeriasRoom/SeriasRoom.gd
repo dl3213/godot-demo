@@ -25,7 +25,9 @@ const BGM_LIST: Array[String] = [
 const LEGS_LOCAL: Vector2 = Vector2(4.5, -14.5)
 const LEGS_HALF: Vector2 = Vector2(22.5, 24.5)  # size 45×49 的一半
 
-	var _player_instance: Node = null
+var _player_instance: Node = null
+var _exit_triggered := false
+var _player_in_exit_zone := false
 
 
 func _ready() -> void:
