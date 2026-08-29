@@ -274,15 +274,15 @@ position = Vector2(340.000000, 325.000000)
 sprite_frames = null
 animation = &"idle"
 
-[node name="Flag" type="AnimatedSprite2D" parent="Decorations"]
+[node name="Flag" type="Sprite2D" parent="Decorations"]
 z_index = 1
 position = Vector2(480.000000, 245.000000)
-sprite_frames = null
-animation = &"idle"
+texture = null
+centered = false
 
-[node name="Banner" type="Sprite2D" parent="Decorations"]
+[node name="Stele" type="Sprite2D" parent="Decorations"]
 z_index = -1
-position = Vector2(35.000000, 238.000000)
+position = Vector2(30.000000, 170.000000)
 texture = null
 centered = false
 
@@ -301,12 +301,6 @@ centered = false
 [node name="StoneMushB" type="Sprite2D" parent="Decorations"]
 z_index = -1
 position = Vector2(1030.000000, 370.000000)
-texture = null
-centered = false
-
-[node name="Pillar" type="Sprite2D" parent="Decorations"]
-z_index = -1
-position = Vector2(127.000000, 330.000000)
 texture = null
 centered = false
 
