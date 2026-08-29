@@ -262,6 +262,12 @@ z_index = -5
 position = Vector2(800, 215)
 texture = null
 
+[node name="GateGlow" type="AnimatedSprite2D" parent="Decorations"]
+z_index = 1
+position = Vector2(795.000000, 290.000000)
+sprite_frames = null
+animation = &"idle"
+
 [node name="Blacksmith" type="AnimatedSprite2D" parent="Decorations"]
 z_index = -2
 position = Vector2(340.000000, 325.000000)
@@ -276,7 +282,7 @@ animation = &"idle"
 
 [node name="Banner" type="Sprite2D" parent="Decorations"]
 z_index = -1
-position = Vector2(23.000000, 164.000000)
+position = Vector2(35.000000, 238.000000)
 texture = null
 centered = false
 
