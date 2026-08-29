@@ -365,7 +365,7 @@ position = Vector2(1335, 300)
 [node name="PlayerContainer" type="Node2D" parent="."]
 
 [node name="Camera2D" type="Camera2D" parent="."]
-position = Vector2(540, 300)
+position = Vector2(559.5, 300)
 position_smoothing_enabled = true
 
 [node name="BGM" type="AudioStreamPlayer" parent="."]
