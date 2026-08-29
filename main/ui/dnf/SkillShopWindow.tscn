@@ -1,0 +1,363 @@
+[gd_scene load_steps=2 format=3 uid="uid://b8skillshop02"]
+
+[ext_resource type="Script" path="res://main/ui/dnf/SkillShopWindow.gd" id="1_script"]
+[node name="SkillShopWindow" type="Control"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+mouse_filter = 0
+script = ExtResource("1_script")
+
+[node name="WindowBg" type="TextureRect" parent="."]
+layout_mode = 0
+offset_left = 0.0
+offset_top = 22.0
+offset_right = 1067.0
+offset_bottom = 622.0
+texture = null
+expand_mode = 1
+stretch_mode = 5
+
+[node name="TitleLabel" type="Label" parent="."]
+layout_mode = 0
+offset_left = 400.0
+offset_top = 28.0
+offset_right = 667.0
+offset_bottom = 52.0
+text = "技能栏 (K)"
+horizontal_alignment = 1
+theme_override_colors/font_color = Color(1, 0.9, 0.6, 1)
+theme_override_font_sizes/font_size = 16
+
+[node name="CloseBtn" type="Button" parent="."]
+layout_mode = 0
+offset_left = 1010.0
+offset_top = 26.0
+offset_right = 1058.0
+offset_bottom = 54.0
+text = "X"
+theme_override_colors/font_color = Color(1, 0.8, 0.8, 1)
+
+[node name="TopBar" type="Control" parent="."]
+layout_mode = 0
+offset_left = 20.0
+offset_top = 58.0
+offset_right = 1047.0
+offset_bottom = 92.0
+
+[node name="SkillType1" type="Button" parent="TopBar"]
+layout_mode = 0
+offset_left = 0.0
+offset_top = 0.0
+offset_right = 180.0
+offset_bottom = 30.0
+text = "技能类型I"
+theme_override_colors/font_color = Color(0.9, 0.9, 0.9, 1)
+theme_override_font_sizes/font_size = 12
+
+[node name="Type1Bg" type="TextureRect" parent="TopBar/SkillType1"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+texture = null
+expand_mode = 1
+stretch_mode = 5
+
+[node name="SkillType2" type="Button" parent="TopBar"]
+layout_mode = 0
+offset_left = 190.0
+offset_top = 0.0
+offset_right = 370.0
+offset_bottom = 30.0
+text = "技能类型II"
+theme_override_colors/font_color = Color(0.9, 0.9, 0.9, 1)
+theme_override_font_sizes/font_size = 12
+
+[node name="Type2Bg" type="TextureRect" parent="TopBar/SkillType2"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+texture = null
+expand_mode = 1
+stretch_mode = 5
+
+[node name="SPIcon" type="TextureRect" parent="TopBar"]
+layout_mode = 0
+offset_left = 390.0
+offset_top = 6.0
+offset_right = 420.0
+offset_bottom = 23.0
+texture = null
+expand_mode = 1
+stretch_mode = 5
+
+[node name="SPLabel" type="Label" parent="TopBar"]
+layout_mode = 0
+offset_left = 425.0
+offset_top = 4.0
+offset_right = 480.0
+offset_bottom = 26.0
+text = "SP: 0"
+theme_override_colors/font_color = Color(0.4, 0.7, 1, 1)
+theme_override_font_sizes/font_size = 12
+
+[node name="TPIcon" type="TextureRect" parent="TopBar"]
+layout_mode = 0
+offset_left = 490.0
+offset_top = 6.0
+offset_right = 520.0
+offset_bottom = 23.0
+texture = null
+expand_mode = 1
+stretch_mode = 5
+
+[node name="TPLabel" type="Label" parent="TopBar"]
+layout_mode = 0
+offset_left = 525.0
+offset_top = 4.0
+offset_right = 590.0
+offset_bottom = 26.0
+text = "TP: 419"
+theme_override_colors/font_color = Color(0.8, 0.4, 0.4, 1)
+theme_override_font_sizes/font_size = 12
+
+[node name="InitBtn" type="Button" parent="TopBar"]
+layout_mode = 0
+offset_left = 880.0
+offset_top = 0.0
+offset_right = 1010.0
+offset_bottom = 30.0
+text = "初始化"
+theme_override_colors/font_color = Color(0.9, 0.9, 0.9, 1)
+theme_override_font_sizes/font_size = 12
+
+[node name="InitBtnBg" type="TextureRect" parent="TopBar/InitBtn"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+texture = null
+expand_mode = 1
+stretch_mode = 5
+
+[node name="SkillTreeScroll" type="ScrollContainer" parent="."]
+layout_mode = 0
+offset_left = 20.0
+offset_top = 100.0
+offset_right = 720.0
+offset_bottom = 550.0
+horizontal_scroll_mode = 0
+vertical_scroll_mode = 1
+
+[node name="SkillTree" type="Control" parent="SkillTreeScroll"]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+custom_minimum_size = Vector2(680, 800)
+
+[node name="CommonTag" type="TextureRect" parent="SkillTreeScroll/SkillTree"]
+layout_mode = 0
+offset_left = 0.0
+offset_top = 0.0
+offset_right = 200.0
+offset_bottom = 30.0
+texture = null
+expand_mode = 1
+stretch_mode = 5
+
+[node name="LevelMark0" type="Label" parent="SkillTreeScroll/SkillTree"]
+layout_mode = 0
+offset_left = 5.0
+offset_top = 50.0
+offset_right = 30.0
+offset_bottom = 70.0
+text = "0"
+theme_override_colors/font_color = Color(0.7, 0.7, 0.7, 1)
+theme_override_font_sizes/font_size = 11
+
+[node name="LevelMark10" type="Label" parent="SkillTreeScroll/SkillTree"]
+layout_mode = 0
+offset_left = 5.0
+offset_top = 200.0
+offset_right = 30.0
+offset_bottom = 220.0
+text = "10"
+theme_override_colors/font_color = Color(0.7, 0.7, 0.7, 1)
+theme_override_font_sizes/font_size = 11
+
+[node name="LevelMark20" type="Label" parent="SkillTreeScroll/SkillTree"]
+layout_mode = 0
+offset_left = 5.0
+offset_top = 350.0
+offset_right = 30.0
+offset_bottom = 370.0
+text = "20"
+theme_override_colors/font_color = Color(0.7, 0.7, 0.7, 1)
+theme_override_font_sizes/font_size = 11
+
+[node name="SkillIcons" type="Control" parent="SkillTreeScroll/SkillTree"]
+layout_mode = 0
+offset_left = 40.0
+offset_top = 40.0
+offset_right = 680.0
+offset_bottom = 800.0
+
+[node name="ConnectionLines" type="Node2D" parent="SkillTreeScroll/SkillTree"]
+
+[node name="StealSkillPanel" type="Control" parent="."]
+layout_mode = 0
+offset_left = 740.0
+offset_top = 100.0
+offset_right = 1047.0
+offset_bottom = 550.0
+
+[node name="StealTag" type="TextureRect" parent="StealSkillPanel"]
+layout_mode = 0
+offset_left = 0.0
+offset_top = 0.0
+offset_right = 252.0
+offset_bottom = 40.0
+texture = null
+expand_mode = 1
+stretch_mode = 5
+
+[node name="StealLabel" type="Label" parent="StealSkillPanel"]
+layout_mode = 0
+offset_left = 50.0
+offset_top = 8.0
+offset_right = 200.0
+offset_bottom = 30.0
+text = "偷学技能"
+theme_override_colors/font_color = Color(1, 0.85, 0.4, 1)
+theme_override_font_sizes/font_size = 13
+
+[node name="StealSlot1" type="TextureRect" parent="StealSkillPanel"]
+layout_mode = 0
+offset_left = 20.0
+offset_top = 60.0
+offset_right = 68.0
+offset_bottom = 108.0
+texture = null
+expand_mode = 1
+stretch_mode = 5
+
+[node name="StealSlot1Level" type="Label" parent="StealSkillPanel"]
+layout_mode = 0
+offset_left = 20.0
+offset_top = 110.0
+offset_right = 68.0
+offset_bottom = 126.0
+text = "Lv 0"
+horizontal_alignment = 1
+theme_override_colors/font_color = Color(0.8, 0.8, 0.8, 1)
+theme_override_font_sizes/font_size = 10
+
+[node name="StealSlot2" type="TextureRect" parent="StealSkillPanel"]
+layout_mode = 0
+offset_left = 90.0
+offset_top = 60.0
+offset_right = 138.0
+offset_bottom = 108.0
+texture = null
+expand_mode = 1
+stretch_mode = 5
+
+[node name="StealSlot2Level" type="Label" parent="StealSkillPanel"]
+layout_mode = 0
+offset_left = 90.0
+offset_top = 110.0
+offset_right = 138.0
+offset_bottom = 126.0
+text = "Lv 0"
+horizontal_alignment = 1
+theme_override_colors/font_color = Color(0.8, 0.8, 0.8, 1)
+theme_override_font_sizes/font_size = 10
+
+[node name="DnfLogo" type="TextureRect" parent="StealSkillPanel"]
+layout_mode = 0
+offset_left = 50.0
+offset_top = 300.0
+offset_right = 216.0
+offset_bottom = 400.0
+texture = null
+expand_mode = 1
+stretch_mode = 5
+
+[node name="BottomBar" type="Control" parent="."]
+layout_mode = 0
+offset_left = 700.0
+offset_top = 560.0
+offset_right = 1047.0
+offset_bottom = 610.0
+
+[node name="LearnBtn" type="Button" parent="BottomBar"]
+layout_mode = 0
+offset_left = 0.0
+offset_top = 0.0
+offset_right = 100.0
+offset_bottom = 36.0
+text = "学习"
+theme_override_colors/font_color = Color(0.6, 0.8, 1, 1)
+theme_override_font_sizes/font_size = 13
+
+[node name="LearnBtnBg" type="TextureRect" parent="BottomBar/LearnBtn"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+texture = null
+expand_mode = 1
+stretch_mode = 5
+
+[node name="CancelBtn" type="Button" parent="BottomBar"]
+layout_mode = 0
+offset_left = 110.0
+offset_top = 0.0
+offset_right = 210.0
+offset_bottom = 36.0
+text = "取消"
+theme_override_colors/font_color = Color(0.8, 0.8, 0.8, 1)
+theme_override_font_sizes/font_size = 13
+
+[node name="CancelBtnBg" type="TextureRect" parent="BottomBar/CancelBtn"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+texture = null
+expand_mode = 1
+stretch_mode = 5
+
+[node name="CloseBtn2" type="Button" parent="BottomBar"]
+layout_mode = 0
+offset_left = 220.0
+offset_top = 0.0
+offset_right = 320.0
+offset_bottom = 36.0
+text = "关闭"
+theme_override_colors/font_color = Color(0.8, 0.8, 0.8, 1)
+theme_override_font_sizes/font_size = 13
+
+[node name="CloseBtn2Bg" type="TextureRect" parent="BottomBar/CloseBtn2"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+texture = null
+expand_mode = 1
+stretch_mode = 5
+
+[node name="SelectedGlow" type="TextureRect" parent="."]
+visible = false
+layout_mode = 0
+offset_left = 0.0
+offset_top = 0.0
+offset_right = 75.0
+offset_bottom = 75.0
+texture = null
+expand_mode = 1
+stretch_mode = 5
+mouse_filter = 2

@@ -1,0 +1,780 @@
+[gd_scene format=3 uid="uid://userinfo00001"]
+
+[ext_resource type="Script" path="res://main/ui/dnf/UserInfoWindow.gd" id="1_script"]
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_titlebar"]
+bg_color = Color(0.11, 0.1, 0.09, 1)
+border_width_bottom = 1
+border_color = Color(0.35, 0.3, 0.22, 1)
+corner_radius_top_left = 2
+corner_radius_top_right = 2
+corner_radius_bottom_right = 2
+corner_radius_bottom_left = 2
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_tab_idle"]
+bg_color = Color(0.13, 0.12, 0.11, 1)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.35, 0.3, 0.22, 1)
+corner_radius_top_left = 2
+corner_radius_top_right = 2
+corner_radius_bottom_right = 2
+corner_radius_bottom_left = 2
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_tab_active"]
+bg_color = Color(0.16, 0.19, 0.25, 1)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.85, 0.72, 0.42, 1)
+corner_radius_top_left = 2
+corner_radius_top_right = 2
+corner_radius_bottom_right = 2
+corner_radius_bottom_left = 2
+
+[node name="UserInfoWindow" type="Control"]
+layout_mode = 3
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -170.0
+offset_top = -220.0
+offset_right = 170.0
+offset_bottom = 220.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("1_script")
+
+[node name="TitleBar" type="Panel" parent="."]
+layout_mode = 0
+offset_right = 340.0
+offset_bottom = 32.0
+theme_override_styles/panel = SubResource("StyleBoxFlat_titlebar")
+
+[node name="Title" type="Label" parent="TitleBar"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_colors/font_color = Color(0.91, 0.8, 0.49, 1)
+theme_override_font_sizes/font_size = 14
+text = "个人信息(M)"
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="BtnClose" type="Button" parent="TitleBar"]
+layout_mode = 0
+offset_left = 316.0
+offset_top = 7.0
+offset_right = 334.0
+offset_bottom = 25.0
+focus_mode = 0
+theme_override_colors/font_color = Color(0.85, 0.72, 0.42, 1)
+theme_override_font_sizes/font_size = 12
+text = "✕"
+flat = true
+
+[node name="Tab角色" type="Button" parent="."]
+unique_name_in_owner = true
+layout_mode = 0
+offset_left = 10.0
+offset_top = 36.0
+offset_right = 88.0
+offset_bottom = 58.0
+focus_mode = 0
+theme_override_colors/font_color = Color(0.91, 0.8, 0.49, 1)
+theme_override_font_sizes/font_size = 13
+theme_override_styles/normal = SubResource("StyleBoxFlat_tab_active")
+theme_override_styles/pressed = SubResource("StyleBoxFlat_tab_active")
+theme_override_styles/hover = SubResource("StyleBoxFlat_tab_active")
+text = "角色"
+
+[node name="Tab装扮宠物" type="Button" parent="."]
+unique_name_in_owner = true
+layout_mode = 0
+offset_left = 92.0
+offset_top = 36.0
+offset_right = 178.0
+offset_bottom = 58.0
+focus_mode = 0
+theme_override_colors/font_color = Color(0.62, 0.55, 0.4, 1)
+theme_override_font_sizes/font_size = 13
+theme_override_styles/normal = SubResource("StyleBoxFlat_tab_idle")
+theme_override_styles/pressed = SubResource("StyleBoxFlat_tab_idle")
+theme_override_styles/hover = SubResource("StyleBoxFlat_tab_idle")
+text = "装扮/宠物"
+
+[node name="Tab熟练度" type="Button" parent="."]
+unique_name_in_owner = true
+layout_mode = 0
+offset_left = 182.0
+offset_top = 36.0
+offset_right = 258.0
+offset_bottom = 58.0
+focus_mode = 0
+theme_override_colors/font_color = Color(0.62, 0.55, 0.4, 1)
+theme_override_font_sizes/font_size = 13
+theme_override_styles/normal = SubResource("StyleBoxFlat_tab_idle")
+theme_override_styles/pressed = SubResource("StyleBoxFlat_tab_idle")
+theme_override_styles/hover = SubResource("StyleBoxFlat_tab_idle")
+text = "熟练度"
+
+[node name="角色页" type="Control" parent="."]
+layout_mode = 0
+offset_left = 4.0
+offset_top = 62.0
+offset_right = 336.0
+offset_bottom = 436.0
+mouse_filter = 2
+
+[node name="BaseBoard" type="TextureRect" parent="角色页"]
+layout_mode = 0
+offset_right = 332.0
+offset_bottom = 374.0
+mouse_filter = 2
+texture = null
+expand_mode = 1
+stretch_mode = 6
+
+[node name="CharInfo" type="VBoxContainer" parent="角色页"]
+layout_mode = 0
+offset_left = 100.0
+offset_top = 15.0
+offset_right = 260.0
+offset_bottom = 80.0
+mouse_filter = 2
+theme_override_constants/separation = 2
+alignment = 1
+
+[node name="LvLabel" type="Label" parent="角色页/CharInfo"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_colors/font_color = Color(0.95, 0.9, 0.78, 1)
+theme_override_font_sizes/font_size = 13
+text = "Lv.86 剑魂"
+horizontal_alignment = 1
+
+[node name="JobLabel" type="Label" parent="角色页/CharInfo"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_colors/font_color = Color(0.75, 0.68, 0.5, 1)
+theme_override_font_sizes/font_size = 11
+text = "[剑神]"
+horizontal_alignment = 1
+
+[node name="AttrName" type="Label" parent="角色页"]
+layout_mode = 0
+offset_left = 14.0
+offset_top = 105.0
+offset_right = 160.0
+offset_bottom = 121.0
+mouse_filter = 2
+theme_override_colors/font_color = Color(0.85, 0.72, 0.42, 1)
+theme_override_font_sizes/font_size = 11
+text = "冒险家名望  0"
+
+[node name="ScrollContainer" type="ScrollContainer" parent="角色页"]
+layout_mode = 0
+offset_left = 4.0
+offset_top = 125.0
+offset_right = 328.0
+offset_bottom = 370.0
+mouse_filter = 0
+size_flags_vertical = 3
+
+[node name="AttrPanel" type="VBoxContainer" parent="角色页/ScrollContainer"]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+theme_override_constants/separation = 6
+
+[node name="Section1" type="VBoxContainer" parent="角色页/ScrollContainer/AttrPanel"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 2
+
+[node name="Header1" type="Label" parent="角色页/ScrollContainer/AttrPanel/Section1"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.85, 0.72, 0.42, 1)
+theme_override_font_sizes/font_size = 11
+text = "基础属性"
+
+[node name="Grid1" type="GridContainer" parent="角色页/ScrollContainer/AttrPanel/Section1"]
+layout_mode = 2
+size_flags_horizontal = 3
+columns = 2
+
+[node name="Row_HP" type="HBoxContainer" parent="角色页/ScrollContainer/AttrPanel/Section1/Grid1"]
+layout_mode = 2
+theme_override_constants/separation = 4
+
+[node name="Icon" type="TextureRect" parent="角色页/ScrollContainer/AttrPanel/Section1/Grid1/Row_HP"]
+layout_mode = 2
+custom_minimum_size = Vector2(15, 15)
+texture = null
+expand_mode = 3
+
+[node name="Label" type="Label" parent="角色页/ScrollContainer/AttrPanel/Section1/Grid1/Row_HP"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.85, 0.82, 0.76, 1)
+theme_override_font_sizes/font_size = 11
+text = "HP　　　　0"
+
+[node name="Row_MP" type="HBoxContainer" parent="角色页/ScrollContainer/AttrPanel/Section1/Grid1"]
+layout_mode = 2
+theme_override_constants/separation = 4
+
+[node name="Icon" type="TextureRect" parent="角色页/ScrollContainer/AttrPanel/Section1/Grid1/Row_MP"]
+layout_mode = 2
+custom_minimum_size = Vector2(15, 15)
+texture = null
+expand_mode = 3
+
+[node name="Label" type="Label" parent="角色页/ScrollContainer/AttrPanel/Section1/Grid1/Row_MP"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.85, 0.82, 0.76, 1)
+theme_override_font_sizes/font_size = 11
+text = "MP　　　　0"
+
+[node name="Row_STR" type="HBoxContainer" parent="角色页/ScrollContainer/AttrPanel/Section1/Grid1"]
+layout_mode = 2
+theme_override_constants/separation = 4
+
+[node name="Icon" type="TextureRect" parent="角色页/ScrollContainer/AttrPanel/Section1/Grid1/Row_STR"]
+layout_mode = 2
+custom_minimum_size = Vector2(15, 15)
+texture = null
+expand_mode = 3
+
+[node name="Label" type="Label" parent="角色页/ScrollContainer/AttrPanel/Section1/Grid1/Row_STR"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.85, 0.82, 0.76, 1)
+theme_override_font_sizes/font_size = 11
+text = "力量　　　0"
+
+[node name="Row_INT" type="HBoxContainer" parent="角色页/ScrollContainer/AttrPanel/Section1/Grid1"]
+layout_mode = 2
+theme_override_constants/separation = 4
+
+[node name="Icon" type="TextureRect" parent="角色页/ScrollContainer/AttrPanel/Section1/Grid1/Row_INT"]
+layout_mode = 2
+custom_minimum_size = Vector2(15, 15)
+texture = null
+expand_mode = 3
+
+[node name="Label" type="Label" parent="角色页/ScrollContainer/AttrPanel/Section1/Grid1/Row_INT"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.85, 0.82, 0.76, 1)
+theme_override_font_sizes/font_size = 11
+text = "智力　　　0"
+
+[node name="Row_VIT" type="HBoxContainer" parent="角色页/ScrollContainer/AttrPanel/Section1/Grid1"]
+layout_mode = 2
+theme_override_constants/separation = 4
+
+[node name="Icon" type="TextureRect" parent="角色页/ScrollContainer/AttrPanel/Section1/Grid1/Row_VIT"]
+layout_mode = 2
+custom_minimum_size = Vector2(15, 15)
+texture = null
+expand_mode = 3
+
+[node name="Label" type="Label" parent="角色页/ScrollContainer/AttrPanel/Section1/Grid1/Row_VIT"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.85, 0.82, 0.76, 1)
+theme_override_font_sizes/font_size = 11
+text = "体力　　　0"
+
+[node name="Row_SPL" type="HBoxContainer" parent="角色页/ScrollContainer/AttrPanel/Section1/Grid1"]
+layout_mode = 2
+theme_override_constants/separation = 4
+
+[node name="Icon" type="TextureRect" parent="角色页/ScrollContainer/AttrPanel/Section1/Grid1/Row_SPL"]
+layout_mode = 2
+custom_minimum_size = Vector2(15, 15)
+texture = null
+expand_mode = 3
+
+[node name="Label" type="Label" parent="角色页/ScrollContainer/AttrPanel/Section1/Grid1/Row_SPL"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.85, 0.82, 0.76, 1)
+theme_override_font_sizes/font_size = 11
+text = "精神　　　0"
+
+[node name="Section2" type="VBoxContainer" parent="角色页/ScrollContainer/AttrPanel"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 2
+
+[node name="Header2" type="Label" parent="角色页/ScrollContainer/AttrPanel/Section2"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.85, 0.72, 0.42, 1)
+theme_override_font_sizes/font_size = 11
+text = "攻防属性"
+
+[node name="Row_IATK" type="HBoxContainer" parent="角色页/ScrollContainer/AttrPanel/Section2"]
+layout_mode = 2
+theme_override_constants/separation = 4
+
+[node name="Icon" type="TextureRect" parent="角色页/ScrollContainer/AttrPanel/Section2/Row_IATK"]
+layout_mode = 2
+custom_minimum_size = Vector2(15, 15)
+texture = null
+expand_mode = 3
+
+[node name="Label" type="Label" parent="角色页/ScrollContainer/AttrPanel/Section2/Row_IATK"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.85, 0.82, 0.76, 1)
+theme_override_font_sizes/font_size = 11
+text = "独立攻击力　　　0"
+
+[node name="Grid2" type="GridContainer" parent="角色页/ScrollContainer/AttrPanel/Section2"]
+layout_mode = 2
+size_flags_horizontal = 3
+columns = 2
+
+[node name="Row_PATK" type="HBoxContainer" parent="角色页/ScrollContainer/AttrPanel/Section2/Grid2"]
+layout_mode = 2
+theme_override_constants/separation = 4
+
+[node name="Icon" type="TextureRect" parent="角色页/ScrollContainer/AttrPanel/Section2/Grid2/Row_PATK"]
+layout_mode = 2
+custom_minimum_size = Vector2(15, 15)
+texture = null
+expand_mode = 3
+
+[node name="Label" type="Label" parent="角色页/ScrollContainer/AttrPanel/Section2/Grid2/Row_PATK"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.85, 0.82, 0.76, 1)
+theme_override_font_sizes/font_size = 11
+text = "物理攻击　　0"
+
+[node name="Row_MATK" type="HBoxContainer" parent="角色页/ScrollContainer/AttrPanel/Section2/Grid2"]
+layout_mode = 2
+theme_override_constants/separation = 4
+
+[node name="Icon" type="TextureRect" parent="角色页/ScrollContainer/AttrPanel/Section2/Grid2/Row_MATK"]
+layout_mode = 2
+custom_minimum_size = Vector2(15, 15)
+texture = null
+expand_mode = 3
+
+[node name="Label" type="Label" parent="角色页/ScrollContainer/AttrPanel/Section2/Grid2/Row_MATK"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.85, 0.82, 0.76, 1)
+theme_override_font_sizes/font_size = 11
+text = "魔法攻击　　0"
+
+[node name="Row_PDEF" type="HBoxContainer" parent="角色页/ScrollContainer/AttrPanel/Section2/Grid2"]
+layout_mode = 2
+theme_override_constants/separation = 4
+
+[node name="Icon" type="TextureRect" parent="角色页/ScrollContainer/AttrPanel/Section2/Grid2/Row_PDEF"]
+layout_mode = 2
+custom_minimum_size = Vector2(15, 15)
+texture = null
+expand_mode = 3
+
+[node name="Label" type="Label" parent="角色页/ScrollContainer/AttrPanel/Section2/Grid2/Row_PDEF"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.85, 0.82, 0.76, 1)
+theme_override_font_sizes/font_size = 11
+text = "物理防御　　0"
+
+[node name="Row_MDEF" type="HBoxContainer" parent="角色页/ScrollContainer/AttrPanel/Section2/Grid2"]
+layout_mode = 2
+theme_override_constants/separation = 4
+
+[node name="Icon" type="TextureRect" parent="角色页/ScrollContainer/AttrPanel/Section2/Grid2/Row_MDEF"]
+layout_mode = 2
+custom_minimum_size = Vector2(15, 15)
+texture = null
+expand_mode = 3
+
+[node name="Label" type="Label" parent="角色页/ScrollContainer/AttrPanel/Section2/Grid2/Row_MDEF"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.85, 0.82, 0.76, 1)
+theme_override_font_sizes/font_size = 11
+text = "魔法防御　　0"
+
+[node name="Row_PCRIT" type="HBoxContainer" parent="角色页/ScrollContainer/AttrPanel/Section2/Grid2"]
+layout_mode = 2
+theme_override_constants/separation = 4
+
+[node name="Icon" type="TextureRect" parent="角色页/ScrollContainer/AttrPanel/Section2/Grid2/Row_PCRIT"]
+layout_mode = 2
+custom_minimum_size = Vector2(15, 15)
+texture = null
+expand_mode = 3
+
+[node name="Label" type="Label" parent="角色页/ScrollContainer/AttrPanel/Section2/Grid2/Row_PCRIT"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.85, 0.82, 0.76, 1)
+theme_override_font_sizes/font_size = 11
+text = "物理暴击　　0"
+
+[node name="Row_MCRIT" type="HBoxContainer" parent="角色页/ScrollContainer/AttrPanel/Section2/Grid2"]
+layout_mode = 2
+theme_override_constants/separation = 4
+
+[node name="Icon" type="TextureRect" parent="角色页/ScrollContainer/AttrPanel/Section2/Grid2/Row_MCRIT"]
+layout_mode = 2
+custom_minimum_size = Vector2(15, 15)
+texture = null
+expand_mode = 3
+
+[node name="Label" type="Label" parent="角色页/ScrollContainer/AttrPanel/Section2/Grid2/Row_MCRIT"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.85, 0.82, 0.76, 1)
+theme_override_font_sizes/font_size = 11
+text = "魔法暴击　　0"
+
+[node name="Row_ASPD" type="HBoxContainer" parent="角色页/ScrollContainer/AttrPanel/Section2/Grid2"]
+layout_mode = 2
+theme_override_constants/separation = 4
+
+[node name="Icon" type="TextureRect" parent="角色页/ScrollContainer/AttrPanel/Section2/Grid2/Row_ASPD"]
+layout_mode = 2
+custom_minimum_size = Vector2(15, 15)
+texture = null
+expand_mode = 3
+
+[node name="Label" type="Label" parent="角色页/ScrollContainer/AttrPanel/Section2/Grid2/Row_ASPD"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.85, 0.82, 0.76, 1)
+theme_override_font_sizes/font_size = 11
+text = "攻击速度　　0"
+
+[node name="Row_CSPD" type="HBoxContainer" parent="角色页/ScrollContainer/AttrPanel/Section2/Grid2"]
+layout_mode = 2
+theme_override_constants/separation = 4
+
+[node name="Icon" type="TextureRect" parent="角色页/ScrollContainer/AttrPanel/Section2/Grid2/Row_CSPD"]
+layout_mode = 2
+custom_minimum_size = Vector2(15, 15)
+texture = null
+expand_mode = 3
+
+[node name="Label" type="Label" parent="角色页/ScrollContainer/AttrPanel/Section2/Grid2/Row_CSPD"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.85, 0.82, 0.76, 1)
+theme_override_font_sizes/font_size = 11
+text = "释放速度　　0"
+
+[node name="Row_MSPD" type="HBoxContainer" parent="角色页/ScrollContainer/AttrPanel/Section2/Grid2"]
+layout_mode = 2
+theme_override_constants/separation = 4
+
+[node name="Icon" type="TextureRect" parent="角色页/ScrollContainer/AttrPanel/Section2/Grid2/Row_MSPD"]
+layout_mode = 2
+custom_minimum_size = Vector2(15, 15)
+texture = null
+expand_mode = 3
+
+[node name="Label" type="Label" parent="角色页/ScrollContainer/AttrPanel/Section2/Grid2/Row_MSPD"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.85, 0.82, 0.76, 1)
+theme_override_font_sizes/font_size = 11
+text = "移动速度　　0"
+
+[node name="Row_RES" type="HBoxContainer" parent="角色页/ScrollContainer/AttrPanel/Section2/Grid2"]
+layout_mode = 2
+theme_override_constants/separation = 4
+
+[node name="Icon" type="TextureRect" parent="角色页/ScrollContainer/AttrPanel/Section2/Grid2/Row_RES"]
+layout_mode = 2
+custom_minimum_size = Vector2(15, 15)
+texture = null
+expand_mode = 3
+
+[node name="Label" type="Label" parent="角色页/ScrollContainer/AttrPanel/Section2/Grid2/Row_RES"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.85, 0.82, 0.76, 1)
+theme_override_font_sizes/font_size = 11
+text = "抗魔值　　　0"
+
+[node name="Row_HIT" type="HBoxContainer" parent="角色页/ScrollContainer/AttrPanel/Section2/Grid2"]
+layout_mode = 2
+theme_override_constants/separation = 4
+
+[node name="Icon" type="TextureRect" parent="角色页/ScrollContainer/AttrPanel/Section2/Grid2/Row_HIT"]
+layout_mode = 2
+custom_minimum_size = Vector2(15, 15)
+texture = null
+expand_mode = 3
+
+[node name="Label" type="Label" parent="角色页/ScrollContainer/AttrPanel/Section2/Grid2/Row_HIT"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.85, 0.82, 0.76, 1)
+theme_override_font_sizes/font_size = 11
+text = "命中率　　　0"
+
+[node name="Row_EVA" type="HBoxContainer" parent="角色页/ScrollContainer/AttrPanel/Section2/Grid2"]
+layout_mode = 2
+theme_override_constants/separation = 4
+
+[node name="Icon" type="TextureRect" parent="角色页/ScrollContainer/AttrPanel/Section2/Grid2/Row_EVA"]
+layout_mode = 2
+custom_minimum_size = Vector2(15, 15)
+texture = null
+expand_mode = 3
+
+[node name="Label" type="Label" parent="角色页/ScrollContainer/AttrPanel/Section2/Grid2/Row_EVA"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.85, 0.82, 0.76, 1)
+theme_override_font_sizes/font_size = 11
+text = "回避率　　　0"
+
+[node name="Row_HPRE" type="HBoxContainer" parent="角色页/ScrollContainer/AttrPanel/Section2/Grid2"]
+layout_mode = 2
+theme_override_constants/separation = 4
+
+[node name="Icon" type="TextureRect" parent="角色页/ScrollContainer/AttrPanel/Section2/Grid2/Row_HPRE"]
+layout_mode = 2
+custom_minimum_size = Vector2(15, 15)
+texture = null
+expand_mode = 3
+
+[node name="Label" type="Label" parent="角色页/ScrollContainer/AttrPanel/Section2/Grid2/Row_HPRE"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.85, 0.82, 0.76, 1)
+theme_override_font_sizes/font_size = 11
+text = "HP恢复　　　0"
+
+[node name="Row_MPRE" type="HBoxContainer" parent="角色页/ScrollContainer/AttrPanel/Section2/Grid2"]
+layout_mode = 2
+theme_override_constants/separation = 4
+
+[node name="Icon" type="TextureRect" parent="角色页/ScrollContainer/AttrPanel/Section2/Grid2/Row_MPRE"]
+layout_mode = 2
+custom_minimum_size = Vector2(15, 15)
+texture = null
+expand_mode = 3
+
+[node name="Label" type="Label" parent="角色页/ScrollContainer/AttrPanel/Section2/Grid2/Row_MPRE"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.85, 0.82, 0.76, 1)
+theme_override_font_sizes/font_size = 11
+text = "MP恢复　　　0"
+
+[node name="Row_STUN" type="HBoxContainer" parent="角色页/ScrollContainer/AttrPanel/Section2/Grid2"]
+layout_mode = 2
+theme_override_constants/separation = 4
+
+[node name="Icon" type="TextureRect" parent="角色页/ScrollContainer/AttrPanel/Section2/Grid2/Row_STUN"]
+layout_mode = 2
+custom_minimum_size = Vector2(15, 15)
+texture = null
+expand_mode = 3
+
+[node name="Label" type="Label" parent="角色页/ScrollContainer/AttrPanel/Section2/Grid2/Row_STUN"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.85, 0.82, 0.76, 1)
+theme_override_font_sizes/font_size = 11
+text = "僵直　　　　0"
+
+[node name="Row_RECO" type="HBoxContainer" parent="角色页/ScrollContainer/AttrPanel/Section2/Grid2"]
+layout_mode = 2
+theme_override_constants/separation = 4
+
+[node name="Icon" type="TextureRect" parent="角色页/ScrollContainer/AttrPanel/Section2/Grid2/Row_RECO"]
+layout_mode = 2
+custom_minimum_size = Vector2(15, 15)
+texture = null
+expand_mode = 3
+
+[node name="Label" type="Label" parent="角色页/ScrollContainer/AttrPanel/Section2/Grid2/Row_RECO"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.85, 0.82, 0.76, 1)
+theme_override_font_sizes/font_size = 11
+text = "硬直　　　　0"
+
+[node name="Section3" type="VBoxContainer" parent="角色页/ScrollContainer/AttrPanel"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 2
+
+[node name="Header3" type="Label" parent="角色页/ScrollContainer/AttrPanel/Section3"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.85, 0.72, 0.42, 1)
+theme_override_font_sizes/font_size = 11
+text = "元素属性"
+
+[node name="Grid3" type="GridContainer" parent="角色页/ScrollContainer/AttrPanel/Section3"]
+layout_mode = 2
+size_flags_horizontal = 3
+columns = 2
+
+[node name="Row_FIRE" type="HBoxContainer" parent="角色页/ScrollContainer/AttrPanel/Section3/Grid3"]
+layout_mode = 2
+theme_override_constants/separation = 4
+
+[node name="Icon" type="TextureRect" parent="角色页/ScrollContainer/AttrPanel/Section3/Grid3/Row_FIRE"]
+layout_mode = 2
+custom_minimum_size = Vector2(15, 15)
+texture = null
+expand_mode = 3
+
+[node name="Label" type="Label" parent="角色页/ScrollContainer/AttrPanel/Section3/Grid3/Row_FIRE"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.85, 0.82, 0.76, 1)
+theme_override_font_sizes/font_size = 11
+text = "火属性强化　0"
+
+[node name="Row_FIRER" type="HBoxContainer" parent="角色页/ScrollContainer/AttrPanel/Section3/Grid3"]
+layout_mode = 2
+theme_override_constants/separation = 4
+
+[node name="Icon" type="TextureRect" parent="角色页/ScrollContainer/AttrPanel/Section3/Grid3/Row_FIRER"]
+layout_mode = 2
+custom_minimum_size = Vector2(15, 15)
+texture = null
+expand_mode = 3
+
+[node name="Label" type="Label" parent="角色页/ScrollContainer/AttrPanel/Section3/Grid3/Row_FIRER"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.85, 0.82, 0.76, 1)
+theme_override_font_sizes/font_size = 11
+text = "火属性抗性　0"
+
+[node name="Row_ICE" type="HBoxContainer" parent="角色页/ScrollContainer/AttrPanel/Section3/Grid3"]
+layout_mode = 2
+theme_override_constants/separation = 4
+
+[node name="Icon" type="TextureRect" parent="角色页/ScrollContainer/AttrPanel/Section3/Grid3/Row_ICE"]
+layout_mode = 2
+custom_minimum_size = Vector2(15, 15)
+texture = null
+expand_mode = 3
+
+[node name="Label" type="Label" parent="角色页/ScrollContainer/AttrPanel/Section3/Grid3/Row_ICE"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.85, 0.82, 0.76, 1)
+theme_override_font_sizes/font_size = 11
+text = "冰属性强化　0"
+
+[node name="Row_ICER" type="HBoxContainer" parent="角色页/ScrollContainer/AttrPanel/Section3/Grid3"]
+layout_mode = 2
+theme_override_constants/separation = 4
+
+[node name="Icon" type="TextureRect" parent="角色页/ScrollContainer/AttrPanel/Section3/Grid3/Row_ICER"]
+layout_mode = 2
+custom_minimum_size = Vector2(15, 15)
+texture = null
+expand_mode = 3
+
+[node name="Label" type="Label" parent="角色页/ScrollContainer/AttrPanel/Section3/Grid3/Row_ICER"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.85, 0.82, 0.76, 1)
+theme_override_font_sizes/font_size = 11
+text = "冰属性抗性　0"
+
+[node name="Row_LIGHT" type="HBoxContainer" parent="角色页/ScrollContainer/AttrPanel/Section3/Grid3"]
+layout_mode = 2
+theme_override_constants/separation = 4
+
+[node name="Icon" type="TextureRect" parent="角色页/ScrollContainer/AttrPanel/Section3/Grid3/Row_LIGHT"]
+layout_mode = 2
+custom_minimum_size = Vector2(15, 15)
+texture = null
+expand_mode = 3
+
+[node name="Label" type="Label" parent="角色页/ScrollContainer/AttrPanel/Section3/Grid3/Row_LIGHT"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.85, 0.82, 0.76, 1)
+theme_override_font_sizes/font_size = 11
+text = "光属性强化　0"
+
+[node name="Row_LIGHTR" type="HBoxContainer" parent="角色页/ScrollContainer/AttrPanel/Section3/Grid3"]
+layout_mode = 2
+theme_override_constants/separation = 4
+
+[node name="Icon" type="TextureRect" parent="角色页/ScrollContainer/AttrPanel/Section3/Grid3/Row_LIGHTR"]
+layout_mode = 2
+custom_minimum_size = Vector2(15, 15)
+texture = null
+expand_mode = 3
+
+[node name="Label" type="Label" parent="角色页/ScrollContainer/AttrPanel/Section3/Grid3/Row_LIGHTR"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.85, 0.82, 0.76, 1)
+theme_override_font_sizes/font_size = 11
+text = "光属性抗性　0"
+
+[node name="Row_DARK" type="HBoxContainer" parent="角色页/ScrollContainer/AttrPanel/Section3/Grid3"]
+layout_mode = 2
+theme_override_constants/separation = 4
+
+[node name="Icon" type="TextureRect" parent="角色页/ScrollContainer/AttrPanel/Section3/Grid3/Row_DARK"]
+layout_mode = 2
+custom_minimum_size = Vector2(15, 15)
+texture = null
+expand_mode = 3
+
+[node name="Label" type="Label" parent="角色页/ScrollContainer/AttrPanel/Section3/Grid3/Row_DARK"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.85, 0.82, 0.76, 1)
+theme_override_font_sizes/font_size = 11
+text = "暗属性强化　0"
+
+[node name="Row_DARKR" type="HBoxContainer" parent="角色页/ScrollContainer/AttrPanel/Section3/Grid3"]
+layout_mode = 2
+theme_override_constants/separation = 4
+
+[node name="Icon" type="TextureRect" parent="角色页/ScrollContainer/AttrPanel/Section3/Grid3/Row_DARKR"]
+layout_mode = 2
+custom_minimum_size = Vector2(15, 15)
+texture = null
+expand_mode = 3
+
+[node name="Label" type="Label" parent="角色页/ScrollContainer/AttrPanel/Section3/Grid3/Row_DARKR"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.85, 0.82, 0.76, 1)
+theme_override_font_sizes/font_size = 11
+text = "暗属性抗性　0"
+
+[node name="装扮宠物页" type="Control" parent="."]
+visible = false
+layout_mode = 0
+offset_left = 4.0
+offset_top = 62.0
+offset_right = 336.0
+offset_bottom = 436.0
+mouse_filter = 2
+
+[node name="BaseBoard" type="TextureRect" parent="装扮宠物页"]
+layout_mode = 0
+offset_right = 332.0
+offset_bottom = 374.0
+mouse_filter = 2
+texture = null
+expand_mode = 1
+stretch_mode = 6
+
+[node name="熟练度页" type="Control" parent="."]
+visible = false
+layout_mode = 0
+offset_left = 4.0
+offset_top = 62.0
+offset_right = 336.0
+offset_bottom = 436.0
+mouse_filter = 2
+
+[node name="Placeholder" type="Label" parent="熟练度页"]
+layout_mode = 0
+offset_left = 90.0
+offset_top = 170.0
+offset_right = 250.0
+offset_bottom = 190.0
+mouse_filter = 2
+theme_override_colors/font_color = Color(0.6, 0.55, 0.45, 1)
+theme_override_font_sizes/font_size = 12
+text = "熟练度（暂未开放）"
+horizontal_alignment = 1
+
+[connection signal="pressed" from="TitleBar/BtnClose" to="." method="_on_close_pressed"]

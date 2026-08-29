@@ -1,0 +1,83 @@
+﻿class_name FloatingText extends CanvasLayer
+
+# Digit textures (DNF)
+const DIGIT_TEX: Dictionary = {
+	0: preload("res://assets/dnf/ui/digital_number/0000.png"),
+	1: preload("res://assets/dnf/ui/digital_number/0001.png"),
+	2: preload("res://assets/dnf/ui/digital_number/0002.png"),
+	3: preload("res://assets/dnf/ui/digital_number/0003.png"),
+	4: preload("res://assets/dnf/ui/digital_number/0004.png"),
+	5: preload("res://assets/dnf/ui/digital_number/0005.png"),
+	6: preload("res://assets/dnf/ui/digital_number/0006.png"),
+	7: preload("res://assets/dnf/ui/digital_number/0007.png"),
+	8: preload("res://assets/dnf/ui/digital_number/0008.png"),
+	9: preload("res://assets/dnf/ui/digital_number/0009.png"),
+}
+
+# Color config
+const COLOR_NORMAL: Color = Color.WHITE
+const COLOR_CRITICAL: Color = Color(1.0, 0.2, 0.1)
+
+# Tween params
+const FLOAT_DISTANCE: float = -80.0
+const DURATION: float = 0.5
+
+
+static func show_at(world_pos: Vector2, amount: int, is_critical: bool, parent: Node) -> void:
+	var inst := FloatingText.new()
+	parent.add_child(inst)
+	inst._setup(world_pos, amount, is_critical)
+
+
+func _setup(world_pos: Vector2, amount: int, is_critical: bool) -> void:
+	layer = 128
+
+	# Control root for positioning and fade
+	var ctrl := Control.new()
+	ctrl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(ctrl)
+
+	# World pos to screen pos
+	var camera := get_viewport().get_camera_2d()
+	if camera:
+		var screen_center := get_viewport().get_visible_rect().size / 2.0
+		var screen_pos := (world_pos - camera.global_position) * camera.zoom + screen_center
+		ctrl.position =screen_pos
+	else:
+		ctrl.position = world_pos
+
+	# HBox for digit layout
+	var hbox := HBoxContainer.new()
+	hbox.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	ctrl.add_child(hbox)
+
+	var color: Color = COLOR_CRITICAL if is_critical else COLOR_NORMAL
+	var digits := _split_digits(amount)
+	for d in digits:
+		var tex_rect := TextureRect.new()
+		tex_rect.texture = DIGIT_TEX[d]
+		tex_rect.stretch_mode = TextureRect.STRETCH_KEEP
+		tex_rect.modulate = color
+		tex_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		hbox.add_child(tex_rect)
+
+	# Tween: float up + fade out
+	var tween := create_tween()
+	tween.set_parallel(true)
+	tween.tween_property(ctrl, "position:y", ctrl.position.y + FLOAT_DISTANCE, DURATION) \
+			.set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_QUAD)
+	tween.tween_property(ctrl, "modulate:a", 0.0, DURATION) \
+			.set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_QUAD)
+	tween.finished.connect(queue_free)
+
+
+## Split integer into digit array, e.g. 123 -> [1, 2, 3]
+static func _split_digits(amount: int) -> Array[int]:
+	if amount <= 0:
+		return [0]
+	var digits: Array[int] = []
+	var n := amount
+	while n > 0:
+		digits.push_front(n % 10)
+		n /= 10
+	return digits

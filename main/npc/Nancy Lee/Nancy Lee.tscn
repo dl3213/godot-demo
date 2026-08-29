@@ -1,0 +1,27 @@
+[gd_scene load_steps=3 format=3 uid="uid://brhksdp16c1qb"]
+
+[ext_resource type="Script" uid="uid://bjiyuduuhxsrf" path="res://main/npc/Nancy Lee/nancy_lee.gd" id="1_p1ab4"]
+
+[sub_resource type="CapsuleShape2D" id="CapsuleShape2D_p1ab4"]
+radius = 52.0
+height = 496.0
+
+[node name="NancyLee" type="CharacterBody2D"]
+position = Vector2(960, 540)
+scale = Vector2(0.5, 0.5)
+script = ExtResource("1_p1ab4")
+
+[node name="NancyLee" type="Sprite2D" parent="."]
+position = Vector2(28, 0)
+texture = null
+region_rect = Rect2(2, 2, 216, 513)
+region_filter_clip_enabled = true
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="."]
+position = Vector2(-1, 0)
+shape = SubResource("CapsuleShape2D_p1ab4")
+
+[node name="AnimationPlayer" type="AnimationPlayer" parent="."]
+libraries = {
+&"": null
+}

@@ -1,0 +1,70 @@
+# Godot 4
+.godot/
+*.translation
+*.tscn~
+*.tmp
+*.backup
+*.godot~
+
+# IDE
+.idea/
+.vscode/
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Logs
+err.txt
+logs/
+
+# 会话临时区（AI 中间产物，可随时清空）
+.tmp/
+
+# Playwright MCP cache
+.playwright-mcp/
+
+# Godot auto-generated UID files
+*.gd.uid
+
+# Godot import metadata (regenerated on project open)
+*.import
+
+# 素材/二进制资源过大，全部移出版本控制（本地保留）
+assets/
+
+# Python ����
+__pycache__/
+*.pyc
+ 
+# main/player �½�ɫͼƬ�ز�ȫ���Ƴ��汾���ƣ����ر�����
+main/player/**/*.png
+main/player/**/*.jpg
+main/player/**/*.jpeg
+main/player/**/*.gif
+main/player/**/*.bmp
+main/player/**/*.webp
+main/player/**/*.tga
+main/player/**/*.svg
+main/player/**/*.ico
+ 
+main/player/**/*.ogg
+main/player/**/*.wav
+main/player/**/*.mp3
+main/player/**/*.mp4
+main/player/**/*.webm
+main/player/**/*.bin
+ 
+main/player/*/effect/
+main/player/*/growtype/
+main/player/*/icon/
+main/player/*/equipment/
+main/player/*/sound/
+
+# GDExtension build temp copies (Windows write-lock artifacts)
+addons/lua-gdextension/build/~*
+
+# Backup files
+*.bak
+# 赛利亚房间素材（不入库，同 assets/ 规则）
+main/scene/SeriasRoom/assets/

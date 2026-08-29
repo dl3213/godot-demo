@@ -1,0 +1,15 @@
+[gd_scene format=3 uid="uid://bqfk6fo4d8t5i"]
+
+[ext_resource type="Script" uid="uid://bp40kjeou2vof" path="res://main/ui/GameHUD.gd" id="1_86qy8"]
+[node name="GameHUD" type="CanvasLayer" unique_id=962156168]
+layer = 100
+script = ExtResource("1_86qy8")
+
+[node name="BgFrame" type="TextureRect" parent="." unique_id=574386088]
+offset_left = 86.0
+offset_top = 490.0
+offset_right = 1019.0
+offset_bottom = 600.0
+mouse_filter = 2
+texture = null
+stretch_mode = 2

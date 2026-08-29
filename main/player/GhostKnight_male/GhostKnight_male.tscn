@@ -1,0 +1,86 @@
+[gd_scene format=3 uid="uid://6oydd171auhq"]
+
+[ext_resource type="Script" uid="uid://dqhkqyru8vfdc" path="res://main/player/GhostKnight_male/GhostKnight_male.gd" id="1"]
+[ext_resource type="Script" uid="uid://ujrx7x66o2pg" path="res://main/player/CharacterDebug.gd" id="4"]
+[ext_resource type="Script" uid="uid://xcvg3e6o1hu4" path="res://main/player/HitboxDebug.gd" id="5"]
+[ext_resource type="Script" uid="uid://ctvhhvl7rgdm3" path="res://main/ui/EquipmentPanel.gd" id="7_equip_panel"]
+[ext_resource type="PackedScene" uid="uid://dnfinv0000001" path="res://main/ui/dnf/DnfInventoryWindow.tscn" id="8_dnf"]
+[ext_resource type="PackedScene" uid="uid://bhdfkdtf60m77" path="res://main/ui/dnf/UserInfoWindow.tscn" id="9_userinfo"]
+
+[node name="GhostKnight_male" type="CharacterBody2D" unique_id=1570965276]
+script = ExtResource("1")
+stats = null
+character_id = "swordman"
+
+[node name="AnimatedSprite2D" type="AnimatedSprite2D" parent="." unique_id=352001365]
+visible = false
+sprite_frames = null
+animation = &"Stay"
+frame = 3
+
+[node name="Equipment" type="Node2D" parent="." unique_id=1591616498]
+
+[node name="Growtype" type="Node2D" parent="Equipment" unique_id=364080928]
+
+[node name="Skin" type="Node2D" parent="Equipment" unique_id=1758634372]
+
+[node name="Pants" type="Node2D" parent="Equipment" unique_id=1705164940]
+
+[node name="Shoes" type="Node2D" parent="Equipment" unique_id=449270025]
+
+[node name="Coat" type="Node2D" parent="Equipment" unique_id=1793162901]
+
+[node name="Hair" type="Node2D" parent="Equipment" unique_id=929231457]
+
+[node name="Cap" type="Node2D" parent="Equipment" unique_id=480792878]
+
+[node name="Belt" type="Node2D" parent="Equipment" unique_id=469447403]
+
+[node name="Neck" type="Node2D" parent="Equipment" unique_id=1314271232]
+
+[node name="Face" type="Node2D" parent="Equipment" unique_id=51243834]
+
+[node name="Weapon" type="Node2D" parent="Equipment" unique_id=132372945]
+
+[node name="DebugInfo" type="Label" parent="." unique_id=1420333685]
+z_index = 200
+offset_left = -60.0
+offset_top = -140.0
+offset_right = 240.0
+offset_bottom = -70.0
+theme_override_colors/font_color = Color(1, 1, 0, 1)
+theme_override_colors/font_outline_color = Color(0, 0, 0, 0.9)
+theme_override_constants/outline_size = 3
+theme_override_font_sizes/font_size = 12
+text = "POS  g(0, 0)  l(0, 0)
+STATE  Stay
+ANIM   Stay  f3"
+script = ExtResource("4")
+
+[node name="HitboxDebug" type="Node2D" parent="." unique_id=969770594]
+z_index = 300
+script = ExtResource("5")
+
+[node name="EquipmentUI" type="CanvasLayer" parent="." unique_id=1733435787]
+layer = 110
+
+[node name="EquipPanel" type="TextureRect" parent="EquipmentUI" unique_id=1291657331]
+visible = false
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -145.5
+offset_top = -205.0
+offset_right = 145.5
+offset_bottom = 205.0
+mouse_filter = 0
+texture = null
+script = ExtResource("7_equip_panel")
+
+[node name="DnfInventory" parent="EquipmentUI" unique_id=1484005023 instance=ExtResource("8_dnf")]
+visible = false
+
+[node name="UserInfo" parent="EquipmentUI" unique_id=1626292822 instance=ExtResource("9_userinfo")]
+visible = false

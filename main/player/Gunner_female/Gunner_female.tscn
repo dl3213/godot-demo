@@ -1,0 +1,80 @@
+[gd_scene format=3 uid="uid://cbnkubm87at1b"]
+
+[ext_resource type="Script" uid="uid://bh54i67x15a8o" path="res://main/player/Gunner_female/Gunner_female.gd" id="1"]
+[ext_resource type="Script" uid="uid://ujrx7x66o2pg" path="res://main/player/CharacterDebug.gd" id="3"]
+[ext_resource type="Script" uid="uid://xcvg3e6o1hu4" path="res://main/player/HitboxDebug.gd" id="4"]
+[ext_resource type="Script" uid="uid://ctvhhvl7rgdm3" path="res://main/ui/EquipmentPanel.gd" id="7_equip_panel"]
+
+[node name="Gunner_female" type="CharacterBody2D" unique_id=54895649]
+script = ExtResource("1")
+stats = null
+character_id = "f_gunner"
+
+[node name="AnimatedSprite2D" type="AnimatedSprite2D" parent="." unique_id=1270172934]
+visible = false
+sprite_frames = null
+animation = &"Stay"
+frame = 6
+offset = Vector2(0, -40)
+
+[node name="Equipment" type="Node2D" parent="." unique_id=1599000001]
+
+[node name="Growtype" type="Node2D" parent="Equipment" unique_id=1599000012]
+
+[node name="Skin" type="Node2D" parent="Equipment" unique_id=1599000002]
+
+[node name="Pants" type="Node2D" parent="Equipment" unique_id=1599000006]
+
+[node name="Shoes" type="Node2D" parent="Equipment" unique_id=1599000007]
+
+[node name="Coat" type="Node2D" parent="Equipment" unique_id=1599000003]
+
+[node name="Hair" type="Node2D" parent="Equipment" unique_id=1599000005]
+
+[node name="Cap" type="Node2D" parent="Equipment" unique_id=1599000004]
+
+[node name="Belt" type="Node2D" parent="Equipment" unique_id=1599000010]
+
+[node name="Neck" type="Node2D" parent="Equipment" unique_id=1599000009]
+
+[node name="Face" type="Node2D" parent="Equipment" unique_id=1599000008]
+
+[node name="Weapon" type="Node2D" parent="Equipment" unique_id=1599000011]
+
+[node name="DebugInfo" type="Label" parent="." unique_id=1732710016]
+z_index = 200
+offset_left = -60.0
+offset_top = -140.0
+offset_right = 240.0
+offset_bottom = -70.0
+theme_override_colors/font_color = Color(1, 1, 0, 1)
+theme_override_colors/font_outline_color = Color(0, 0, 0, 0.9)
+theme_override_constants/outline_size = 3
+theme_override_font_sizes/font_size = 12
+text = "POS  g(0, 0)  l(0, 0)
+STATE  Stay
+ANIM   Stay  f6"
+script = ExtResource("3")
+
+[node name="HitboxDebug" type="Node2D" parent="." unique_id=2104903814]
+visible = false
+z_index = 300
+script = ExtResource("4")
+
+[node name="EquipmentUI" type="CanvasLayer" parent="." unique_id=2147312239]
+layer = 110
+
+[node name="EquipPanel" type="TextureRect" parent="EquipmentUI" unique_id=2006310585]
+visible = false
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -123.0
+offset_top = -78.0
+offset_right = 123.0
+offset_bottom = 78.0
+mouse_filter = 0
+texture = null
+script = ExtResource("7_equip_panel")
