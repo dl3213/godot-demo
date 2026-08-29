@@ -319,6 +319,24 @@ position = Vector2(900.000000, 300.000000)
 texture = null
 centered = false
 
+[node name="RoadSign" type="Sprite2D" parent="Decorations"]
+z_index = -1
+position = Vector2(1061.000000, 300.000000)
+texture = null
+centered = false
+
+[node name="RdgHouse" type="Sprite2D" parent="Decorations"]
+z_index = -2
+position = Vector2(1443.000000, 300.000000)
+texture = null
+centered = false
+
+[node name="Sgate" type="Sprite2D" parent="Decorations"]
+z_index = -1
+position = Vector2(1094.000000, 399.000000)
+texture = null
+centered = false
+
 [node name="EventCircle" type="AnimatedSprite2D" parent="Decorations"]
 z_index = 1
 position = Vector2(620.000000, 340.000000)
