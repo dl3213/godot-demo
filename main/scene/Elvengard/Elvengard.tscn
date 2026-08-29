@@ -284,7 +284,7 @@ sprite_frames = null
 animation = &"idle"
 
 [node name="Flag" type="Sprite2D" parent="Decorations" unique_id=1620140420]
-position = Vector2(480, 245)
+position = Vector2(506, 178)
 texture = null
 centered = false
 
