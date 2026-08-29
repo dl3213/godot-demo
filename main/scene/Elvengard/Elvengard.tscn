@@ -262,15 +262,15 @@ z_index = -5
 position = Vector2(800, 215)
 texture = null
 
-[node name="GateGlow" type="AnimatedSprite2D" parent="Decorations"]
+[node name="WaveA" type="AnimatedSprite2D" parent="Decorations"]
 z_index = 1
-position = Vector2(795.000000, 295.000000)
+position = Vector2(775.000000, 166.000000)
 sprite_frames = null
 animation = &"idle"
 
-[node name="GateLight" type="AnimatedSprite2D" parent="Decorations"]
+[node name="WaveB" type="AnimatedSprite2D" parent="Decorations"]
 z_index = 1
-position = Vector2(795.000000, 295.000000)
+position = Vector2(775.000000, 166.000000)
 sprite_frames = null
 animation = &"idle"
 
