@@ -41,111 +41,6 @@ offset_right = 31.0
 offset_bottom = 74.0
 texture = null
 
-[node name="ButtonBar" type="Control" parent="."]
-offset_left = 270.0
-offset_top = 515.0
-offset_right = 560.0
-offset_bottom = 548.0
-
-[node name="MyInfo" type="TextureRect" parent="ButtonBar"]
-layout_mode = 0
-offset_left = 0.0
-offset_top = 2.0
-offset_right = 24.0
-offset_bottom = 31.0
-texture = null
-
-[node name="Inventory" type="TextureRect" parent="ButtonBar"]
-layout_mode = 0
-offset_left = 26.0
-offset_top = 2.0
-offset_right = 50.0
-offset_bottom = 31.0
-texture = null
-
-[node name="Quest" type="TextureRect" parent="ButtonBar"]
-layout_mode = 0
-offset_left = 52.0
-offset_top = 2.0
-offset_right = 76.0
-offset_bottom = 31.0
-texture = null
-
-[node name="Skill" type="TextureRect" parent="ButtonBar"]
-layout_mode = 0
-offset_left = 78.0
-offset_top = 2.0
-offset_right = 102.0
-offset_bottom = 31.0
-texture = null
-
-[node name="Auction" type="TextureRect" parent="ButtonBar"]
-layout_mode = 0
-offset_left = 104.0
-offset_top = 2.0
-offset_right = 128.0
-offset_bottom = 31.0
-texture = null
-
-[node name="MainMenu" type="TextureRect" parent="ButtonBar"]
-layout_mode = 0
-offset_left = 134.0
-offset_top = 0.0
-offset_right = 188.0
-offset_bottom = 29.0
-texture = null
-
-[node name="Cerashop" type="TextureRect" parent="ButtonBar"]
-layout_mode = 0
-offset_left = 190.0
-offset_top = 0.0
-offset_right = 244.0
-offset_bottom = 29.0
-texture = null
-
-[node name="Skill1" type="TextureRect" parent="ButtonBar"]
-layout_mode = 0
-offset_left = 250.0
-offset_top = 0.0
-offset_right = 304.0
-offset_bottom = 29.0
-texture = null
-
-[node name="Skill2" type="TextureRect" parent="ButtonBar"]
-layout_mode = 0
-offset_left = 306.0
-offset_top = 0.0
-offset_right = 360.0
-offset_bottom = 29.0
-texture = null
-
-[node name="ExpToggle" type="TextureRect" parent="ButtonBar"]
-layout_mode = 0
-offset_left = -205.0
-offset_top = 10.0
-offset_right = -193.0
-offset_bottom = 23.0
-texture = null
-
-[node name="NewlySkill" type="AnimatedSprite2D" parent="."]
-position = Vector2(360, 40)
-sprite_frames = null
-animation = &"idle"
-
-[node name="TopProgressBar" type="AnimatedSprite2D" parent="."]
-position = Vector2(60, 10)
-sprite_frames = null
-animation = &"idle"
-
-[node name="InformationButton" type="Sprite2D" parent="."]
-position = Vector2(1050, 30)
-texture = null
-
-[node name="NeckNoti" type="AnimatedSprite2D" parent="."]
-position = Vector2(300, 100)
-sprite_frames = null
-animation = &"idle"
-
 [node name="AuraRing" type="TextureRect" parent="."]
 offset_left = 830.0
 offset_top = 498.0
@@ -176,7 +71,7 @@ position = Vector2(206, 60)
 texture = null
 
 [node name="Hf005" type="Sprite2D" parent="HudFrameGrid"]
-position = Vector2(250, 60)
+position = Vector2(283, 519)
 texture = null
 
 [node name="Hf006" type="Sprite2D" parent="HudFrameGrid"]
@@ -188,7 +83,7 @@ position = Vector2(338, 60)
 texture = null
 
 [node name="Hf008" type="Sprite2D" parent="HudFrameGrid"]
-position = Vector2(382, 60)
+position = Vector2(309, 519)
 texture = null
 
 [node name="Hf009" type="Sprite2D" parent="HudFrameGrid"]
@@ -200,7 +95,7 @@ position = Vector2(30, 104)
 texture = null
 
 [node name="Hf011" type="Sprite2D" parent="HudFrameGrid"]
-position = Vector2(74, 104)
+position = Vector2(335, 519)
 texture = null
 
 [node name="Hf012" type="Sprite2D" parent="HudFrameGrid"]
@@ -212,7 +107,7 @@ position = Vector2(162, 104)
 texture = null
 
 [node name="Hf014" type="Sprite2D" parent="HudFrameGrid"]
-position = Vector2(206, 104)
+position = Vector2(361, 519)
 texture = null
 
 [node name="Hf015" type="Sprite2D" parent="HudFrameGrid"]
@@ -224,7 +119,7 @@ position = Vector2(294, 104)
 texture = null
 
 [node name="Hf017" type="Sprite2D" parent="HudFrameGrid"]
-position = Vector2(338, 104)
+position = Vector2(387, 519)
 texture = null
 
 [node name="Hf018" type="Sprite2D" parent="HudFrameGrid"]
@@ -276,7 +171,7 @@ position = Vector2(426, 148)
 texture = null
 
 [node name="Hf030" type="Sprite2D" parent="HudFrameGrid"]
-position = Vector2(30, 192)
+position = Vector2(65, 511)
 texture = null
 
 [node name="Hf031" type="Sprite2D" parent="HudFrameGrid"]
@@ -364,7 +259,7 @@ position = Vector2(74, 280)
 texture = null
 
 [node name="Hf052" type="Sprite2D" parent="HudFrameGrid"]
-position = Vector2(118, 280)
+position = Vector2(520, 521)
 texture = null
 
 [node name="Hf053" type="Sprite2D" parent="HudFrameGrid"]
@@ -380,7 +275,7 @@ position = Vector2(250, 280)
 texture = null
 
 [node name="Hf056" type="Sprite2D" parent="HudFrameGrid"]
-position = Vector2(294, 280)
+position = Vector2(520, 521)
 texture = null
 
 [node name="Hf057" type="Sprite2D" parent="HudFrameGrid"]
@@ -428,7 +323,7 @@ position = Vector2(338, 324)
 texture = null
 
 [node name="Hf068" type="Sprite2D" parent="HudFrameGrid"]
-position = Vector2(382, 324)
+position = Vector2(413, 518)
 texture = null
 
 [node name="Hf069" type="Sprite2D" parent="HudFrameGrid"]
@@ -444,7 +339,7 @@ position = Vector2(74, 368)
 texture = null
 
 [node name="Hf072" type="Sprite2D" parent="HudFrameGrid"]
-position = Vector2(118, 368)
+position = Vector2(452, 518)
 texture = null
 
 [node name="Hf073" type="Sprite2D" parent="HudFrameGrid"]
@@ -496,7 +391,7 @@ position = Vector2(206, 412)
 texture = null
 
 [node name="Hf085" type="Sprite2D" parent="HudFrameGrid"]
-position = Vector2(250, 412)
+position = Vector2(560, 500)
 texture = null
 
 [node name="Hf086" type="Sprite2D" parent="HudFrameGrid"]
