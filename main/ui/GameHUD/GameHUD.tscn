@@ -5,8 +5,8 @@
 [node name="Backing" type="TextureRect" parent="." unique_id=507679100]
 offset_left = 146.0
 offset_top = 483.0
-offset_right = 986.0
-offset_bottom = 626.0
+offset_right = 966.0
+offset_bottom = 564.0
 texture = null
 
 [node name="HPGroup" type="Control" parent="." unique_id=73549891]
