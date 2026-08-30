@@ -113,9 +113,6 @@ texture = null
 position = Vector2(246, 489)
 texture = null
 
-[node name="LvGroup" type="Node2D" parent="." unique_id=1215073781]
-position = Vector2(196, 545)
-
 [node name="LvText" type="Sprite2D" parent="LvGroup" unique_id=1286411377]
 position = Vector2(-23, 28)
 texture = null
@@ -127,9 +124,6 @@ texture = null
 [node name="Lv2" type="Sprite2D" parent="LvGroup" unique_id=1247743835]
 position = Vector2(10, 28)
 texture = null
-
-[node name="SpGroup" type="Node2D" parent="." unique_id=1989007081]
-position = Vector2(872, 548)
 
 [node name="Sp5" type="Sprite2D" parent="SpGroup" unique_id=1297381868]
 position = Vector2(-8, 27)
