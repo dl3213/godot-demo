@@ -51,7 +51,7 @@ offset_bottom = 548.0
 layout_mode = 0
 offset_left = 0.0
 offset_top = 2.0
-offset_right = 26.0
+offset_right = 24.0
 offset_bottom = 31.0
 texture = null
 
@@ -59,7 +59,7 @@ texture = null
 layout_mode = 0
 offset_left = 26.0
 offset_top = 2.0
-offset_right = 52.0
+offset_right = 50.0
 offset_bottom = 31.0
 texture = null
 
@@ -67,7 +67,7 @@ texture = null
 layout_mode = 0
 offset_left = 52.0
 offset_top = 2.0
-offset_right = 78.0
+offset_right = 76.0
 offset_bottom = 31.0
 texture = null
 
@@ -75,7 +75,7 @@ texture = null
 layout_mode = 0
 offset_left = 78.0
 offset_top = 2.0
-offset_right = 104.0
+offset_right = 102.0
 offset_bottom = 31.0
 texture = null
 
@@ -83,7 +83,7 @@ texture = null
 layout_mode = 0
 offset_left = 104.0
 offset_top = 2.0
-offset_right = 130.0
+offset_right = 128.0
 offset_bottom = 31.0
 texture = null
 
@@ -124,7 +124,7 @@ layout_mode = 0
 offset_left = -205.0
 offset_top = 10.0
 offset_right = -193.0
-offset_bottom = 22.0
+offset_bottom = 23.0
 texture = null
 
 [node name="AuraRing" type="TextureRect" parent="."]
