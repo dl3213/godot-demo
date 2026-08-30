@@ -16,6 +16,11 @@ func _ready() -> void:
 	log.info("config = {}", Global.config)
 	Global.configSave({"debug": true, "statime": r.now()})
 
+	# 创建持久 GameHUD（挂 tree.root，跨场景存活）
+	if not GameHUD.instance:
+		var hud = preload("res://main/ui/GameHUD.tscn").instantiate()
+		get_tree().root.add_child(hud)
+
 	call_deferred("_start_intro")
 
 func _start_intro() -> void:

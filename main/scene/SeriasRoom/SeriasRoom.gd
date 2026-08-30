@@ -45,6 +45,8 @@ func _ready() -> void:
 		_player_instance.name if is_instance_valid(_player_instance) else "null",
 		_player_instance.get_parent().name if is_instance_valid(_player_instance) and _player_instance.get_parent() else "null")
 
+	call_deferred("_bind_hud")
+
 	_setup_exit()
 	_start_bgm()
 	# 从 LowerZone 碰撞箱读取行走边界
@@ -201,6 +203,14 @@ func _is_legs_fully_in_exit() -> bool:
 
 	return (legs_left >= exit_left and legs_top >= exit_top
 		and legs_right <= exit_right and legs_bottom <= exit_bottom)
+
+
+func _bind_hud() -> void:
+	if not GameHUD.instance:
+		var hud = preload("res://main/ui/GameHUD.tscn").instantiate()
+		get_tree().root.add_child(hud)
+	if _player_instance and is_instance_valid(_player_instance):
+		GameHUD.instance.bind_player(_player_instance)
 
 
 func _exit_to_elvengard() -> void:

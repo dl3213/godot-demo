@@ -40,6 +40,8 @@ func _ready() -> void:
 		_player_instance.name if is_instance_valid(_player_instance) else "null",
 		_player_instance.get_parent().name if is_instance_valid(_player_instance) and _player_instance.get_parent() else "null")
 
+	call_deferred("_bind_hud")
+
 	# 摄像机水平边界=场景范围（左 0 / 右 2688 草带宽度），不拍到场景外灰色
 	_camera.limit_left = 0
 	_camera.limit_right = 2688
@@ -122,6 +124,14 @@ func _spawn_player() -> void:
 			stats_path = "res://main/player/GhostKnight_male/GhostKnight_male_base.tres"
 
 	_setup(scene_path, stats_path)
+
+
+func _bind_hud() -> void:
+	if not GameHUD.instance:
+		var hud = preload("res://main/ui/GameHUD.tscn").instantiate()
+		get_tree().root.add_child(hud)
+	if _player_instance and is_instance_valid(_player_instance):
+		GameHUD.instance.bind_player(_player_instance)
 
 
 func _setup(scene_path: String, stats_path: String) -> void:

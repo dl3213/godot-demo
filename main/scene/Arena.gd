@@ -4,6 +4,7 @@ var _player_instance: Node
 
 func _ready() -> void:
 	_spawn_player()
+	call_deferred("_bind_hud")
 
 func _spawn_player() -> void:
 	var cid := ""
@@ -56,6 +57,14 @@ func _setup_gunner_female() -> void:
 	add_child(char_instance)
 	char_instance.set_active(true)
 	_player_instance = char_instance
+
+func _bind_hud() -> void:
+	if not GameHUD.instance:
+		var hud = preload("res://main/ui/GameHUD.tscn").instantiate()
+		get_tree().root.add_child(hud)
+	if _player_instance and is_instance_valid(_player_instance):
+		GameHUD.instance.bind_player(_player_instance)
+
 
 # BasePlayerCharacter subclass singleton pattern (future classes)
 func _setup_base_player(name_str: String, CharClass, stats_path: String) -> void:
