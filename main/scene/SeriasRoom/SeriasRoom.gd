@@ -206,11 +206,12 @@ func _is_legs_fully_in_exit() -> bool:
 
 
 func _bind_hud() -> void:
-	if not GameHUD.instance:
-		var hud = preload("res://main/ui/GameHUD/GameHUD.tscn").instantiate()
+	var hud = GameHUD.instance if is_instance_valid(GameHUD.instance) else null
+	if hud == null:
+		hud = preload("res://main/ui/GameHUD/GameHUD.tscn").instantiate()
 		get_tree().root.add_child(hud)
 	if _player_instance and is_instance_valid(_player_instance):
-		GameHUD.instance.bind_player(_player_instance)
+		hud.bind_player(_player_instance)
 
 
 func _exit_to_elvengard() -> void:

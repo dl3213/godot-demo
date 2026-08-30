@@ -59,11 +59,12 @@ func _setup_gunner_female() -> void:
 	_player_instance = char_instance
 
 func _bind_hud() -> void:
-	if not GameHUD.instance:
-		var hud = preload("res://main/ui/GameHUD/GameHUD.tscn").instantiate()
+	var hud = GameHUD.instance if is_instance_valid(GameHUD.instance) else null
+	if hud == null:
+		hud = preload("res://main/ui/GameHUD/GameHUD.tscn").instantiate()
 		get_tree().root.add_child(hud)
 	if _player_instance and is_instance_valid(_player_instance):
-		GameHUD.instance.bind_player(_player_instance)
+		hud.bind_player(_player_instance)
 
 
 # BasePlayerCharacter subclass singleton pattern (future classes)
