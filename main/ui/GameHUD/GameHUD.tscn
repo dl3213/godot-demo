@@ -3,18 +3,18 @@
 [node name="GameHUD" type="CanvasLayer" unique_id=1730237893]
 
 [node name="Backing" type="TextureRect" parent="." unique_id=507679100]
-offset_left = 146.0
+offset_left = 149.5
 offset_top = 518
-offset_right = 966.0
+offset_right = 969.5
 offset_bottom = 600
 texture = null
 
 [node name="HPGroup" type="Control" parent="." unique_id=73549891]
 layout_mode = 3
 anchors_preset = 0
-offset_left = 183.0
+offset_left = 186.5
 offset_top = 518
-offset_right = 239.0
+offset_right = 242.5
 offset_bottom = 574
 
 [node name="Socket" type="TextureRect" parent="HPGroup" unique_id=1138863818]
@@ -28,9 +28,9 @@ texture = null
 [node name="MPGroup" type="Control" parent="." unique_id=948760440]
 layout_mode = 3
 anchors_preset = 0
-offset_left = 890.0
+offset_left = 893.5
 offset_top = 520
-offset_right = 946.0
+offset_right = 949.5
 offset_bottom = 576
 
 [node name="Socket" type="TextureRect" parent="MPGroup" unique_id=1626551634]
@@ -44,9 +44,9 @@ texture = null
 [node name="ButtonBar" type="Control" parent="." unique_id=1320765634]
 layout_mode = 3
 anchors_preset = 0
-offset_left = 416.0
+offset_left = 419.5
 offset_top = 560
-offset_right = 706.0
+offset_right = 709.5
 offset_bottom = 589
 
 [node name="MyInfo" type="TextureRect" parent="ButtonBar" unique_id=2115844053]
