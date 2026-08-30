@@ -143,16 +143,4 @@ texture = null
 position = Vector2(13, 25)
 texture = null
 
-[node name="LvBg" type="Sprite2D" parent="LvGroup"]
-position = Vector2(-14, -8)
-texture = null
-
-[node name="LvSlot" type="Sprite2D" parent="LvGroup"]
-position = Vector2(128, -6)
-texture = null
-
-[node name="SpBg" type="Sprite2D" parent="SpGroup"]
-position = Vector2(-14, -6)
-texture = null
-
 
