@@ -42,10 +42,10 @@ offset_bottom = 74.0
 texture = null
 
 [node name="ButtonBar" type="Control" parent="."]
-offset_left = 270.0
-offset_top = 515.0
-offset_right = 560.0
-offset_bottom = 548.0
+offset_left = 416.0
+offset_top = 525.0
+offset_right = 706.0
+offset_bottom = 554.0
 
 [node name="MyInfo" type="TextureRect" parent="ButtonBar"]
 layout_mode = 0
