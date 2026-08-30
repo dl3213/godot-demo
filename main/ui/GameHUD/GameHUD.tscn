@@ -153,3 +153,680 @@ offset_right = 874.0
 offset_bottom = 542.0
 texture = null
 
+[node name="HudFrameGrid" type="Node2D" parent="."]
+
+[node name="Hf000" type="Sprite2D" parent="HudFrameGrid"]
+position = Vector2(30, 60)
+texture = null
+
+[node name="Hf001" type="Sprite2D" parent="HudFrameGrid"]
+position = Vector2(74, 60)
+texture = null
+
+[node name="Hf002" type="Sprite2D" parent="HudFrameGrid"]
+position = Vector2(118, 60)
+texture = null
+
+[node name="Hf003" type="Sprite2D" parent="HudFrameGrid"]
+position = Vector2(162, 60)
+texture = null
+
+[node name="Hf004" type="Sprite2D" parent="HudFrameGrid"]
+position = Vector2(206, 60)
+texture = null
+
+[node name="Hf005" type="Sprite2D" parent="HudFrameGrid"]
+position = Vector2(250, 60)
+texture = null
+
+[node name="Hf006" type="Sprite2D" parent="HudFrameGrid"]
+position = Vector2(294, 60)
+texture = null
+
+[node name="Hf007" type="Sprite2D" parent="HudFrameGrid"]
+position = Vector2(338, 60)
+texture = null
+
+[node name="Hf008" type="Sprite2D" parent="HudFrameGrid"]
+position = Vector2(382, 60)
+texture = null
+
+[node name="Hf009" type="Sprite2D" parent="HudFrameGrid"]
+position = Vector2(426, 60)
+texture = null
+
+[node name="Hf010" type="Sprite2D" parent="HudFrameGrid"]
+position = Vector2(30, 104)
+texture = null
+
+[node name="Hf011" type="Sprite2D" parent="HudFrameGrid"]
+position = Vector2(74, 104)
+texture = null
+
+[node name="Hf012" type="Sprite2D" parent="HudFrameGrid"]
+position = Vector2(118, 104)
+texture = null
+
+[node name="Hf013" type="Sprite2D" parent="HudFrameGrid"]
+position = Vector2(162, 104)
+texture = null
+
+[node name="Hf014" type="Sprite2D" parent="HudFrameGrid"]
+position = Vector2(206, 104)
+texture = null
+
+[node name="Hf015" type="Sprite2D" parent="HudFrameGrid"]
+position = Vector2(250, 104)
+texture = null
+
+[node name="Hf016" type="Sprite2D" parent="HudFrameGrid"]
+position = Vector2(294, 104)
+texture = null
+
+[node name="Hf017" type="Sprite2D" parent="HudFrameGrid"]
+position = Vector2(338, 104)
+texture = null
+
+[node name="Hf018" type="Sprite2D" parent="HudFrameGrid"]
+position = Vector2(382, 104)
+texture = null
+
+[node name="Hf019" type="Sprite2D" parent="HudFrameGrid"]
+position = Vector2(426, 104)
+texture = null
+
+[node name="Hf020" type="Sprite2D" parent="HudFrameGrid"]
+position = Vector2(30, 148)
+texture = null
+
+[node name="Hf021" type="Sprite2D" parent="HudFrameGrid"]
+position = Vector2(74, 148)
+texture = null
+
+[node name="Hf022" type="Sprite2D" parent="HudFrameGrid"]
+position = Vector2(118, 148)
+texture = null
+
+[node name="Hf023" type="Sprite2D" parent="HudFrameGrid"]
+position = Vector2(162, 148)
+texture = null
+
+[node name="Hf024" type="Sprite2D" parent="HudFrameGrid"]
+position = Vector2(206, 148)
+texture = null
+
+[node name="Hf025" type="Sprite2D" parent="HudFrameGrid"]
+position = Vector2(250, 148)
+texture = null
+
+[node name="Hf026" type="Sprite2D" parent="HudFrameGrid"]
+position = Vector2(294, 148)
+texture = null
+
+[node name="Hf027" type="Sprite2D" parent="HudFrameGrid"]
+position = Vector2(338, 148)
+texture = null
+
+[node name="Hf028" type="Sprite2D" parent="HudFrameGrid"]
+position = Vector2(382, 148)
+texture = null
+
+[node name="Hf029" type="Sprite2D" parent="HudFrameGrid"]
+position = Vector2(426, 148)
+texture = null
+
+[node name="Hf030" type="Sprite2D" parent="HudFrameGrid"]
+position = Vector2(30, 192)
+texture = null
+
+[node name="Hf031" type="Sprite2D" parent="HudFrameGrid"]
+position = Vector2(74, 192)
+texture = null
+
+[node name="Hf032" type="Sprite2D" parent="HudFrameGrid"]
+position = Vector2(118, 192)
+texture = null
+
+[node name="Hf033" type="Sprite2D" parent="HudFrameGrid"]
+position = Vector2(162, 192)
+texture = null
+
+[node name="Hf034" type="Sprite2D" parent="HudFrameGrid"]
+position = Vector2(206, 192)
+texture = null
+
+[node name="Hf035" type="Sprite2D" parent="HudFrameGrid"]
+position = Vector2(250, 192)
+texture = null
+
+[node name="Hf036" type="Sprite2D" parent="HudFrameGrid"]
+position = Vector2(294, 192)
+texture = null
+
+[node name="Hf037" type="Sprite2D" parent="HudFrameGrid"]
+position = Vector2(338, 192)
+texture = null
+
+[node name="Hf038" type="Sprite2D" parent="HudFrameGrid"]
+position = Vector2(382, 192)
+texture = null
+
+[node name="Hf039" type="Sprite2D" parent="HudFrameGrid"]
+position = Vector2(426, 192)
+texture = null
+
+[node name="Hf040" type="Sprite2D" parent="HudFrameGrid"]
+position = Vector2(30, 236)
+texture = null
+
+[node name="Hf041" type="Sprite2D" parent="HudFrameGrid"]
+position = Vector2(74, 236)
+texture = null
+
+[node name="Hf042" type="Sprite2D" parent="HudFrameGrid"]
+position = Vector2(118, 236)
+texture = null
+
+[node name="Hf043" type="Sprite2D" parent="HudFrameGrid"]
+position = Vector2(162, 236)
+texture = null
+
+[node name="Hf044" type="Sprite2D" parent="HudFrameGrid"]
+position = Vector2(206, 236)
+texture = null
+
+[node name="Hf045" type="Sprite2D" parent="HudFrameGrid"]
+position = Vector2(250, 236)
+texture = null
+
+[node name="Hf046" type="Sprite2D" parent="HudFrameGrid"]
+position = Vector2(294, 236)
+texture = null
+
+[node name="Hf047" type="Sprite2D" parent="HudFrameGrid"]
+position = Vector2(338, 236)
+texture = null
+
+[node name="Hf048" type="Sprite2D" parent="HudFrameGrid"]
+position = Vector2(382, 236)
+texture = null
+
+[node name="Hf049" type="Sprite2D" parent="HudFrameGrid"]
+position = Vector2(426, 236)
+texture = null
+
+[node name="Hf050" type="Sprite2D" parent="HudFrameGrid"]
+position = Vector2(30, 280)
+texture = null
+
+[node name="Hf051" type="Sprite2D" parent="HudFrameGrid"]
+position = Vector2(74, 280)
+texture = null
+
+[node name="Hf052" type="Sprite2D" parent="HudFrameGrid"]
+position = Vector2(118, 280)
+texture = null
+
+[node name="Hf053" type="Sprite2D" parent="HudFrameGrid"]
+position = Vector2(162, 280)
+texture = null
+
+[node name="Hf054" type="Sprite2D" parent="HudFrameGrid"]
+position = Vector2(206, 280)
+texture = null
+
+[node name="Hf055" type="Sprite2D" parent="HudFrameGrid"]
+position = Vector2(250, 280)
+texture = null
+
+[node name="Hf056" type="Sprite2D" parent="HudFrameGrid"]
+position = Vector2(294, 280)
+texture = null
+
+[node name="Hf057" type="Sprite2D" parent="HudFrameGrid"]
+position = Vector2(338, 280)
+texture = null
+
+[node name="Hf058" type="Sprite2D" parent="HudFrameGrid"]
+position = Vector2(382, 280)
+texture = null
+
+[node name="Hf059" type="Sprite2D" parent="HudFrameGrid"]
+position = Vector2(426, 280)
+texture = null
+
+[node name="Hf060" type="Sprite2D" parent="HudFrameGrid"]
+position = Vector2(30, 324)
+texture = null
+
+[node name="Hf061" type="Sprite2D" parent="HudFrameGrid"]
+position = Vector2(74, 324)
+texture = null
+
+[node name="Hf062" type="Sprite2D" parent="HudFrameGrid"]
+position = Vector2(118, 324)
+texture = null
+
+[node name="Hf063" type="Sprite2D" parent="HudFrameGrid"]
+position = Vector2(162, 324)
+texture = null
+
+[node name="Hf064" type="Sprite2D" parent="HudFrameGrid"]
+position = Vector2(206, 324)
+texture = null
+
+[node name="Hf065" type="Sprite2D" parent="HudFrameGrid"]
+position = Vector2(250, 324)
+texture = null
+
+[node name="Hf066" type="Sprite2D" parent="HudFrameGrid"]
+position = Vector2(294, 324)
+texture = null
+
+[node name="Hf067" type="Sprite2D" parent="HudFrameGrid"]
+position = Vector2(338, 324)
+texture = null
+
+[node name="Hf068" type="Sprite2D" parent="HudFrameGrid"]
+position = Vector2(382, 324)
+texture = null
+
+[node name="Hf069" type="Sprite2D" parent="HudFrameGrid"]
+position = Vector2(426, 324)
+texture = null
+
+[node name="Hf070" type="Sprite2D" parent="HudFrameGrid"]
+position = Vector2(30, 368)
+texture = null
+
+[node name="Hf071" type="Sprite2D" parent="HudFrameGrid"]
+position = Vector2(74, 368)
+texture = null
+
+[node name="Hf072" type="Sprite2D" parent="HudFrameGrid"]
+position = Vector2(118, 368)
+texture = null
+
+[node name="Hf073" type="Sprite2D" parent="HudFrameGrid"]
+position = Vector2(162, 368)
+texture = null
+
+[node name="Hf074" type="Sprite2D" parent="HudFrameGrid"]
+position = Vector2(206, 368)
+texture = null
+
+[node name="Hf075" type="Sprite2D" parent="HudFrameGrid"]
+position = Vector2(250, 368)
+texture = null
+
+[node name="Hf076" type="Sprite2D" parent="HudFrameGrid"]
+position = Vector2(294, 368)
+texture = null
+
+[node name="Hf077" type="Sprite2D" parent="HudFrameGrid"]
+position = Vector2(338, 368)
+texture = null
+
+[node name="Hf078" type="Sprite2D" parent="HudFrameGrid"]
+position = Vector2(382, 368)
+texture = null
+
+[node name="Hf079" type="Sprite2D" parent="HudFrameGrid"]
+position = Vector2(426, 368)
+texture = null
+
+[node name="Hf080" type="Sprite2D" parent="HudFrameGrid"]
+position = Vector2(30, 412)
+texture = null
+
+[node name="Hf081" type="Sprite2D" parent="HudFrameGrid"]
+position = Vector2(74, 412)
+texture = null
+
+[node name="Hf082" type="Sprite2D" parent="HudFrameGrid"]
+position = Vector2(118, 412)
+texture = null
+
+[node name="Hf083" type="Sprite2D" parent="HudFrameGrid"]
+position = Vector2(162, 412)
+texture = null
+
+[node name="Hf084" type="Sprite2D" parent="HudFrameGrid"]
+position = Vector2(206, 412)
+texture = null
+
+[node name="Hf085" type="Sprite2D" parent="HudFrameGrid"]
+position = Vector2(250, 412)
+texture = null
+
+[node name="Hf086" type="Sprite2D" parent="HudFrameGrid"]
+position = Vector2(294, 412)
+texture = null
+
+[node name="Hf087" type="Sprite2D" parent="HudFrameGrid"]
+position = Vector2(338, 412)
+texture = null
+
+[node name="Hf088" type="Sprite2D" parent="HudFrameGrid"]
+position = Vector2(382, 412)
+texture = null
+
+[node name="Hf089" type="Sprite2D" parent="HudFrameGrid"]
+position = Vector2(426, 412)
+texture = null
+
+[node name="Hf090" type="Sprite2D" parent="HudFrameGrid"]
+position = Vector2(30, 456)
+texture = null
+
+[node name="Hf091" type="Sprite2D" parent="HudFrameGrid"]
+position = Vector2(74, 456)
+texture = null
+
+[node name="Hf092" type="Sprite2D" parent="HudFrameGrid"]
+position = Vector2(118, 456)
+texture = null
+
+[node name="Hf093" type="Sprite2D" parent="HudFrameGrid"]
+position = Vector2(162, 456)
+texture = null
+
+[node name="Hf094" type="Sprite2D" parent="HudFrameGrid"]
+position = Vector2(206, 456)
+texture = null
+
+[node name="Hf095" type="Sprite2D" parent="HudFrameGrid"]
+position = Vector2(250, 456)
+texture = null
+
+[node name="Hf096" type="Sprite2D" parent="HudFrameGrid"]
+position = Vector2(294, 456)
+texture = null
+
+[node name="Hf097" type="Sprite2D" parent="HudFrameGrid"]
+position = Vector2(338, 456)
+texture = null
+
+[node name="Hf098" type="Sprite2D" parent="HudFrameGrid"]
+position = Vector2(382, 456)
+texture = null
+
+[node name="Hf099" type="Sprite2D" parent="HudFrameGrid"]
+position = Vector2(426, 456)
+texture = null
+
+[node name="Hf100" type="Sprite2D" parent="HudFrameGrid"]
+position = Vector2(30, 500)
+texture = null
+
+[node name="Hf101" type="Sprite2D" parent="HudFrameGrid"]
+position = Vector2(74, 500)
+texture = null
+
+[node name="Hf102" type="Sprite2D" parent="HudFrameGrid"]
+position = Vector2(118, 500)
+texture = null
+
+[node name="Hf103" type="Sprite2D" parent="HudFrameGrid"]
+position = Vector2(162, 500)
+texture = null
+
+[node name="Hf104" type="Sprite2D" parent="HudFrameGrid"]
+position = Vector2(206, 500)
+texture = null
+
+[node name="Hf105" type="Sprite2D" parent="HudFrameGrid"]
+position = Vector2(250, 500)
+texture = null
+
+[node name="Hf106" type="Sprite2D" parent="HudFrameGrid"]
+position = Vector2(294, 500)
+texture = null
+
+[node name="Hf107" type="Sprite2D" parent="HudFrameGrid"]
+position = Vector2(338, 500)
+texture = null
+
+[node name="Hf108" type="Sprite2D" parent="HudFrameGrid"]
+position = Vector2(382, 500)
+texture = null
+
+[node name="Hf109" type="Sprite2D" parent="HudFrameGrid"]
+position = Vector2(426, 500)
+texture = null
+
+[node name="Hf110" type="Sprite2D" parent="HudFrameGrid"]
+position = Vector2(30, 544)
+texture = null
+
+[node name="Hf111" type="Sprite2D" parent="HudFrameGrid"]
+position = Vector2(74, 544)
+texture = null
+
+[node name="Hf112" type="Sprite2D" parent="HudFrameGrid"]
+position = Vector2(118, 544)
+texture = null
+
+[node name="Hf113" type="Sprite2D" parent="HudFrameGrid"]
+position = Vector2(162, 544)
+texture = null
+
+[node name="Hf114" type="Sprite2D" parent="HudFrameGrid"]
+position = Vector2(206, 544)
+texture = null
+
+[node name="Hf115" type="Sprite2D" parent="HudFrameGrid"]
+position = Vector2(250, 544)
+texture = null
+
+[node name="Hf116" type="Sprite2D" parent="HudFrameGrid"]
+position = Vector2(294, 544)
+texture = null
+
+[node name="Hf117" type="Sprite2D" parent="HudFrameGrid"]
+position = Vector2(338, 544)
+texture = null
+
+[node name="Hf118" type="Sprite2D" parent="HudFrameGrid"]
+position = Vector2(382, 544)
+texture = null
+
+[node name="Hf119" type="Sprite2D" parent="HudFrameGrid"]
+position = Vector2(426, 544)
+texture = null
+
+[node name="Hf120" type="Sprite2D" parent="HudFrameGrid"]
+position = Vector2(30, 588)
+texture = null
+
+[node name="Hf121" type="Sprite2D" parent="HudFrameGrid"]
+position = Vector2(74, 588)
+texture = null
+
+[node name="Hf122" type="Sprite2D" parent="HudFrameGrid"]
+position = Vector2(118, 588)
+texture = null
+
+[node name="Hf123" type="Sprite2D" parent="HudFrameGrid"]
+position = Vector2(162, 588)
+texture = null
+
+[node name="Hf124" type="Sprite2D" parent="HudFrameGrid"]
+position = Vector2(206, 588)
+texture = null
+
+[node name="Hf125" type="Sprite2D" parent="HudFrameGrid"]
+position = Vector2(250, 588)
+texture = null
+
+[node name="Hf126" type="Sprite2D" parent="HudFrameGrid"]
+position = Vector2(294, 588)
+texture = null
+
+[node name="Hf127" type="Sprite2D" parent="HudFrameGrid"]
+position = Vector2(338, 588)
+texture = null
+
+[node name="Hf128" type="Sprite2D" parent="HudFrameGrid"]
+position = Vector2(382, 588)
+texture = null
+
+[node name="Hf129" type="Sprite2D" parent="HudFrameGrid"]
+position = Vector2(426, 588)
+texture = null
+
+[node name="Hf130" type="Sprite2D" parent="HudFrameGrid"]
+position = Vector2(30, 632)
+texture = null
+
+[node name="Hf131" type="Sprite2D" parent="HudFrameGrid"]
+position = Vector2(74, 632)
+texture = null
+
+[node name="Hf132" type="Sprite2D" parent="HudFrameGrid"]
+position = Vector2(118, 632)
+texture = null
+
+[node name="Hf133" type="Sprite2D" parent="HudFrameGrid"]
+position = Vector2(162, 632)
+texture = null
+
+[node name="Hf134" type="Sprite2D" parent="HudFrameGrid"]
+position = Vector2(206, 632)
+texture = null
+
+[node name="Hf135" type="Sprite2D" parent="HudFrameGrid"]
+position = Vector2(250, 632)
+texture = null
+
+[node name="Hf136" type="Sprite2D" parent="HudFrameGrid"]
+position = Vector2(294, 632)
+texture = null
+
+[node name="Hf137" type="Sprite2D" parent="HudFrameGrid"]
+position = Vector2(338, 632)
+texture = null
+
+[node name="Hf138" type="Sprite2D" parent="HudFrameGrid"]
+position = Vector2(382, 632)
+texture = null
+
+[node name="Hf139" type="Sprite2D" parent="HudFrameGrid"]
+position = Vector2(426, 632)
+texture = null
+
+[node name="Hf140" type="Sprite2D" parent="HudFrameGrid"]
+position = Vector2(30, 676)
+texture = null
+
+[node name="Hf141" type="Sprite2D" parent="HudFrameGrid"]
+position = Vector2(74, 676)
+texture = null
+
+[node name="Hf142" type="Sprite2D" parent="HudFrameGrid"]
+position = Vector2(118, 676)
+texture = null
+
+[node name="Hf143" type="Sprite2D" parent="HudFrameGrid"]
+position = Vector2(162, 676)
+texture = null
+
+[node name="Hf144" type="Sprite2D" parent="HudFrameGrid"]
+position = Vector2(206, 676)
+texture = null
+
+[node name="Hf145" type="Sprite2D" parent="HudFrameGrid"]
+position = Vector2(250, 676)
+texture = null
+
+[node name="Hf146" type="Sprite2D" parent="HudFrameGrid"]
+position = Vector2(294, 676)
+texture = null
+
+[node name="Hf147" type="Sprite2D" parent="HudFrameGrid"]
+position = Vector2(338, 676)
+texture = null
+
+[node name="Hf148" type="Sprite2D" parent="HudFrameGrid"]
+position = Vector2(382, 676)
+texture = null
+
+[node name="Hf149" type="Sprite2D" parent="HudFrameGrid"]
+position = Vector2(426, 676)
+texture = null
+
+[node name="Hf150" type="Sprite2D" parent="HudFrameGrid"]
+position = Vector2(30, 720)
+texture = null
+
+[node name="Hf151" type="Sprite2D" parent="HudFrameGrid"]
+position = Vector2(74, 720)
+texture = null
+
+[node name="Hf152" type="Sprite2D" parent="HudFrameGrid"]
+position = Vector2(118, 720)
+texture = null
+
+[node name="Hf153" type="Sprite2D" parent="HudFrameGrid"]
+position = Vector2(162, 720)
+texture = null
+
+[node name="Hf154" type="Sprite2D" parent="HudFrameGrid"]
+position = Vector2(206, 720)
+texture = null
+
+[node name="Hf155" type="Sprite2D" parent="HudFrameGrid"]
+position = Vector2(250, 720)
+texture = null
+
+[node name="Hf156" type="Sprite2D" parent="HudFrameGrid"]
+position = Vector2(294, 720)
+texture = null
+
+[node name="Hf157" type="Sprite2D" parent="HudFrameGrid"]
+position = Vector2(338, 720)
+texture = null
+
+[node name="Hf158" type="Sprite2D" parent="HudFrameGrid"]
+position = Vector2(382, 720)
+texture = null
+
+[node name="Hf159" type="Sprite2D" parent="HudFrameGrid"]
+position = Vector2(426, 720)
+texture = null
+
+[node name="Hf160" type="Sprite2D" parent="HudFrameGrid"]
+position = Vector2(30, 764)
+texture = null
+
+[node name="Hf161" type="Sprite2D" parent="HudFrameGrid"]
+position = Vector2(74, 764)
+texture = null
+
+[node name="Hf162" type="Sprite2D" parent="HudFrameGrid"]
+position = Vector2(118, 764)
+texture = null
+
+[node name="Hf163" type="Sprite2D" parent="HudFrameGrid"]
+position = Vector2(162, 764)
+texture = null
+
+[node name="Hf164" type="Sprite2D" parent="HudFrameGrid"]
+position = Vector2(206, 764)
+texture = null
+
+[node name="Hf165" type="Sprite2D" parent="HudFrameGrid"]
+position = Vector2(250, 764)
+texture = null
+
+[node name="Hf166" type="Sprite2D" parent="HudFrameGrid"]
+position = Vector2(294, 764)
+texture = null
+
+[node name="Hf167" type="Sprite2D" parent="HudFrameGrid"]
+position = Vector2(338, 764)
+texture = null
+
+[node name="Hf168" type="Sprite2D" parent="HudFrameGrid"]
+position = Vector2(382, 764)
+texture = null
