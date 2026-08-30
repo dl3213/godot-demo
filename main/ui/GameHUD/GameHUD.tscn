@@ -12,30 +12,31 @@ texture = null
 [node name="HPGroup" type="Control" parent="." unique_id=73549891]
 layout_mode = 3
 anchors_preset = 0
-offset_top = 488.0
-offset_right = 120.0
-offset_bottom = 600.0
+offset_left = 183.0
+offset_top = 483.0
+offset_right = 239.0
+offset_bottom = 539.0
 
 [node name="Socket" type="TextureRect" parent="HPGroup" unique_id=1138863818]
 layout_mode = 0
-offset_left = 2.0
+offset_left = 0.0
 offset_top = 0.0
-offset_right = 58.0
+offset_right = 56.0
 offset_bottom = 56.0
 texture = null
 
 [node name="MPGroup" type="Control" parent="." unique_id=948760440]
 layout_mode = 3
 anchors_preset = 0
-offset_left = 1019.0
-offset_top = 488.0
-offset_right = 1119.0
-offset_bottom = 600.0
+offset_left = 890.0
+offset_top = 485.0
+offset_right = 946.0
+offset_bottom = 541.0
 
 [node name="Socket" type="TextureRect" parent="MPGroup" unique_id=1626551634]
 layout_mode = 0
-offset_left = 2.0
+offset_left = 0.0
 offset_top = 0.0
-offset_right = 58.0
+offset_right = 56.0
 offset_bottom = 56.0
 texture = null
