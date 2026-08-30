@@ -9,7 +9,7 @@ var _player: Node = null
 
 func _ready() -> void:
 	instance = self
-	hide()
+	# 保持可见（F6 单独运行 GameHUD.tscn 直接显示）；绑定后由玩家生命周期控制显示/隐藏
 
 
 ## 场景生成玩家后调用（_player 可为 null，容错）
@@ -22,10 +22,13 @@ func bind_player(player: Node) -> void:
 
 
 func _process(_delta: float) -> void:
-	if is_instance_valid(_player):
-		_update_values()
-	elif visible:
+	if _player == null:
+		return  # 未绑定（含单独预览）：保持可见
+	if not is_instance_valid(_player):
 		hide()
+		_player = null
+		return
+	_update_values()
 
 
 func _update_values() -> void:
