@@ -1,49 +1,47 @@
-[gd_scene load_steps=2 format=3]
+[gd_scene format=3 uid="uid://esawuvp1lgf6"]
 
-[ext_resource type="Script" path="res://main/ui/GameHUD/GameHUD.gd" id="1"]
-[node name="GameHUD" type="CanvasLayer"]
+[node name="GameHUD" type="CanvasLayer" unique_id=1730237893]
 
-[node name="Backing" type="TextureRect" parent="."]
-offset_left = 139.0
-offset_top = 457.0
-offset_right = 979.0
-offset_bottom = 600.0
+[node name="Backing" type="TextureRect" parent="." unique_id=507679100]
+offset_left = 146.0
+offset_top = 483.0
+offset_right = 986.0
+offset_bottom = 626.0
 texture = null
 
-[node name="HPGroup" type="Control" parent="."]
-offset_left = 0.0
+[node name="HPGroup" type="Control" parent="." unique_id=73549891]
+layout_mode = 3
+anchors_preset = 0
 offset_top = 488.0
 offset_right = 120.0
 offset_bottom = 600.0
 
-[node name="Socket" type="TextureRect" parent="HPGroup"]
-offset_left = 8.0
-offset_top = 6.0
-offset_right = 104.0
-offset_bottom = 102.0
+[node name="Socket" type="TextureRect" parent="HPGroup" unique_id=1138863818]
+layout_mode = 0
+offset_left = 2.0
+offset_top = 0.0
+offset_right = 114.0
+offset_bottom = 112.0
 texture = null
 
-[node name="Ball" type="TextureRect" parent="HPGroup"]
-offset_left = 26.0
-offset_top = 24.0
-offset_right = 82.0
-offset_bottom = 80.0
-texture = null
-
-[node name="MPGroup" type="Control" parent="."]
+[node name="MPGroup" type="Control" parent="." unique_id=948760440]
+layout_mode = 3
+anchors_preset = 0
 offset_left = 1019.0
 offset_top = 488.0
 offset_right = 1119.0
 offset_bottom = 600.0
 
-[node name="Socket" type="TextureRect" parent="MPGroup"]
+[node name="Socket" type="TextureRect" parent="MPGroup" unique_id=1626551634]
+layout_mode = 0
 offset_left = 8.0
 offset_top = 6.0
 offset_right = 104.0
 offset_bottom = 102.0
 texture = null
 
-[node name="Ball" type="TextureRect" parent="MPGroup"]
+[node name="Ball" type="TextureRect" parent="MPGroup" unique_id=282500190]
+layout_mode = 0
 offset_left = 12.0
 offset_top = 10.0
 offset_right = 108.0
