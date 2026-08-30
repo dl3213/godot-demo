@@ -132,6 +132,20 @@ position = Vector2(360, 40)
 sprite_frames = null
 animation = &"idle"
 
+[node name="TopProgressBar" type="AnimatedSprite2D" parent="."]
+position = Vector2(60, 10)
+sprite_frames = null
+animation = &"idle"
+
+[node name="InformationButton" type="Sprite2D" parent="."]
+position = Vector2(1050, 30)
+texture = null
+
+[node name="NeckNoti" type="AnimatedSprite2D" parent="."]
+position = Vector2(300, 100)
+sprite_frames = null
+animation = &"idle"
+
 [node name="AuraRing" type="TextureRect" parent="."]
 offset_left = 830.0
 offset_top = 498.0
