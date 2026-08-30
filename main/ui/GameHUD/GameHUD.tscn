@@ -113,4 +113,32 @@ texture = null
 position = Vector2(246, 489)
 texture = null
 
+[node name="LvGroup" type="Node2D" parent="."]
+position = Vector2(196, 545)
+
+[node name="LvText" type="Sprite2D" parent="LvGroup"]
+texture = null
+
+[node name="Lv1" type="Sprite2D" parent="LvGroup"]
+position = Vector2(40, 0)
+texture = null
+
+[node name="Lv2" type="Sprite2D" parent="LvGroup"]
+position = Vector2(57, 0)
+texture = null
+
+[node name="SpGroup" type="Node2D" parent="."]
+position = Vector2(872, 548)
+
+[node name="Sp5" type="Sprite2D" parent="SpGroup"]
+texture = null
+
+[node name="Sp7" type="Sprite2D" parent="SpGroup"]
+position = Vector2(13, 0)
+texture = null
+
+[node name="Sp0" type="Sprite2D" parent="SpGroup"]
+position = Vector2(26, 0)
+texture = null
+
 
