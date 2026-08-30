@@ -106,11 +106,11 @@ offset_bottom = 39.0
 texture = null
 
 [node name="ExpBar" type="Sprite2D" parent="."]
-position = Vector2(160, 8)
+position = Vector2(160, 478)
 texture = null
 
 [node name="ExpFill" type="Sprite2D" parent="."]
-position = Vector2(246, 19)
+position = Vector2(246, 489)
 texture = null
 
 
