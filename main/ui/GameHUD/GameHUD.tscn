@@ -105,28 +105,4 @@ offset_right = 238.0
 offset_bottom = 39.0
 texture = null
 
-[node name="LvText" type="Sprite2D" parent="LvGroup" unique_id=1286411377]
-position = Vector2(-23, 28)
-texture = ExtResource("41")
-
-[node name="Lv1" type="Sprite2D" parent="LvGroup" unique_id=1400686923]
-position = Vector2(-2, 28)
-texture = ExtResource("42")
-
-[node name="Lv2" type="Sprite2D" parent="LvGroup" unique_id=1247743835]
-position = Vector2(10, 28)
-texture = ExtResource("43")
-
-[node name="Sp5" type="Sprite2D" parent="SpGroup" unique_id=1297381868]
-position = Vector2(-8, 27)
-texture = ExtResource("45")
-
-[node name="Sp7" type="Sprite2D" parent="SpGroup" unique_id=685059935]
-position = Vector2(4, 28)
-texture = ExtResource("46")
-
-[node name="Sp0" type="Sprite2D" parent="SpGroup" unique_id=1790704505]
-position = Vector2(13, 25)
-texture = ExtResource("44")
-
 
