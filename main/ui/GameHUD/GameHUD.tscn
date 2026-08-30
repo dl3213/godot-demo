@@ -6,7 +6,7 @@
 offset_left = 146.0
 offset_top = 483.0
 offset_right = 966.0
-offset_bottom = 564.0
+offset_bottom = 565.0
 texture = null
 
 [node name="HPGroup" type="Control" parent="." unique_id=73549891]
@@ -19,7 +19,6 @@ offset_bottom = 600.0
 [node name="Socket" type="TextureRect" parent="HPGroup" unique_id=1138863818]
 layout_mode = 0
 offset_left = 2.0
-offset_top = 0.0
 offset_right = 114.0
 offset_bottom = 112.0
 texture = null
@@ -35,7 +34,6 @@ offset_bottom = 600.0
 [node name="Socket" type="TextureRect" parent="MPGroup" unique_id=1626551634]
 layout_mode = 0
 offset_left = 2.0
-offset_top = 0.0
 offset_right = 114.0
 offset_bottom = 112.0
 texture = null
