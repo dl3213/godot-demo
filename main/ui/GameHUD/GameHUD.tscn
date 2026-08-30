@@ -19,10 +19,10 @@ offset_bottom = 539.0
 
 [node name="Socket" type="TextureRect" parent="HPGroup" unique_id=1138863818]
 layout_mode = 0
-offset_left = 0.0
-offset_top = 0.0
-offset_right = 56.0
-offset_bottom = 56.0
+offset_left = -13.0
+offset_top = 21.0
+offset_right = 43.0
+offset_bottom = 77.0
 texture = null
 
 [node name="MPGroup" type="Control" parent="." unique_id=948760440]
@@ -35,8 +35,102 @@ offset_bottom = 541.0
 
 [node name="Socket" type="TextureRect" parent="MPGroup" unique_id=1626551634]
 layout_mode = 0
-offset_left = 0.0
-offset_top = 0.0
-offset_right = 56.0
-offset_bottom = 56.0
+offset_left = -25.0
+offset_top = 18.0
+offset_right = 31.0
+offset_bottom = 74.0
 texture = null
+
+[node name="ButtonBar" type="Control" parent="."]
+offset_left = 270.0
+offset_top = 515.0
+offset_right = 560.0
+offset_bottom = 548.0
+
+[node name="MyInfo" type="TextureRect" parent="ButtonBar"]
+layout_mode = 0
+offset_left = 0.0
+offset_top = 2.0
+offset_right = 26.0
+offset_bottom = 31.0
+texture = null
+
+[node name="Inventory" type="TextureRect" parent="ButtonBar"]
+layout_mode = 0
+offset_left = 26.0
+offset_top = 2.0
+offset_right = 52.0
+offset_bottom = 31.0
+texture = null
+
+[node name="Quest" type="TextureRect" parent="ButtonBar"]
+layout_mode = 0
+offset_left = 52.0
+offset_top = 2.0
+offset_right = 78.0
+offset_bottom = 31.0
+texture = null
+
+[node name="Skill" type="TextureRect" parent="ButtonBar"]
+layout_mode = 0
+offset_left = 78.0
+offset_top = 2.0
+offset_right = 104.0
+offset_bottom = 31.0
+texture = null
+
+[node name="Auction" type="TextureRect" parent="ButtonBar"]
+layout_mode = 0
+offset_left = 104.0
+offset_top = 2.0
+offset_right = 130.0
+offset_bottom = 31.0
+texture = null
+
+[node name="MainMenu" type="TextureRect" parent="ButtonBar"]
+layout_mode = 0
+offset_left = 134.0
+offset_top = 0.0
+offset_right = 188.0
+offset_bottom = 29.0
+texture = null
+
+[node name="Cerashop" type="TextureRect" parent="ButtonBar"]
+layout_mode = 0
+offset_left = 190.0
+offset_top = 0.0
+offset_right = 244.0
+offset_bottom = 29.0
+texture = null
+
+[node name="Skill1" type="TextureRect" parent="ButtonBar"]
+layout_mode = 0
+offset_left = 250.0
+offset_top = 0.0
+offset_right = 304.0
+offset_bottom = 29.0
+texture = null
+
+[node name="Skill2" type="TextureRect" parent="ButtonBar"]
+layout_mode = 0
+offset_left = 306.0
+offset_top = 0.0
+offset_right = 360.0
+offset_bottom = 29.0
+texture = null
+
+[node name="ExpToggle" type="TextureRect" parent="ButtonBar"]
+layout_mode = 0
+offset_left = -205.0
+offset_top = 10.0
+offset_right = -193.0
+offset_bottom = 22.0
+texture = null
+
+[node name="AuraRing" type="TextureRect" parent="."]
+offset_left = 830.0
+offset_top = 498.0
+offset_right = 874.0
+offset_bottom = 542.0
+texture = null
+
