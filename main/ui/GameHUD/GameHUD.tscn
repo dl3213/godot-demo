@@ -127,6 +127,11 @@ offset_right = -193.0
 offset_bottom = 23.0
 texture = null
 
+[node name="NewlySkill" type="AnimatedSprite2D" parent="."]
+position = Vector2(360, 40)
+sprite_frames = null
+animation = &"idle"
+
 [node name="AuraRing" type="TextureRect" parent="."]
 offset_left = 830.0
 offset_top = 498.0
