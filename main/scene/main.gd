@@ -18,7 +18,7 @@ func _ready() -> void:
 
 	# 创建持久 GameHUD（挂 tree.root，跨场景存活）
 	if not GameHUD.instance:
-		var hud = preload("res://main/ui/GameHUD.tscn").instantiate()
+		var hud = preload("res://main/ui/GameHUD/GameHUD.tscn").instantiate()
 		get_tree().root.add_child(hud)
 
 	call_deferred("_start_intro")
