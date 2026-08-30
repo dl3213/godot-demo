@@ -105,40 +105,54 @@ offset_right = 238.0
 offset_bottom = 39.0
 texture = null
 
-[node name="ExpBar" type="Sprite2D" parent="."]
+[node name="ExpBar" type="Sprite2D" parent="." unique_id=1946760337]
 position = Vector2(160, 478)
 texture = null
 
-[node name="ExpFill" type="Sprite2D" parent="."]
+[node name="ExpFill" type="Sprite2D" parent="." unique_id=2002329223]
 position = Vector2(246, 489)
 texture = null
 
-[node name="LvGroup" type="Node2D" parent="."]
+[node name="LvGroup" type="Node2D" parent="." unique_id=1215073781]
 position = Vector2(196, 545)
 
-[node name="LvText" type="Sprite2D" parent="LvGroup"]
+[node name="LvText" type="Sprite2D" parent="LvGroup" unique_id=1286411377]
+position = Vector2(-23, 28)
 texture = null
 
-[node name="Lv1" type="Sprite2D" parent="LvGroup"]
-position = Vector2(40, 0)
+[node name="Lv1" type="Sprite2D" parent="LvGroup" unique_id=1400686923]
+position = Vector2(-2, 28)
 texture = null
 
-[node name="Lv2" type="Sprite2D" parent="LvGroup"]
-position = Vector2(57, 0)
+[node name="Lv2" type="Sprite2D" parent="LvGroup" unique_id=1247743835]
+position = Vector2(10, 28)
 texture = null
 
-[node name="SpGroup" type="Node2D" parent="."]
+[node name="SpGroup" type="Node2D" parent="." unique_id=1989007081]
 position = Vector2(872, 548)
 
-[node name="Sp5" type="Sprite2D" parent="SpGroup"]
+[node name="Sp5" type="Sprite2D" parent="SpGroup" unique_id=1297381868]
+position = Vector2(-8, 27)
 texture = null
 
-[node name="Sp7" type="Sprite2D" parent="SpGroup"]
-position = Vector2(13, 0)
+[node name="Sp7" type="Sprite2D" parent="SpGroup" unique_id=685059935]
+position = Vector2(4, 28)
 texture = null
 
-[node name="Sp0" type="Sprite2D" parent="SpGroup"]
-position = Vector2(26, 0)
+[node name="Sp0" type="Sprite2D" parent="SpGroup" unique_id=1790704505]
+position = Vector2(13, 25)
+texture = null
+
+[node name="LvBg" type="Sprite2D" parent="LvGroup"]
+position = Vector2(-14, -8)
+texture = null
+
+[node name="LvSlot" type="Sprite2D" parent="LvGroup"]
+position = Vector2(128, -6)
+texture = null
+
+[node name="SpBg" type="Sprite2D" parent="SpGroup"]
+position = Vector2(-14, -6)
 texture = null
 
 
