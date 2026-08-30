@@ -182,9 +182,9 @@ text = "72/789"
 
 [node name="Icons" type="Control" parent="."]
 offset_left = 400.0
-offset_top = 428.0
+offset_top = 470.0
 offset_right = 620.0
-offset_bottom = 486.0
+offset_bottom = 528.0
 
 [node name="C0" type="TextureRect" parent="Icons"]
 offset_left = 0.0
