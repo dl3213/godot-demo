@@ -14,7 +14,11 @@ func _ready() -> void:
 	get_window().maximize_disabled = true
 	DisplayServer.window_move_to_foreground()
 	log.info("config = {}", Global.config)
-	Global.configSave({"debug": true, "statime": r.now()})
+	# 仅首次运行（config.json 缺失/为空）时初始化一次——避免每次启动覆写污染 git。
+	# debug 为运行时开关不入库；start_time 记录首次初始化时间（原 statime 拼写错误一并修正）。
+	if Global.config.is_empty():
+		Global.configSave({"start_time": r.now()})
+		log.info("config.json 首次初始化")
 
 	# 创建持久 GameHUD（挂 tree.root，跨场景存活）
 	if not GameHUD.instance:
