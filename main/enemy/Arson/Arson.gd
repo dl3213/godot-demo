@@ -62,7 +62,6 @@ func die() -> void:
 	super.die()
 	if audio_player and audio_player.stream:
 		audio_player.play()
-	await get_tree().create_timer(1.5).timeout
-	queue_free()
+	# 节点释放统一由 State_Death 处理（2026-09-02 修复：删除 await+queue_free，消除双重释放）
 
 
