@@ -1,7 +1,7 @@
 [gd_scene format=3]
 
 [ext_resource type="Script" path="res://main/player/Kyo Kusanagi/Kyo Kusanagi.gd" id="1_mai"]
-[ext_resource type="Script" uid="uid://djh1dehpdbis3" path="res://main/mugen/ClsnBox.gd" id="2_clsn"]
+[ext_resource type="Script" uid="uid://djh1dehpdbis3" path="res://main/player/ClsnBox.gd" id="2_clsn"]
 [node name="KyoKusanagi" type="Node2D" unique_id=1016307309]
 script = ExtResource("1_mai")
 
