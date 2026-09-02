@@ -15,33 +15,6 @@ static func _initialize(parent: Node) -> void:
 		parent.add_child(instance)
 		log.info("Gunner_female 单例初始化完成")
 
-# Gunner_female.json 注入到 cfg 的字段列表
-const _INJECT_KEYS: Array[String] = [
-	"anim_clips", "attack_frames",
-]
-
-func _get_class_config() -> Dictionary:
-	# 从同目录 Gunner_female.json 读取完整配置（config 节 + 根层级数据注入）
-	var json_path: String = get_script().resource_path.get_base_dir().path_join("Gunner_female.json")
-	var file: FileAccess = FileAccess.open(json_path, FileAccess.READ)
-	var cfg: Dictionary = {}
-	if file:
-		var json_text: String = file.get_as_text()
-		# Strip UTF-8 BOM if present
-		if json_text.length() > 0 and json_text.unicode_at(0) == 0xFEFF:
-			json_text = json_text.substr(1)
-		var json_data: Variant = JSON.parse_string(json_text)
-		if json_data is Dictionary:
-			# 使用 config 节作为基础配置
-			cfg = json_data.get("config", {})
-			# 注入根层级的动画/坐标数据（覆盖 config 中同名 key）
-			for key: String in _INJECT_KEYS:
-				if json_data.has(key):
-					cfg[key] = json_data[key]
-		file.close()
-
-	return CharacterConfig.to_flat(cfg)
-
 ## 总击数 = n + 1（n = a1s 连射次数，见 _attack_states_of_hit；一轮射击 = n 次 a1s + 1 次 a2s）
 func _get_max_combo() -> int:
 	match _get_weapon_type():
@@ -215,7 +188,7 @@ var _shell_count: int = 0
 
 
 func _ready() -> void:
-	super()
+	_setup()
 
 
 ## 左轮首尾音播放（事件驱动 → AudioManager.sfx 多声部，与枪声/序列音叠加）。

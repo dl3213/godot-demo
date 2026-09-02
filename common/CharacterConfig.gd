@@ -2,6 +2,13 @@ class_name CharacterConfig
 extends RefCounted
 
 ## 角色 JSON 配置工具：将嵌套 JSON 配置展平为 _apply_config 兼容的平铺字典。
+## 组合思维：职业子类不再各自复制"读 JSON → BOM 剥离 → config 节 → 根级注入"，
+## 统一由本类的 load_class_config() 提供（基类 _get_class_config() 默认实现调用）。
+
+## 从角色 JSON 根层级注入到 config 节的键（动画/坐标大数据在 config 节之外）
+const _INJECT_KEYS: Array[String] = [
+	"anim_clips", "attack_frames",
+]
 
 static func vec2(val, default: Variant = null) -> Vector2:
 	if val is Vector2:
@@ -14,6 +21,32 @@ static func vec2(val, default: Variant = null) -> Vector2:
 
 static func v2(val, default: Variant = null) -> Vector2:
 	return vec2(val, default)
+
+## 读取 JSON 文件并解析（带 UTF-8 BOM 剥离）。失败返回 null。
+## 项目多处 JSON 读取 + BOM 剥离重复，统一收敛于此。
+static func parse_json_file(path: String) -> Variant:
+	var file := FileAccess.open(path, FileAccess.READ)
+	if not file:
+		return null
+	var t: String = file.get_as_text()
+	if t.length() > 0 and t.unicode_at(0) == 0xFEFF:
+		t = t.substr(1)
+	return JSON.parse_string(t)
+
+## 加载角色主配置 JSON（{脚本文件名}.json，与脚本同目录）：
+## config 节作基础配置 + 根层级 _INJECT_KEYS 键注入（覆盖 config 同名键）→ to_flat 平铺。
+## 子类只需传自身脚本路径（get_script().resource_path）。
+static func load_class_config(script_path: String) -> Dictionary:
+	var json_path: String = script_path.get_base_dir().path_join(
+		script_path.get_file().get_basename() + ".json")
+	var json_data: Variant = parse_json_file(json_path)
+	var cfg: Dictionary = {}
+	if json_data is Dictionary:
+		cfg = json_data.get("config", {})
+		for key: String in _INJECT_KEYS:
+			if json_data.has(key):
+				cfg[key] = json_data[key]
+	return to_flat(cfg)
 
 ## 将嵌套 JSON 配置展平为 _apply_config 兼容的平铺字典。
 ## 平铺字段供旧的 _apply_config() 使用；嵌套字段以 _ 前缀保留，供 _play_animation 等使用。

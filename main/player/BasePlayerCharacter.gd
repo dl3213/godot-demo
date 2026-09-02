@@ -1,4 +1,4 @@
-@tool
+﻿@tool
 class_name BasePlayerCharacter extends PlayerCharacter
 
 # Signals
@@ -102,30 +102,18 @@ var _skill_effect_offset: Vector2 = Vector2.ZERO  # 特效播放位置偏移（�
 var _skills_json: Dictionary = {}        # {职业}_skills.json 缓存（含 effect 字段）
 var _skills_json_loaded: bool = false
 
-# Run
-var running: bool = false
-var last_dir_press_time: float = 0.0
-var last_dir_pressed: Vector2 = Vector2.ZERO
-var running_stop_timer: float = 0.0
+# Run/Dash/方向输入（组合：方向移动逻辑在 common/Playable.gd，本类持有组件）
+## 方向移动组件脚本（preload 而非 class_name：--script/headless 全局类缓存未刷新时不可见）
+const PlayableScript := preload("res://common/Playable.gd")
+var playable = null  # Playable 组件实例（_setup 中创建，见 _sync_playable）
 
-# Dash (双击方向键进入；按住方向键保持冲刺，松开退出)
-var dash_arm_dir: Vector2 = Vector2.ZERO
-
-# 方向键边沿检测（与移动逻辑一致，不依赖 Input Map action；每帧在 _process 更新）
-var _key_prev_left := false
-var _key_prev_right := false
-var _key_prev_up := false
-var _key_prev_down := false
+# 键边沿检测（技能/窗口用；方向边沿已进 Playable）
 var _key_prev_z := false
 var _key_prev_x := false
 var _key_prev_space := false
 var _key_prev_i := false
 var _key_prev_m := false
 var _key_prev_k := false
-var _key_just_left := false
-var _key_just_right := false
-var _key_just_up := false
-var _key_just_down := false
 
 # Hit
 var hit_timer: float = 0.0
@@ -226,9 +214,10 @@ var _use_viewport_clamp: bool = true
 ##   jump_duration, attack_combo_window, combo_count (2/3/4)
 ## Optional keys: run_speed_multiplier (default 1.6),
 ##   character_id (default "")
+## 角色配置来源。子类可覆盖提供自定义配置；
+## 默认从同目录 {类名}.json 读取（CharacterConfig 组合加载：config 节 + 根级注入 + to_flat）。
 func _get_class_config() -> Dictionary:
-	push_error("Subclass must implement _get_class_config()")
-	return {}
+	return CharacterConfig.load_class_config(get_script().resource_path)
 
 ## Apply config from _get_class_config() into member variables.
 func _apply_config() -> void:
@@ -302,9 +291,11 @@ func _state_for_step(step: int) -> State:
 # Lifecycle
 # ============================================================================
 
-func _ready() -> void:
+## 角色初始化主入口。父类不占 `_ready` 生命周期回调——由各职业子类的
+## `_ready()` 显式调用本方法，子类可在 _setup 前后插入角色特有初始化。
+func _setup() -> void:
 	if Engine.is_editor_hint():
-		print("========== BasePC._ready() EDITOR MODE ==========")
+		print("========== BasePC._setup() EDITOR MODE ==========")
 		print("  GhostKnight_male @tool 脚本已执行")
 		_apply_config()
 		_resolve_equipment_ids()
@@ -329,7 +320,7 @@ func _ready() -> void:
 		_on_animated_frame_changed()
 		return
 
-	log.info("BasePC._ready() IN  name={} class={}", name, get_class())
+	log.info("BasePC._setup() IN  name={} class={}", name, get_class())
 	_apply_config()
 	_resolve_equipment_ids()
 	_find_equip_ui()  # 装备配置注入后绑定 UI，setup 即能显示当前穿戴
@@ -357,7 +348,7 @@ func _ready() -> void:
 	_change_state(State.Stay)
 	_on_animated_frame_changed()
 
-	log.info("BasePC._ready() DONE  name={}", name)
+	log.info("BasePC._setup() DONE  name={}", name)
 
 	# Damage number popup
 	damage_taken.connect(_on_damage_taken)
@@ -374,6 +365,26 @@ func _ready() -> void:
 	equipped_skills.resize(6)
 
 	level_up.connect(_on_level_up)
+
+	# 方向移动组合组件（组合优先于继承；SPEED 已被 stats.move_speed 覆盖，故在此创建并同步）
+	playable = PlayableScript.new(self)
+	_sync_playable()
+
+
+## 同步基类速度/边界参数到 playable 组件。_setup 创建后与 _process 每帧调用，
+## 场景运行期改 _use_viewport_clamp/SPEED 等由下一帧生效。
+func _sync_playable() -> void:
+	if playable == null:
+		return
+	playable.speed = SPEED
+	playable.dash_speed = DASH_SPEED
+	playable.run_speed_multiplier = RUN_SPEED_MULTIPLIER
+	playable.double_tap_window = DOUBLE_TAP_WINDOW
+	playable.air_control_multiplier = AIR_CONTROL_MULTIPLIER
+	playable.run_stop_delay = RUN_STOP_DELAY
+	playable.viewport_clamp = _use_viewport_clamp
+	# 兼容旧基类 facing_right/is_facing_right() API：同步 Playable 真源
+	facing_right = playable.facing_right
 
 
 ## 移动音效（Move 走路声 / Dash 跑步声）：事件驱动 → AudioManager.sfx 循环槽
@@ -707,15 +718,9 @@ func _process(delta: float) -> void:
 		_editor_animate(delta)
 		return
 
-	# 方向键边沿检测（每帧更新，供双击冲刺判定；与移动逻辑一致，不用 Input Map action）
-	_key_just_left = Input.is_key_pressed(KEY_LEFT) and not _key_prev_left
-	_key_just_right = Input.is_key_pressed(KEY_RIGHT) and not _key_prev_right
-	_key_just_up = Input.is_key_pressed(KEY_UP) and not _key_prev_up
-	_key_just_down = Input.is_key_pressed(KEY_DOWN) and not _key_prev_down
-	_key_prev_left = Input.is_key_pressed(KEY_LEFT)
-	_key_prev_right = Input.is_key_pressed(KEY_RIGHT)
-	_key_prev_up = Input.is_key_pressed(KEY_UP)
-	_key_prev_down = Input.is_key_pressed(KEY_DOWN)
+	# 方向输入（组合组件 Playable）：方向键边沿 + 双击检测 + 位移应用
+	_sync_playable()
+	playable.process_input(delta)
 
 	# I 键边沿检测：切换装备栏 UI 显示/隐藏
 	var i_pressed := Input.is_key_pressed(KEY_I)
@@ -744,20 +749,11 @@ func _process(delta: float) -> void:
 				_skillshop_ui.open()  # 打开时重新读取玩家转职并重建技能网格
 	_key_prev_k = k_pressed
 
-	if running:
-		var dir := Vector2(
-			(1.0 if Input.is_key_pressed(KEY_RIGHT) else 0.0) - (1.0 if Input.is_key_pressed(KEY_LEFT) else 0.0),
-			(1.0 if Input.is_key_pressed(KEY_DOWN) else 0.0) - (1.0 if Input.is_key_pressed(KEY_UP) else 0.0)
-		)
-		if dir.length() <= 0.1:
-			running_stop_timer += delta
-			if running_stop_timer >= RUN_STOP_DELAY:
-				running = false
-				run_stopped.emit()
-				if current_state == State.Move:
-					_change_state(State.Stay)
-		else:
-			running_stop_timer = 0.0
+	# 奔跑自动停止（Playable 内部计时：松开方向 RUN_STOP_DELAY 后退出）
+	if playable.update_running(delta):
+		run_stopped.emit()
+		if current_state == State.Move:
+			_change_state(State.Stay)
 
 	# Update skill cooldowns
 	if SkillManager.instance:
@@ -846,20 +842,12 @@ func _process(delta: float) -> void:
 			_change_state(State.Jump if is_jumping else State.Stay)
 		return
 
-	# Dash 位移：按住方向键保持 Dash，松开退出（不自动松开）；冲刺中可上下移动
+	# Dash 位移（Playable）：按住方向键保持 Dash，松开退出（不自动松开）；冲刺中可上下移动
 	if current_state == State.Dash:
-		if !_is_dash_dir_held():
+		if not playable.move_dash(delta):
 			velocity = Vector2.ZERO
 			_change_state(State.Stay)
 			return
-		var vy := (1.0 if Input.is_key_pressed(KEY_DOWN) else 0.0) - (1.0 if Input.is_key_pressed(KEY_UP) else 0.0)
-		velocity = Vector2(DASH_SPEED * (1.0 if facing_right else -1.0), vy * SPEED)
-		move_and_slide()
-		# Scene boundary (与地面移动一致)
-		if _use_viewport_clamp:
-			var _vp := get_viewport_rect().size
-			if _vp.x > 0 and _vp.y > 0:
-				position = position.clamp(Vector2(40, 40), _vp - Vector2(40, 40))
 		return
 
 	# SKILL_ACTIVE cleanup
@@ -1012,49 +1000,32 @@ func _handle_input() -> void:
 		return
 
 	if current_state in [State.Stay, State.Move]:
-		if not running:
-			var just_pressed_dir := _get_just_pressed_dir()
-			if just_pressed_dir != Vector2.ZERO:
-				var now := Time.get_ticks_msec() / 1000.0
-				if just_pressed_dir == last_dir_pressed and (now - last_dir_press_time) <= DOUBLE_TAP_WINDOW:
-					if just_pressed_dir.x != 0.0:
-						# 左右双击 → 立即进入 Dash（按住方向键保持冲刺，松开退出）
-						dash_arm_dir = just_pressed_dir
-						_start_dash()
-						return
-					else:
-						# 上下双击保持原 sprint 行为
-						running = true
-						running_stop_timer = 0.0
-						run_started.emit()
-						if current_state == State.Move:
-							_play_animation(current_state)
-				last_dir_press_time = now
-				last_dir_pressed = just_pressed_dir
+		# 双击检测（Playable）：左右双击 → Dash；上下双击 → 奔跑
+		if not playable.running:
+			var tap: Vector2 = playable.poll_double_tap()
+			if tap != Vector2.ZERO:
+				if tap.x != 0.0:
+					# 左右双击 → 立即进入 Dash（按住方向键保持冲刺，松开退出）
+					playable.dash_arm_dir = tap
+					_start_dash()
+					return
+				else:
+					# 上下双击保持原 sprint 行为
+					playable.running = true
+					run_started.emit()
+					if current_state == State.Move:
+						_play_animation(current_state)
 
-		var dir := Vector2(
-			(1.0 if Input.is_key_pressed(KEY_RIGHT) else 0.0) - (1.0 if Input.is_key_pressed(KEY_LEFT) else 0.0),
-			(1.0 if Input.is_key_pressed(KEY_DOWN) else 0.0) - (1.0 if Input.is_key_pressed(KEY_UP) else 0.0)
-		)
-		if dir.length() > 0.1:
-			var current_speed: float = SPEED * (RUN_SPEED_MULTIPLIER if running else 1.0)
-			velocity = dir * current_speed
-			if dir.x != 0:
-				facing_right = dir.x >= 0
-			animated_sprite.flip_h = not facing_right
+		# 地面移动（Playable：velocity 计算 + move_and_slide + 视口边界 + facing）
+		playable.move(get_process_delta_time())
+		if playable.move_dir.length() > 0.1:
+			animated_sprite.flip_h = not playable.facing_right
 			_on_animated_frame_changed()  # 同步装备图层 flip_h/位置（含 skin 层），防止裸体闪现
 			if current_state != State.Move:
 				_change_state(State.Move)
 		else:
-			velocity = Vector2.ZERO
 			if current_state != State.Stay:
 				_change_state(State.Stay)
-		move_and_slide()
-		# Scene boundary (可在场景脚本中置 false 以使用自定义边界)
-		if _use_viewport_clamp:
-			var _vp := get_viewport_rect().size
-			if _vp.x > 0 and _vp.y > 0:
-				position = position.clamp(Vector2(40, 40), _vp - Vector2(40, 40))
 
 
 # ============================================================================
@@ -1267,13 +1238,7 @@ func _get_skills_json() -> Dictionary:
 	var json_path: String = get_script().resource_path.get_base_dir().path_join(
 		get_script().resource_path.get_file().get_basename() + "_skills.json"
 	)
-	var file := FileAccess.open(json_path, FileAccess.READ)
-	if not file:
-		return _skills_json
-	var t: String = file.get_as_text()
-	if t.length() > 0 and t.unicode_at(0) == 0xFEFF:
-		t = t.substr(1)
-	var d: Variant = JSON.parse_string(t)
+	var d: Variant = CharacterConfig.parse_json_file(json_path)
 	if d is Dictionary:
 		_skills_json = d
 	return _skills_json
@@ -1324,31 +1289,16 @@ func _has_move_input() -> bool:
 	return _get_move_dir().length() > 0.1
 
 
-## 方向键输入向量
+## 方向键输入向量（Playable 每帧 process_input 更新）
 func _get_move_dir() -> Vector2:
-	return Vector2(
-		(1.0 if Input.is_key_pressed(KEY_RIGHT) else 0.0) - (1.0 if Input.is_key_pressed(KEY_LEFT) else 0.0),
-		(1.0 if Input.is_key_pressed(KEY_DOWN) else 0.0) - (1.0 if Input.is_key_pressed(KEY_UP) else 0.0)
-	)
+	return playable.move_dir
 
 
-## 空中水平移动：仅处理 X 轴（左右），速度按 AIR_CONTROL_MULTIPLIER 衰减，并同步转向
+## 空中水平移动：委托 Playable（X 轴 + 减速 + 转向 + 边界），宿主同步装备层 flip
 func _apply_air_movement() -> void:
-	velocity.y = 0.0  # 清除地面残留 Y 速度，空中仅水平移动
-	var dir := _get_move_dir()
-	if dir.x != 0:
-		velocity.x = dir.x * SPEED * AIR_CONTROL_MULTIPLIER
-		facing_right = dir.x >= 0
-		animated_sprite.flip_h = not facing_right
-		_on_animated_frame_changed()  # 同步装备图层 flip_h
-	else:
-		velocity.x = move_toward(velocity.x, 0.0, SPEED * 2.0 * get_process_delta_time())
-	move_and_slide()
-	# Scene boundary (与地面移动一致)
-	if _use_viewport_clamp:
-		var _vp := get_viewport_rect().size
-		if _vp.x > 0 and _vp.y > 0:
-			position = position.clamp(Vector2(40, 40), _vp - Vector2(40, 40))
+	playable.move_air(get_process_delta_time())
+	animated_sprite.flip_h = not playable.facing_right
+	_on_animated_frame_changed()  # 同步装备图层 flip_h
 
 
 # ============================================================================
@@ -1356,19 +1306,15 @@ func _apply_air_movement() -> void:
 # ============================================================================
 
 func _start_dash() -> void:
-	facing_right = dash_arm_dir.x >= 0.0
-	animated_sprite.flip_h = not facing_right
+	playable.facing_right = playable.dash_arm_dir.x >= 0.0
+	animated_sprite.flip_h = not playable.facing_right
 	_on_animated_frame_changed()  # 同步装备图层 flip_h
 	_change_state(State.Dash)
 
 
 ## Dash 方向键是否仍按住（保持 Dash 状态的条件；松开则退出）
 func _is_dash_dir_held() -> bool:
-	if dash_arm_dir.x < 0.0:
-		return Input.is_key_pressed(KEY_LEFT)
-	elif dash_arm_dir.x > 0.0:
-		return Input.is_key_pressed(KEY_RIGHT)
-	return false
+	return playable.is_dash_dir_held()
 
 
 # ============================================================================
@@ -1398,8 +1344,8 @@ func _change_state(new_state: State) -> void:
 func _on_damage_received(damage: float, knockback: Vector2) -> void:
 	if current_state == State.Damage1:
 		return
-	if running:
-		running = false
+	if playable.running:
+		playable.running = false
 		run_stopped.emit()
 	velocity = Vector2.ZERO  # 打断 dash/移动残留速度，防止滑行
 	hit_timer = stats.hit_stun_duration
@@ -1520,7 +1466,7 @@ func _play_animation(state: State) -> void:
 	var anim_name: String = _state_animations.get(state_name, state_name)
 	match state:
 		State.Move:
-			if running:
+			if playable.running:
 				anim_name = _state_animations.get("MOVE_RUNNING", "Dash")
 		State.Dead:
 			anim_name = "Down"  # 死亡复用倒地动画
@@ -1796,16 +1742,8 @@ func _combined_box(raw: Variant) -> Dictionary:
 # ============================================================================
 
 func _get_just_pressed_dir() -> Vector2:
-	# 用原始按键边沿检测（_process 每帧更新），不依赖 Input Map action
-	if _key_just_left:
-		return Vector2.LEFT
-	if _key_just_right:
-		return Vector2.RIGHT
-	if _key_just_up:
-		return Vector2.UP
-	if _key_just_down:
-		return Vector2.DOWN
-	return Vector2.ZERO
+	# 方向边沿已移入 Playable 组件（_process 每帧 process_input 更新）
+	return playable.get_just_pressed_dir()
 
 
 # ============================================================================
