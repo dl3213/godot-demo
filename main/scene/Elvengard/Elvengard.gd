@@ -100,65 +100,17 @@ func _on_seria_house_entered(body: Node) -> void:
 
 
 func _spawn_player() -> void:
-	var cid := ""
-	if Engine.get_main_loop() and Engine.get_main_loop().current_scene:
-		cid = Global.current_character_id
-	if cid.is_empty():
-		cid = "swordman"
-
-	var scene_path: String
-	var stats_path: String
-
-	match cid:
-		"swordman":
-			scene_path = "res://main/player/GhostKnight_male/GhostKnight_male.tscn"
-			stats_path = "res://main/player/GhostKnight_male/GhostKnight_male_base.tres"
-		"f_swordman":
-			scene_path = "res://main/player/GhostKnight_female/GhostKnight_female.tscn"
-			stats_path = "res://main/player/GhostKnight_female/GhostKnight_female_base.tres"
-		"f_gunner":
-			scene_path = "res://main/player/Gunner_female/Gunner_female.tscn"
-			stats_path = "res://main/player/Gunner_female/Gunner_female_base.tres"
-		_:
-			scene_path = "res://main/player/GhostKnight_male/GhostKnight_male.tscn"
-			stats_path = "res://main/player/GhostKnight_male/GhostKnight_male_base.tres"
-
-	_setup(scene_path, stats_path)
+	var cid := PlayerFactory.current_cid()
+	var pos := Vector2(533, WALK_BOUNDARY_Y)
+	# 使用覆盖出生点（从赛利亚房间返回时在房门口）
+	if Global.player_spawn_override != Vector2(-1, -1):
+		pos = Global.player_spawn_override
+		Global.player_spawn_override = Vector2(-1, -1)
+	# 场景级边界自管（Playable viewport_clamp 关闭，由 _process 场景 clamp 接管）
+	_player_instance = PlayerFactory.spawn_player(cid, _player_container, pos, false)
+	log.info("Elvengard: 玩家已生成 cid={} 位置={}",
+		cid, _player_instance.position if is_instance_valid(_player_instance) else "null")
 
 
 func _bind_hud() -> void:
-	var hud = GameHUD.instance if is_instance_valid(GameHUD.instance) else null
-	if hud == null:
-		hud = preload("res://main/ui/GameHUD/GameHUD.tscn").instantiate()
-		get_tree().root.add_child(hud)
-	if _player_instance and is_instance_valid(_player_instance):
-		hud.bind_player(_player_instance)
-
-
-func _setup(scene_path: String, stats_path: String) -> void:
-	var packed := load(scene_path) as PackedScene
-	if not packed:
-		push_error("Elvengard._setup: 加载场景失败 " + scene_path)
-		return
-
-	var ci: Node = packed.instantiate()
-	if not ci:
-		push_error("Elvengard._setup: 实例化场景失败 " + scene_path)
-		return
-
-	ci.stats = load(stats_path)
-	log.info("Elvengard._setup: 玩家={} 加载属性 {}", ci.name, stats_path)
-
-	# 使用覆盖出生点（从赛利亚房间返回时在房门口）
-	if Global.player_spawn_override != Vector2(-1, -1):
-		ci.position = Global.player_spawn_override
-		Global.player_spawn_override = Vector2(-1, -1)
-	else:
-		ci.position = Vector2(533, WALK_BOUNDARY_Y)
-
-	ci._use_viewport_clamp = false
-	_player_container.add_child(ci)
-	if ci.has_method("set_active"):
-		ci.set_active(true)
-	_player_instance = ci
-	log.info("Elvengard._setup: 完成, 玩家位置={}", ci.position)
+	GameHUD.ensure_bound(_player_instance)

@@ -116,33 +116,10 @@ func _process(_delta: float) -> void:
 
 
 func _spawn_player() -> void:
-	var cid := ""
-	if Engine.get_main_loop() and Engine.get_main_loop().current_scene:
-		cid = Global.current_character_id
-	if cid.is_empty():
-		cid = "swordman"
-	match cid:
-		"swordman": _setup_char_from_scene("res://main/player/GhostKnight_male/GhostKnight_male.tscn", "res://main/player/GhostKnight_male/GhostKnight_male_base.tres")
-		"f_swordman": _setup_char_from_scene("res://main/player/GhostKnight_female/GhostKnight_female.tscn", "res://main/player/GhostKnight_female/GhostKnight_female_base.tres")
-		"f_gunner": _setup_char_from_scene("res://main/player/Gunner_female/Gunner_female.tscn", "res://main/player/Gunner_female/Gunner_female_base.tres")
-		_: _setup_char_from_scene("res://main/player/GhostKnight_male/GhostKnight_male.tscn", "res://main/player/GhostKnight_male/GhostKnight_male_base.tres")
-
-
-
-func _setup_char_from_scene(tscn_path: String, stats_path: String) -> void:
-	var scene = load(tscn_path) as PackedScene
-	if scene == null:
-		push_error("SeriasRoom: 加载场景失败: " + tscn_path)
-		return
-	var ci = scene.instantiate()
-	if not ci.stats:
-		ci.stats = load(stats_path)
-		log.info("SeriasRoom._setup_char_from_scene: 加载属性 {}", stats_path)
-	ci.position = Vector2(BG_W / 2.0, BG_H * 0.75)
-	_player_container.add_child(ci)
-	ci.set_active(true)
-	_player_instance = ci
-	log.info("SeriasRoom._setup_char_from_scene: 完成, 玩家={} 位置={}", ci.name, ci.position)
+	_player_instance = PlayerFactory.spawn_player(
+		PlayerFactory.current_cid(), _player_container, Vector2(BG_W / 2.0, BG_H * 0.75))
+	log.info("SeriasRoom: 玩家已生成 位置={}",
+		_player_instance.position if is_instance_valid(_player_instance) else "null")
 
 
 func _setup_exit() -> void:
@@ -206,12 +183,7 @@ func _is_legs_fully_in_exit() -> bool:
 
 
 func _bind_hud() -> void:
-	var hud = GameHUD.instance if is_instance_valid(GameHUD.instance) else null
-	if hud == null:
-		hud = preload("res://main/ui/GameHUD/GameHUD.tscn").instantiate()
-		get_tree().root.add_child(hud)
-	if _player_instance and is_instance_valid(_player_instance):
-		hud.bind_player(_player_instance)
+	GameHUD.ensure_bound(_player_instance)
 
 
 func _exit_to_elvengard() -> void:

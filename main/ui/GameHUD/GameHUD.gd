@@ -21,6 +21,16 @@ func bind_player(player: Node) -> void:
 	show()
 
 
+## 静态入口：取/建单例并绑定玩家（收敛各场景 _bind_hud 重复逻辑，2026-09-02）
+static func ensure_bound(player: Node) -> void:
+	var hud = instance if is_instance_valid(instance) else null
+	if hud == null:
+		hud = preload("res://main/ui/GameHUD/GameHUD.tscn").instantiate()
+		player.get_tree().root.add_child(hud)
+	if player and is_instance_valid(player):
+		hud.bind_player(player)
+
+
 func _process(_delta: float) -> void:
 	if _player == null:
 		return  # 未绑定（含单独预览）：保持可见
