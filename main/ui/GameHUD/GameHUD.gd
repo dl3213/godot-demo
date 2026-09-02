@@ -1,6 +1,7 @@
 class_name GameHUD extends CanvasLayer
 ## 底部战斗 HUD（70 版样式：HP球+物品栏+菜单+技能栏+MP 球）
-## 节点全静态（GameHUD.tscn），本脚本只做绑定与数值刷新。
+## 节点全静态（GameHUD.tscn），本脚本只做玩家绑定与显隐管理。
+## 数值显示暂不做（2026-08-31 移除 Lv/SP/经验条）；原 _update_values 死代码已删（2026-09-02）。
 
 static var instance: GameHUD
 
@@ -18,7 +19,6 @@ func bind_player(player: Node) -> void:
 	if not is_instance_valid(_player):
 		return
 	show()
-	_update_values()
 
 
 func _process(_delta: float) -> void:
@@ -27,17 +27,3 @@ func _process(_delta: float) -> void:
 	if not is_instance_valid(_player):
 		hide()
 		_player = null
-		return
-	_update_values()
-
-
-func _update_values() -> void:
-	var stats = _player.get("_stats") if is_instance_valid(_player) else null
-	if stats == null:
-		return
-	var lvl := get_node_or_null("HPGroup/Level") as Label
-	if lvl:
-		lvl.text = "Lv.%d" % int(stats.get("level", 1))
-	var count := get_node_or_null("Items/ItemCount") as Label
-	if count:
-		count.text = "%d/%d" % [int(stats.get("hp", 0)), int(stats.get("hp_max", 0))]
