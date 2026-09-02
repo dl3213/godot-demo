@@ -69,6 +69,7 @@ var _left_portrait: TextureRect
 var _left_name: Label
 var _center_demo: SubViewportContainer
 var _demo_viewport: SubViewport
+var _demo_camera: Camera2D = null  # 预览相机（复用单实例，避免重复创建堆积，2026-09-02 修复 B4）
 var _start_btn: Button
 var _stat_fills: Dictionary[String, ColorRect] = {}
 var _desc_label: Label
@@ -580,6 +581,7 @@ func _on_before_exit() -> void:
 func _clear_demo_characters() -> void:
 	for child in _demo_viewport.get_children():
 		child.queue_free()
+	_demo_camera = null  # 旧相机已 queue_free，引用清空（复用标记）
 
 
 func _setup_demo(data: Dictionary) -> void:
@@ -633,10 +635,12 @@ func _setup_character_instance(scene_path: String, stats_path: String, cid: Stri
 
 	log.info("char cid={} pos={} vp={} height={}", cid, char_pos, vp_size, char_height)
 
-	var camera := Camera2D.new()
-	camera.enabled = true
-	camera.position = char_pos
-	_demo_viewport.add_child(camera)
+	# 预览相机：复用单实例（每次 add 新 Camera2D 会堆积且依赖 queue_free 时序）
+	if _demo_camera == null:
+		_demo_camera = Camera2D.new()
+		_demo_viewport.add_child(_demo_camera)
+	_demo_camera.enabled = true
+	_demo_camera.position = char_pos
 
 	log.info("char parent={} vp_child_count={}", char_instance.get_parent().name, _demo_viewport.get_child_count())
 	char_instance.set_active(true)
