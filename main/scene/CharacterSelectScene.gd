@@ -760,15 +760,13 @@ func _on_start_pressed() -> void:
 func _switch_by_scene_id(scene_id: String) -> void:
 	log.info("CharacterSelect: 切换到场景 [{}]，角色 [{}]", scene_id, _selected_id)
 
-	if scene_id == "arena":
-		var arena := preload("res://main/scene/arena.tscn").instantiate()
-		SceneManager.goto(arena, scene_id)
-	elif scene_id == "serias_room":
+	if scene_id == "serias_room":
 		var room := preload("res://main/scene/SeriasRoom/SeriasRoom.tscn").instantiate()
 		SceneManager.goto(room, scene_id)
 	else:
-			var placeholder := _build_placeholder(scene_id)
-			SceneManager.goto(placeholder, scene_id)
+		# 占位兜底（原 arena 分支已随 Arena 死代码删除 2026-09-02，selectable_characters 全指向 serias_room）
+		var placeholder := _build_placeholder(scene_id)
+		SceneManager.goto(placeholder, scene_id)
 
 
 func _build_placeholder(title: String) -> Node:
