@@ -143,22 +143,22 @@ func _setup_lower_zone_bounds() -> void:
 
 
 func _on_upper_zone_entered(body: Node) -> void:
-	if body is PlayerCharacter:
+	if body is BasePlayerCharacter:
 		log.info("SeriasRoom: 玩家进入上半屏")
 
 
 func _on_lower_zone_entered(body: Node) -> void:
-	if body is PlayerCharacter:
+	if body is BasePlayerCharacter:
 		log.info("SeriasRoom: 玩家进入下半屏")
 
 
 func _on_exit_area_entered(body: Node) -> void:
-	if body is PlayerCharacter:
+	if body is BasePlayerCharacter:
 		_player_in_exit_zone = true
 
 
 func _on_exit_area_exited(body: Node) -> void:
-	if body is PlayerCharacter:
+	if body is BasePlayerCharacter:
 		_player_in_exit_zone = false
 
 

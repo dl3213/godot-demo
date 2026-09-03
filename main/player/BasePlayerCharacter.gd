@@ -1,9 +1,22 @@
 ﻿@tool
-class_name BasePlayerCharacter extends PlayerCharacter
+class_name BasePlayerCharacter extends CharacterBody2D
+
+# Export properties (migrated from PlayerCharacter.gd)
+@export var stats: BaseStats
+@export var character_id: String
+@export var grow_type: int = 0
+@export var facing_right: bool = true
 
 # Signals
 signal run_started()
 signal run_stopped()
+signal hp_changed(old_value: float, new_value: float, max_value: float)
+signal mp_changed(old_value: float, new_value: float, max_value: float)
+signal sp_changed(old_value: float, new_value: float, max_value: float)
+signal damage_taken(amount: float, source)
+signal skill_used(skill_id: String)
+signal level_up(level: int)
+signal died()
 
 # State enum（成员名 = 动画名，见注释；includes Attack4 for 4-hit combo subclasses）
 enum State {
@@ -387,6 +400,10 @@ func _sync_playable() -> void:
 	facing_right = playable.facing_right
 
 
+func is_facing_right() -> bool:
+	return facing_right
+
+
 ## 移动音效（Move 走路声 / Dash 跑步声）：事件驱动 → AudioManager.sfx 循环槽
 func _play_move_sfx(path: String) -> void:
 	var bus := _audio_bus()
@@ -755,9 +772,7 @@ func _process(delta: float) -> void:
 		if current_state == State.Move:
 			_change_state(State.Stay)
 
-	# Update skill cooldowns
-	if SkillManager.instance:
-		SkillManager.instance._update(delta)
+	# 冷却改到期时间戳模型（SkillManager 内部 Time 判断），无需每帧 _update 驱动（2026-09-02 R4）
 
 	# 落地音效抑制期结束后：若仍处于移动状态且移动音效未播，恢复走路/跑步声
 	if _move_sfx_blocked_until_ms > 0 and Time.get_ticks_msec() >= _move_sfx_blocked_until_ms:

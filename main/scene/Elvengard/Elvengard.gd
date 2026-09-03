@@ -84,7 +84,7 @@ func _on_before_exit() -> void:
 func _on_seria_house_entered(body: Node) -> void:
 	if _enter_triggered:
 		return
-	if not body is PlayerCharacter:
+	if not body is BasePlayerCharacter:
 		return
 	_enter_triggered = true
 	log.info("Elvengard: 进入赛利亚房间, 玩家位置={}", body.position)
