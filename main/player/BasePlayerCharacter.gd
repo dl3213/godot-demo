@@ -560,6 +560,17 @@ func _get_weapon_type() -> String:
 	return ""
 
 func _build_nodes() -> void:
+	# 身体碰撞箱（消费 json config.collision.size——此前该配置无人消费，
+	# 玩家 CharacterBody2D 无物理形状，Area2D body_entered 永不触发）。
+	# 安全性：全场景无 StaticBody，敌人 body layer=2 与玩家 mask=1 不相交，无物理副作用。
+	if get_node_or_null("BodyCollision") == null:
+		var col := CollisionShape2D.new()
+		col.name = "BodyCollision"
+		var body_shape := RectangleShape2D.new()
+		body_shape.size = config.get("collision_size", Vector2(28, 64))
+		col.shape = body_shape
+		col.position = Vector2.ZERO  # 精灵居中约定（origin=身体中心），碰撞箱同心
+		add_child(col)
 	if has_node("AnimatedSprite2D"):
 		animated_sprite = $AnimatedSprite2D
 		if not Engine.is_editor_hint():
