@@ -3,7 +3,7 @@ extends Node
 
 ##
 
-const DNF_ASSETS := "res://assets/dnf/"
+const DNF_ASSETS := "res://assets/loading/cutscene/"
 
 const FONT_SIZE_TITLE := 48
 const FONT_SIZE_SUB := 20
