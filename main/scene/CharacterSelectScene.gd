@@ -18,10 +18,7 @@ extends Control
 
 const CHAR_CONFIG_PATH := "res://config/selectable_characters.json"
 
-const COLOR_BG := Color(0.06, 0.06, 0.1)
 const COLOR_TEXT := Color(0.9, 0.9, 0.95)
-const COLOR_DIM := Color(0, 0, 0, 0.35)
-const COLOR_SECTION_BG := Color(0, 0, 0, 0.55)
 
 const COLOR_CARD_BG := Color(0.15, 0.15, 0.22, 0.85)
 const COLOR_CARD_HOVER := Color(0.25, 0.28, 0.38, 0.9)
@@ -30,28 +27,15 @@ const COLOR_CARD_DISABLED := Color(0.1, 0.1, 0.12, 0.6)
 const COLOR_CARD_BORDER := Color(0.6, 0.7, 0.9, 0.0)
 const COLOR_CARD_BORDER_SEL := Color(0.5, 0.7, 1.0, 0.8)
 
-const COLOR_BAR_BG := Color(0.18, 0.18, 0.25)
-const COLOR_BAR_FILL := Color(0.45, 0.65, 0.95)
-const COLOR_BAR_LABEL := Color(0.7, 0.7, 0.75)
-
-const COLOR_DESC := Color(0.6, 0.6, 0.68)
-const COLOR_VERSION := Color(0.35, 0.35, 0.4)
-
-const COLOR_BTN_BG := Color(0.2, 0.3, 0.45, 0.9)
-const COLOR_BTN_HOVER := Color(0.3, 0.4, 0.55, 0.95)
-const COLOR_BTN_DISABLED := Color(0.12, 0.12, 0.15, 0.8)
-
 const TOP_RATIO: float = 0.5
-const CARD_TITLE_RATIO: float = 0.15
 const CARD_AREA_TOP: float = 0.15
 const CARD_AREA_BOTTOM: float = 0.95
-const LEFT_COL_R: float = 0.22
-const CENTER_COL_L: float = 0.22
-const CENTER_COL_R: float = 0.72
 
 const CARD_W: float = 160.0
 const CARD_H: float = 200.0
 const CARD_GAP: float = 24.0
+
+const STAT_NAMES := ["力量", "智力", "速度", "体力"]
 
 var CLASS_MAP: Dictionary = {}
 
@@ -61,18 +45,18 @@ var CLASS_MAP: Dictionary = {}
 var _characters: Array = []
 var _cards: Dictionary[String, Button] = {}        # id → Button
 var _selected_id: String = ""
-
-var _card_container: Control
-var _grid_container: GridContainer
-
-var _left_portrait: TextureRect
-var _left_name: Label
-var _center_demo: SubViewportContainer
-var _demo_viewport: SubViewport
-var _demo_camera: Camera2D = null  # 预览相机（复用单实例，避免重复创建堆积，2026-09-02 修复 B4）
-var _start_btn: Button
 var _stat_fills: Dictionary[String, ColorRect] = {}
-var _desc_label: Label
+
+# tscn 静态节点（CharacterSelectScene.tscn，2026-09-04 节点化改造）
+@onready var _card_container: Control = $TopSection/CardContainer
+@onready var _grid_container: GridContainer = $TopSection/CardContainer/CardGrid
+@onready var _left_portrait: TextureRect = $LeftSection/LeftPortrait
+@onready var _left_name: Label = $LeftSection/LeftName
+@onready var _center_demo: SubViewportContainer = $CenterSection/CenterDemo
+@onready var _demo_viewport: SubViewport = $CenterSection/CenterDemo/DemoViewport
+@onready var _start_btn: Button = $CenterSection/StartBtn
+@onready var _desc_label: Label = $RightSection/DescLabel
+var _demo_camera: Camera2D = null  # 预览相机（复用单实例，避免重复创建堆积，2026-09-02 修复 B4）
 
 
 # ═══════════════════════════════════════════════════════
@@ -84,10 +68,14 @@ func _ready() -> void:
 		"f_swordman":{"scene": "res://main/player/GhostKnight_female/GhostKnight_female.tscn", "stats": "res://main/player/GhostKnight_female/GhostKnight_female_base.tres"},
 		"f_gunner":  {"scene": "res://main/player/Gunner_female/Gunner_female.tscn", "stats": "res://main/player/Gunner_female/Gunner_female_base.tres"},
 	}
-	mouse_filter = MOUSE_FILTER_STOP
-	size = r.windowSize()
 	_load_characters()
-	_build_ui()
+	_build_cards()
+
+	# 状态条 Fill 收集（tscn Bar0..Bar3，顺序 = STAT_NAMES）
+	for i in STAT_NAMES.size():
+		_stat_fills[STAT_NAMES[i]] = $RightSection.get_node("Bar%d/Fill" % i)
+
+	# 注：DemoViewport 尺寸由 SubViewportContainer(stretch=true) 自动同步，勿手动设置
 
 	tree_exiting.connect(_on_before_exit)
 
@@ -114,70 +102,10 @@ func _load_characters() -> void:
 # ═══════════════════════════════════════════════════════
 # ═══════════════════════════════════════════════════════
 
-func _build_ui() -> void:
-	_build_background()
-	_build_top_section()
-	_build_bottom_section()
-	_build_back_button()
-	_build_version_label()
-
-
-
-func _build_background() -> void:
-	var screen := r.windowSize()
-
-	var bg := ColorRect.new()
-	bg.color = COLOR_BG
-	bg.size = screen
-	bg.position = Vector2(0, 0)
-	add_child(bg)
-
-	var bg_tex := _load_tex("res://assets/ui/charactercreate_png/0000.png")
-	if bg_tex:
-		var bg_img := TextureRect.new()
-		bg_img.texture = bg_tex
-		bg_img.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
-		bg_img.size = screen
-		bg_img.position = Vector2(0, 0)
-		bg_img.mouse_filter = MOUSE_FILTER_IGNORE
-		add_child(bg_img)
-
-	var dim := ColorRect.new()
-	dim.color = COLOR_DIM
-	dim.size = screen
-	dim.position = Vector2(0, 0)
-	dim.mouse_filter = MOUSE_FILTER_IGNORE
-	add_child(dim)
-
-func _build_top_section() -> void:
+func _build_cards() -> void:
+	# 列数寻优（CardContainer 占屏宽 0.08..0.92、上半区高度 0.15..0.95，见 tscn 锚点）
 	var screen := r.windowSize()
 	var sec_h := screen.y * TOP_RATIO
-
-	var top_bg := ColorRect.new()
-	top_bg.color = COLOR_SECTION_BG
-	top_bg.size = Vector2(screen.x, sec_h)
-	top_bg.position = Vector2(0, 0)
-	top_bg.mouse_filter = MOUSE_FILTER_IGNORE
-	add_child(top_bg)
-
-	var title := Label.new()
-	title.text = "—  SELECT  CHARACTER  —"
-	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	title.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	title.add_theme_font_size_override("font_size", 28)
-	title.add_theme_color_override("font_color", COLOR_TEXT)
-	title.size = Vector2(screen.x, sec_h * CARD_TITLE_RATIO)
-	title.position = Vector2(0, 0)
-	title.mouse_filter = MOUSE_FILTER_IGNORE
-	add_child(title)
-
-	_card_container = Control.new()
-	_card_container.name = "CardContainerWrapper"
-	_card_container.size = Vector2(screen.x * 0.84, sec_h * (CARD_AREA_BOTTOM - CARD_AREA_TOP))
-	_card_container.position = Vector2(screen.x * 0.08, sec_h * CARD_AREA_TOP)
-	add_child(_card_container)
-
-	# Find optimal column count that maximizes card size
 	var area_w := screen.x * 0.84
 	var area_h := sec_h * (CARD_AREA_BOTTOM - CARD_AREA_TOP)
 	var char_count := _characters.size()
@@ -193,11 +121,7 @@ func _build_top_section() -> void:
 			best_card_w = cw
 			best_cols = cols
 		cols += 1
-	cols = best_cols
-	_grid_container = GridContainer.new()
-	_grid_container.columns = cols
-	_grid_container.mouse_filter = MOUSE_FILTER_STOP
-	_card_container.add_child(_grid_container)
+	_grid_container.columns = best_cols
 
 	for data: Dictionary in _characters:
 		var card := _create_card(data)
@@ -326,198 +250,8 @@ func _create_card(data: Dictionary) -> Button:
 
 
 
-func _build_bottom_section() -> void:
-	var screen := r.windowSize()
-	var bh := screen.y * (1.0 - TOP_RATIO)  # bottom section height
-	var bw := screen.x                       # bottom section width
-	var lw := bw * LEFT_COL_R                # left column width
-	var cw := bw * (CENTER_COL_R - CENTER_COL_L)  # center column width
-	var rw := bw * (1.0 - CENTER_COL_R)      # right column width
-	var top_y := screen.y * TOP_RATIO        # bottom section Y
-
-	var left := Control.new()
-	left.position = Vector2(0, top_y)
-	left.size = Vector2(lw, bh)
-	add_child(left)
-
-	_left_portrait = TextureRect.new()
-	_left_portrait.position = Vector2(lw * 0.15, bh * 0.05)
-	_left_portrait.size = Vector2(lw * 0.7, bh * 0.75)
-	_left_portrait.stretch_mode = TextureRect.STRETCH_KEEP_CENTERED
-	_left_portrait.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	_left_portrait.mouse_filter = MOUSE_FILTER_IGNORE
-	left.add_child(_left_portrait)
-
-	_left_name = Label.new()
-	_left_name.position = Vector2(lw * 0.1, bh * 0.84)
-	_left_name.size = Vector2(lw * 0.8, bh * 0.12)
-	_left_name.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_left_name.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	_left_name.add_theme_font_size_override("font_size", 22)
-	_left_name.add_theme_color_override("font_color", COLOR_TEXT)
-	_left_name.mouse_filter = MOUSE_FILTER_IGNORE
-	left.add_child(_left_name)
-
-	var center := Control.new()
-	center.position = Vector2(lw, top_y)
-	center.size = Vector2(cw, bh)
-	add_child(center)
-
-	var demo_border := ColorRect.new()
-	demo_border.color = Color(0.35, 0.55, 0.85, 0.6)
-	demo_border.position = Vector2(cw * 0.05 - 2, bh * 0.05 - 2)
-	demo_border.size = Vector2(cw * 0.9 + 4, bh * 0.75 + 4)
-	demo_border.mouse_filter = MOUSE_FILTER_IGNORE
-	center.add_child(demo_border)
-
-	var demo_glow := ColorRect.new()
-	demo_glow.color = Color(0.2, 0.35, 0.6, 0.15)
-	demo_glow.position = Vector2(cw * 0.05 - 4, bh * 0.05 - 4)
-	demo_glow.size = Vector2(cw * 0.9 + 8, bh * 0.75 + 8)
-	demo_glow.mouse_filter = MOUSE_FILTER_IGNORE
-	center.add_child(demo_glow)
-
-	_center_demo = SubViewportContainer.new()
-	_center_demo.position = Vector2(cw * 0.05, bh * 0.05)
-	_center_demo.size = Vector2(cw * 0.9, bh * 0.75)
-	_center_demo.mouse_filter = MOUSE_FILTER_IGNORE
-	_center_demo.stretch = true
-	center.add_child(_center_demo)
-
-	_demo_viewport = SubViewport.new()
-	_demo_viewport.size = _center_demo.size
-	_demo_viewport.transparent_bg = true
-	_demo_viewport.gui_disable_input = false
-	_center_demo.add_child(_demo_viewport)
-
-	_start_btn = Button.new()
-	_start_btn.text = "开始游戏"
-	_start_btn.size = Vector2(200, 48)
-	_start_btn.position = Vector2(cw / 2 - 100, bh * 0.82 + (bh * 0.12 - 48) / 2)
-	_start_btn.add_theme_font_size_override("font_size", 18)
-	_start_btn.add_theme_color_override("font_color", COLOR_TEXT)
-	_start_btn.add_theme_color_override("font_disabled_color", Color(0.4, 0.4, 0.45))
-	_start_btn.disabled = true
-	_start_btn.focus_mode = Control.FOCUS_NONE
-	_start_btn.pressed.connect(_on_start_pressed)
-	var btn_style := StyleBoxFlat.new()
-	btn_style.bg_color = COLOR_BTN_BG
-	style_round(btn_style)
-	_start_btn.add_theme_stylebox_override("normal", btn_style)
-	var btn_hover := StyleBoxFlat.new()
-	btn_hover.bg_color = COLOR_BTN_HOVER
-	style_round(btn_hover)
-	_start_btn.add_theme_stylebox_override("hover", btn_hover)
-	var btn_disabled := StyleBoxFlat.new()
-	btn_disabled.bg_color = COLOR_BTN_DISABLED
-	style_round(btn_disabled)
-	_start_btn.add_theme_stylebox_override("disabled", btn_disabled)
-	center.add_child(_start_btn)
-
-	var right := Control.new()
-	right.position = Vector2(lw + cw, top_y)
-	right.size = Vector2(rw, bh)
-	add_child(right)
-
-	var stats_x := rw * 0.1
-	var stats_w := rw * 0.8
-	var stats_y := bh * 0.08
-	var stats_h := bh * 0.44
-	var bar_h := stats_h / 4.0
-	var stat_names := ["力量", "智力", "速度", "体力"]
-
-	for i in stat_names.size():
-		var sname: String = stat_names[i]
-		var by := stats_y + i * bar_h
-
-		var label := Label.new()
-		label.text = sname
-		label.position = Vector2(stats_x, by)
-		label.size = Vector2(40, bar_h)
-		label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-		label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-		label.add_theme_font_size_override("font_size", 14)
-		label.add_theme_color_override("font_color", COLOR_BAR_LABEL)
-		label.mouse_filter = MOUSE_FILTER_IGNORE
-		right.add_child(label)
-
-		var bar_bg := ColorRect.new()
-		bar_bg.color = COLOR_BAR_BG
-		bar_bg.position = Vector2(stats_x + 46, by + bar_h * 0.2)
-		bar_bg.size = Vector2(stats_w - 46, bar_h * 0.6)
-		bar_bg.mouse_filter = MOUSE_FILTER_IGNORE
-		right.add_child(bar_bg)
-
-		var bar_fill := ColorRect.new()
-		bar_fill.name = "Fill"
-		bar_fill.color = COLOR_BAR_FILL
-		bar_fill.anchor_left = 0.0
-		bar_fill.anchor_top = 0.0
-		bar_fill.anchor_bottom = 1.0
-		bar_fill.anchor_right = 0.0
-		bar_fill.mouse_filter = MOUSE_FILTER_IGNORE
-		bar_bg.add_child(bar_fill)
-		_stat_fills[sname] = bar_fill
-
-	var sep := ColorRect.new()
-	sep.color = Color(0.25, 0.25, 0.3)
-	sep.position = Vector2(stats_x, bh * 0.56)
-	sep.size = Vector2(stats_w, bh * 0.02)
-	sep.mouse_filter = MOUSE_FILTER_IGNORE
-	right.add_child(sep)
-
-	_desc_label = Label.new()
-	_desc_label.position = Vector2(stats_x, bh * 0.62)
-	_desc_label.size = Vector2(stats_w, bh * 0.30)
-	_desc_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
-	_desc_label.vertical_alignment = VERTICAL_ALIGNMENT_TOP
-	_desc_label.add_theme_font_size_override("font_size", 14)
-	_desc_label.add_theme_color_override("font_color", COLOR_DESC)
-	_desc_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_desc_label.mouse_filter = MOUSE_FILTER_IGNORE
-	right.add_child(_desc_label)
-
-
-static func style_round(s: StyleBoxFlat) -> void:
-	s.corner_radius_top_left = 6
-	s.corner_radius_top_right = 6
-	s.corner_radius_bottom_left = 6
-	s.corner_radius_bottom_right = 6
-	s.content_margin_left = 0
-	s.content_margin_right = 0
-	s.content_margin_top = 0
-	s.content_margin_bottom = 0
-
-func _build_back_button() -> void:
-	var back_btn := Button.new()
-	back_btn.text = "< 返回"
-	back_btn.position = Vector2(16, 12)
-	back_btn.add_theme_font_size_override("font_size", 16)
-	back_btn.add_theme_color_override("font_color", Color(0.55, 0.55, 0.6))
-	back_btn.add_theme_color_override("font_hover_color", Color(0.9, 0.9, 0.95))
-	var style := StyleBoxEmpty.new()
-	back_btn.add_theme_stylebox_override("normal", style)
-	back_btn.add_theme_stylebox_override("hover", style)
-	back_btn.add_theme_stylebox_override("pressed", style)
-	back_btn.pressed.connect(_on_back_pressed)
-	back_btn.focus_mode = Control.FOCUS_NONE
-	add_child(back_btn)
-
-
-
-func _build_version_label() -> void:
-	var ver := Label.new()
-	ver.text = "v0.1.0"
-	ver.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	ver.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
-	ver.add_theme_font_size_override("font_size", 11)
-	ver.add_theme_color_override("font_color", COLOR_VERSION)
-	ver.anchor_left = 0.0
-	ver.anchor_top = 0.0
-	ver.anchor_right = 1.0
-	ver.anchor_bottom = 1.0
-	ver.mouse_filter = MOUSE_FILTER_IGNORE
-	add_child(ver)
+# ═══════════════════════════════════════════════════════
+# ═══════════════════════════════════════════════════════
 
 
 # ═══════════════════════════════════════════════════════
