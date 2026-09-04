@@ -31,6 +31,11 @@ position = Vector2(1920, 0)
 texture = null
 centered = false
 
+[node name="Far4" type="Sprite2D" parent="FarLayer" unique_id=2048475705]
+position = Vector2(2560, 0)
+texture = null
+centered = false
+
 [node name="MidLayer" type="Node2D" parent="." unique_id=222605467]
 z_index = -7
 
@@ -54,6 +59,11 @@ position = Vector2(1920, 0)
 texture = null
 centered = false
 flip_h = true
+
+[node name="Mid4" type="Sprite2D" parent="MidLayer" unique_id=1437185252]
+position = Vector2(2560, 0)
+texture = null
+centered = false
 
 [node name="GroundLayer" type="Node2D" parent="." unique_id=1209990456]
 z_index = -4
@@ -119,73 +129,73 @@ texture = null
 centered = false
 
 [node name="Gf0" type="Sprite2D" parent="GroundLayer" unique_id=245567860]
-position = Vector2(112, 690)
+position = Vector2(224, 690)
 rotation = 3.14159
 texture = null
 centered = false
 
 [node name="Gf1" type="Sprite2D" parent="GroundLayer" unique_id=586612636]
-position = Vector2(336, 690)
+position = Vector2(448, 690)
 rotation = 3.14159
 texture = null
 centered = false
 
 [node name="Gf2" type="Sprite2D" parent="GroundLayer" unique_id=377247044]
-position = Vector2(560, 690)
+position = Vector2(672, 690)
 rotation = 3.14159
 texture = null
 centered = false
 
 [node name="Gf3" type="Sprite2D" parent="GroundLayer" unique_id=198305922]
-position = Vector2(784, 690)
+position = Vector2(896, 690)
 rotation = 3.14159
 texture = null
 centered = false
 
 [node name="Gf4" type="Sprite2D" parent="GroundLayer" unique_id=1458366355]
-position = Vector2(1008, 690)
+position = Vector2(1120, 690)
 rotation = 3.14159
 texture = null
 centered = false
 
 [node name="Gf5" type="Sprite2D" parent="GroundLayer" unique_id=966168838]
-position = Vector2(1232, 690)
+position = Vector2(1344, 690)
 rotation = 3.14159
 texture = null
 centered = false
 
 [node name="Gf6" type="Sprite2D" parent="GroundLayer" unique_id=735557085]
-position = Vector2(1456, 690)
+position = Vector2(1568, 690)
 rotation = 3.14159
 texture = null
 centered = false
 
 [node name="Gf7" type="Sprite2D" parent="GroundLayer" unique_id=1285607164]
-position = Vector2(1680, 690)
+position = Vector2(1792, 690)
 rotation = 3.14159
 texture = null
 centered = false
 
 [node name="Gf8" type="Sprite2D" parent="GroundLayer" unique_id=1556766181]
-position = Vector2(1904, 690)
+position = Vector2(2016, 690)
 rotation = 3.14159
 texture = null
 centered = false
 
 [node name="Gf9" type="Sprite2D" parent="GroundLayer" unique_id=166324659]
-position = Vector2(2128, 690)
+position = Vector2(2240, 690)
 rotation = 3.14159
 texture = null
 centered = false
 
 [node name="Gf10" type="Sprite2D" parent="GroundLayer" unique_id=2020409414]
-position = Vector2(2352, 690)
+position = Vector2(2464, 690)
 rotation = 3.14159
 texture = null
 centered = false
 
 [node name="Gf11" type="Sprite2D" parent="GroundLayer" unique_id=1160927108]
-position = Vector2(2576, 690)
+position = Vector2(2688, 690)
 rotation = 3.14159
 texture = null
 centered = false
@@ -314,7 +324,7 @@ texture = null
 centered = false
 
 [node name="RdgHouse" type="Sprite2D" parent="Decorations" unique_id=1509180791]
-position = Vector2(2372, 114)
+position = Vector2(2515, 118)
 texture = null
 centered = false
 
