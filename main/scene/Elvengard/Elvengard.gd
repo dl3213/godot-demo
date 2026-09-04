@@ -4,16 +4,15 @@ extends Node2D
 ## 场景树（背景/NPC/墙壁/BGM）在 Elvengard.tscn 中预制
 ## 本脚本处理运行时动态逻辑：玩家生成、行走边界、摄像机、菜单、BGM 管理
 
-const MARGIN: float = 40.0
 ## 行走上边界 Y（玩家身体上限，脚底对齐地面 y=381）
 ## body_sprite 居中无 offset, 鬼剑士 64×106 半高=53 → 381-53=328
 const WALK_BOUNDARY_Y: float = 328.0
 ## 行走下边界 Y（允许往下走一段）
 const WALK_BOUNDARY_Y_BOTTOM: float = 500.0
 
-## 场景边界（最右地面 G8 止于 x=2016，BT8 止于 x=2128）
+## 场景左右边界（地块 224 网格 G0~G11/R0~R11 铺至 2688，与相机 limit_right 一致）
 const SCENE_LEFT: float = 0.0
-const SCENE_RIGHT: float = 2016.0
+const SCENE_RIGHT: float = 2688.0
 
 @onready var _player_container: Node2D = $PlayerContainer
 @onready var _camera: Camera2D = $Camera2D
@@ -68,10 +67,10 @@ func _play_animations() -> void:
 
 func _process(_delta: float) -> void:
 	if is_instance_valid(_player_instance):
-		# 场景级边界（Y 范围行走）
+		# 场景级边界：X 全场景范围（左右到边界），Y 行走带不变
 		_player_instance.position = _player_instance.position.clamp(
-			Vector2(MARGIN, WALK_BOUNDARY_Y),
-			Vector2(SCENE_RIGHT - MARGIN, WALK_BOUNDARY_Y_BOTTOM)
+			Vector2(SCENE_LEFT, WALK_BOUNDARY_Y),
+			Vector2(SCENE_RIGHT, WALK_BOUNDARY_Y_BOTTOM)
 		)
 		# 摄像机水平跟随玩家（垂直固定）
 		_camera.position.x = _player_instance.position.x
