@@ -117,7 +117,7 @@ func _on_back_to_select() -> void:
 	AudioManager.stop_playlist(0.3)
 	await get_tree().create_timer(0.35).timeout
 	preload("res://main/scene/LoadingScene.gd").goto(
-		preload("res://main/scene/CharacterSelectScene.tscn").instantiate(),
+		preload("res://main/scene/CharacterSelectScene/CharacterSelectScene.tscn").instantiate(),
 		"character_select"
 	)
 

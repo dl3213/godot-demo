@@ -132,7 +132,7 @@ func _start_bgm() -> void:
 func _on_start_pressed() -> void:
 	EventBus.bgm_stop.emit(0.5)
 	preload("res://main/scene/LoadingScene.gd").goto(
-		preload("res://main/scene/CharacterSelectScene.tscn").instantiate(),
+		preload("res://main/scene/CharacterSelectScene/CharacterSelectScene.tscn").instantiate(),
 		"character_select"
 	)
 
