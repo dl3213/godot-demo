@@ -14,6 +14,12 @@ const WALK_BOUNDARY_Y_BOTTOM: float = 500.0
 const SCENE_LEFT: float = 0.0
 const SCENE_RIGHT: float = 2688.0
 
+## 副本门配置（洛兰 worldmap，源自 PVF town/elvengard.twn [dungeon gate] 1）
+const DUNGEON_CONFIG_PATH := "res://config/dungeons.json"
+const DUNGEON_SELECT_SCENE := preload("res://main/ui/dnf/DungeonSelectWindow.tscn")
+## 副本门触发区（RdgHouse 前；玩家无碰撞体故用位置轮询而非 Area2D）
+const DUNGEON_GATE_ZONE := Rect2(2400, 360, 160, 160)
+
 @onready var _player_container: Node2D = $PlayerContainer
 @onready var _camera: Camera2D = $Camera2D
 @onready var _bgm: AudioStreamPlayer = $BGM
@@ -21,6 +27,8 @@ const SCENE_RIGHT: float = 2688.0
 
 var _player_instance: Node = null
 var _enter_triggered := false
+var _dungeon_select_window: CanvasLayer = null
+var _dungeon_gate_inside := false
 
 
 func _ready() -> void:
@@ -72,12 +80,79 @@ func _process(_delta: float) -> void:
 			Vector2(SCENE_LEFT, WALK_BOUNDARY_Y),
 			Vector2(SCENE_RIGHT, WALK_BOUNDARY_Y_BOTTOM)
 		)
+		# 副本门触发区（位置轮询：进入弹窗/离开自动关闭）
+		var inside := DUNGEON_GATE_ZONE.has_point(_player_instance.position)
+		if inside != _dungeon_gate_inside:
+			_dungeon_gate_inside = inside
+			if inside:
+				_open_dungeon_select()
+			elif _dungeon_select_window != null and _dungeon_select_window.visible:
+				_dungeon_select_window.close()
 		# 摄像机水平跟随玩家（垂直固定）
 		_camera.position.x = _player_instance.position.x
 
 
 func _on_before_exit() -> void:
 	_bgm.stop()
+
+
+# ═══════════════════════════════════════════════════════════════
+# 副本门（D_Elvengard 流程：走入触发区 → 副本选择窗口 → 进入占位副本）
+# PVF 语义：D_Elvengard.map 右侧 [town movable area] -1 -1 = 触发副本选择
+# 注意：玩家 CharacterBody2D 无碰撞形状，Area2D body_entered 永不触发，
+# 故用 _process 位置轮询（与场景级边界管理同风格）
+# ═══════════════════════════════════════════════════════════════
+
+func _open_dungeon_select() -> void:
+	var config: Dictionary = CharacterConfig.parse_json_file(DUNGEON_CONFIG_PATH)
+	var worldmap: Dictionary = {}
+	for wm in config.get("worldmaps", []):
+		if wm.get("town", "") == "elvengard":
+			worldmap = wm
+			break
+	if worldmap.is_empty():
+		push_warning("Elvengard: dungeons.json 无 elvengard worldmap")
+		return
+	if _dungeon_select_window == null:
+		_dungeon_select_window = DUNGEON_SELECT_SCENE.instantiate()
+		add_child(_dungeon_select_window)
+		_dungeon_select_window.dungeon_selected.connect(_on_dungeon_selected)
+	_dungeon_select_window.open_with(worldmap)
+
+
+func _on_dungeon_selected(d: Dictionary) -> void:
+	log.info("Elvengard: 进入副本 [%s]", d.get("name", "?"))
+	if int(d.get("id", 0)) == 1:
+		# 洛兰：真实副本场景
+		AudioManager.stop_playlist(0.5)
+		await get_tree().create_timer(0.55).timeout
+		SceneManager.goto(preload("res://main/scene/Lorien/Lorien.tscn").instantiate(), "dungeon_lorien")
+		return
+	var placeholder := _build_dungeon_placeholder(str(d.get("name", "")))
+	SceneManager.goto(placeholder, "dungeon_%s" % d.get("id", 0))
+
+
+func _build_dungeon_placeholder(title: String) -> Node:
+	var placeholder := Node.new()
+	placeholder.name = title
+
+	var bg := ColorRect.new()
+	bg.size = r.windowSize()
+	bg.color = Color(0.06, 0.07, 0.1)
+	placeholder.add_child(bg)
+
+	var label := Label.new()
+	label.text = "副本 [%s] 建设中…\n即将开放" % title
+	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	label.add_theme_font_size_override("font_size", 36)
+	label.add_theme_color_override("font_color", Color(0.9, 0.9, 0.95))
+	label.size = r.windowSize()
+	label.position = Vector2(0, 0)
+	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	placeholder.add_child(label)
+
+	return placeholder
 
 
 func _on_seria_house_entered(body: Node) -> void:
