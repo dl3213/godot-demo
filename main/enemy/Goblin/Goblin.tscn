@@ -1,0 +1,58 @@
+[gd_scene load_steps=8 format=3]
+
+[ext_resource type="Script" path="res://main/enemy/Goblin/Goblin.gd" id="1"]
+[ext_resource type="Script" path="res://main/combat/HurtBox.gd" id="2"]
+[ext_resource type="Script" path="res://main/combat/HitBox.gd" id="3"]
+[ext_resource type="Script" path="res://main/enemy/ai/AIStateMachine.gd" id="4"]
+
+[sub_resource type="RectangleShape2D" id="body"]
+size = Vector2(32, 48)
+
+[sub_resource type="RectangleShape2D" id="hurt"]
+size = Vector2(26, 30)
+
+[sub_resource type="RectangleShape2D" id="hit"]
+size = Vector2(60, 48)
+
+[sub_resource type="CircleShape2D" id="detect"]
+radius = 150.0
+
+[node name="Goblin" type="CharacterBody2D"]
+collision_layer = 2
+script = ExtResource("1")
+
+[node name="AnimatedSprite2D" type="AnimatedSprite2D" parent="."]
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="."]
+position = Vector2(0, -24)
+shape = SubResource("body")
+
+[node name="HurtBox" type="Area2D" parent="."]
+collision_layer = 64
+collision_mask = 4
+script = ExtResource("2")
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="HurtBox"]
+position = Vector2(0, -24)
+shape = SubResource("hurt")
+
+[node name="HitBox" type="Area2D" parent="."]
+collision_layer = 8
+collision_mask = 32
+monitorable = false
+script = ExtResource("3")
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="HitBox"]
+position = Vector2(30, -24)
+shape = SubResource("hit")
+
+[node name="DetectionArea" type="Area2D" parent="."]
+collision_layer = 0
+collision_mask = 1
+monitorable = false
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="DetectionArea"]
+shape = SubResource("detect")
+
+[node name="AIStateMachine" type="Node" parent="."]
+script = ExtResource("4")

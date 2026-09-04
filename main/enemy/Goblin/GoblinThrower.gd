@@ -1,0 +1,52 @@
+class_name GoblinThrower extends Goblin
+## 投掷哥布林（洛兰 Boss）
+## PVF 数据源: monster/Goblin/GoblinThrower.mob（monster.lst id=2，Lv2-6 远程丢石）
+## 动作帧: sprite_monster_goblin.NPK → Animation_Thrower/Stay|Move|Throw|Damage1|Down（与哥布林同帧布局）
+## 攻击: [throw attack] ThrowStone.ptl（石头直线投掷，attack delay 3000ms）
+
+const FRAME_DIR_THROWER := "res://main/enemy/Goblin/assets/thrower/"
+const STONE_DAMAGE := 12.0
+const STONE_SPEED := 420.0
+## 出手帧（attack 第 3 帧=挥臂瞬间）
+const THROW_FRAME := 2
+
+var _thrown := false
+
+
+func _init() -> void:
+	frame_dir = FRAME_DIR_THROWER
+
+
+func _ready() -> void:
+	super._ready()
+	# 覆盖数值（远程 Boss：肉度高、移速慢、判定距离远）
+	stats.hp = 160
+	stats.hp_max = 160
+	stats.attack = 12
+	stats.move_speed = 90
+	stats.armor = 4
+	hurt_box.owner_stats = stats
+	attack_range = 380.0
+
+
+func _on_frame_hook() -> void:
+	if animated_sprite.animation != "attack":
+		return
+	if animated_sprite.frame == 0:
+		_thrown = false
+	elif animated_sprite.frame >= THROW_FRAME and not _thrown:
+		_thrown = true
+		_throw_stone()
+
+
+func _throw_stone() -> void:
+	var player := get_tree().get_first_node_in_group("player")
+	if player == null:
+		return
+	var stone := GoblinStone.new()
+	stone.damage = STONE_DAMAGE
+	var from := global_position + Vector2(20.0 * facing, -40.0)
+	var to: Vector2 = player.global_position + Vector2(0, -20)
+	stone.velocity = (to - from).normalized() * STONE_SPEED
+	stone.position = from
+	get_parent().add_child(stone)
