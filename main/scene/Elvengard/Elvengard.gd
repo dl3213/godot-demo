@@ -123,10 +123,14 @@ func _open_dungeon_select() -> void:
 func _on_dungeon_selected(d: Dictionary) -> void:
 	log.info("Elvengard: 进入副本 [%s]", d.get("name", "?"))
 	if int(d.get("id", 0)) == 1:
-		# 洛兰：真实副本场景
+		# 洛兰：副本 loading 插画 → 真实副本场景
 		AudioManager.stop_playlist(0.5)
-		await get_tree().create_timer(0.55).timeout
-		SceneManager.goto(preload("res://main/scene/Lorien/Lorien.tscn").instantiate(), "dungeon_lorien")
+		var loading_scene := preload("res://main/scene/LoadingScene.gd")
+		loading_scene.goto_with_bg(
+			preload("res://main/scene/Lorien/Lorien.tscn").instantiate(),
+			"dungeon_lorien",
+			str(d.get("loading_bg", ""))
+		)
 		return
 	var placeholder := _build_dungeon_placeholder(str(d.get("name", "")))
 	SceneManager.goto(placeholder, "dungeon_%s" % d.get("id", 0))

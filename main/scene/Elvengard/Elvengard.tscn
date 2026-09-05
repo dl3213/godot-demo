@@ -277,7 +277,7 @@ sprite_frames = null
 animation = &"idle"
 
 [node name="WaveB" type="AnimatedSprite2D" parent="Decorations/TreeGate" unique_id=1524441091]
-position = Vector2(-5, 75)
+position = Vector2(2, 98)
 sprite_frames = null
 animation = &"idle"
 
@@ -285,7 +285,7 @@ animation = &"idle"
 position = Vector2(79, 83)
 
 [node name="EntranceCollision" type="CollisionShape2D" parent="Decorations/TreeGate/EntranceArea" unique_id=1924007614]
-position = Vector2(-2, -3)
+position = Vector2(-78, 17)
 shape = SubResource("RectEntrance")
 
 [node name="Blacksmith" type="AnimatedSprite2D" parent="Decorations" unique_id=122842739]
