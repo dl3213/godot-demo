@@ -1,49 +1,1104 @@
-[gd_scene load_steps=2 format=3]
+[gd_scene format=3 uid="uid://b1bt1oytq6f2l"]
 
-[ext_resource type="Script" path="res://main/scene/Lorien/Lorien.gd" id="1"]
-[node name="Lorien" type="Node2D"]
+[ext_resource type="Script" uid="uid://bf0cfim8lyd1s" path="res://main/scene/Lorien/Lorien.gd" id="1"]
+[node name="Lorien" type="Node2D" unique_id=1071684153]
 script = ExtResource("1")
 
-[node name="Parallax" type="ParallaxBackground" parent="."]
+[node name="Parallax" type="ParallaxBackground" parent="." unique_id=603972796]
 
-[node name="Far" type="ParallaxLayer" parent="Parallax"]
+[node name="Far" type="ParallaxLayer" parent="Parallax" unique_id=1976684481]
 motion_scale = Vector2(0.25, 1)
-motion_mirroring = Vector2(896, 0)
+motion_mirroring = Vector2(640, 0)
 
-[node name="FarSprite" type="Sprite2D" parent="Parallax/Far"]
+[node name="FarSprite" type="Sprite2D" parent="Parallax/Far" unique_id=450035456]
 position = Vector2(0, -80)
-scale = Vector2(1.4, 1)
 texture = null
 centered = false
 
-[node name="Mid" type="ParallaxLayer" parent="Parallax"]
+[node name="Mid" type="ParallaxLayer" parent="Parallax" unique_id=1286475737]
 motion_scale = Vector2(0.55, 1)
-motion_mirroring = Vector2(896, 0)
+motion_mirroring = Vector2(640, 0)
 
-[node name="MidSprite" type="Sprite2D" parent="Parallax/Mid"]
+[node name="MidSprite" type="Sprite2D" parent="Parallax/Mid" unique_id=458518002]
 position = Vector2(0, -80)
-scale = Vector2(1.4, 1)
 texture = null
 centered = false
 
-[node name="DecorBack" type="Node2D" parent="."]
+[node name="Rooms" type="Node2D" parent="." unique_id=208926204]
 
-[node name="Ground" type="Node2D" parent="."]
+[node name="Room_0_0" type="Node2D" parent="Rooms" unique_id=2060551959]
+visible = false
 
-[node name="Decor" type="Node2D" parent="."]
+[node name="DecorBack" type="Node2D" parent="Rooms/Room_0_0" unique_id=6905683]
 
-[node name="RoomRoot" type="Node2D" parent="."]
+[node name="Flower1Bottom" type="Sprite2D" parent="Rooms/Room_0_0/DecorBack" unique_id=1786263376]
+position = Vector2(515, 197)
+texture = null
+centered = false
 
-[node name="PlayerContainer" type="Node2D" parent="."]
+[node name="BackTrees" type="Node2D" parent="Rooms/Room_0_0" unique_id=243315992]
 
-[node name="DecorFront" type="Node2D" parent="."]
+[node name="Tree2" type="Sprite2D" parent="Rooms/Room_0_0/BackTrees" unique_id=243315993]
+position = Vector2(592, -84)
+texture = null
+centered = false
 
-[node name="Camera2D" type="Camera2D" parent="."]
+[node name="SmallTree0CB" type="Sprite2D" parent="Rooms/Room_0_0/BackTrees" unique_id=1505890064]
+position = Vector2(1125, 136)
+texture = null
+centered = false
 
-[node name="HUD" type="CanvasLayer" parent="."]
+[node name="SmallTree1CB" type="Sprite2D" parent="Rooms/Room_0_0/BackTrees" unique_id=270576846]
+position = Vector2(788, 132)
+texture = null
+centered = false
+
+[node name="Floor" type="Node2D" parent="Rooms/Room_0_0" unique_id=936071860]
+z_index = -1
+
+[node name="Over" type="Sprite2D" parent="Rooms/Room_0_0/Floor" unique_id=936071861]
+texture_repeat = 2
+position = Vector2(0, 295)
+texture = null
+centered = false
+region_enabled = true
+region_rect = Rect2(0, 0, 1578, 235)
+
+[node name="Under" type="Sprite2D" parent="Rooms/Room_0_0/Floor" unique_id=936071862]
+texture_repeat = 2
+position = Vector2(0, 530)
+texture = null
+centered = false
+region_enabled = true
+region_rect = Rect2(0, 0, 1578, 203)
+
+[node name="Decor" type="Node2D" parent="Rooms/Room_0_0" unique_id=1942814197]
+position = Vector2(0, 139)
+
+[node name="Flower0A" type="Sprite2D" parent="Rooms/Room_0_0/Decor" unique_id=109041725]
+position = Vector2(639, 333)
+texture = null
+centered = false
+
+[node name="Flower0B" type="Sprite2D" parent="Rooms/Room_0_0/Decor" unique_id=1529993998]
+position = Vector2(412, 155)
+texture = null
+centered = false
+
+[node name="Flower1A" type="Sprite2D" parent="Rooms/Room_0_0/Decor" unique_id=2056939170]
+position = Vector2(489, 237)
+texture = null
+centered = false
+
+[node name="Flower1B" type="Sprite2D" parent="Rooms/Room_0_0/Decor" unique_id=1793261511]
+position = Vector2(966, 163)
+texture = null
+centered = false
+
+[node name="Flower1C" type="Sprite2D" parent="Rooms/Room_0_0/Decor" unique_id=304077164]
+position = Vector2(794, 132)
+texture = null
+centered = false
+
+[node name="Flower2A" type="Sprite2D" parent="Rooms/Room_0_0/Decor" unique_id=522878537]
+position = Vector2(825, 160)
+texture = null
+centered = false
+
+[node name="Flower2B" type="Sprite2D" parent="Rooms/Room_0_0/Decor" unique_id=1278888856]
+position = Vector2(645, 158)
+texture = null
+centered = false
+
+[node name="Flower2C" type="Sprite2D" parent="Rooms/Room_0_0/Decor" unique_id=798454668]
+position = Vector2(892, 154)
+texture = null
+centered = false
+
+[node name="DecorFront" type="Node2D" parent="Rooms/Room_0_0" unique_id=1166469284]
+z_index = 10
+
+[node name="Gates" type="Node2D" parent="Rooms/Room_0_0" unique_id=1905552908]
+
+[node name="GateNext" type="Node2D" parent="Rooms/Room_0_0/Gates" unique_id=1197248673]
+position = Vector2(6.5, 128)
+
+[node name="Side" type="Sprite2D" parent="Rooms/Room_0_0/Gates/GateNext" unique_id=1822113576]
+texture = null
+centered = false
+
+[node name="Door" type="Sprite2D" parent="Rooms/Room_0_0/Gates/GateNext" unique_id=1776411268]
+texture = null
+centered = false
+
+[node name="Light" type="AnimatedSprite2D" parent="Rooms/Room_0_0/Gates/GateNext" unique_id=526359368]
+position = Vector2(72.5, 126)
+sprite_frames = null
+animation = &"blink"
+autoplay = "blink"
+
+[node name="Palette" type="Node2D" parent="Rooms/Room_0_0" unique_id=1166469290]
+
+[node name="Tree0" type="Sprite2D" parent="Rooms/Room_0_0/Palette" unique_id=1166469301]
+position = Vector2(0, 700)
+texture = null
+centered = false
+
+[node name="Tree1" type="Sprite2D" parent="Rooms/Room_0_0/Palette" unique_id=1166469302]
+position = Vector2(350, 700)
+texture = null
+centered = false
+
+[node name="Tree2" type="Sprite2D" parent="Rooms/Room_0_0/Palette" unique_id=1166469303]
+position = Vector2(971, -81)
+texture = null
+centered = false
+
+[node name="SmallTree0" type="Sprite2D" parent="Rooms/Room_0_0/Palette" unique_id=1166469304]
+position = Vector2(1050, 700)
+texture = null
+centered = false
+
+[node name="SmallTree1" type="Sprite2D" parent="Rooms/Room_0_0/Palette" unique_id=1166469305]
+position = Vector2(1400, 700)
+texture = null
+centered = false
+
+[node name="BurntTree0" type="Sprite2D" parent="Rooms/Room_0_0/Palette" unique_id=1166469306]
+position = Vector2(579, 302)
+texture = null
+centered = false
+
+[node name="BurntTree0" type="Sprite2D" parent="Rooms/Room_0_0/Palette/BurntTree0" unique_id=1158564408]
+position = Vector2(228, 78)
+texture = null
+centered = false
+
+[node name="BurntTree1" type="Sprite2D" parent="Rooms/Room_0_0/Palette" unique_id=1166469307]
+position = Vector2(2100, 700)
+texture = null
+centered = false
+
+[node name="BurntTree2" type="Sprite2D" parent="Rooms/Room_0_0/Palette" unique_id=1166469308]
+position = Vector2(815, 270)
+texture = null
+centered = false
+
+[node name="BurntTree3" type="Sprite2D" parent="Rooms/Room_0_0/Palette" unique_id=1166469309]
+position = Vector2(652, 1241)
+texture = null
+centered = false
+
+[node name="BurntTree4" type="Sprite2D" parent="Rooms/Room_0_0/Palette" unique_id=1166469310]
+position = Vector2(794, 506)
+texture = null
+centered = false
+
+[node name="BurntTree5" type="Sprite2D" parent="Rooms/Room_0_0/Palette" unique_id=1166469311]
+position = Vector2(485, 196)
+texture = null
+centered = false
+
+[node name="BurntTree6" type="Sprite2D" parent="Rooms/Room_0_0/Palette" unique_id=1166469312]
+position = Vector2(1400, 1200)
+texture = null
+centered = false
+
+[node name="DeadTree0" type="Sprite2D" parent="Rooms/Room_0_0/Palette" unique_id=1166469313]
+position = Vector2(1750, 1200)
+texture = null
+centered = false
+
+[node name="DeadTree1" type="Sprite2D" parent="Rooms/Room_0_0/Palette" unique_id=1166469314]
+position = Vector2(2100, 1200)
+texture = null
+centered = false
+
+[node name="Flower0" type="Sprite2D" parent="Rooms/Room_0_0/Palette" unique_id=1166469315]
+position = Vector2(0, 1700)
+texture = null
+centered = false
+
+[node name="Flower12" type="Sprite2D" parent="Rooms/Room_0_0/Palette" unique_id=1166469316]
+position = Vector2(350, 1700)
+texture = null
+centered = false
+
+[node name="Grass0" type="Sprite2D" parent="Rooms/Room_0_0/Palette" unique_id=1166469317]
+position = Vector2(700, 1700)
+texture = null
+centered = false
+
+[node name="Grass1" type="Sprite2D" parent="Rooms/Room_0_0/Palette" unique_id=1166469318]
+position = Vector2(1050, 1700)
+texture = null
+centered = false
+
+[node name="Grass2" type="Sprite2D" parent="Rooms/Room_0_0/Palette" unique_id=1166469319]
+position = Vector2(1400, 1700)
+texture = null
+centered = false
+
+[node name="Stone0" type="Sprite2D" parent="Rooms/Room_0_0/Palette" unique_id=1166469320]
+position = Vector2(1750, 1700)
+texture = null
+centered = false
+
+[node name="Stone1" type="Sprite2D" parent="Rooms/Room_0_0/Palette" unique_id=1166469321]
+position = Vector2(2100, 1700)
+texture = null
+centered = false
+
+[node name="StonePillar0" type="Sprite2D" parent="Rooms/Room_0_0/Palette" unique_id=1166469322]
+position = Vector2(0, 2200)
+texture = null
+centered = false
+
+[node name="StonePillar1" type="Sprite2D" parent="Rooms/Room_0_0/Palette" unique_id=1166469323]
+position = Vector2(350, 2200)
+texture = null
+centered = false
+
+[node name="StoneHead" type="Sprite2D" parent="Rooms/Room_0_0/Palette" unique_id=1166469324]
+position = Vector2(700, 2200)
+texture = null
+centered = false
+
+[node name="StoneTower0" type="Sprite2D" parent="Rooms/Room_0_0/Palette" unique_id=1166469325]
+position = Vector2(1050, 2200)
+texture = null
+centered = false
+
+[node name="StoneTower1" type="Sprite2D" parent="Rooms/Room_0_0/Palette" unique_id=1166469326]
+position = Vector2(1400, 2200)
+texture = null
+centered = false
+
+[node name="StoneTower2" type="Sprite2D" parent="Rooms/Room_0_0/Palette" unique_id=1166469327]
+position = Vector2(1750, 2200)
+texture = null
+centered = false
+
+[node name="AniFlower0" type="Sprite2D" parent="Rooms/Room_0_0/Palette" unique_id=1166469328]
+position = Vector2(2100, 2200)
+texture = null
+centered = false
+
+[node name="AniFlower1" type="Sprite2D" parent="Rooms/Room_0_0/Palette" unique_id=1166469329]
+position = Vector2(0, 2700)
+texture = null
+centered = false
+
+[node name="AniFlower2" type="Sprite2D" parent="Rooms/Room_0_0/Palette" unique_id=1166469330]
+position = Vector2(350, 2700)
+texture = null
+centered = false
+
+[node name="AniFlower3" type="Sprite2D" parent="Rooms/Room_0_0/Palette" unique_id=1166469331]
+position = Vector2(700, 2700)
+texture = null
+centered = false
+
+[node name="Bush01" type="Sprite2D" parent="Rooms/Room_0_0/Palette" unique_id=1166469341]
+position = Vector2(1362, 318)
+texture = null
+centered = false
+
+[node name="Bush02" type="Sprite2D" parent="Rooms/Room_0_0/Palette" unique_id=1166469342]
+position = Vector2(350, 3200)
+texture = null
+centered = false
+
+[node name="Bush03" type="Sprite2D" parent="Rooms/Room_0_0/Palette" unique_id=1166469343]
+position = Vector2(700, 3200)
+texture = null
+centered = false
+
+[node name="Bush04" type="Sprite2D" parent="Rooms/Room_0_0/Palette" unique_id=1166469344]
+position = Vector2(1050, 3200)
+texture = null
+centered = false
+
+[node name="Bush05" type="Sprite2D" parent="Rooms/Room_0_0/Palette" unique_id=1166469345]
+position = Vector2(1400, 3200)
+texture = null
+centered = false
+
+[node name="Bush01F" type="Sprite2D" parent="Rooms/Room_0_0/Palette" unique_id=1166469351]
+position = Vector2(-59, 308)
+texture = null
+centered = false
+flip_h = true
+
+[node name="Bush02F" type="Sprite2D" parent="Rooms/Room_0_0/Palette" unique_id=1166469352]
+position = Vector2(350, 3700)
+texture = null
+centered = false
+flip_h = true
+
+[node name="Bush03F" type="Sprite2D" parent="Rooms/Room_0_0/Palette" unique_id=1166469353]
+position = Vector2(700, 3700)
+texture = null
+centered = false
+flip_h = true
+
+[node name="Bush04F" type="Sprite2D" parent="Rooms/Room_0_0/Palette" unique_id=1166469354]
+position = Vector2(1050, 3700)
+texture = null
+centered = false
+flip_h = true
+
+[node name="Bush05F" type="Sprite2D" parent="Rooms/Room_0_0/Palette" unique_id=1166469355]
+position = Vector2(1400, 3700)
+texture = null
+centered = false
+flip_h = true
+
+[node name="Room_1_0" type="Node2D" parent="Rooms" unique_id=1166470001]
+visible = false
+
+[node name="PassiveTrees" type="Node2D" parent="Rooms/Room_1_0" unique_id=1166470002]
+
+[node name="BigTree0" type="Sprite2D" parent="Rooms/Room_1_0/PassiveTrees" unique_id=1166470011]
+position = Vector2(150, 150)
+texture = null
+centered = false
+
+[node name="BigTree1" type="Sprite2D" parent="Rooms/Room_1_0/PassiveTrees" unique_id=1166470012]
+position = Vector2(330, 230)
+texture = null
+centered = false
+
+[node name="BigTree2" type="Sprite2D" parent="Rooms/Room_1_0/PassiveTrees" unique_id=1166470013]
+position = Vector2(650, 190)
+texture = null
+centered = false
+
+[node name="BigTree3" type="Sprite2D" parent="Rooms/Room_1_0/PassiveTrees" unique_id=1166470014]
+position = Vector2(830, 270)
+texture = null
+centered = false
+
+[node name="BigTree4" type="Sprite2D" parent="Rooms/Room_1_0/PassiveTrees" unique_id=1166470015]
+position = Vector2(1150, 170)
+texture = null
+centered = false
+
+[node name="BigTree5" type="Sprite2D" parent="Rooms/Room_1_0/PassiveTrees" unique_id=1166470016]
+position = Vector2(1330, 250)
+texture = null
+centered = false
+
+[node name="DecorBack" type="Node2D" parent="Rooms/Room_1_0" unique_id=1166470021]
+
+[node name="Grass2Bottom" type="Sprite2D" parent="Rooms/Room_1_0/DecorBack" unique_id=1166470022]
+position = Vector2(444, 178)
+texture = null
+centered = false
+
+[node name="BackTrees" type="Node2D" parent="Rooms/Room_1_0" unique_id=1166470031]
+
+[node name="Tree4CB" type="Sprite2D" parent="Rooms/Room_1_0/BackTrees" unique_id=1166470032]
+position = Vector2(292, 119)
+texture = null
+centered = false
+
+[node name="Tree2CB" type="Sprite2D" parent="Rooms/Room_1_0/BackTrees" unique_id=1166470033]
+position = Vector2(602, 137)
+texture = null
+centered = false
+
+[node name="SmallTree0CB" type="Sprite2D" parent="Rooms/Room_1_0/BackTrees" unique_id=1166470034]
+position = Vector2(176, 129)
+texture = null
+centered = false
+
+[node name="BurntTree2CB" type="Sprite2D" parent="Rooms/Room_1_0/BackTrees" unique_id=1166470035]
+position = Vector2(454, 128)
+texture = null
+centered = false
+
+[node name="Floor" type="Node2D" parent="Rooms/Room_1_0" unique_id=1166470041]
+z_index = -1
+
+[node name="Over" type="Sprite2D" parent="Rooms/Room_1_0/Floor" unique_id=1166470042]
+texture_repeat = 2
+position = Vector2(0, 295)
+texture = null
+centered = false
+region_enabled = true
+region_rect = Rect2(0, 0, 1250, 235)
+
+[node name="Under" type="Sprite2D" parent="Rooms/Room_1_0/Floor" unique_id=1166470043]
+texture_repeat = 2
+position = Vector2(0, 530)
+texture = null
+centered = false
+region_enabled = true
+region_rect = Rect2(0, 0, 1250, 203)
+
+[node name="Decor" type="Node2D" parent="Rooms/Room_1_0" unique_id=1166470051]
+
+[node name="Flower0A" type="Sprite2D" parent="Rooms/Room_1_0/Decor" unique_id=1166470052]
+position = Vector2(526, 170)
+texture = null
+centered = false
+
+[node name="Flower1A" type="Sprite2D" parent="Rooms/Room_1_0/Decor" unique_id=1166470053]
+position = Vector2(322, 239)
+texture = null
+centered = false
+
+[node name="Flower1B" type="Sprite2D" parent="Rooms/Room_1_0/Decor" unique_id=1166470054]
+position = Vector2(277, 184)
+texture = null
+centered = false
+
+[node name="Flower1C" type="Sprite2D" parent="Rooms/Room_1_0/Decor" unique_id=1166470055]
+position = Vector2(540, 150)
+texture = null
+centered = false
+
+[node name="Flower2A" type="Sprite2D" parent="Rooms/Room_1_0/Decor" unique_id=1166470056]
+position = Vector2(530, 231)
+texture = null
+centered = false
+
+[node name="Flower2B" type="Sprite2D" parent="Rooms/Room_1_0/Decor" unique_id=1166470057]
+position = Vector2(414, 212)
+texture = null
+centered = false
+
+[node name="Flower2C" type="Sprite2D" parent="Rooms/Room_1_0/Decor" unique_id=1166470058]
+position = Vector2(597, 145)
+texture = null
+centered = false
+
+[node name="DecorFront" type="Node2D" parent="Rooms/Room_1_0" unique_id=1166470061]
+z_index = 10
+
+[node name="DeadTree1" type="Sprite2D" parent="Rooms/Room_1_0/DecorFront" unique_id=1166470062]
+position = Vector2(94, 245)
+texture = null
+centered = false
+
+[node name="Gates" type="Node2D" parent="Rooms/Room_1_0" unique_id=1166470071]
+
+[node name="GateNext" type="Node2D" parent="Rooms/Room_1_0/Gates" unique_id=1166470072]
+position = Vector2(1104, 216)
+
+[node name="Side" type="Sprite2D" parent="Rooms/Room_1_0/Gates/GateNext" unique_id=1166470073]
+texture = null
+centered = false
+
+[node name="Door" type="Sprite2D" parent="Rooms/Room_1_0/Gates/GateNext" unique_id=1166470074]
+texture = null
+centered = false
+
+[node name="Light" type="AnimatedSprite2D" parent="Rooms/Room_1_0/Gates/GateNext" unique_id=1166470075]
+position = Vector2(72.5, 126)
+sprite_frames = null
+animation = &"blink"
+autoplay = "blink"
+
+[node name="Room_0_1" type="Node2D" parent="Rooms" unique_id=1166470101]
+visible = false
+
+[node name="PassiveTrees" type="Node2D" parent="Rooms/Room_0_1" unique_id=1166470102]
+
+[node name="BigTree0" type="Sprite2D" parent="Rooms/Room_0_1/PassiveTrees" unique_id=1166470103]
+position = Vector2(150, 150)
+texture = null
+centered = false
+
+[node name="BackTrees" type="Node2D" parent="Rooms/Room_0_1" unique_id=1166470111]
+
+[node name="Tree3CB" type="Sprite2D" parent="Rooms/Room_0_1/BackTrees" unique_id=1166470112]
+position = Vector2(719, 152)
+texture = null
+centered = false
+
+[node name="SmallTree0CB" type="Sprite2D" parent="Rooms/Room_0_1/BackTrees" unique_id=1166470113]
+position = Vector2(829, 116)
+texture = null
+centered = false
+
+[node name="BurntTree5CB" type="Sprite2D" parent="Rooms/Room_0_1/BackTrees" unique_id=1166470114]
+position = Vector2(178, 135)
+texture = null
+centered = false
+
+[node name="Floor" type="Node2D" parent="Rooms/Room_0_1" unique_id=1166470121]
+z_index = -1
+
+[node name="Over" type="Sprite2D" parent="Rooms/Room_0_1/Floor" unique_id=1166470122]
+texture_repeat = 2
+position = Vector2(0, 295)
+texture = null
+centered = false
+region_enabled = true
+region_rect = Rect2(0, 0, 1250, 235)
+
+[node name="Under" type="Sprite2D" parent="Rooms/Room_0_1/Floor" unique_id=1166470123]
+texture_repeat = 2
+position = Vector2(0, 530)
+texture = null
+centered = false
+region_enabled = true
+region_rect = Rect2(0, 0, 1250, 203)
+
+[node name="Decor" type="Node2D" parent="Rooms/Room_0_1" unique_id=1166470131]
+
+[node name="Flower0A" type="Sprite2D" parent="Rooms/Room_0_1/Decor" unique_id=1166470132]
+position = Vector2(114, 72)
+texture = null
+centered = false
+
+[node name="Flower1A" type="Sprite2D" parent="Rooms/Room_0_1/Decor" unique_id=1166470133]
+position = Vector2(181, 168)
+texture = null
+centered = false
+
+[node name="Flower1B" type="Sprite2D" parent="Rooms/Room_0_1/Decor" unique_id=1166470134]
+position = Vector2(307, 220)
+texture = null
+centered = false
+
+[node name="Flower2A" type="Sprite2D" parent="Rooms/Room_0_1/Decor" unique_id=1166470135]
+position = Vector2(728, 169)
+texture = null
+centered = false
+
+[node name="DecorFront" type="Node2D" parent="Rooms/Room_0_1" unique_id=1166470141]
+z_index = 10
+
+[node name="BurntTree4" type="Sprite2D" parent="Rooms/Room_0_1/DecorFront" unique_id=1166470142]
+position = Vector2(276, 237)
+texture = null
+centered = false
+
+[node name="BurntTree2" type="Sprite2D" parent="Rooms/Room_0_1/DecorFront" unique_id=1166470143]
+position = Vector2(821, 220)
+texture = null
+centered = false
+
+[node name="Gates" type="Node2D" parent="Rooms/Room_0_1" unique_id=1166470151]
+
+[node name="GateUp" type="Node2D" parent="Rooms/Room_0_1/Gates" unique_id=1166470152]
+position = Vector2(481, 148)
+
+[node name="Side" type="Sprite2D" parent="Rooms/Room_0_1/Gates/GateUp" unique_id=1166470153]
+texture = null
+centered = false
+
+[node name="Door" type="Sprite2D" parent="Rooms/Room_0_1/Gates/GateUp" unique_id=1166470154]
+texture = null
+centered = false
+
+[node name="Light" type="AnimatedSprite2D" parent="Rooms/Room_0_1/Gates/GateUp" unique_id=1166470155]
+position = Vector2(72.5, 126)
+sprite_frames = null
+animation = &"blink"
+autoplay = "blink"
+
+[node name="GateNext" type="Node2D" parent="Rooms/Room_0_1/Gates" unique_id=1166470156]
+position = Vector2(1105, 226)
+
+[node name="Side" type="Sprite2D" parent="Rooms/Room_0_1/Gates/GateNext" unique_id=1166470157]
+texture = null
+centered = false
+
+[node name="Door" type="Sprite2D" parent="Rooms/Room_0_1/Gates/GateNext" unique_id=1166470158]
+texture = null
+centered = false
+
+[node name="Light" type="AnimatedSprite2D" parent="Rooms/Room_0_1/Gates/GateNext" unique_id=1166470159]
+position = Vector2(72.5, 126)
+sprite_frames = null
+animation = &"blink"
+autoplay = "blink"
+
+[node name="GateDown" type="Node2D" parent="Rooms/Room_0_1/Gates" unique_id=1166470160]
+position = Vector2(560, 348)
+
+[node name="Side" type="Sprite2D" parent="Rooms/Room_0_1/Gates/GateDown" unique_id=1166470161]
+texture = null
+centered = false
+
+[node name="Door" type="Sprite2D" parent="Rooms/Room_0_1/Gates/GateDown" unique_id=1166470162]
+texture = null
+centered = false
+
+[node name="Room_0_2" type="Node2D" parent="Rooms" unique_id=807800652]
+visible = false
+
+[node name="BackTrees" type="Node2D" parent="Rooms/Room_0_2" unique_id=917803210]
+
+[node name="StoneTower0CB" type="Sprite2D" parent="Rooms/Room_0_2/BackTrees" unique_id=278324563]
+position = Vector2(818, 167)
+texture = null
+centered = false
+
+[node name="StoneTower0CB2" type="Sprite2D" parent="Rooms/Room_0_2/BackTrees" unique_id=704228970]
+position = Vector2(718, 170)
+texture = null
+centered = false
+
+[node name="StoneTower0CB3" type="Sprite2D" parent="Rooms/Room_0_2/BackTrees" unique_id=426705517]
+position = Vector2(663, 167)
+texture = null
+centered = false
+
+[node name="StoneTower2CB" type="Sprite2D" parent="Rooms/Room_0_2/BackTrees" unique_id=144395369]
+position = Vector2(750, 169)
+texture = null
+centered = false
+
+[node name="StoneTower2CB2" type="Sprite2D" parent="Rooms/Room_0_2/BackTrees" unique_id=1624426825]
+position = Vector2(698, 163)
+texture = null
+centered = false
+
+[node name="StoneTower2CB3" type="Sprite2D" parent="Rooms/Room_0_2/BackTrees" unique_id=1106211959]
+position = Vector2(790, 169)
+texture = null
+centered = false
+
+[node name="BurntTree5CB" type="Sprite2D" parent="Rooms/Room_0_2/BackTrees" unique_id=2004491479]
+position = Vector2(505, 142)
+texture = null
+centered = false
+
+[node name="Floor" type="Node2D" parent="Rooms/Room_0_2" unique_id=855847202]
+z_index = -1
+
+[node name="Over" type="Sprite2D" parent="Rooms/Room_0_2/Floor" unique_id=1456766025]
+texture_repeat = 2
+position = Vector2(0, 295)
+texture = null
+centered = false
+region_enabled = true
+region_rect = Rect2(0, 0, 1379, 235)
+
+[node name="Under" type="Sprite2D" parent="Rooms/Room_0_2/Floor" unique_id=2096003177]
+texture_repeat = 2
+position = Vector2(0, 530)
+texture = null
+centered = false
+region_enabled = true
+region_rect = Rect2(0, 0, 1379, 203)
+
+[node name="Decor" type="Node2D" parent="Rooms/Room_0_2" unique_id=1699875364]
+position = Vector2(0, 139)
+
+[node name="Flower0A" type="Sprite2D" parent="Rooms/Room_0_2/Decor" unique_id=1410044147]
+position = Vector2(114, 72)
+texture = null
+centered = false
+
+[node name="Flower0B" type="Sprite2D" parent="Rooms/Room_0_2/Decor" unique_id=728307638]
+position = Vector2(484, 281)
+texture = null
+centered = false
+
+[node name="Flower0C" type="Sprite2D" parent="Rooms/Room_0_2/Decor" unique_id=1084465048]
+position = Vector2(557, 269)
+texture = null
+centered = false
+
+[node name="Flower1A" type="Sprite2D" parent="Rooms/Room_0_2/Decor" unique_id=1204110037]
+position = Vector2(384, 122)
+texture = null
+centered = false
+
+[node name="Flower1B" type="Sprite2D" parent="Rooms/Room_0_2/Decor" unique_id=1305340329]
+position = Vector2(651, 262)
+texture = null
+centered = false
+
+[node name="DecorFront" type="Node2D" parent="Rooms/Room_0_2" unique_id=1021869494]
+z_index = 10
+
+[node name="Gates" type="Node2D" parent="Rooms/Room_0_2" unique_id=428823376]
+
+[node name="GateUp" type="Node2D" parent="Rooms/Room_0_2/Gates" unique_id=75995240]
+position = Vector2(376, 144)
+
+[node name="Side" type="Sprite2D" parent="Rooms/Room_0_2/Gates/GateUp" unique_id=1647893498]
+texture = null
+centered = false
+
+[node name="Door" type="Sprite2D" parent="Rooms/Room_0_2/Gates/GateUp" unique_id=1110179729]
+texture = null
+centered = false
+
+[node name="Light" type="AnimatedSprite2D" parent="Rooms/Room_0_2/Gates/GateUp" unique_id=1195806464]
+position = Vector2(72.5, 126)
+sprite_frames = null
+animation = &"blink"
+autoplay = "blink"
+
+[node name="GateRight" type="Node2D" parent="Rooms/Room_0_2/Gates" unique_id=1994923638]
+position = Vector2(1329, 245)
+
+[node name="Side" type="Sprite2D" parent="Rooms/Room_0_2/Gates/GateRight" unique_id=1076414951]
+texture = null
+centered = false
+
+[node name="Door" type="Sprite2D" parent="Rooms/Room_0_2/Gates/GateRight" unique_id=1234974817]
+texture = null
+centered = false
+
+[node name="Room_1_1" type="Node2D" parent="Rooms" unique_id=1737512520]
+visible = false
+
+[node name="DecorBack" type="Node2D" parent="Rooms/Room_1_1" unique_id=771849922]
+
+[node name="Grass2Bottom" type="Sprite2D" parent="Rooms/Room_1_1/DecorBack" unique_id=1771349252]
+position = Vector2(586, 240)
+texture = null
+centered = false
+
+[node name="BackTrees" type="Node2D" parent="Rooms/Room_1_1" unique_id=820755339]
+
+[node name="StoneTower0CB" type="Sprite2D" parent="Rooms/Room_1_1/BackTrees" unique_id=927089325]
+position = Vector2(864, 142)
+texture = null
+centered = false
+
+[node name="StoneTower0CB2" type="Sprite2D" parent="Rooms/Room_1_1/BackTrees" unique_id=1216051628]
+position = Vector2(817, 137)
+texture = null
+centered = false
+
+[node name="StoneTower0CB3" type="Sprite2D" parent="Rooms/Room_1_1/BackTrees" unique_id=968751222]
+position = Vector2(914, 142)
+texture = null
+centered = false
+
+[node name="StoneTower0CB4" type="Sprite2D" parent="Rooms/Room_1_1/BackTrees" unique_id=981997305]
+position = Vector2(979, 143)
+texture = null
+centered = false
+
+[node name="StoneTower2CB" type="Sprite2D" parent="Rooms/Room_1_1/BackTrees" unique_id=691161847]
+position = Vector2(749, 135)
+texture = null
+centered = false
+
+[node name="BurntTree6CB" type="Sprite2D" parent="Rooms/Room_1_1/BackTrees" unique_id=1627042249]
+position = Vector2(591, 138)
+texture = null
+centered = false
+
+[node name="Floor" type="Node2D" parent="Rooms/Room_1_1" unique_id=1061028582]
+z_index = -1
+
+[node name="Over" type="Sprite2D" parent="Rooms/Room_1_1/Floor" unique_id=157712022]
+texture_repeat = 2
+position = Vector2(0, 295)
+texture = null
+centered = false
+region_enabled = true
+region_rect = Rect2(0, 0, 1663, 235)
+
+[node name="Under" type="Sprite2D" parent="Rooms/Room_1_1/Floor" unique_id=441851110]
+texture_repeat = 2
+position = Vector2(0, 530)
+texture = null
+centered = false
+region_enabled = true
+region_rect = Rect2(0, 0, 1663, 203)
+
+[node name="Decor" type="Node2D" parent="Rooms/Room_1_1" unique_id=505144629]
+position = Vector2(0, 139)
+
+[node name="Stone1A" type="Sprite2D" parent="Rooms/Room_1_1/Decor" unique_id=1007120487]
+position = Vector2(654, 291)
+texture = null
+centered = false
+
+[node name="Stone1B" type="Sprite2D" parent="Rooms/Room_1_1/Decor" unique_id=1167790330]
+position = Vector2(904, 199)
+texture = null
+centered = false
+
+[node name="Stone1C" type="Sprite2D" parent="Rooms/Room_1_1/Decor" unique_id=31216750]
+position = Vector2(961, 272)
+texture = null
+centered = false
+
+[node name="Stone0A" type="Sprite2D" parent="Rooms/Room_1_1/Decor" unique_id=1374484945]
+position = Vector2(1342, 158)
+texture = null
+centered = false
+
+[node name="Stone0B" type="Sprite2D" parent="Rooms/Room_1_1/Decor" unique_id=758405758]
+position = Vector2(1325, 165)
+texture = null
+centered = false
+
+[node name="Stone0C" type="Sprite2D" parent="Rooms/Room_1_1/Decor" unique_id=662288439]
+position = Vector2(1324, 199)
+texture = null
+centered = false
+
+[node name="Stone0D" type="Sprite2D" parent="Rooms/Room_1_1/Decor" unique_id=1577512117]
+position = Vector2(1326, 218)
+texture = null
+centered = false
+
+[node name="Stone0E" type="Sprite2D" parent="Rooms/Room_1_1/Decor" unique_id=338240679]
+position = Vector2(1325, 250)
+texture = null
+centered = false
+
+[node name="Stone0F" type="Sprite2D" parent="Rooms/Room_1_1/Decor" unique_id=219610312]
+position = Vector2(1313, 267)
+texture = null
+centered = false
+
+[node name="Stone0G" type="Sprite2D" parent="Rooms/Room_1_1/Decor" unique_id=1088104092]
+position = Vector2(1306, 282)
+texture = null
+centered = false
+
+[node name="Stone0H" type="Sprite2D" parent="Rooms/Room_1_1/Decor" unique_id=2085779968]
+position = Vector2(1311, 295)
+texture = null
+centered = false
+
+[node name="Stone0I" type="Sprite2D" parent="Rooms/Room_1_1/Decor" unique_id=822610741]
+position = Vector2(1288, 305)
+texture = null
+centered = false
+
+[node name="Stone0J" type="Sprite2D" parent="Rooms/Room_1_1/Decor" unique_id=1627795069]
+position = Vector2(1290, 319)
+texture = null
+centered = false
+
+[node name="DecorFront" type="Node2D" parent="Rooms/Room_1_1" unique_id=1207819399]
+z_index = 10
+
+[node name="DeadTree1" type="Sprite2D" parent="Rooms/Room_1_1/DecorFront" unique_id=1570718487]
+position = Vector2(780, 203)
+texture = null
+centered = false
+
+[node name="Gates" type="Node2D" parent="Rooms/Room_1_1" unique_id=208054467]
+
+[node name="GatePrev" type="Node2D" parent="Rooms/Room_1_1/Gates" unique_id=1090223380]
+position = Vector2(13, 244)
+
+[node name="Side" type="Sprite2D" parent="Rooms/Room_1_1/Gates/GatePrev" unique_id=265774250]
+texture = null
+centered = false
+
+[node name="Door" type="Sprite2D" parent="Rooms/Room_1_1/Gates/GatePrev" unique_id=1479013436]
+texture = null
+centered = false
+
+[node name="Light" type="AnimatedSprite2D" parent="Rooms/Room_1_1/Gates/GatePrev" unique_id=1430464089]
+position = Vector2(72.5, 126)
+sprite_frames = null
+animation = &"blink"
+autoplay = "blink"
+
+[node name="GateDown" type="Node2D" parent="Rooms/Room_1_1/Gates" unique_id=2001689435]
+position = Vector2(784, 348)
+
+[node name="Side" type="Sprite2D" parent="Rooms/Room_1_1/Gates/GateDown" unique_id=1623646986]
+texture = null
+centered = false
+
+[node name="Door" type="Sprite2D" parent="Rooms/Room_1_1/Gates/GateDown" unique_id=1566062719]
+texture = null
+centered = false
+
+[node name="Room_1_2" type="Node2D" parent="Rooms" unique_id=-1194967295]
+visible = false
+
+[node name="DecorBack" type="Node2D" parent="Rooms/Room_1_2" unique_id=-1194967294]
+
+[node name="Grass2Bottom" type="Sprite2D" parent="Rooms/Room_1_2/DecorBack" unique_id=-1194967293]
+position = Vector2(586, 240)
+texture = null
+centered = false
+
+[node name="BackTrees" type="Node2D" parent="Rooms/Room_1_2" unique_id=-1194967292]
+
+[node name="StoneTower0CB" type="Sprite2D" parent="Rooms/Room_1_2/BackTrees" unique_id=-1194967291]
+position = Vector2(864, 142)
+texture = null
+centered = false
+
+[node name="StoneTower0CB2" type="Sprite2D" parent="Rooms/Room_1_2/BackTrees" unique_id=-1194967290]
+position = Vector2(817, 137)
+texture = null
+centered = false
+
+[node name="StoneTower0CB3" type="Sprite2D" parent="Rooms/Room_1_2/BackTrees" unique_id=-1194967289]
+position = Vector2(914, 142)
+texture = null
+centered = false
+
+[node name="StoneTower0CB4" type="Sprite2D" parent="Rooms/Room_1_2/BackTrees" unique_id=-1194967288]
+position = Vector2(979, 143)
+texture = null
+centered = false
+
+[node name="StoneTower2CB" type="Sprite2D" parent="Rooms/Room_1_2/BackTrees" unique_id=-1194967287]
+position = Vector2(749, 135)
+texture = null
+centered = false
+
+[node name="BurntTree6CB" type="Sprite2D" parent="Rooms/Room_1_2/BackTrees" unique_id=-1194967286]
+position = Vector2(591, 138)
+texture = null
+centered = false
+
+[node name="Floor" type="Node2D" parent="Rooms/Room_1_2" unique_id=-1194967285]
+z_index = -1
+
+[node name="Over" type="Sprite2D" parent="Rooms/Room_1_2/Floor" unique_id=-1194967284]
+texture_repeat = 2
+position = Vector2(0, 295)
+texture = null
+centered = false
+region_enabled = true
+region_rect = Rect2(0, 0, 1663, 235)
+
+[node name="Under" type="Sprite2D" parent="Rooms/Room_1_2/Floor" unique_id=-1194967283]
+texture_repeat = 2
+position = Vector2(0, 530)
+texture = null
+centered = false
+region_enabled = true
+region_rect = Rect2(0, 0, 1663, 203)
+
+[node name="Decor" type="Node2D" parent="Rooms/Room_1_2" unique_id=-1194967282]
+position = Vector2(0, 139)
+
+[node name="Stone1A" type="Sprite2D" parent="Rooms/Room_1_2/Decor" unique_id=-1194967281]
+position = Vector2(654, 291)
+texture = null
+centered = false
+
+[node name="Stone1B" type="Sprite2D" parent="Rooms/Room_1_2/Decor" unique_id=-1194967280]
+position = Vector2(904, 199)
+texture = null
+centered = false
+
+[node name="Stone1C" type="Sprite2D" parent="Rooms/Room_1_2/Decor" unique_id=-1194967279]
+position = Vector2(961, 272)
+texture = null
+centered = false
+
+[node name="Stone0A" type="Sprite2D" parent="Rooms/Room_1_2/Decor" unique_id=-1194967278]
+position = Vector2(1342, 158)
+texture = null
+centered = false
+
+[node name="Stone0B" type="Sprite2D" parent="Rooms/Room_1_2/Decor" unique_id=-1194967277]
+position = Vector2(1325, 165)
+texture = null
+centered = false
+
+[node name="Stone0C" type="Sprite2D" parent="Rooms/Room_1_2/Decor" unique_id=-1194967276]
+position = Vector2(1324, 199)
+texture = null
+centered = false
+
+[node name="Stone0D" type="Sprite2D" parent="Rooms/Room_1_2/Decor" unique_id=-1194967275]
+position = Vector2(1326, 218)
+texture = null
+centered = false
+
+[node name="Stone0E" type="Sprite2D" parent="Rooms/Room_1_2/Decor" unique_id=-1194967274]
+position = Vector2(1325, 250)
+texture = null
+centered = false
+
+[node name="Stone0F" type="Sprite2D" parent="Rooms/Room_1_2/Decor" unique_id=-1194967273]
+position = Vector2(1313, 267)
+texture = null
+centered = false
+
+[node name="Stone0G" type="Sprite2D" parent="Rooms/Room_1_2/Decor" unique_id=-1194967272]
+position = Vector2(1306, 282)
+texture = null
+centered = false
+
+[node name="Stone0H" type="Sprite2D" parent="Rooms/Room_1_2/Decor" unique_id=-1194967271]
+position = Vector2(1311, 295)
+texture = null
+centered = false
+
+[node name="Stone0I" type="Sprite2D" parent="Rooms/Room_1_2/Decor" unique_id=-1194967270]
+position = Vector2(1288, 305)
+texture = null
+centered = false
+
+[node name="Stone0J" type="Sprite2D" parent="Rooms/Room_1_2/Decor" unique_id=-1194967269]
+position = Vector2(1290, 319)
+texture = null
+centered = false
+
+[node name="DecorFront" type="Node2D" parent="Rooms/Room_1_2" unique_id=-1194967268]
+z_index = 10
+
+[node name="DeadTree1" type="Sprite2D" parent="Rooms/Room_1_2/DecorFront" unique_id=-1194967267]
+position = Vector2(780, 203)
+texture = null
+centered = false
+
+[node name="Gates" type="Node2D" parent="Rooms/Room_1_2" unique_id=-1194967266]
+
+[node name="GatePrev" type="Node2D" parent="Rooms/Room_1_2/Gates" unique_id=-1194967265]
+position = Vector2(13, 244)
+
+[node name="Side" type="Sprite2D" parent="Rooms/Room_1_2/Gates/GatePrev" unique_id=-1194967264]
+texture = null
+centered = false
+
+[node name="Door" type="Sprite2D" parent="Rooms/Room_1_2/Gates/GatePrev" unique_id=-1194967263]
+texture = null
+centered = false
+
+[node name="Light" type="AnimatedSprite2D" parent="Rooms/Room_1_2/Gates/GatePrev" unique_id=-1194967262]
+position = Vector2(72.5, 126)
+sprite_frames = null
+animation = &"blink"
+autoplay = "blink"
+
+[node name="GateUp" type="Node2D" parent="Rooms/Room_1_2/Gates" unique_id=-1194967261]
+position = Vector2(299, 166)
+
+[node name="Side" type="Sprite2D" parent="Rooms/Room_1_2/Gates/GateUp" unique_id=-1194967260]
+texture = null
+centered = false
+
+[node name="Door" type="Sprite2D" parent="Rooms/Room_1_2/Gates/GateUp" unique_id=-1194967259]
+texture = null
+centered = false
+
+[node name="Light" type="AnimatedSprite2D" parent="Rooms/Room_1_2/Gates/GateUp" unique_id=-1194967258]
+position = Vector2(72.5, 126)
+sprite_frames = null
+animation = &"blink"
+autoplay = "blink"
+
+[node name="RoomRoot" type="Node2D" parent="." unique_id=2003387571]
+
+[node name="PlayerContainer" type="Node2D" parent="." unique_id=1562513637]
+
+[node name="Camera2D" type="Camera2D" parent="." unique_id=1713567068]
+
+[node name="HUD" type="CanvasLayer" parent="." unique_id=1994192529]
 layer = 20
 
-[node name="ClearPanel" type="CenterContainer" parent="HUD"]
+[node name="ClearPanel" type="CenterContainer" parent="HUD" unique_id=39416097]
 visible = false
 anchors_preset = 15
 anchor_right = 1.0
@@ -51,17 +1106,26 @@ anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
 
-[node name="Panel" type="PanelContainer" parent="HUD/ClearPanel"]
+[node name="Panel" type="PanelContainer" parent="HUD/ClearPanel" unique_id=761024663]
+layout_mode = 2
 
-[node name="VBox" type="VBoxContainer" parent="HUD/ClearPanel/Panel"]
+[node name="VBox" type="VBoxContainer" parent="HUD/ClearPanel/Panel" unique_id=1238774242]
+layout_mode = 2
 theme_override_constants/separation = 14
 
-[node name="ClearLabel" type="Label" parent="HUD/ClearPanel/Panel/VBox"]
+[node name="ClearLabel" type="Label" parent="HUD/ClearPanel/Panel/VBox" unique_id=1377935562]
+layout_mode = 2
 theme_override_colors/font_color = Color(0.95, 0.85, 0.4, 1)
 theme_override_font_sizes/font_size = 28
 text = "副本通关！"
 horizontal_alignment = 1
 
-[node name="ReturnBtn" type="Button" parent="HUD/ClearPanel/Panel/VBox"]
+[node name="ReturnBtn" type="Button" parent="HUD/ClearPanel/Panel/VBox" unique_id=477079744]
 custom_minimum_size = Vector2(160, 36)
+layout_mode = 2
 text = "返回城镇"
+
+[node name="Bush01" type="Sprite2D" parent="." unique_id=1510386640]
+position = Vector2(1457, 158)
+texture = null
+centered = false

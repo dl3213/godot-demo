@@ -2,17 +2,17 @@ extends Node2D
 ## 洛兰副本（PVF dungeon/act1/lorien.dgn + map/lorien/*.map 复刻）
 ## 迷宫: 2×3 格网（greed 门位掩码），多路径非直线；start 区随机出生，boss 区随机一格为真 boss
 ## 房间数据: config/dungeon_lorien.json（16 房布局池 + maze 网格，由 .tmp/extract_lorien_json.py 生成）
-## 门: pathgate pos 4 门坐标（左/右/上/下），开门由格 doors 决定；走门换格
+## 门: 左右门=贴房间边缘传送（走过拱门到房间尽头，DNF 语义）；上下门=走带顶/底 + x 吸附拱门；
+##     仅静态房（编辑器摆好的场景）可进入，未静态化格走门拒传
 ## 房间状态: 清空标记保留（回访不刷怪）；真 boss 格清空 → 通关
 ## 玩家受击链在副本侧运行时补全（"player" 组 + 碰撞形状 + HurtBox，不改角色 tscn/基类）
 
 const DUNGEON_JSON := "res://config/dungeon_lorien.json"
-const GROUND_TOP := 360.0
 const FEET_MIN := 380.0
 const FEET_MAX := 520.0
-## 玩家 body 中心带（鬼剑 106 体型半高，feet = origin+53）
-const PLAYER_Y_MIN := 327.0
-const PLAYER_Y_MAX := 467.0
+## 玩家可走带 = 完整地板范围（草冠沿 y=295 ~ 画面底 600；body 中心，feet = origin+53）
+const PLAYER_Y_MIN := 242.0
+const PLAYER_Y_MAX := 547.0
 ## 上下门触发带（贴近格顶/格底）与 x 吸附半径
 const GATE_UP_Y := 345.0
 const GATE_DOWN_Y := 455.0
@@ -21,15 +21,16 @@ const GATE_X_SNAP := 80.0
 const GOBLIN_SCENE := preload("res://main/enemy/Goblin/Goblin.tscn")
 const THROWER_SCENE := preload("res://main/enemy/Goblin/GoblinThrower.tscn")
 const ELVENGARD_SCENE := preload("res://main/scene/Elvengard/Elvengard.tscn")
-const ASSET_DIR := "res://main/scene/Lorien/assets/map/"
-const GATE_TEX := Vector2(145, 252)
+const MINIMAP_HUD := preload("res://main/scene/Lorien/MinimapHUD.gd")
+## 静态房间表（房间文件 key → tscn 节点名；编辑器摆好的固定房间，所见即所得）
+## 仅静态房可进入；未列入映射的格走门不传送（待后续房间静态化后补充映射）
+const STATIC_ROOM_NODES := {"s0": "Room_0_0", "s2": "Room_1_0", "8": "Room_0_1", "bn10": "Room_0_2", "b3": "Room_1_1"}
+# 同一房 key 复用于多格时的格级节点覆盖（b3 布局同时用于 (1,1) 普通房与 (1,2) 真 boss 房，门配置不同）
+const CELL_ROOM_OVERRIDE := {Vector2i(1, 2): "Room_1_2"}
 
-@onready var _ground: Node2D = $Ground
-@onready var _decor_back: Node2D = $DecorBack
-@onready var _decor: Node2D = $Decor
 @onready var _room_root: Node2D = $RoomRoot
 @onready var _player_container: Node2D = $PlayerContainer
-@onready var _decor_front: Node2D = $DecorFront
+@onready var _rooms_root: Node2D = $Rooms
 @onready var _camera: Camera2D = $Camera2D
 @onready var _clear_panel: Control = $HUD/ClearPanel
 
@@ -43,6 +44,7 @@ var _player: Node = null
 var _alive := 0
 var _cur_has_boss := false
 var _transitioning := false
+var _minimap: Control = null
 
 
 func _ready() -> void:
@@ -58,13 +60,18 @@ func _ready() -> void:
 	_camera.limit_bottom = 600
 	_build_maze()
 	_spawn_player()
-	# 出生：start 区随机格（含死路格——原版洛兰有时出生在右侧小房）
-	var starts := _cells_of_zone("start")
-	_cur = starts[randi() % starts.size()]
+	# 出生：固定入口格 (0,0)；start 池随机的是该格房文件变体（s0 静态绑定兜底）
+	_cur = Vector2i(0, 0)
 	log.info("Lorien: 出生格 (%d,%d) 真boss格 (%d,%d)" % [_cur.x, _cur.y, _boss_cell.x, _boss_cell.y])
 	_build_cell(_cur)
 	_player.position = Vector2(90.0, 347.0)
 	$HUD/ClearPanel/Panel/VBox/ReturnBtn.pressed.connect(_return_town)
+	# 右上角小地图（贴边：名称条右缘/顶缘贴屏幕，地图区右对齐名称条右端）
+	_minimap = MINIMAP_HUD.new()
+	_minimap.position = Vector2(1119.0 - 202.0, 0.0)
+	$HUD.add_child(_minimap)
+	_minimap.setup(_data["maze"], _boss_cell, str(_data.get("name", "")))
+	_minimap.set_player_cell(_cur)
 	# HUD 绑定延迟一帧（root 正在装载本场景，直接挂会 add_child failed——与 Elvengard 同因）
 	_bind_hud.call_deferred()
 
@@ -84,28 +91,35 @@ func _build_maze() -> void:
 	for zone: String in ["start", "normal"]:
 		var keys: Array = (pool[zone] as Array).duplicate()
 		keys.shuffle()
+		keys.erase("s0")  # s0 为静态固定房
+		keys.erase("8")  # 8 已被 (0,1) 静态绑定，防重复分配
 		var i := 0
 		for cell in _cells_of_zone(zone):
+			if cell == Vector2i(0, 0):
+				_cell_rooms[cell] = "s0"  # Room_0_0 静态绑定
+				continue
+			if cell == Vector2i(1, 0):
+				_cell_rooms[cell] = "s2"  # Room_1_0 静态绑定
+				used["s2"] = true
+				continue
+			if cell == Vector2i(0, 1):
+				_cell_rooms[cell] = "8"  # Room_0_1 静态绑定
+				used["8"] = true
+				continue
+			if cell == Vector2i(1, 1):
+				_cell_rooms[cell] = "b3"  # Room_1_1 静态绑定（b3 虽在 boss 池，此处作 normal 房）
+				used["b3"] = true
+				continue
 			var k: String = keys[i % keys.size()]
 			_cell_rooms[cell] = k
 			used[k] = true
 			i += 1
-	# boss 区：随机 1 格真 boss（b 池），其余 bn 池（不足用普通池补）
-	var boss_cells := _cells_of_zone("boss")
-	boss_cells.shuffle()
-	var boss_keys: Array = (pool["boss"] as Array).duplicate()
-	boss_keys.shuffle()
-	var minor_keys: Array = (pool.get("boss_minor", []) as Array).duplicate()
-	minor_keys.shuffle()
-	var normal_keys: Array = (pool["normal"] as Array).duplicate()
-	normal_keys.shuffle()
-	for j in boss_cells.size():
-		if j == 0:
-			_cell_rooms[boss_cells[j]] = boss_keys[0]
-			_boss_cell = boss_cells[j]
-		else:
-			var src: Array = minor_keys if not minor_keys.is_empty() else normal_keys
-			_cell_rooms[boss_cells[j]] = src[j % src.size()]
+	# boss 区：全静态绑定——(0,2)=bn10 小 boss 房、(1,2)=b3 真 boss 房（用户截图 boss=b3 布局）
+	_cell_rooms[Vector2i(0, 2)] = "bn10"
+	_cell_rooms[Vector2i(1, 2)] = "b3"
+	_boss_cell = Vector2i(1, 2)
+	# 静态房绑定：Room_0_0 = s0（编辑器所见即所得，覆盖池分配）
+	_cell_rooms[Vector2i(0, 0)] = "s0"
 	log.info("Lorien: 迷宫分配 %s" % [str(_cell_rooms)])
 
 
@@ -166,13 +180,13 @@ func _process(_delta: float) -> void:
 	_player.position = _player.position.clamp(Vector2(20.0, PLAYER_Y_MIN), Vector2(w - 20.0, PLAYER_Y_MAX))
 	# 相机水平跟随（limit 自动裁剪）
 	_camera.position.x = _player.position.x
-	# 四向门判定
 	var gates: Dictionary = room["gates"]
 	var doors: Dictionary = _cell()["doors"]
 	var p: Vector2 = _player.position
-	if bool(doors.get("right", false)) and p.x > float(gates["right"][0]) - 40.0:
+	# 四向门判定：左右门=贴房间边传送（走过拱门到房间尽头，DNF 语义）；上下门=走带顶/底 + x 吸附拱门
+	if bool(doors.get("right", false)) and p.x > w - 40.0:
 		_goto_cell(Vector2i(1, 0))
-	elif bool(doors.get("left", false)) and p.x < float(gates["left"][0]) + 40.0:
+	elif bool(doors.get("left", false)) and p.x < 40.0:
 		_goto_cell(Vector2i(-1, 0))
 	elif bool(doors.get("up", false)) and p.y < GATE_UP_Y and absf(p.x - float(gates["up"][0])) < GATE_X_SNAP:
 		_goto_cell(Vector2i(0, -1))
@@ -180,13 +194,23 @@ func _process(_delta: float) -> void:
 		_goto_cell(Vector2i(0, 1))
 
 
-## 走门换格：进入位置 = 反向门内（缺门则房间左缘）
+## 格→静态房节点名：同房 key 复用走格级覆盖（CELL_ROOM_OVERRIDE），空串=未静态化
+func _static_room_node(cell: Vector2i) -> String:
+	var overridden: String = CELL_ROOM_OVERRIDE.get(cell, "")
+	if overridden != "":
+		return overridden
+	return STATIC_ROOM_NODES.get(str(_cell_rooms.get(cell, "")), "")
+
+
+## 走门换格：目标格必须有静态房（编辑器摆好的场景）才传送；进入位置 = 反向门内（缺门则房间左缘）
 func _goto_cell(dir: Vector2i) -> void:
-	_transitioning = true
 	var next := _cur + dir
 	if not _cells.has(next):
-		_transitioning = false
 		return
+	if _static_room_node(next) == "":
+		log.info("Lorien: 格 (%d,%d) [%s] 未静态化，传送取消" % [next.x, next.y, str(_cell_rooms.get(next, ""))])
+		return
+	_transitioning = true
 	_cur = next
 	_build_cell(_cur)
 	var gates: Dictionary = _room()["gates"]
@@ -202,60 +226,23 @@ func _goto_cell(dir: Vector2i) -> void:
 		pos = Vector2(float(gates["down"][0]), 440.0)
 	_player.position = pos
 	log.info("Lorien: 进入格 (%d,%d) [%s]" % [_cur.x, _cur.y, str(_cell_rooms[_cur])])
+	if _minimap != null:
+		_minimap.set_player_cell(_cur)
 	_transitioning = false
 
 
 func _build_cell(cell_key: Vector2i) -> void:
-	for container: Node in [_ground, _decor_back, _decor, _room_root, _decor_front]:
-		for c in container.get_children():
-			c.queue_free()
-	var cell: Dictionary = _cells[cell_key]
+	for c in _room_root.get_children():
+		c.queue_free()
 	var room: Dictionary = _data["rooms"][str(_cell_rooms[cell_key])]
 	var w: float = float(room.get("width", 1600.0))
 	_camera.limit_right = int(w)
-	# 地板：tile00 整图（上 278px 透明头），草地表面落在 y=360，X×1.4（70宽屏拉伸）
-	var floor_sprite := Sprite2D.new()
-	floor_sprite.texture = load(ASSET_DIR + "tile00.png")
-	floor_sprite.centered = false
-	floor_sprite.scale = Vector2(1.4, 1.0)
-	floor_sprite.texture_repeat = CanvasItem.TEXTURE_REPEAT_ENABLED
-	floor_sprite.region_enabled = true
-	floor_sprite.region_rect = Rect2(0, 0, w / 1.4 + 16, 520)
-	floor_sprite.position = Vector2(0, GROUND_TOP - 278)
-	_ground.add_child(floor_sprite)
-	# 装饰：PVF [animation] 原文（左上 = pos + IMAGE_POS），分层
-	var ani_defs: Dictionary = _data["ani_defs"]
-	for d: Array in room.get("decor", []):
-		var def: Array = ani_defs.get(str(d[0]), [])
-		if def.is_empty():
-			continue
-		var spr := Sprite2D.new()
-		spr.texture = load(ASSET_DIR + str(def[0]))
-		spr.centered = false
-		spr.position = Vector2(float(d[2]) + float(def[1]), float(d[3]) + float(def[2]))
-		match str(d[1]):
-			"bottom":
-				_decor_back.add_child(spr)
-			"close":
-				_decor_front.add_child(spr)
-			_:
-				_decor.add_child(spr)  # closeback / normal
-	# [passive object] 前景大树（全部房间同款）
-	for o: Dictionary in _data.get("object_defs", []):
-		if float(o["x"]) > w:
-			continue
-		var spr := Sprite2D.new()
-		spr.texture = load(ASSET_DIR + str(o["tex"]))
-		spr.centered = false
-		spr.position = Vector2(float(o["x"]) - spr.texture.get_width() * 0.5, float(o["y"]) - spr.texture.get_height())
-		_decor_front.add_child(spr)
-	# 石拱门：按格 doors 渲染（四向），pos 为门中心 x / 门点 y
-	var gates: Dictionary = room["gates"]
-	var doors: Dictionary = cell["doors"]
-	for dir_name: String in ["left", "right", "up", "down"]:
-		if bool(doors.get(dir_name, false)):
-			var g: Array = gates[dir_name]
-			_spawn_gate(Vector2(float(g[0]), float(g[1])))
+	# 静态房显隐（仅编辑器摆好的 Rooms/Room_x_y）；动态构建已删，未静态化格不可进入（_goto_cell 拒传）
+	var room_key := str(_cell_rooms[cell_key])
+	var static_node_name: String = _static_room_node(cell_key)
+	for room_node: Node2D in _rooms_root.get_children():
+		room_node.visible = room_node.name == static_node_name
+	log.info("Lorien: 静态房 %s [%s]" % [static_node_name, room_key])
 	# 怪物（id → 类型：1=goblin 2=thrower；JSON 数字解析为 float，str(2.0)="2.0" 必须 int() 归一）
 	_alive = 0
 	_cur_has_boss = false
@@ -272,33 +259,6 @@ func _build_cell(cell_key: Vector2i) -> void:
 			if is_thrower:
 				_cur_has_boss = true
 	log.info("Lorien: 格 (%d,%d) [%s] 怪物 %d" % [cell_key.x, cell_key.y, str(_cell_rooms[cell_key]), _alive])
-
-
-## pathgate 石拱门：sidegate(拱框) + sidedoor(门扇) + sidelight(光效 2 帧闪烁)，pos 为门中心 x / 门点 y
-func _spawn_gate(gate: Vector2) -> void:
-	var left := gate.x - GATE_TEX.x * 0.5
-	var top := gate.y - GATE_TEX.y * 0.5
-	var gate_spr := Sprite2D.new()
-	gate_spr.texture = load(ASSET_DIR + "gate_side.png")
-	gate_spr.centered = false
-	gate_spr.position = Vector2(left, top)
-	_decor_front.add_child(gate_spr)
-	var door_spr := Sprite2D.new()
-	door_spr.texture = load(ASSET_DIR + "gate_door.png")
-	door_spr.centered = false
-	door_spr.position = Vector2(left, top)
-	_decor_front.add_child(door_spr)
-	var light := AnimatedSprite2D.new()
-	var frames := SpriteFrames.new()
-	frames.add_animation("blink")
-	frames.set_animation_speed("blink", 3.0)
-	frames.add_frame("blink", load(ASSET_DIR + "gate_light_0.png"))
-	frames.add_frame("blink", load(ASSET_DIR + "gate_light_1.png"))
-	light.sprite_frames = frames
-	light.animation = "blink"
-	light.play()
-	light.position = gate
-	_decor_front.add_child(light)
 
 
 func _on_enemy_died() -> void:
