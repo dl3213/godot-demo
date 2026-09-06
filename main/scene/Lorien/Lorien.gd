@@ -8,8 +8,9 @@ extends Node2D
 ## 玩家受击链在副本侧运行时补全（"player" 组 + 碰撞形状 + HurtBox，不改角色 tscn/基类）
 
 const DUNGEON_JSON := "res://config/dungeon_lorien.json"
-## 副本 BGM：audio.xml MUSIC M_FOREST_01_NEW → music\forest01_new.ogg（客户端散文件）；单曲列表经 start_playlist 轮播=循环
+## 副本 BGM（audio.xml MUSIC 映射，客户端散文件）：普通房=M_FOREST_01_NEW（16 房 [sound] 段）、boss 房=M_FOREST_02（b1/b2/b3）；单曲列表经 start_playlist 轮播=循环
 const BGM_LIST: Array[String] = ["res://main/scene/Lorien/assets/bgm/forest01_new.ogg"]
+const BGM_BOSS_LIST: Array[String] = ["res://main/scene/Lorien/assets/bgm/forest02.ogg"]
 const FEET_MIN := 380.0
 const FEET_MAX := 520.0
 ## 玩家可走带 = 完整地板范围（草冠沿 y=295 ~ 画面底 600；body 中心，feet = origin+53）
@@ -47,6 +48,7 @@ var _alive := 0
 var _cur_has_boss := false
 var _transitioning := false
 var _minimap: Control = null
+var _cur_bgm_is_boss := false  # 当前 BGM 段：boss 房=M_FOREST_02，其余=M_FOREST_01_NEW（.map [sound] 段驱动）
 
 
 func _ready() -> void:
@@ -235,6 +237,12 @@ func _goto_cell(dir: Vector2i) -> void:
 
 
 func _build_cell(cell_key: Vector2i) -> void:
+	# BGM 切段（.map [sound] 段：boss 房 M_FOREST_02，其余 M_FOREST_01_NEW；同段不重启）
+	var want_boss := cell_key == _boss_cell
+	if want_boss != _cur_bgm_is_boss:
+		_cur_bgm_is_boss = want_boss
+		AudioManager.start_playlist(BGM_BOSS_LIST if want_boss else BGM_LIST, 1.0)
+		log.info("Lorien: BGM 切至 %s" % ["M_FOREST_02" if want_boss else "M_FOREST_01_NEW"])
 	for c in _room_root.get_children():
 		c.queue_free()
 	var room: Dictionary = _data["rooms"][str(_cell_rooms[cell_key])]
