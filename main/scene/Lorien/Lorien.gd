@@ -8,6 +8,8 @@ extends Node2D
 ## 玩家受击链在副本侧运行时补全（"player" 组 + 碰撞形状 + HurtBox，不改角色 tscn/基类）
 
 const DUNGEON_JSON := "res://config/dungeon_lorien.json"
+## 副本 BGM：audio.xml MUSIC M_FOREST_01_NEW → music\forest01_new.ogg（客户端散文件）；单曲列表经 start_playlist 轮播=循环
+const BGM_LIST: Array[String] = ["res://main/scene/Lorien/assets/bgm/forest01_new.ogg"]
 const FEET_MIN := 380.0
 const FEET_MAX := 520.0
 ## 玩家可走带 = 完整地板范围（草冠沿 y=295 ~ 画面底 600；body 中心，feet = origin+53）
@@ -49,7 +51,8 @@ var _minimap: Control = null
 
 func _ready() -> void:
 	log.info("Lorien._ready: 洛兰副本启动")
-	EventBus.bgm_stop.emit(0.5)
+	# 副本 BGM：PVF [music] M_FOREST_01_NEW → audio.xml FILE="music\forest01_new.ogg"（客户端散文件，不打包 NPK）；单曲列表=轮播循环。boss 曲待 pvfUtility 确认 dgn [music] 后追加
+	AudioManager.start_playlist(BGM_LIST, 1.5)
 	_data = CharacterConfig.parse_json_file(DUNGEON_JSON)
 	if _data.is_empty():
 		push_error("Lorien: 副本数据缺失 " + DUNGEON_JSON)
