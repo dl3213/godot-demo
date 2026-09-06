@@ -11,6 +11,9 @@ const STONE_SPEED := 420.0
 const THROW_FRAME := 2
 
 var _thrown := false
+## 领主标识（真 boss 房实例由 Lorien._build_cell 置 true）：头顶紫名"领主 - 投掷哥布林"
+var is_lord := false
+const LORD_TITLE := "领主 - 投掷哥布林"
 
 
 func _init() -> void:
@@ -27,6 +30,22 @@ func _ready() -> void:
 	stats.armor = 4
 	hurt_box.owner_stats = stats
 	attack_range = 380.0
+	if is_lord:
+		_add_lord_tag()
+
+
+func _add_lord_tag() -> void:
+	var tag := Label.new()
+	tag.text = LORD_TITLE
+	tag.add_theme_font_size_override("font_size", 13)
+	tag.add_theme_color_override("font_color", Color(0.85, 0.35, 1.0))
+	tag.add_theme_color_override("font_outline_color", Color(0.1, 0.02, 0.15))
+	tag.add_theme_constant_override("outline_size", 6)
+	tag.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	tag.size = Vector2(160, 20)
+	tag.position = Vector2(-80, -108)
+	tag.z_index = 10
+	add_child(tag)
 
 
 func _on_frame_hook() -> void:

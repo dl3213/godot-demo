@@ -264,6 +264,9 @@ func _build_cell(cell_key: Vector2i) -> void:
 			var scene: PackedScene = THROWER_SCENE if is_thrower else GOBLIN_SCENE
 			var enemy: BaseEnemy = scene.instantiate()
 			enemy.position = Vector2(float(m.get("x", 400.0)), randf_range(FEET_MIN, FEET_MAX))
+			if is_thrower:
+				# 真 boss 房的投掷哥布林=领主（紫名"领主 - 投掷哥布林"标识）
+				(enemy as GoblinThrower).is_lord = cell_key == _boss_cell
 			enemy.died.connect(_on_enemy_died)
 			_room_root.add_child(enemy)
 			_alive += 1
