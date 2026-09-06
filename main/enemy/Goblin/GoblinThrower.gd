@@ -69,3 +69,14 @@ func _throw_stone() -> void:
 	stone.velocity = (to - from).normalized() * STONE_SPEED
 	stone.position = from
 	get_parent().add_child(stone)
+
+
+## PVF Animation_Thrower（body0.img）帧表实测：Stay=[0] / Throw=[0,1,2,3,4]（80ms/帧，帧2 出手，末帧 200ms）/ Damage1=[5] / Down=[5,6,7,8,9] / Move=[11..16]（100ms/帧）
+func _build_anims(sf: SpriteFrames) -> void:
+	_add_anim(sf, "idle", [0], true, 12.5)
+	_add_anim(sf, "alert", [10], true, 2.0)
+	_add_anim(sf, "walk", [11, 12, 13, 14, 15, 16], true, 10.0)
+	_add_anim(sf, "run", [11, 12, 13, 14, 15, 16], true, 11.0)
+	_add_anim(sf, "attack", [0, 1, 2, 3, 4], false, 12.5)
+	_add_anim(sf, "damage", [5, 6], false, 10.0)
+	_add_anim(sf, "death", [7, 8, 9], false, 7.0)
