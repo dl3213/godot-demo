@@ -136,9 +136,8 @@ func dir_key() -> String:
 	return DIR_KEY[dir]
 
 
-## 落位（局部）：侧门落门扇内缘外一步（只靠 x 防回弹，纵向本就在扇带内）；
-## 上下门沿扇缘触发线向房内偏 LANDING_MARGIN——持前进方向继续穿门、转身则回门，方向决定无自动弹回
-## ⚠️ 落位仍按 PANEL_RECT 代码计算（与场景微调后的形状可能脱钩，微调过大时需回来同步此表）
+## 落位（局部）：门朝向前进方向再出「玩家半箱+安全距」——落位必在门扇 Trigger 框外（防传送落地即重叠回弹）；
+## 侧门落门扇内缘外一步；上下门沿拱门朝向（进房方向）落到门扇框缘外
 func _landing_local() -> Vector2:
 	var p: Rect2 = PANEL_RECT[dir]
 	var pc: Vector2 = p.get_center()
@@ -150,9 +149,9 @@ func _landing_local() -> Vector2:
 		Dir.RIGHT:
 			return Vector2(pc.x - hw - PLAYER_HALF_X - LANDING_MARGIN, 0.0)
 		Dir.UP:
-			return Vector2(pc.x, pc.y + hh - PLAYER_HALF_Y + LANDING_MARGIN)
+			return Vector2(pc.x, pc.y + hh + PLAYER_HALF_Y + LANDING_MARGIN)
 		_:
-			return Vector2(pc.x, pc.y - hh + PLAYER_HALF_Y - LANDING_MARGIN)
+			return Vector2(pc.x, pc.y - hh - PLAYER_HALF_Y - LANDING_MARGIN)
 
 
 func _refresh() -> void:

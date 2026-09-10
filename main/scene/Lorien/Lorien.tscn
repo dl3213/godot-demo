@@ -145,22 +145,8 @@ z_index = 10
 
 [node name="Gates" type="Node2D" parent="Rooms/Room_0_0" unique_id=1905552908]
 
-[node name="GateNext" type="Node2D" parent="Rooms/Room_0_0/Gates" unique_id=1197248673]
-position = Vector2(6.5, 128)
-
-[node name="Side" type="Sprite2D" parent="Rooms/Room_0_0/Gates/GateNext" unique_id=1822113576]
-texture = null
-centered = false
-
-[node name="Door" type="Sprite2D" parent="Rooms/Room_0_0/Gates/GateNext" unique_id=1776411268]
-texture = null
-centered = false
-
-[node name="Light" type="AnimatedSprite2D" parent="Rooms/Room_0_0/Gates/GateNext" unique_id=526359368]
-position = Vector2(72.5, 126)
-sprite_frames = null
-animation = &"blink"
-autoplay = "blink"
+[node name="GateNext" parent="Rooms/Room_0_0/Gates" unique_id=1197248673 instance=ExtResource("70_fd_l")]
+position = Vector2(79, 254)
 
 [node name="Palette" type="Node2D" parent="Rooms/Room_0_0" unique_id=1166469290]
 
@@ -480,39 +466,11 @@ centered = false
 
 [node name="Gates" type="Node2D" parent="Rooms/Room_1_0" unique_id=1166470071]
 
-[node name="GateUp" type="Node2D" parent="Rooms/Room_1_0/Gates" unique_id=1166470072]
-position = Vector2(1104, 216)
+[node name="GateUp" parent="Rooms/Room_1_0/Gates" unique_id=1166470072 instance=ExtResource("71_fd_r")]
+position = Vector2(1176.5, 342)
 
-[node name="Side" type="Sprite2D" parent="Rooms/Room_1_0/Gates/GateUp" unique_id=1166470073]
-texture = null
-centered = false
-
-[node name="Door" type="Sprite2D" parent="Rooms/Room_1_0/Gates/GateUp" unique_id=1166470074]
-texture = null
-centered = false
-
-[node name="Light" type="AnimatedSprite2D" parent="Rooms/Room_1_0/Gates/GateUp" unique_id=1166470075]
-position = Vector2(72.5, 126)
-sprite_frames = null
-animation = &"blink"
-autoplay = "blink"
-
-[node name="GateNext" type="Node2D" parent="Rooms/Room_1_0/Gates" unique_id=335825896]
-position = Vector2(535, 603)
-
-[node name="Side" type="Sprite2D" parent="Rooms/Room_1_0/Gates/GateNext" unique_id=28295492]
-texture = null
-centered = false
-
-[node name="Door" type="Sprite2D" parent="Rooms/Room_1_0/Gates/GateNext" unique_id=1960040557]
-texture = null
-centered = false
-
-[node name="Light" type="AnimatedSprite2D" parent="Rooms/Room_1_0/Gates/GateNext" unique_id=1017818280]
-position = Vector2(103.5, 68.5)
-sprite_frames = null
-animation = &"blink"
-autoplay = "blink"
+[node name="GateNext" parent="Rooms/Room_1_0/Gates" unique_id=335825896 instance=ExtResource("73_fd_d")]
+position = Vector2(603, 509)
 
 [node name="Bush01" type="Sprite2D" parent="Rooms/Room_1_0" unique_id=1510386640]
 position = Vector2(-49, 440)
@@ -521,7 +479,6 @@ centered = false
 flip_h = true
 
 [node name="Room_0_1" type="Node2D" parent="Rooms" unique_id=1166470101]
-visible = false
 
 [node name="PassiveTrees" type="Node2D" parent="Rooms/Room_0_1" unique_id=1166470102]
 
@@ -611,7 +568,7 @@ position = Vector2(531.5, 213.5)
 position = Vector2(1177.5, 352)
 
 [node name="GateDown" parent="Rooms/Room_0_1/Gates" unique_id=990000015 instance=ExtResource("73_fd_d")]
-position = Vector2(638.5, 668.5)
+position = Vector2(612, 539)
 
 [node name="Room_0_2" type="Node2D" parent="Rooms" unique_id=807800652]
 visible = false

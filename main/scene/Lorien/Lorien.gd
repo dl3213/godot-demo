@@ -2,9 +2,9 @@ extends Node2D
 ## 洛兰副本（PVF dungeon/act1/lorien.dgn + map/lorien/*.map 复刻）
 ## 迷宫: 2×3 格网（greed 门位掩码），多路径非直线；start 区随机出生，boss 区随机一格为真 boss
 ## 房间数据: config/dungeon_lorien.json（16 房布局池 + maze 网格，由 .tmp/extract_lorien_json.py 生成）
-## 门: 视觉=静态房 Gates 下的 LorienDoor 门面实例（@tool 组件：贴图/徽记/光效/开闭，setup() 按迷宫注入）；
-##     触发=DoorZones/Area2D body_entered（矩形=原触发线按玩家半箱等效膨胀，与旧轮询严格等价；
-##     门面 Trigger 为门扇实测矩形与触发带不等价——down 门扇框 y>376 即重叠且落位点在框内会弹回，故触发仍走代码生成区）；
+## 门: 传送=门口组件门扇 Trigger body_entered（走到拱门里才触发，落位=get_landing_point 门口朝向前区域/框外防弹回）；
+##     无组件/门扇框不可达的门 → 无传送（不建任何隐形触发区）；
+##     DOOR_TELEPORT_OVERRIDE 自定义拓扑（Room_0_0 左拱↔Room_1_0 右拱互通，greed 掩码之外）；
 ##     仅静态房（编辑器摆好的场景）可进入，未静态化格走门拒传
 ## 房间状态: 清空标记保留（回访不刷怪）；真 boss 格清空 → 通关
 ## 玩家受击链在副本侧运行时补全（"player" 组 + 碰撞形状 + HurtBox，不改角色 tscn/基类）
@@ -18,19 +18,19 @@ const FEET_MAX := 520.0
 ## 玩家可走带 = 完整地板范围（草冠沿 y=295 ~ 画面底 600；body 中心，feet = origin+53）
 const PLAYER_Y_MIN := 242.0
 const PLAYER_Y_MAX := 547.0
-## 上下门触发带（贴近格顶/格底）与 x 吸附半径
-const GATE_UP_Y := 345.0
-const GATE_DOWN_Y := 455.0
-const GATE_X_SNAP := 80.0
-## 走门触发区几何常量：body_entered 矩形 = 原触发线向外让出「玩家半箱」尺寸，
-## 使 body 箱与矩形重叠 ⇔ 玩家中心进入原触发带（PLAYER_HALF 必须与 _patch_player 的 30×100 形状一致）
+## 玩家半箱（_trigger_reachable 可达判定用，必须与 _patch_player 的 30×100 形状一致）
 const PLAYER_HALF_X := 15.0
 const PLAYER_HALF_Y := 50.0
-const PLAYER_BODY_LAYER := 1  # 玩家 CharacterBody2D 默认层（Elvengard EntranceArea 同源，body_entered 已验证可触发）
-const ZONE_LOW := 100.0       # 矩形顶侧端帽：小于可走带下限 242，重叠判定恒真不参与截断
-const ZONE_HIGH := 700.0      # 矩形底侧端帽：大于可走带上限 547，同上
-const ZONE_EDGE := 100.0      # 左右门矩形向外侧的端帽宽度
 const DOOR_DELTA := {"right": Vector2i(1, 0), "left": Vector2i(-1, 0), "up": Vector2i(0, -1), "down": Vector2i(0, 1)}
+## 非标准传送覆盖（greed 掩码之外的用户自定义门对）：格 → {门朝向 → 传送目标}
+## 目标值：{"cell": 目标格, "door": 目标门朝向}（落到目标拱 get_landing_point 门口朝向前）或 null（禁用该门传送，删隐形兜底带）
+## 自定义传送拓扑（override greed 掩码之外的拱对 + 禁用被取代的门）；
+## (0,0)左↔(1,0)右 互通 / (1,0)下↔(0,1)上 互通 / (0,1)右↔(1,1)左 及 (0,1)下↔(0,2)上 走 greed 原逻辑不需 override
+const DOOR_TELEPORT_OVERRIDE := {
+	Vector2i(0, 0): {"left": {"cell": Vector2i(1, 0), "door": "right"}, "right": null},
+	Vector2i(1, 0): {"right": {"cell": Vector2i(0, 0), "door": "left"}, "left": null, "down": {"cell": Vector2i(0, 1), "door": "up"}},
+	Vector2i(0, 1): {"up": {"cell": Vector2i(1, 0), "door": "down"}},
+}
 
 const GOBLIN_SCENE := preload("res://main/enemy/Goblin/Goblin.tscn")
 const THROWER_SCENE := preload("res://main/enemy/Goblin/GoblinThrower.tscn")
@@ -62,7 +62,6 @@ var _alive := 0
 var _cur_has_boss := false
 var _transitioning := false
 var _minimap: Control = null
-var _door_zones: Node2D = null  # 走门触发区容器（每格重建，事件驱动替代 _process 轮询）
 var _cur_bgm_is_boss := false  # 当前 BGM 段：boss 房=M_FOREST_02，其余=M_FOREST_01_NEW（.map [sound] 段驱动）
 var _cell_order: Dictionary = {}  # Vector2i -> 推进序号（出生格=1 起 BFS，门徽记序号注入用）
 
@@ -79,9 +78,6 @@ func _ready() -> void:
 	_camera.limit_left = 0
 	_camera.limit_top = 0
 	_camera.limit_bottom = 600
-	_door_zones = Node2D.new()
-	_door_zones.name = "DoorZones"
-	add_child(_door_zones)
 	_build_maze()
 	_spawn_player()
 	# 出生：默认入口格 (0,0)（start 池随机的是该格房文件变体，s0 静态绑定兜底）；调试可经 Inspector entry_cell 直改
@@ -91,7 +87,8 @@ func _ready() -> void:
 		_cur = Vector2i.ZERO
 	log.info("Lorien: 出生格 (%d,%d) 真boss格 (%d,%d)" % [_cur.x, _cur.y, _boss_cell.x, _boss_cell.y])
 	_build_cell(_cur)
-	_player.position = Vector2(90.0, 347.0)
+	# 出生点：右移避开 Room_0_0 左门门扇触发框（x≤108.5——出生即传送），150=框外+余量
+	_player.position = Vector2(150.0, 347.0)
 	$HUD/ClearPanel/Panel/VBox/ReturnBtn.pressed.connect(_return_town)
 	# 右上角小地图（贴边：名称条右缘/顶缘贴屏幕，地图区右对齐名称条右端）
 	_minimap = MINIMAP_HUD.new()
@@ -169,7 +166,7 @@ func _cell() -> Dictionary:
 
 
 func _spawn_player() -> void:
-	_player = PlayerFactory.spawn_player(PlayerFactory.current_cid(), _player_container, Vector2(90.0, 347.0), false)
+	_player = PlayerFactory.spawn_player(PlayerFactory.current_cid(), _player_container, Vector2(150.0, 347.0), false)
 	if _player == null:
 		push_error("Lorien: 玩家生成失败")
 		return
@@ -208,7 +205,7 @@ func _process(_delta: float) -> void:
 	_player.position = _player.position.clamp(Vector2(20.0, PLAYER_Y_MIN), Vector2(w - 20.0, PLAYER_Y_MAX))
 	# 相机水平跟随（limit 自动裁剪）
 	_camera.position.x = _player.position.x
-	# 四向门触发已事件化：DoorZones/Area2D body_entered → _on_door_zone_entered（见 _rebuild_door_zones）
+	# 四向门触发已事件化：门组件门扇 Trigger body_entered → _on_door_zone_entered（见 _rebuild_door_zones）
 
 
 ## 格→静态房节点名：同房 key 复用走格级覆盖（CELL_ROOM_OVERRIDE），空串=未静态化
@@ -219,79 +216,123 @@ func _static_room_node(cell: Vector2i) -> String:
 	return STATIC_ROOM_NODES.get(str(_cell_rooms.get(cell, "")), "")
 
 
-## 重建走门触发区：当前格每扇存在的门一个 Area2D，body_entered 事件直接驱动换格；
-## remove_child+queue_free 双保险——立即脱离碰撞空间，防上一格残区同帧误发
+## 走门触发：门口组件门扇 Trigger body_entered（走到拱门里才触发）；
+## DOOR_TELEPORT_OVERRIDE 覆盖的门：接 override 目标对（落到对面拱门口前）或禁用（null=该门无传送）；
+## 组件缺失/门扇框不可达的门 → 无传送（不建任何隐形触发区）
 func _rebuild_door_zones(cell_key: Vector2i) -> void:
-	for z in _door_zones.get_children():
-		_door_zones.remove_child(z)
-		z.queue_free()
 	var doors: Dictionary = _cells[cell_key].get("doors", {})
 	var room: Dictionary = _data["rooms"][str(_cell_rooms[cell_key])]
-	var gates: Dictionary = room.get("gates", {})
 	var w: float = float(room.get("width", 1600.0))
+	var overrides: Dictionary = DOOR_TELEPORT_OVERRIDE.get(cell_key, {})
+	var gates_node := _room_gates(cell_key)
 	for dir: String in DOOR_DELTA:
-		if not bool(doors.get(dir, false)):
+		var covered: bool = overrides.has(dir)
+		var cfg: Variant = overrides.get(dir) if covered else null
+		if covered and cfg == null:
+			continue  # 禁用门（该门无传送）
+		if not bool(doors.get(dir, false)) and not covered:
 			continue
-		if (dir == "up" or dir == "down") and not gates.has(dir):
-			push_warning("Lorien: 房 %s 缺 %s 门坐标，该门不可触发" % [str(_cell_rooms[cell_key]), dir])
-			continue
-		var area := _make_door_zone(dir, w, gates)
-		area.body_entered.connect(_on_door_zone_entered.bind(DOOR_DELTA[dir]))
-		_door_zones.add_child(area)
+		var door := _find_door(gates_node, dir)
+		if door != null and _trigger_reachable(door, w):
+			# 组件常驻不销毁：接线去重（一次连接永续），换格后由 body 位置自动决定是否触发
+			var trg := door.get_door_trigger()
+			if not trg.has_meta("lorien_wired"):
+				if covered:
+					trg.body_entered.connect(_on_door_override_entered.bind(cfg["cell"], cfg["door"], cell_key))
+				else:
+					trg.body_entered.connect(_on_door_zone_entered.bind(DOOR_DELTA[dir], cell_key))
+				trg.set_meta("lorien_wired", true)
 	_wire_room_doors(cell_key)
 
 
-## 触发区矩形=原轮询触发线向外让出玩家半箱（body 30×100 中心=origin）：
-## right 中心x>w-40 ⇔ x∈[w-40+15, w+帽]；left x<40 ⇔ x∈[-帽, 40-15]
-## up 中心y<345 且 |x-gx|<80 ⇔ y∈[帽, 345-50] 且 x∈[gx-65, gx+65]；down y>455 ⇔ y∈[455+50, 帽]
-## 重叠判定与旧轮询逐点等价；出生/落位点均已在触发带外（left 门区 x<25，落位 x≥83）
-func _make_door_zone(dir: String, w: float, gates: Dictionary) -> Area2D:
-	var area := Area2D.new()
-	area.collision_layer = 0
-	area.collision_mask = PLAYER_BODY_LAYER
-	area.monitorable = false
-	var x1 := 0.0
-	var x2 := 0.0
-	var y1 := 0.0
-	var y2 := 0.0
-	match dir:
-		"right":
-			x1 = w - 40.0 + PLAYER_HALF_X
-			x2 = w + ZONE_EDGE
-			y1 = ZONE_LOW
-			y2 = ZONE_HIGH
-		"left":
-			x1 = -ZONE_EDGE
-			x2 = 40.0 - PLAYER_HALF_X
-			y1 = ZONE_LOW
-			y2 = ZONE_HIGH
-		_:
-			var gx: float = float(gates[dir][0])
-			x1 = gx - (GATE_X_SNAP - PLAYER_HALF_X)
-			x2 = gx + (GATE_X_SNAP - PLAYER_HALF_X)
-			if dir == "up":
-				y1 = ZONE_LOW
-				y2 = GATE_UP_Y - PLAYER_HALF_Y
-			else:
-				y1 = GATE_DOWN_Y + PLAYER_HALF_Y
-				y2 = ZONE_HIGH
-	var shape := CollisionShape2D.new()
-	var rect := RectangleShape2D.new()
-	rect.size = Vector2(x2 - x1, y2 - y1)
-	shape.shape = rect
-	shape.position = Vector2((x1 + x2) * 0.5, (y1 + y2) * 0.5)
-	area.add_child(shape)
-	return area
+## override 门对传送入口（DOOR_TELEPORT_OVERRIDE 配置）；source_cell 校验防邻格越界 Trigger
+func _on_door_override_entered(body: Node2D, target_cell: Vector2i, target_door: String, source_cell: Vector2i) -> void:
+	if _transitioning or body != _player:
+		return
+	if source_cell != _cur:
+		return
+	_teleport_to(target_cell, target_door)
 
 
-## 静态房门面注入：Gates 子节点里的 LorienDoor（门面场景根的 Door 子节点）按本格 doors 配置 setup；
-## 徽记序号=邻格 BFS 推进序、类型=邻格房型、真 boss 紫名。组件自管视觉/光效/开闭（open=false 全隐）；
-## 触发带 Area2D 仍由 _make_door_zone 代码生成（门面 Trigger 为门扇矩形与触发带不等价，不接线，留编辑器预览）
-func _wire_room_doors(cell_key: Vector2i) -> void:
+## 传送换格：落位=目标格指定拱 get_landing_point()（门口朝向前，框外防弹回）
+func _teleport_to(cell_key: Vector2i, entry_door: String) -> void:
+	if not _cells.has(cell_key) or _static_room_node(cell_key) == "":
+		push_warning("Lorien: override 传送目标 (%s) 无效" % [str(cell_key)])
+		return
+	var room: Dictionary = _data["rooms"][str(_cell_rooms[cell_key])]
+	var w: float = float(room.get("width", 1600.0))
+	var gates: Dictionary = room.get("gates", {})
+	var doors: Dictionary = _cells[cell_key].get("doors", {})
+	var door := _find_door(_room_gates(cell_key), entry_door)
+	var pos: Vector2
+	if door != null and _trigger_reachable(door, w):
+		pos = door.get_landing_point()
+	else:
+		# 目标拱不可用 → 旧 gates 公式兜底（按 entry_door 反向内侧）
+		if entry_door == "left":
+			pos = Vector2(float(gates["right"][0]) - 70.0, 347.0) if bool(doors.get("right", false)) else Vector2(90.0, 347.0)
+		elif entry_door == "right":
+			pos = Vector2(float(gates["left"][0]) + 70.0, 347.0) if bool(doors.get("left", false)) else Vector2(90.0, 347.0)
+		elif entry_door == "up":
+			pos = Vector2(float(gates["down"][0]), 440.0)
+		else:
+			pos = Vector2(float(gates["up"][0]), 350.0)
+	_switch_to(cell_key, pos)
+
+
+## 换格核心：BGM/显隐/触发重建/怪物 + 玩家落位（_goto_cell 与 override 传送共用）
+func _switch_to(cell_key: Vector2i, pos: Vector2) -> void:
+	_transitioning = true
+	_cur = cell_key
+	_build_cell(cell_key)
+	_player.position = pos
+	log.info("Lorien: 进入格 (%d,%d) [%s]" % [_cur.x, _cur.y, str(_cell_rooms[_cur])])
+	if _minimap != null:
+		_minimap.set_player_cell(_cur)
+	_transitioning = false
+
+
+## 当前格静态房 Gates 容器（Room position=0，房局部坐标=全局；未静态化/缺容器返回 null）
+func _room_gates(cell_key: Vector2i) -> Node2D:
 	var static_name := _static_room_node(cell_key)
 	if static_name == "":
-		return
-	var gates_node: Node2D = _rooms_root.get_node_or_null(NodePath(static_name + "/Gates"))
+		return null
+	return _rooms_root.get_node_or_null(NodePath(static_name + "/Gates"))
+
+
+## Gates 下找指定方向门组件（门面场景根的 Door 子节点，兼容基件直摆）
+func _find_door(gates_node: Node2D, dir: String) -> LorienDoor:
+	if gates_node == null:
+		return null
+	for child in gates_node.get_children():
+		var door := child as LorienDoor
+		if door == null:
+			door = (child as Node2D).get_node_or_null(^"Door") as LorienDoor
+		if door != null and door.dir_key() == dir:
+			return door
+	return null
+
+
+## 门组件门扇触发框与玩家 body 可达区域有交集才可组件化触发
+## （body 30×100 中心可走带 x∈[20,w-20] y∈[PLAYER_Y_MIN,PLAYER_Y_MAX]；重叠 ⇔ 中心距框缘 ≤ 半箱）
+func _trigger_reachable(door: LorienDoor, w: float) -> bool:
+	var trg := door.get_door_trigger()
+	if trg == null:
+		return false
+	var cs := trg.get_child(0) as CollisionShape2D
+	var rect := cs.shape as RectangleShape2D
+	if rect == null:
+		return false
+	var half: Vector2 = rect.size * 0.5
+	var center: Vector2 = (door.get_parent() as Node2D).position + cs.position
+	return center.x + half.x + PLAYER_HALF_X > 20.0 \
+		and center.x - half.x - PLAYER_HALF_X < w - 20.0 \
+		and center.y + half.y + PLAYER_HALF_Y > PLAYER_Y_MIN \
+		and center.y - half.y - PLAYER_HALF_Y < PLAYER_Y_MAX
+
+
+func _wire_room_doors(cell_key: Vector2i) -> void:
+	var gates_node := _room_gates(cell_key)
 	if gates_node == null:
 		return
 	var doors: Dictionary = _cells[cell_key].get("doors", {})
@@ -299,11 +340,16 @@ func _wire_room_doors(cell_key: Vector2i) -> void:
 		var door := child as LorienDoor
 		if door == null:
 			door = (child as Node2D).get_node_or_null(^"Door") as LorienDoor
-		if door == null:
+		if door == null or not bool(doors.get(door.dir_key(), false)):
 			continue
-		var dir: String = door.dir_key()
-		var next: Vector2i = cell_key + DOOR_DELTA[dir]
-		door.setup(bool(doors.get(dir, false)), _dest_room_type(next), int(_cell_order.get(next, 0)), next == _boss_cell and _cells.has(next))
+		var dir_key := door.dir_key()
+		var overrides: Dictionary = DOOR_TELEPORT_OVERRIDE.get(cell_key, {})
+		var next: Vector2i
+		if overrides.has(dir_key) and overrides[dir_key] is Dictionary:
+			next = overrides[dir_key]["cell"]
+		else:
+			next = cell_key + DOOR_DELTA[dir_key]
+		door.setup(true, _dest_room_type(next), int(_cell_order.get(next, 0)), next == _boss_cell and _cells.has(next))
 
 
 ## 邻格房型 → 门徽记类型（PVF 房前缀语义：s=start b=boss bn=命名精英）
@@ -337,14 +383,18 @@ func _compute_cell_orders() -> void:
 				queue.append(nxt)
 
 
-## 走门事件入口：仅玩家本体响应；_transitioning 防换格途中重复触发
-func _on_door_zone_entered(body: Node2D, dir: Vector2i) -> void:
+
+## 走门事件入口：仅玩家本体响应；_transitioning 防换格途中重复触发；source_cell 校验防邻格越界 Trigger
+func _on_door_zone_entered(body: Node2D, dir: Vector2i, source_cell: Vector2i) -> void:
 	if _transitioning or body != _player:
+		return
+	if source_cell != _cur:
 		return
 	_goto_cell(dir)
 
 
-## 走门换格：目标格必须有静态房（编辑器摆好的场景）才传送；进入位置 = 反向门内（缺门则房间左缘）
+## 走门换格：目标格必须有静态房才传送；落位=对面门组件 get_landing_point()（门口朝向前区域，框外防弹回），
+## 无组件/门扇框不可达 → 旧 gates 公式兜底（落位安全带外）
 func _goto_cell(dir: Vector2i) -> void:
 	var next := _cur + dir
 	if not _cells.has(next):
@@ -355,22 +405,34 @@ func _goto_cell(dir: Vector2i) -> void:
 	_transitioning = true
 	_cur = next
 	_build_cell(_cur)
-	var gates: Dictionary = _room()["gates"]
-	var doors: Dictionary = _cell()["doors"]
-	var pos: Vector2
-	if dir.x > 0:
-		pos = Vector2(float(gates["left"][0]) + 70.0, 347.0) if bool(doors.get("left", false)) else Vector2(90.0, 347.0)
-	elif dir.x < 0:
-		pos = Vector2(float(gates["right"][0]) - 70.0, 347.0) if bool(doors.get("right", false)) else Vector2(90.0, 347.0)
-	elif dir.y > 0:
-		pos = Vector2(float(gates["up"][0]), 350.0)
-	else:
-		pos = Vector2(float(gates["down"][0]), 440.0)
-	_player.position = pos
+	_player.position = _landing_for(next, dir)
 	log.info("Lorien: 进入格 (%d,%d) [%s]" % [_cur.x, _cur.y, str(_cell_rooms[_cur])])
 	if _minimap != null:
 		_minimap.set_player_cell(_cur)
 	_transitioning = false
+
+
+## 进入落位：目标格对面方向门组件 get_landing_point()（门口朝向前区域）；兜底=旧 gates 公式
+func _landing_for(cell_key: Vector2i, dir: Vector2i) -> Vector2:
+	var opp_key := ""
+	for k: String in DOOR_DELTA:
+		if DOOR_DELTA[k] == -dir:
+			opp_key = k
+			break
+	var room: Dictionary = _data["rooms"][str(_cell_rooms[cell_key])]
+	var w: float = float(room.get("width", 1600.0))
+	var gates: Dictionary = room.get("gates", {})
+	var doors: Dictionary = _cells[cell_key].get("doors", {})
+	var door := _find_door(_room_gates(cell_key), opp_key)
+	if door != null and bool(doors.get(opp_key, false)) and _trigger_reachable(door, w):
+		return door.get_landing_point()
+	if dir.x > 0:
+		return Vector2(float(gates["left"][0]) + 70.0, 347.0) if bool(doors.get("left", false)) else Vector2(90.0, 347.0)
+	if dir.x < 0:
+		return Vector2(float(gates["right"][0]) - 70.0, 347.0) if bool(doors.get("right", false)) else Vector2(90.0, 347.0)
+	if dir.y > 0:
+		return Vector2(float(gates["up"][0]), 350.0)
+	return Vector2(float(gates["down"][0]), 440.0)
 
 
 func _build_cell(cell_key: Vector2i) -> void:
