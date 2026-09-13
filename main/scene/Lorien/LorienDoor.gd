@@ -14,7 +14,8 @@ enum Dir { LEFT, RIGHT, UP, DOWN }
 ## 目的地房间类型（PVF 房文件前缀语义：s=start b=boss bn=命名精英 数字=普通）
 enum RoomType { NORMAL, ELITE, BOSS, START, END }
 
-## 玩家半箱（必须与 Lorien._patch_player 的 30×100 碰撞形状一致，否则触发等价性破坏）
+## 玩家半箱（落位点 _landing_local 用；⚠️ 玩家运行时已无碰撞形状——2026-09-13 三处形状全删，
+## 该常量现仅服务落位公式，DAMAGE BOX 数据体系接管时再统一）
 const PLAYER_HALF_X := 15.0
 const PLAYER_HALF_Y := 50.0
 ## 拱尺寸：侧门 145×252，上门 165×213，下门 207×137（sprite_map_pathgate.NPK 实测）
@@ -87,6 +88,11 @@ var open: bool = true:
 		open = v
 		_apply_visibility()
 		_refresh_badge()
+## 是否可传送（副本接线时注入：可达门=true；默认 false=不可传送）——仅可传送时显示光效 Light
+@export var teleportable: bool = false:
+	set(v):
+		teleportable = v
+		_apply_visibility()
 ## 这扇门通往的房间（来回对称：来路 = 对面房那扇半门的 dest）
 var dest_type: RoomType = RoomType.NORMAL:
 	set(v):
@@ -176,7 +182,7 @@ func _apply_visibility() -> void:
 	_set_vis("Tree", tree > 0 and (ed or open))
 	_set_vis("Arch", ed or open)
 	_set_vis("Panel", ed or open)
-	_set_vis("Light", ed or open)
+	_set_vis("Light", ed or (open and teleportable))
 
 
 func _refresh_badge() -> void:

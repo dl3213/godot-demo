@@ -52,7 +52,6 @@ centered = false
 [node name="Rooms" type="Node2D" parent="." unique_id=208926204]
 
 [node name="Room_0_0" type="Node2D" parent="Rooms" unique_id=2060551959]
-visible = false
 
 [node name="DecorBack" type="Node2D" parent="Rooms/Room_0_0" unique_id=6905683]
 
@@ -479,6 +478,7 @@ centered = false
 flip_h = true
 
 [node name="Room_0_1" type="Node2D" parent="Rooms" unique_id=1166470101]
+visible = false
 
 [node name="PassiveTrees" type="Node2D" parent="Rooms/Room_0_1" unique_id=1166470102]
 

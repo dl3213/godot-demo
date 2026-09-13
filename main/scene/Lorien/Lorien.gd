@@ -221,7 +221,7 @@ func _rebuild_door_zones(cell_key: Vector2i) -> void:
 		if not bool(doors.get(dir, false)) and not covered:
 			continue
 		var door := _find_door(gates_node, dir)
-		if door != null and _trigger_reachable(door, w):
+		if door != null and _apply_door_teleportable(door, w):
 			# 组件常驻不销毁：接线去重（一次连接永续），换格后由 body 位置自动决定是否触发
 			var trg := door.get_door_trigger()
 			if not trg.has_meta("lorien_wired"):
@@ -320,6 +320,14 @@ func _trigger_reachable(door: LorienDoor, w: float) -> bool:
 		and center.y - half.y - player_half.y < PLAYER_Y_MAX
 
 
+## 门可传送状态注入：由 _trigger_reachable 判定后写入组件（驱动 Light 光效显隐），返回是否可传送
+func _apply_door_teleportable(door: LorienDoor, w: float) -> bool:
+	var ok: bool = door != null and _trigger_reachable(door, w)
+	if door != null:
+		door.teleportable = ok
+	return ok
+
+
 func _wire_room_doors(cell_key: Vector2i) -> void:
 	var gates_node := _room_gates(cell_key)
 	if gates_node == null:
@@ -339,6 +347,7 @@ func _wire_room_doors(cell_key: Vector2i) -> void:
 		else:
 			next = cell_key + DOOR_DELTA[dir_key]
 		door.setup(true, _dest_room_type(next), int(_cell_order.get(next, 0)), next == _boss_cell and _cells.has(next))
+		_apply_door_teleportable(door, float(_room().get("width", 1600.0)))
 
 
 ## 邻格房型 → 门徽记类型（PVF 房前缀语义：s=start b=boss bn=命名精英）
