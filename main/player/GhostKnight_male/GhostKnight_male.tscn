@@ -9,10 +9,15 @@
 
 [ext_resource type="Script" path="res://main/combat/HitBox.gd" id="6_hitbox"]
 
+[ext_resource type="Script" path="res://main/combat/HurtBox.gd" id="7_hurtbox"]
+
 [sub_resource type="RectangleShape2D" id="BodyShape_rect"]
 size = Vector2(30, 100)
 
 [sub_resource type="RectangleShape2D" id="AttackHitBox_rect"]
+size = Vector2(60, 40)
+
+[sub_resource type="RectangleShape2D" id="HurtBox_rect"]
 size = Vector2(60, 40)
 
 [node name="GhostKnight_male" type="CharacterBody2D" unique_id=1570965276]
@@ -31,6 +36,14 @@ script = ExtResource("6_hitbox")
 [node name="CollisionShape2D" type="CollisionShape2D" parent="AttackHitBox"]
 shape = SubResource("AttackHitBox_rect")
 disabled = true
+
+[node name="HurtBox" type="Area2D" parent="."]
+collision_layer = 32
+collision_mask = 8
+script = ExtResource("7_hurtbox")
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="HurtBox"]
+shape = SubResource("HurtBox_rect")
 
 [node name="AnimatedSprite2D" type="AnimatedSprite2D" parent="." unique_id=352001365]
 visible = false

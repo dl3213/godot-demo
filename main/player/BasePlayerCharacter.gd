@@ -357,6 +357,10 @@ func _setup() -> void:
 		push_error("BasePC  stats 加载失败!")
 	_build_sprite_frames()
 	_load_attack_frame_config()
+	# 玩家受击盒（场景静态 HurtBox, layer32/mask8）：被敌人攻击盒命中 → 扣血/硬直/闪红
+	var hurt_box := get_node_or_null("HurtBox") as HurtBox
+	if hurt_box and not hurt_box.damage_received.is_connected(_on_damage_received):
+		hurt_box.damage_received.connect(_on_damage_received)
 	# 攻击命中反馈：敌人 HurtBox 侧命中后回调本盒 hit_landed → 播命中音效（各职业 _get_attack_hit_sfx_paths）
 	var atk_box := get_node_or_null("AttackHitBox") as HitBox
 	if atk_box and not atk_box.hit_landed.is_connected(_on_attack_landed):
@@ -712,6 +716,22 @@ func _update_attack_hitbox(anim_name: String, local_frame: int) -> void:
 	if cs and cs.shape is RectangleShape2D:
 		(cs.shape as RectangleShape2D).size = size
 	box.reset_hits()
+
+
+## 受击盒形状同步（场景静态 HurtBox 的 CollisionShape2D）：与身体形状同源（DAMAGE BOX 并集）；
+## 无数据帧保留旧尺寸（避免受击判定抖动）
+func _sync_hurt_shape() -> void:
+	var hurt := get_node_or_null("HurtBox") as HurtBox
+	if hurt == null:
+		return
+	var cs := hurt.get_node_or_null("CollisionShape2D") as CollisionShape2D
+	if cs == null:
+		return
+	var span := _boxes_span(_anim_clips_anim(), _anim_clips_frame())
+	if span == Vector2.ZERO:
+		return
+	if cs.shape is RectangleShape2D:
+		(cs.shape as RectangleShape2D).size = span
 
 
 ## 身体形状尺寸：当前动画帧的 DAMAGE BOX 并集（无数据 → 回退常量）
@@ -1469,6 +1489,17 @@ func _change_state(new_state: State) -> void:
 func _on_damage_received(damage: float, knockback: Vector2) -> void:
 	if current_state == State.Damage1:
 		return
+	if current_state == State.Dead:
+		return
+	# 扣血（受击无敌由 HurtBox.invincible_time 控制，默认 0.5s）
+	if stats:
+		var old_hp := stats.hp
+		stats.hp = maxf(0.0, stats.hp - damage)
+		hp_changed.emit(old_hp, stats.hp, stats.hp_max)
+		damage_taken.emit(damage, null)
+		if stats.hp <= 0.0:
+			_on_died()
+			return
 	if playable.running:
 		playable.running = false
 		run_stopped.emit()
@@ -1738,7 +1769,8 @@ func _on_level_up(new_level: int) -> void:
 # ============================================================================
 
 func _on_animated_frame_changed() -> void:
-	_sync_body_shape()  # 身体形状随动画帧更新（DAMAGE BOX 数据驱动）
+	_sync_body_shape()   # 身体形状随动画帧更新（DAMAGE BOX 数据驱动）
+	_sync_hurt_shape()   # 受击盒形状同源更新（受击判定用）
 	var anim_name := animated_sprite.animation
 	var local_frame := animated_sprite.frame
 	_update_attack_hitbox(anim_name, local_frame)  # 攻击帧内激活攻击盒（见下）

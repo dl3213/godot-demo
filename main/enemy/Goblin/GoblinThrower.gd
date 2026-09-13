@@ -49,6 +49,7 @@ func _add_lord_tag() -> void:
 
 
 func _on_frame_hook() -> void:
+	super._on_frame_hook()  # 攻击盒帧激活（基类）
 	if animated_sprite.animation != "attack":
 		return
 	if animated_sprite.frame == 0:

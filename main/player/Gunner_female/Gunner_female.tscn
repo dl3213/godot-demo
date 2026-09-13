@@ -5,8 +5,13 @@
 [ext_resource type="Script" uid="uid://xcvg3e6o1hu4" path="res://main/player/HitboxDebug.gd" id="4"]
 [ext_resource type="Script" uid="uid://ctvhhvl7rgdm3" path="res://main/ui/EquipmentPanel.gd" id="7_equip_panel"]
 
+[ext_resource type="Script" path="res://main/combat/HurtBox.gd" id="7_hurtbox"]
+
 [sub_resource type="RectangleShape2D" id="BodyShape_rect"]
 size = Vector2(30, 100)
+
+[sub_resource type="RectangleShape2D" id="HurtBox_rect"]
+size = Vector2(60, 40)
 
 [node name="Gunner_female" type="CharacterBody2D" unique_id=54895649]
 script = ExtResource("1")
@@ -15,6 +20,14 @@ character_id = "f_gunner"
 
 [node name="BodyShape" type="CollisionShape2D" parent="."]
 shape = SubResource("BodyShape_rect")
+
+[node name="HurtBox" type="Area2D" parent="."]
+collision_layer = 32
+collision_mask = 8
+script = ExtResource("7_hurtbox")
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="HurtBox"]
+shape = SubResource("HurtBox_rect")
 
 [node name="AnimatedSprite2D" type="AnimatedSprite2D" parent="." unique_id=1270172934]
 visible = false

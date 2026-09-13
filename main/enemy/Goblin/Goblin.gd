@@ -43,9 +43,13 @@ func _ready() -> void:
 func _physics_process(_delta: float) -> void:
 	# 行走带约束（feet 带 380~520，body 原点=脚底）
 	position.y = clampf(position.y, 380.0, 520.0)
-	# 面向同步（State_Chase 翻转 flip_h）→ 近战判定盒随面向
+	# 面向同步（State_Chase 翻转 flip_h）→ 攻击判定盒随面向镜像
+	# ⚠️ 偏移加在 CollisionShape2D 上（tscn 已含 (30,-24)），不可同时改 HitBox.position，
+	#    否则与形状自身偏移叠加 → 判定盒跑到两倍偏移处，永远打不到目标
 	facing = -1 if animated_sprite.flip_h else 1
-	hit_box.position.x = 30.0 * facing
+	var hb_cs := hit_box.get_node_or_null("CollisionShape2D") as CollisionShape2D
+	if hb_cs:
+		hb_cs.position.x = 30.0 * facing
 
 
 ## 动作帧组 → SpriteFrames（子类换帧目录/帧表覆盖 _build_anims）
@@ -77,6 +81,9 @@ func _add_anim(sf: SpriteFrames, anim: String, frames: Array, loop: bool, fps: f
 		sf.add_frame(anim, load(frame_dir + "frame_%02d.png" % i))
 
 
-## 帧变化钩子（投掷哥布林覆盖：attack 中段丢石）
+## 帧变化钩子：攻击判定盒仅在 attack 动画期间启用（避免站立也能打到玩家）；
+## 投掷哥布林覆写时需 super._on_frame_hook()
 func _on_frame_hook() -> void:
-	pass
+	var cs := hit_box.get_node_or_null("CollisionShape2D") as CollisionShape2D
+	if cs:
+		cs.disabled = animated_sprite.animation != "attack"

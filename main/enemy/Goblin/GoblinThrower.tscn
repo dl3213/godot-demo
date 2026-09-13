@@ -44,12 +44,12 @@ shape = SubResource("hurt")
 z_index = -1
 collision_layer = 8
 collision_mask = 32
-monitorable = false
 script = ExtResource("3")
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="HitBox"]
 position = Vector2(0, -24)
 shape = SubResource("hit")
+disabled = true
 
 [node name="DetectionArea" type="Area2D" parent="."]
 z_index = -1
