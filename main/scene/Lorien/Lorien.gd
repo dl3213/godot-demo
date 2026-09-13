@@ -18,8 +18,8 @@ const FEET_MAX := 520.0
 ## 玩家可走带 = 完整地板范围（草冠沿 y=295 ~ 画面底 600；body 中心，feet = origin+53）
 const PLAYER_Y_MIN := 242.0
 const PLAYER_Y_MAX := 547.0
-## 玩家身体形状尺寸：由角色 DAMAGE BOX 数据逐帧驱动（anim_clips[anim].hitboxes，见 _boxes_span）；
-## 门可达判定 _trigger_reachable 用其半箱（同源，天然一致）。默认 30×100 为回退值。
+## 玩家半箱（门可达判定 _trigger_reachable 用）。⚠️ 玩家运行时已无碰撞形状（见 _patch_player），
+## 该值仅作判定回退默认；将来身体/受击判定统一走 DNF DAMAGE BOX 数据。
 var _player_body_size := Vector2(30.0, 100.0)
 const DOOR_DELTA := {"right": Vector2i(1, 0), "left": Vector2i(-1, 0), "up": Vector2i(0, -1), "down": Vector2i(0, 1)}
 ## 非标准传送覆盖（greed 掩码之外的用户自定义门对）：格 → {门朝向 → 传送目标}
@@ -173,85 +173,15 @@ func _spawn_player() -> void:
 	_patch_player()
 
 
-## 玩家运行时补全（副本专用，不改角色 tscn/基类）：
-## ① "player" 组（AI 索敌约定）
-## ② 身体碰撞形状——**唯一**形状，尺寸完全由 DNF DAMAGE BOX 数据驱动
-##    （anim_clips[anim].hitboxes，与 HitboxDebug 同一数据源），随动画帧逐帧跟随；
-##    该形状是 body_entered（门扇 Trigger / 敌人 DetectionArea 索敌）所必需，不额外叠加
-## ⚠️ 代码受击箱（DungeonHurtBox）已移除（2026-09-11）——受击判定同样走 DAMAGE BOX 数据体系
-var _player_shape: CollisionShape2D = null
-var _player_shape_key := ""                     # "动画/帧" 去重，避免重复解析
-
-
+## 玩家运行时补全（副本专用）：仅加入 "player" 组（AI 索敌约定）
+## ⚠️ 玩家碰撞形状已全部移除（2026-09-13 用户指令）：
+##    · 角色侧 BodyCollision 已删（2faf6919）· 副本侧补形状已删（本改动）· 代码受击箱已删（b4f3fe03）
+##    → 玩家运行时【零物理形状】：依赖 Area2D.body_entered 的检测不再感知玩家
+##      （洛兰门扇 Trigger 传送 / 敌人 DetectionArea 索敌 / 城镇 body_entered 交互均受影响）
+##    后续方向：身体与受击判定统一改由 DNF DAMAGE BOX 数据（anim_clips[anim].hitboxes）驱动
 func _patch_player() -> void:
 	_player.add_to_group("player")
-	_player_shape = CollisionShape2D.new()
-	_player_shape.name = "BodyShape"
-	var shape := RectangleShape2D.new()
-	shape.size = _player_body_size
-	_player_shape.shape = shape
-	_player.add_child(_player_shape)
-	_sync_player_body_size()
-	var spr: AnimatedSprite2D = _player.get("animated_sprite")
-	if spr and not spr.frame_changed.is_connected(_sync_player_body_size):
-		spr.frame_changed.connect(_sync_player_body_size)
 
-
-## 当前动画帧的 DAMAGE BOX 并集 → 身体形状（无数据帧保留上次有效尺寸，避免 body_entered 抖动）
-func _sync_player_body_size() -> void:
-	if not is_instance_valid(_player) or _player_shape == null:
-		return
-	var spr: AnimatedSprite2D = _player.get("animated_sprite")
-	if spr == null:
-		return
-	var key := "%s/%d" % [spr.animation, spr.frame]
-	if key == _player_shape_key:
-		return
-	var size := _boxes_span(str(spr.animation), spr.frame)
-	if size == Vector2.ZERO:
-		return  # 该帧无 DAMAGE BOX 数据 → 保留旧形状
-	_player_shape_key = key
-	_player_body_size = size
-	var sh := _player_shape.shape as RectangleShape2D
-	if sh:
-		sh.size = size
-
-
-## 取某动画某帧的 DAMAGE BOX 并集尺寸（frame < 0 → 该动画全部帧）；无数据返回 ZERO
-func _boxes_span(anim: String, frame: int) -> Vector2:
-	var clips: Variant = _player.get("_anim_clips_data") if _player else null
-	if not (clips is Dictionary):
-		return Vector2.ZERO
-	var clip: Variant = (clips as Dictionary).get(anim)
-	if not (clip is Dictionary):
-		return Vector2.ZERO
-	var hb: Variant = (clip as Dictionary).get("hitboxes")
-	if not (hb is Dictionary) or (hb as Dictionary).is_empty():
-		return Vector2.ZERO
-	var keys: Array = (hb as Dictionary).keys() if frame < 0 else [str(frame)]
-	var min_x := INF
-	var min_y := INF
-	var max_x := -INF
-	var max_y := -INF
-	for k: Variant in keys:
-		var boxes: Variant = (hb as Dictionary).get(str(k))
-		var arr: Array = boxes if boxes is Array else [boxes]
-		for b: Variant in arr:
-			if not (b is Dictionary):
-				continue
-			var bx := float((b as Dictionary).get("x", 0.0))
-			var by := float((b as Dictionary).get("y", 0.0))
-			var bw := float((b as Dictionary).get("w", 0.0))
-			var bh := float((b as Dictionary).get("h", 0.0))
-			if bw <= 0.0 or bh <= 0.0:
-				continue
-			min_x = min(min_x, bx - bw / 2.0)
-			max_x = max(max_x, bx + bw / 2.0)
-			min_y = min(min_y, by - bh / 2.0)
-			max_y = max(max_y, by + bh / 2.0)
-	if max_x > min_x and max_y > min_y:
-		return Vector2(max_x - min_x, max_y - min_y)
-	return Vector2.ZERO
 
 
 func _process(_delta: float) -> void:
