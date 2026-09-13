@@ -26,16 +26,30 @@ extends Node2D
 var _diag_done := false
 var _atk_cache_key := ""          # 攻击盒并集缓存键（"动画/帧"）
 var _atk_cache_rect := Rect2()    # 缓存的攻击盒并集矩形
+var _state_key := ""              # 上次绘制状态（动画/帧/朝向），变化才重绘
 
 
 func _ready() -> void:
 	z_index = 300
-	# 编辑器里跟随 AnimatedSprite2D 帧变化：连信号重绘，比每帧轮询更可靠
-	var ch := get_parent() as BasePlayerCharacter
-	if ch and ch.animated_sprite:
-		ch.animated_sprite.frame_changed.connect(_on_frame_changed)
+	# 编辑器里跟随 AnimatedSprite2D 帧变化：连信号重绘。
+	# ⚠️ 子节点 _ready 先于父节点 _setup()，此刻 ch.animated_sprite 还是 null —— 按节点名兜底取，
+	#    否则信号永远接不上（编辑器表现为画一次后再也不更新/不显示）。
+	var spr := _sprite()
+	if spr and not spr.frame_changed.is_connected(_on_frame_changed):
+		spr.frame_changed.connect(_on_frame_changed)
 	if not Engine.is_editor_hint() and not runtime_enabled:
 		set_process(false)
+	queue_redraw()  # 保证进树后至少绘制一次（不依赖信号/编辑器是否重画视口）
+
+
+## 取角色的 AnimatedSprite2D（父节点字段未赋值时按场景节点名兜底）
+func _sprite() -> AnimatedSprite2D:
+	var ch := get_parent() as BasePlayerCharacter
+	if ch == null:
+		return null
+	if ch.animated_sprite:
+		return ch.animated_sprite
+	return ch.get_node_or_null("AnimatedSprite2D") as AnimatedSprite2D
 
 
 func _on_frame_changed() -> void:
@@ -43,10 +57,25 @@ func _on_frame_changed() -> void:
 
 
 func _process(_delta: float) -> void:
-	# ⚠️ 编辑器里不每帧重绘：帧变化已由 animated_sprite.frame_changed 触发 queue_redraw，
-	#    每帧重绘会让编辑器视口持续重画（叠加攻击盒计算后明显卡顿，表现为编辑器操作迟钝）
-	if not Engine.is_editor_hint() and runtime_enabled:
+	# 编辑器里**不**每帧重绘（每帧重画叠加攻击盒计算会让编辑器视口持续重画、操作迟钝），
+	# 但必须在"动画/帧/朝向"变化时重绘——原生帧模式下编辑器不会自动播动画，
+	# 光靠 frame_changed 信号不足以覆盖（切动画只改属性、首帧绘制可能早于 _setup 数据就绪）。
+	if Engine.is_editor_hint():
+		var key := _current_state_key()
+		if key != _state_key:
+			_state_key = key
+			queue_redraw()
+		return
+	if runtime_enabled:
 		queue_redraw()
+
+
+## 当前绘制状态标识（live → 跟随 AnimatedSprite2D；否则用固定 anim/frame）
+func _current_state_key() -> String:
+	var spr := _sprite()
+	if live and spr:
+		return "%s/%d/%d" % [spr.animation, spr.frame, 1 if spr.flip_h else 0]
+	return "%s/%d/fixed" % [anim, frame]
 
 
 func _draw() -> void:
@@ -58,9 +87,10 @@ func _draw() -> void:
 		return
 	var cur_anim := anim
 	var cur_frame := frame
-	if live and ch.animated_sprite:
-		cur_anim = ch.animated_sprite.animation
-		cur_frame = ch.animated_sprite.frame
+	var spr := _sprite()
+	if live and spr:
+		cur_anim = spr.animation
+		cur_frame = spr.frame
 	# 受击箱数据已整合进 anim_clips[anim].hitboxes（动画属性内嵌），防御非 Dictionary
 	var clip: Variant = ch._anim_clips_data.get(cur_anim)
 	if not (clip is Dictionary):
@@ -71,7 +101,7 @@ func _draw() -> void:
 		_diag("动画 %s 无碰撞箱数据（anim_clips 含 %d 个动画）" % [cur_anim, ch._anim_clips_data.size()])
 		return
 	var frames_dict: Dictionary = box_data
-	var facing: float = -1.0 if (ch.animated_sprite and ch.animated_sprite.flip_h) else 1.0
+	var facing: float = -1.0 if (spr and spr.flip_h) else 1.0
 	# image_pos 差值（渲染锚点平移，box 需一致）
 	var delta := ch._image_pos_delta(cur_anim)
 	# 原点标记：确认绘制本身生效
