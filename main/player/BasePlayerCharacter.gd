@@ -1743,7 +1743,8 @@ func _on_anim_finished(_state: State) -> void:
 # ============================================================================
 
 func _on_damage_taken(amount: float, _source) -> void:
-	var pos := global_position + Vector2(0, -80)
+	# 伤害数字显示在受伤者（自己）的右上角（原点=身体中心 → 右上偏移）
+	var pos := global_position + Vector2(26, -46)
 	FloatingText.show_at(pos, int(amount), false, self)
 
 
