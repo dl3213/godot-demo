@@ -681,6 +681,35 @@ func _build_nodes() -> void:
 		_reorder_equip_containers(equip_root)
 
 
+## 攻击盒（场景静态节点 AttackHitBox）帧驱动：仅在攻击帧区间内激活。
+## 数据：attack_frame_config（{职业}.json 的 attack_frames）+ config.collision.hitbox_size/hitbox_offset。
+## 命中链：本盒 layer=4 → 敌人 HurtBox(layer64/mask4) 的 area_entered → damage_received → 扣血。
+## 子类可关闭：_attack_hitbox_enabled()（如女枪普攻伤害全交子弹 → false）
+func _update_attack_hitbox(anim_name: String, local_frame: int) -> void:
+	var box := get_node_or_null("AttackHitBox") as HitBox
+	if box == null:
+		return
+	var rng: Variant = attack_frame_config.get(anim_name)
+	var active: bool = _attack_hitbox_enabled(anim_name) \
+		and rng is Array and (rng as Array).size() >= 2 \
+		and local_frame >= int((rng as Array)[0]) and local_frame <= int((rng as Array)[1])
+	var cs := box.get_node_or_null("CollisionShape2D") as CollisionShape2D
+	if cs:
+		cs.disabled = not active
+	if not active:
+		return
+	# 激活：按配置摆位/尺寸；新一段攻击允许再次命中（reset_hits）
+	var facing_sign := -1.0 if (animated_sprite and animated_sprite.flip_h) else 1.0
+	var offset: Vector2 = config.get("hitbox_offset", Vector2(40, -30))
+	var size: Vector2 = config.get("hitbox_size", Vector2(55, 38))
+	box.position = Vector2(offset.x * facing_sign, offset.y)
+	box.damage = stats.attack if stats else 10.0
+	box.knockback = Vector2(50.0 * facing_sign, -20.0)
+	if cs and cs.shape is RectangleShape2D:
+		(cs.shape as RectangleShape2D).size = size
+	box.reset_hits()
+
+
 ## 身体形状尺寸：当前动画帧的 DAMAGE BOX 并集（无数据 → 回退常量）
 func get_body_shape_size() -> Vector2:
 	var span := _boxes_span(_anim_clips_anim(), _anim_clips_frame())
@@ -1708,6 +1737,7 @@ func _on_animated_frame_changed() -> void:
 	_sync_body_shape()  # 身体形状随动画帧更新（DAMAGE BOX 数据驱动）
 	var anim_name := animated_sprite.animation
 	var local_frame := animated_sprite.frame
+	_update_attack_hitbox(anim_name, local_frame)  # 攻击帧内激活攻击盒（见下）
 	var start_frame: int = anim_start_frames.get(anim_name, 0)
 	# 非连续帧动画：实际 body 帧号从精确序列取（如 113,114,115,116,118...）
 	var seq: Array = anim_frame_seq.get(anim_name, [])
