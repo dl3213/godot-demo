@@ -158,7 +158,14 @@ func _draw() -> void:
 			draw_rect(_atk_cache_rect, Color(0, 1, 0, 0.22), true)
 			draw_rect(_atk_cache_rect, Color(0, 1, 0, 0.9), false, 1.5)
 		if show_weapon_boxes:
-			_draw_weapon_boxes(ch, cur_anim, cur_frame, facing, delta)
+			var wr := _draw_weapon_boxes(ch, cur_anim, cur_frame, facing, delta)
+			var dirs: Array = ch.get_weapon_ani_dirs()
+			draw_string(ThemeDB.fallback_font, Vector2(-70.0, -78.0),
+				"ATK C%d 语义  身体 %.0fx%.0f  武器 %.0fx%.0f  [%s]" % [
+					attack_box_semantics + 1, _atk_cache_rect.size.x, _atk_cache_rect.size.y,
+					wr.size.x, wr.size.y,
+					", ".join(dirs) if not dirs.is_empty() else "无武器盒数据"],
+				HORIZONTAL_ALIGNMENT_LEFT, -1, 11, Color(1, 1, 0))
 	if cur_frame < 0:
 		for key: String in frames_dict:
 			_draw_frame_boxes(frames_dict[key], facing, delta)
@@ -227,11 +234,13 @@ func _body_attack_rect(ch: BasePlayerCharacter, anim_name: String, frame: int, f
 	return out
 
 
-## 武器盒：当前装备武器类别、当前帧的候选（同帧多武器模型可能多条）
-func _draw_weapon_boxes(ch: BasePlayerCharacter, anim_name: String, frame: int, facing: float, delta: Vector2) -> void:
+## 武器盒：**当前装备武器**（条目 → 它的模型目录）当前帧的候选；返回并集矩形（画不出来时为空）
+func _draw_weapon_boxes(ch: BasePlayerCharacter, anim_name: String, frame: int, facing: float, delta: Vector2) -> Rect2:
 	var cands: Array = ch.get_weapon_attack_boxes_raw(anim_name, frame)
 	if cands.is_empty():
-		return
+		return Rect2()
+	var union := Rect2()
+	var first := true
 	for c: Variant in cands:
 		if not (c is Array):
 			continue
@@ -240,6 +249,9 @@ func _draw_weapon_boxes(ch: BasePlayerCharacter, anim_name: String, frame: int, 
 			continue
 		draw_rect(r, Color(1, 0.55, 0, 0.18), true)
 		draw_rect(r, Color(1, 0.55, 0, 0.95), false, 1.5)
+		union = r if first else union.merge(r)
+		first = false
+	return union
 
 
 ## 画当前帧身体的 bbox（蓝色），对照 DAMAGE BOX 是否贴合

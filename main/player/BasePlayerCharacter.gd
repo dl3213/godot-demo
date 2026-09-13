@@ -197,8 +197,9 @@ var _state_animations: Dictionary = {}
 # 动画名 → [[{x,y,w,h}, …], …]；x/y 为盒中心，语义与 anim_clips.hitboxes 一致
 var _attack_boxes: Dictionary = {}
 var _attack_boxes_loaded := false
-var _attack_boxes_body_raw: Dictionary = {}     # v2 json 的 body：{动画: {"frames": {帧号: [[s0..s5], ...]}}}
-var _attack_boxes_weapon_raw: Dictionary = {}   # v2 json 的 weapon：{武器类别: {动画: {"frames": {帧号: [{"box":[..], "dirs":[..]}]}}}}
+var _attack_boxes_body_raw: Dictionary = {}     # v2/v3 json 的 body：{动画: {"frames": {帧号: [[s0..s5], ...]}}}
+var _attack_boxes_weapon_raw: Dictionary = {}   # v3 weapon_dir：{模型目录: {动画: {"frames": {帧号: [[s0..s5]]}}}}
+var _attack_boxes_weapon_item: Dictionary = {}  # v3 weapon_item：{武器条目 id: [模型目录, ...]}
 
 # Inline animation data (from class JSON config, e.g. GhostKnight_male.json)
 var _anim_clips_data: Dictionary = {}
@@ -769,12 +770,13 @@ func _sync_hurt_shape() -> void:
 ## 缺失/该动画无数据 → 返回空数组 → 走手写回退（attack_frames + hitbox_size/offset）
 ## 注：只加载一次（_attack_boxes_loaded）；编辑器里也加载（便于 @tool 预览攻击盒），但不打日志
 ##
-## ⚠️ v2 结构（2026-09-13 起）：json 顶层 = {version, body, weapon, body_center}
+## ⚠️ v3 结构（2026-09-13 起）：json 顶层 = {version, body, body_center, weapon_dir, weapon_item}
 ##   · body_center = 旧读法（slot0/2=x, slot1/3=y）逐帧「中心+宽高」，运行期先用它（行为不变）
-##   · body / weapon = **原始六元组**（未换算；weapon 按武器类别分，含各武器模型差异）
-##   —— 武器盒尚未参与运行期合成：普攻判定框主要写在**武器动画**里（身体动画常为空），
+##   · body = 身体动画的**原始六元组**；weapon_dir = 按**武器模型目录**的武器动画原始六元组
+##   · weapon_item = 武器条目 id → 该 .equ 声明的模型目录（攻击范围按**武器本体**定义）
+##   —— 武器盒尚未参与运行期伤害合成：普攻判定框主要写在**武器动画**里（身体动画常为空），
 ##      且"武器长短"编码在武器盒内，待坐标语义定稿后再做「身体盒 ∪ 武器盒」。
-## v1（平铺 {动画: [[{x,y,w,h}]]}）仍兼容。
+## v2（weapon 按类别）/ v1（平铺 {动画: [[{x,y,w,h}]]}）仍兼容。
 func _get_attack_boxes(anim: String) -> Array:
 	_ensure_attack_boxes()
 	return _attack_boxes.get(anim, [])
@@ -797,12 +799,20 @@ func _ensure_attack_boxes() -> void:
 	var body_raw: Variant = d.get("body")
 	if body_raw is Dictionary:
 		_attack_boxes_body_raw = body_raw
-	var weapon_raw: Variant = d.get("weapon")
+	var weapon_raw: Variant = d.get("weapon_dir")   # v3：按武器模型目录
 	if weapon_raw is Dictionary:
 		_attack_boxes_weapon_raw = weapon_raw
+	else:
+		var weapon_v2: Variant = d.get("weapon")     # v2：按武器类别
+		if weapon_v2 is Dictionary:
+			_attack_boxes_weapon_raw = weapon_v2
+	var weapon_item: Variant = d.get("weapon_item")  # v3：武器条目 → 模型目录
+	if weapon_item is Dictionary:
+		_attack_boxes_weapon_item = weapon_item
 	if not Engine.is_editor_hint():
-		log.info("BasePC 攻击盒数据载入: {} 个动画（v={}，武器类别 {}）",
-			_attack_boxes.size(), d.get("version", 1), _attack_boxes_weapon_raw.keys())
+		log.info("BasePC 攻击盒数据载入: {} 个动画（v={}，武器目录 {} / 条目 {}）",
+			_attack_boxes.size(), d.get("version", 1),
+			_attack_boxes_weapon_raw.size(), _attack_boxes_weapon_item.size())
 
 
 ## 身体动画某帧的攻击盒**原始六元组**（v2 json 的 body；无数据返回空数组）
@@ -811,22 +821,34 @@ func get_attack_boxes_raw(anim: String, frame: int) -> Array:
 	return _attack_boxes_raw_of(_attack_boxes_body_raw, anim, frame)
 
 
-## 当前装备**武器类别**某帧的攻击盒**原始六元组**候选（同帧多武器模型可能多条）
-## 武器类别 = equ_path 里 weapon/ 后第一段（如 katana/hsword/…），与 json 的 weapon 键同名
+## 当前装备**武器本体**某帧的攻击盒**原始六元组**候选（同帧多候选按目录列出）
+## v3：武器条目 → 该 .equ 声明的**模型目录**（`weapon_item`）→ 目录盒（`weapon_dir`）；
+## v2 回退：按武器类别（`weapon`）
+## ⚠️ 攻击范围按武器本体定义（同类别的不同武器长度不同 → 目录不同 → 盒不同），类别只是目录分组
 func get_weapon_attack_boxes_raw(anim: String, frame: int) -> Array:
-	_ensure_attack_boxes()
-	var cls := _get_weapon_type()
-	var cls_data: Variant = _attack_boxes_weapon_raw.get(cls)
-	if not (cls_data is Dictionary):
-		return []
-	var boxes := _attack_boxes_raw_of(cls_data as Dictionary, anim, frame)
-	if boxes.is_empty():
-		return []
-	# v2 的 weapon 每条带来源模型目录，这里只要 box 本体
 	var out: Array = []
-	for b: Variant in boxes:
-		out.append((b as Dictionary).get("box", []) if b is Dictionary else b)
+	for dir: Variant in get_weapon_ani_dirs():
+		var dir_data: Variant = _attack_boxes_weapon_raw.get(dir)
+		if not (dir_data is Dictionary):
+			continue
+		for b: Variant in _attack_boxes_raw_of(dir_data as Dictionary, anim, frame):
+			# v3 直接是六元组数组；v2 是 {"box": [...], "dirs": [...]}
+			out.append((b as Dictionary).get("box", []) if b is Dictionary else b)
 	return out
+
+
+## 当前装备武器使用的武器动画**模型目录**列表（空 = 无数据/未装备）
+func get_weapon_ani_dirs() -> Array:
+	_ensure_attack_boxes()
+	var weapon_cfg: Variant = _equipment_config.get("weapon", {})
+	var item_id := ""
+	if weapon_cfg is Dictionary:
+		item_id = str((weapon_cfg as Dictionary).get("id", ""))
+	var dirs: Variant = _attack_boxes_weapon_item.get(item_id)
+	if dirs is Array and not (dirs as Array).is_empty():
+		return dirs
+	var cls := _get_weapon_type()   # v2 回退：按类别
+	return [cls] if not cls.is_empty() else []
 
 
 ## 从 {动画: {"frames": {帧号: [...]}}} 取某帧（body / weapon 两种结构共用）

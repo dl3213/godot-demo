@@ -962,6 +962,105 @@ class CharAttackBoxesTool:
         return out
 
     @staticmethod
+    def _tokens(path):
+        """ScriptFile → [(类型, 值)]；字符串已用 stringtable 还原。"""
+        table = ParsePtlTool.load_string_table(ParsePtlTool.STR_TABLE)
+        data = open(path, 'rb').read()
+        out = []
+        pos = 2
+        while pos + 5 <= len(data):
+            t = data[pos]
+            v = struct.unpack_from('<i', data, pos + 1)[0]
+            if t in (5, 6, 7, 8, 10):
+                out.append(('s', table[v] if 0 <= v < len(table) else ''))
+            elif t == 4:
+                out.append(('f', struct.unpack_from('<f', data, pos + 1)[0]))
+            else:
+                out.append(('i', v))
+            pos += 5
+        return out
+
+    @staticmethod
+    def _equ_weapon_dirs(path, job):
+        """从武器 .equ 取该职业那组 [layer variation] 的**模型目录名**（如 beamswdb1/beamswdc1）。
+
+        .equ 结构：[equipment type] [weapon] … [animation job] [swordman] [variation] …
+                  [layer variation] 2790 katanab / [equipment ani script] ….lay …
+        """
+        tk = CharAttackBoxesTool._tokens(path)
+        out = []
+        i = 0
+        while i < len(tk):
+            if tk[i][0] == 's' and tk[i][1].strip().lower() == '[animation job]':
+                j = i + 1
+                while j < len(tk) and tk[j][0] == 's' and not tk[j][1].strip().startswith('/'):
+                    if tk[j][1].strip().lower() == f'[{job}]':
+                        k = j + 1
+                        while k < len(tk):
+                            if tk[k][0] == 's':
+                                s = tk[k][1].strip()
+                                if s.lower() == '[animation job]':
+                                    break
+                                if s.lower() == '[layer variation]':
+                                    for m in range(k + 1, min(k + 5, len(tk))):
+                                        if tk[m][0] == 's':
+                                            nm = tk[m][1].strip()
+                                            if nm and not nm.startswith('[') and '/' not in nm:
+                                                out.append(nm)
+                                            break
+                            k += 1
+                    j += 1
+                i = j
+                continue
+            i += 1
+        return out
+
+    @staticmethod
+    def find_weapon_dir(weapon_root, dir_name):
+        """在 weapon/{类别}/ 下找模型目录（同名目录只应出现一次）。"""
+        hits = []
+        if not os.path.isdir(weapon_root):
+            return None
+        for cls in sorted(os.listdir(weapon_root)):
+            cand = os.path.join(weapon_root, cls, dir_name)
+            if os.path.isdir(cand):
+                hits.append(cand)
+        return hits[0] if hits else None
+
+    @staticmethod
+    def resolve_item_dirs(char, job):
+        """工程 equipment.json 的武器条目 → 模型目录列表（只保留 PVF 里真实存在的目录）。
+
+        ⚠️ 攻击范围按**武器本体**定义：每个 .equ 自己声明用哪套武器动画模型目录
+           （同类别的不同武器长度不同 → 目录不同 → 盒子不同；类别只是目录分组）。
+        返回 ({item_id: [目录, ...]}, [缺 .equ 的条目...])
+        """
+        proj = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+        eq_path = os.path.join(proj, 'main', 'player', char, 'equipment.json')
+        weapon_root = os.path.join(CharAttackBoxesTool.SCRIPT_ROOT, 'equipment', 'character', job, 'weapon')
+        if not os.path.exists(eq_path):
+            return {}, []
+        with open(eq_path, encoding='utf-8-sig') as f:
+            weapons = json.load(f).get('weapon', {})
+        root = CharAttackBoxesTool.SCRIPT_ROOT
+        out, missing = {}, []
+        for item_id, info in weapons.items():
+            ep = (info or {}).get('equ_path', '')
+            p = os.path.join(root, ep.replace('/', os.sep))
+            if not ep or not os.path.isfile(p):
+                missing.append(item_id)   # 有些条目 equ_path 只有目录（无文件名）
+                continue
+            try:
+                dirs = [d for d in dict.fromkeys(CharAttackBoxesTool._equ_weapon_dirs(p, job))
+                        if CharAttackBoxesTool.find_weapon_dir(weapon_root, d)]
+            except Exception:  # noqa: BLE001
+                missing.append(item_id)
+                continue
+            if dirs:
+                out[item_id] = dirs
+        return out, missing
+
+    @staticmethod
     def run(argv):
         for char, job in CharAttackBoxesTool.JOBS.items():
             char_json = os.path.join(CharAttackBoxesTool.PLAYER_DIR, char, char + '.json')
@@ -974,11 +1073,12 @@ class CharAttackBoxesTool:
                 clips = json.load(f).get('anim_clips', {})
             lower_map = {k.lower(): k for k in clips}
             result = {
-                'version': 2,
+                'version': 3,
                 'note': ('box = .ani ATTACK_BOX 原始六元组 [s0..s5]，未做语义换算；'
-                         'body=角色动画，weapon=按武器类别的武器动画（同帧多模型差异列全部候选）；'
+                         'body=角色动画；weapon_dir=按**武器模型目录**的武器动画（条目间共享）；'
+                         'weapon_item=工程武器条目 → 该条目 .equ 声明的模型目录（基础职业那组）；'
                          'body_center=旧读法(slot0/2=x, slot1/3=y)逐帧中心+宽高，供运行期沿用'),
-                'body': {}, 'weapon': {}, 'body_center': {},
+                'body': {}, 'body_center': {}, 'weapon_dir': {}, 'weapon_item': {},
             }
 
             # ① 身体动画
@@ -996,53 +1096,52 @@ class CharAttackBoxesTool:
                     result['body'][key] = {'frames': CharAttackBoxesTool._sparse(frames)}
                     result['body_center'][key] = CharAttackBoxesTool._center(frames)
 
-            # ② 武器动画（按武器类别；同帧同动作用集合去重并记录来源模型子目录）
+            # ② 武器动画：只扫"工程现有武器条目实际用到的模型目录"，按**目录**出盒（条目间共享）
+            #    ⚠️ 攻击范围按**武器本体**定义：每个 .equ 用 [layer variation] <id> <目录> 声明
+            #       自己用哪套武器动画（类别只是目录分组，同类别不同武器长度不同 → 目录不同 → 盒不同）
+            item_dirs, missing = CharAttackBoxesTool.resolve_item_dirs(char, job)
+            result['weapon_item'] = item_dirs
+            used_dirs = sorted({d for ds in item_dirs.values() for d in ds})
             scanned = 0
-            if os.path.isdir(weapon_root):
-                for cls_name in sorted(os.listdir(weapon_root)):
-                    cls_dir = os.path.join(weapon_root, cls_name)
-                    if not os.path.isdir(cls_dir):
+            for dir_name in used_dirs:
+                sub_dir = CharAttackBoxesTool.find_weapon_dir(weapon_root, dir_name)
+                if sub_dir is None:
+                    continue
+                per = {}  # 动画 → 帧号 → {六元组}
+                for fn in sorted(os.listdir(sub_dir)):
+                    if not fn.lower().endswith('.ani'):
                         continue
-                    per = {}  # 动画 → 帧号 → {六元组: [子目录, ...]}
-                    for sub in sorted(os.listdir(cls_dir)):
-                        sub_dir = os.path.join(cls_dir, sub)
-                        if not os.path.isdir(sub_dir):
-                            continue
-                        for fn in sorted(os.listdir(sub_dir)):
-                            if not fn.lower().endswith('.ani'):
-                                continue
-                            key = lower_map.get(fn[:-4].lower())
-                            if key is None:
-                                continue
-                            try:
-                                frames = CharAttackBoxesTool.parse_attack_raw(os.path.join(sub_dir, fn))
-                            except Exception:  # noqa: BLE001
-                                continue
-                            scanned += 1
-                            for i, fr in enumerate(frames):
-                                for b in fr:
-                                    cand = per.setdefault(key, {}).setdefault(str(i), {})
-                                    cand.setdefault(b, [])
-                                    if sub not in cand[b]:
-                                        cand[b].append(sub)
-                    if per:
-                        result['weapon'][cls_name] = {
-                            key: {'frames': {
-                                fi: [{'box': list(b), 'dirs': dirs}
-                                     for b, dirs in sorted(cands.items())]
-                                for fi, cands in sorted(frames.items(), key=lambda kv: int(kv[0]))
-                            }}
-                            for key, frames in sorted(per.items())
-                        }
-                        print(f'  {char}/{cls_name}: {len(per)} 个动作带 ATTACK_BOX')
+                    key = lower_map.get(fn[:-4].lower())
+                    if key is None:
+                        continue
+                    try:
+                        frames = CharAttackBoxesTool.parse_attack_raw(os.path.join(sub_dir, fn))
+                    except Exception:  # noqa: BLE001
+                        continue
+                    scanned += 1
+                    for i, fr in enumerate(frames):
+                        for b in fr:
+                            per.setdefault(key, {}).setdefault(str(i), {}).setdefault(b, None)
+                if per:
+                    result['weapon_dir'][dir_name] = {
+                        key: {'frames': {
+                            fi: [list(b) for b in sorted(cands)]
+                            for fi, cands in sorted(frames.items(), key=lambda kv: int(kv[0]))
+                        }}
+                        for key, frames in sorted(per.items())
+                    }
+            for d in used_dirs:
+                if d not in result['weapon_dir']:
+                    print(f'  ⚠ {char}: 目录 {d} 没解析到 ATTACK_BOX（或目录不存在）')
 
             out_path = os.path.join(CharAttackBoxesTool.PLAYER_DIR, char, char + '_attack_boxes.json')
             with open(out_path, 'w', encoding='utf-8') as f:
                 json.dump(result, f, ensure_ascii=False, separators=(',', ':'))
             body_frames = sum(len(v['frames']) for v in result['body'].values())
-            w_motions = sum(len(v) for v in result['weapon'].values())
+            w_motions = sum(len(v) for v in result['weapon_dir'].values())
             print(f'{char}: 身体 {len(result["body"])} 动作/{body_frames} 帧；'
-                  f'武器 {len(result["weapon"])} 类/{w_motions} 动作（扫描 {scanned} 个武器动画） → {out_path}')
+                  f'武器 {len(result["weapon_item"])} 条目/{len(result["weapon_dir"])} 目录/{w_motions} 动作'
+                  f'（扫描 {scanned} 个武器动画；缺 .equ {len(missing)} 条） → {out_path}')
 
 
 
