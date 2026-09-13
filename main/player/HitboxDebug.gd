@@ -26,7 +26,8 @@ extends Node2D
 ##   C4 = 位置 (s0,s1) 当**左上角** + 尺寸 (s4,s5)
 ## 选一帧攻击动画（如 Attack3 f2/f3），哪个框贴住刀光/弹道，哪个就是正确语义。
 ##   C5 = 分组式（x 取 s2/s3，y 取 s0/s1）
-@export_enum("C1:四角(s0,s1)-(s2,s3)", "C2:两组对调", "C3:中心(s0,s1)+尺寸(s4,s5)", "C4:左上(s0,s1)+尺寸(s4,s5)", "C5:分组 x=s2/s3,y=s0/s1")
+## ⚠️ 标签里**不能出现逗号**：@export_enum 把逗号当参数分隔符（写成 (s0,s1) 会直接 Parser Error）
+@export_enum("C1 四角 s0 s1 - s2 s3", "C2 两组对调", "C3 中心 s0 s1 + 尺寸 s4 s5", "C4 左上 s0 s1 + 尺寸 s4 s5", "C5 分组 x=s2 s3 / y=s0 s1")
 var attack_box_semantics: int = 0
 ## 叠画**当前装备武器类别**的武器盒（同帧多武器模型有差异时全部画出）
 @export var show_weapon_boxes: bool = true
