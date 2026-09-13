@@ -197,6 +197,8 @@ var _state_animations: Dictionary = {}
 # 动画名 → [[{x,y,w,h}, …], …]；x/y 为盒中心，语义与 anim_clips.hitboxes 一致
 var _attack_boxes: Dictionary = {}
 var _attack_boxes_loaded := false
+var _attack_boxes_body_raw: Dictionary = {}     # v2 json 的 body：{动画: {"frames": {帧号: [[s0..s5], ...]}}}
+var _attack_boxes_weapon_raw: Dictionary = {}   # v2 json 的 weapon：{武器类别: {动画: {"frames": {帧号: [{"box":[..], "dirs":[..]}]}}}}
 
 # Inline animation data (from class JSON config, e.g. GhostKnight_male.json)
 var _anim_clips_data: Dictionary = {}
@@ -774,18 +776,70 @@ func _sync_hurt_shape() -> void:
 ##      且"武器长短"编码在武器盒内，待坐标语义定稿后再做「身体盒 ∪ 武器盒」。
 ## v1（平铺 {动画: [[{x,y,w,h}]]}）仍兼容。
 func _get_attack_boxes(anim: String) -> Array:
-	if not _attack_boxes_loaded:
-		_attack_boxes_loaded = true
-		var path: String = get_script().resource_path.get_base_dir().path_join(_char_name + "_attack_boxes.json")
-		if FileAccess.file_exists(path):
-			var data: Variant = CharacterConfig.parse_json_file(path)
-			if data is Dictionary:
-				var d := data as Dictionary
-				var body_center: Variant = d.get("body_center")
-				_attack_boxes = body_center if body_center is Dictionary else d
-				if not Engine.is_editor_hint():
-					log.info("BasePC 攻击盒数据载入: {} 个动画（v={}）", _attack_boxes.size(), d.get("version", 1))
+	_ensure_attack_boxes()
 	return _attack_boxes.get(anim, [])
+
+
+## 攻击盒 json 只加载一次（v1 平铺 / v2 结构化都兼容）
+func _ensure_attack_boxes() -> void:
+	if _attack_boxes_loaded:
+		return
+	_attack_boxes_loaded = true
+	var path: String = get_script().resource_path.get_base_dir().path_join(_char_name + "_attack_boxes.json")
+	if not FileAccess.file_exists(path):
+		return
+	var data: Variant = CharacterConfig.parse_json_file(path)
+	if not (data is Dictionary):
+		return
+	var d := data as Dictionary
+	var body_center: Variant = d.get("body_center")
+	_attack_boxes = body_center if body_center is Dictionary else d
+	var body_raw: Variant = d.get("body")
+	if body_raw is Dictionary:
+		_attack_boxes_body_raw = body_raw
+	var weapon_raw: Variant = d.get("weapon")
+	if weapon_raw is Dictionary:
+		_attack_boxes_weapon_raw = weapon_raw
+	if not Engine.is_editor_hint():
+		log.info("BasePC 攻击盒数据载入: {} 个动画（v={}，武器类别 {}）",
+			_attack_boxes.size(), d.get("version", 1), _attack_boxes_weapon_raw.keys())
+
+
+## 身体动画某帧的攻击盒**原始六元组**（v2 json 的 body；无数据返回空数组）
+## 供 HitboxDebug 判定 .ani 槽位语义用；运行期伤害判定仍走 _get_attack_boxes()（中心盒）
+func get_attack_boxes_raw(anim: String, frame: int) -> Array:
+	return _attack_boxes_raw_of(_attack_boxes_body_raw, anim, frame)
+
+
+## 当前装备**武器类别**某帧的攻击盒**原始六元组**候选（同帧多武器模型可能多条）
+## 武器类别 = equ_path 里 weapon/ 后第一段（如 katana/hsword/…），与 json 的 weapon 键同名
+func get_weapon_attack_boxes_raw(anim: String, frame: int) -> Array:
+	_ensure_attack_boxes()
+	var cls := _get_weapon_type()
+	var cls_data: Variant = _attack_boxes_weapon_raw.get(cls)
+	if not (cls_data is Dictionary):
+		return []
+	var boxes := _attack_boxes_raw_of(cls_data as Dictionary, anim, frame)
+	if boxes.is_empty():
+		return []
+	# v2 的 weapon 每条带来源模型目录，这里只要 box 本体
+	var out: Array = []
+	for b: Variant in boxes:
+		out.append((b as Dictionary).get("box", []) if b is Dictionary else b)
+	return out
+
+
+## 从 {动画: {"frames": {帧号: [...]}}} 取某帧（body / weapon 两种结构共用）
+func _attack_boxes_raw_of(src: Dictionary, anim: String, frame: int) -> Array:
+	_ensure_attack_boxes()
+	var clip: Variant = src.get(anim)
+	if not (clip is Dictionary):
+		return []
+	var frames: Variant = (clip as Dictionary).get("frames")
+	if not (frames is Dictionary):
+		return []
+	var boxes: Variant = (frames as Dictionary).get(str(frame))
+	return boxes if boxes is Array else []
 
 
 ## 一帧多盒 → 并集矩形（盒坐标语义 = 中心 + 宽高，与 anim_clips.hitboxes 一致）

@@ -17,15 +17,19 @@ extends Node2D
 @export var live: bool = true
 ## 运行游戏时也绘制（false = 仅编辑器预览，默认行为）
 @export var runtime_enabled: bool = true
-## 是否绘制攻击盒（绿色，来自 .ani ATTACK_BOX 数据）；卡顿/只想看受击箱时可关闭
+## 是否绘制攻击盒（.ani ATTACK_BOX 原始六元组）；卡顿/只想看受击箱时可关闭
 @export var show_attack_boxes: bool = true
-## 诊断开关：同帧画出 ATTACK_BOX 的**候选坐标语义**，用来肉眼判定 .ani 六元组槽位顺序。
-## .json 里只存了导出后的「中心 x,y + 宽高」，三种候选都能由它反推（形状/位置不同）：
-##   绿 = L1 中心(cx,cy) 尺寸(w,h)  ← 当前实现
-##   品红 = L2 中心(cx,cy) 尺寸(h,w) ← 只把宽高对调
-##   橙 = L3 中心(cy,cx) 尺寸(h,w)  ← 中心与宽高都对调
+## 六元组 [s0..s5] 的坐标读法（.ani 槽位顺序尚未定稿，用眼睛判定）：
+##   C1 = 四角 (s0,s1)-(s2,s3)                ← 当前实现（导出/运行期也用它）
+##   C2 = 两组对调（x 取 s1/s3，y 取 s0/s2）
+##   C3 = 位置 (s0,s1) 当**中心** + 尺寸 (s4,s5)
+##   C4 = 位置 (s0,s1) 当**左上角** + 尺寸 (s4,s5)
 ## 选一帧攻击动画（如 Attack3 f2/f3），哪个框贴住刀光/弹道，哪个就是正确语义。
-@export var show_attack_box_variants: bool = false
+##   C5 = 分组式（x 取 s2/s3，y 取 s0/s1）
+@export_enum("C1:四角(s0,s1)-(s2,s3)", "C2:两组对调", "C3:中心(s0,s1)+尺寸(s4,s5)", "C4:左上(s0,s1)+尺寸(s4,s5)", "C5:分组 x=s2/s3,y=s0/s1")
+var attack_box_semantics: int = 0
+## 叠画**当前装备武器类别**的武器盒（同帧多武器模型有差异时全部画出）
+@export var show_weapon_boxes: bool = true
 
 @export var fill_color: Color = Color(1, 0, 0, 0.4)
 @export var outline_color: Color = Color(1, 1, 1, 1.0)
@@ -96,8 +100,8 @@ func _process(delta: float) -> void:
 ## 当前绘制状态标识（live → 跟随 AnimatedSprite2D；否则用固定 anim/frame）
 ## 含 Inspector 开关：改 show_attack_boxes / live 也要重绘（否则勾了没反应）
 func _current_state_key() -> String:
-	var flags := "%d%d%d" % [1 if show_attack_boxes else 0, 1 if live else 0,
-		1 if show_attack_box_variants else 0]
+	var flags := "%d%d%d%d" % [1 if show_attack_boxes else 0, 1 if live else 0,
+		1 if show_weapon_boxes else 0, attack_box_semantics]
 	var spr := _sprite()
 	if live and spr:
 		return "%s/%d/%d/%s" % [spr.animation, spr.frame, 1 if spr.flip_h else 0, flags]
@@ -142,21 +146,19 @@ func _draw() -> void:
 	draw_line(Vector2(0, -m), Vector2(0, m), Color(0, 1, 1, 0.9), 1.5)
 	# 身体参考框（蓝色）：显示该帧实际身体 bbox 在节点本地的位置，用于对照 box
 	_draw_body_ref(ch, cur_anim, cur_frame, facing)
-	# 攻击盒（绿色）：真实 .ani ATTACK_BOX 数据（tools/dnf char-attack-boxes 生成；一帧多盒取并集）
-	# —— 与受击箱对照即可判断坐标系是否对齐；卡顿时可在 Inspector 关闭 show_attack_boxes
-	if show_attack_boxes or show_attack_box_variants:
-		var atk_key := "%s/%d" % [cur_anim, cur_frame]
+	# 攻击盒：真实 .ani ATTACK_BOX 原始六元组（tools/dnf char-attack-boxes 生成）
+	#   绿 = 身体动画盒 ∪（同帧多盒取并集）   橙 = 当前装备武器类别的武器盒（每模型一条）
+	# 槽位读法由 attack_box_semantics 选择；与受击盒对照即可判断坐标系/语义是否对齐
+	if show_attack_boxes:
+		var atk_key := "%s/%d/%d" % [cur_anim, cur_frame, attack_box_semantics]
 		if atk_key != _atk_cache_key:
 			_atk_cache_key = atk_key
-			_atk_cache_rect = _attack_rect(ch, cur_anim, cur_frame)
-		if show_attack_boxes and _atk_cache_rect.size != Vector2.ZERO:
-			var ac: Vector2 = _atk_cache_rect.get_center()
-			var ar_rect := Rect2(Vector2(ac.x * facing - _atk_cache_rect.size.x * 0.5,
-				ac.y - _atk_cache_rect.size.y * 0.5), _atk_cache_rect.size)
-			draw_rect(ar_rect, Color(0, 1, 0, 0.25), true)
-			draw_rect(ar_rect, Color(0, 1, 0, 0.9), false, 1.5)
-		if show_attack_box_variants and _atk_cache_rect.size != Vector2.ZERO:
-			_draw_attack_variants(_atk_cache_rect, facing)
+			_atk_cache_rect = _body_attack_rect(ch, cur_anim, cur_frame, facing, delta)
+		if _atk_cache_rect.size != Vector2.ZERO:
+			draw_rect(_atk_cache_rect, Color(0, 1, 0, 0.22), true)
+			draw_rect(_atk_cache_rect, Color(0, 1, 0, 0.9), false, 1.5)
+		if show_weapon_boxes:
+			_draw_weapon_boxes(ch, cur_anim, cur_frame, facing, delta)
 	if cur_frame < 0:
 		for key: String in frames_dict:
 			_draw_frame_boxes(frames_dict[key], facing, delta)
@@ -181,24 +183,63 @@ func _attack_rect(ch: BasePlayerCharacter, anim_name: String, frame: int) -> Rec
 	return ch._union_box_rect(fb)
 
 
-## 画 ATTACK_BOX 的候选语义（判定 .ani 六元组槽位顺序用；见 show_attack_box_variants 说明）
-func _draw_attack_variants(base: Rect2, facing: float) -> void:
-	var c := base.get_center()
-	var s := base.size
-	_draw_semantic_rect(c, Vector2(s.y, s.x), facing, Color(1, 0, 1, 0.95))              # L2 品红
-	_draw_semantic_rect(Vector2(c.y, c.x), Vector2(s.y, s.x), facing, Color(1, 0.55, 0, 0.95))  # L3 橙
-	var legend := "ATK语义 绿=L1(现) %.0fx%.0f  品红=L2 %.0fx%.0f  橙=L3 %.0fx%.0f" % [
-		s.x, s.y, s.y, s.x, s.y, s.x]
-	draw_string(ThemeDB.fallback_font, Vector2(-70.0, -78.0), legend,
-		HORIZONTAL_ALIGNMENT_LEFT, -1, 11, Color(1, 1, 0))
+## 六元组 [s0..s5] → 节点本地矩形（按 attack_box_semantics 选读法；未做 facing/delta）
+func _rect_of(box: Array, mode: int) -> Rect2:
+	if box.size() < 6:
+		return Rect2()
+	var s0 := float(box[0]); var s1 := float(box[1])
+	var s2 := float(box[2]); var s3 := float(box[3])
+	var s4 := absf(float(box[4])); var s5 := absf(float(box[5]))
+	match mode:
+		1:   # C2 两组对调
+			return Rect2(Vector2(minf(s1, s3), minf(s0, s2)), Vector2(absf(s1 - s3), absf(s0 - s2)))
+		2:   # C3 位置(s0,s1) 作中心 + 尺寸(s4,s5)
+			return Rect2(Vector2(s0 - s4 * 0.5, s1 - s5 * 0.5), Vector2(s4, s5))
+		3:   # C4 位置(s0,s1) 作左上角 + 尺寸(s4,s5)
+			return Rect2(Vector2(s0, s1), Vector2(s4, s5))
+		4:   # C5 分组式：x 取 s2/s3，y 取 s0/s1
+			return Rect2(Vector2(minf(s2, s3), minf(s0, s1)), Vector2(absf(s2 - s3), absf(s0 - s1)))
+		_:   # C1 四角 (s0,s1)-(s2,s3)（当前实现）
+			return Rect2(Vector2(minf(s0, s2), minf(s1, s3)), Vector2(absf(s0 - s2), absf(s1 - s3)))
 
 
-func _draw_semantic_rect(center: Vector2, size: Vector2, facing: float, col: Color) -> void:
-	if size.x <= 0.0 or size.y <= 0.0:
+## 本地矩形 → 绘制矩形：按 facing 镜像 x，并减去 image_pos 锚点差（与受击盒同一套换算）
+func _place_local(r: Rect2, facing: float, delta: Vector2) -> Rect2:
+	var pos := Vector2(r.position.x - delta.x, r.position.y - delta.y)
+	if facing < 0.0:
+		pos.x = -(pos.x + r.size.x)
+	return Rect2(pos, r.size)
+
+
+## 身体动画当前帧的攻击盒并集（原始六元组按语义换算）
+func _body_attack_rect(ch: BasePlayerCharacter, anim_name: String, frame: int, facing: float, delta: Vector2) -> Rect2:
+	var boxes: Array = ch.get_attack_boxes_raw(anim_name, frame)
+	var out := Rect2()
+	var first := true
+	for b: Variant in boxes:
+		if not (b is Array):
+			continue
+		var r := _place_local(_rect_of(b as Array, attack_box_semantics), facing, delta)
+		if r.size.x <= 0.0 or r.size.y <= 0.0:
+			continue
+		out = r if first else out.merge(r)
+		first = false
+	return out
+
+
+## 武器盒：当前装备武器类别、当前帧的候选（同帧多武器模型可能多条）
+func _draw_weapon_boxes(ch: BasePlayerCharacter, anim_name: String, frame: int, facing: float, delta: Vector2) -> void:
+	var cands: Array = ch.get_weapon_attack_boxes_raw(anim_name, frame)
+	if cands.is_empty():
 		return
-	var r := Rect2(Vector2(center.x * facing - size.x * 0.5, center.y - size.y * 0.5), size)
-	draw_rect(r, Color(col.r, col.g, col.b, 0.12), true)
-	draw_rect(r, col, false, 1.5)
+	for c: Variant in cands:
+		if not (c is Array):
+			continue
+		var r := _place_local(_rect_of(c as Array, attack_box_semantics), facing, delta)
+		if r.size.x <= 0.0 or r.size.y <= 0.0:
+			continue
+		draw_rect(r, Color(1, 0.55, 0, 0.18), true)
+		draw_rect(r, Color(1, 0.55, 0, 0.95), false, 1.5)
 
 
 ## 画当前帧身体的 bbox（蓝色），对照 DAMAGE BOX 是否贴合
