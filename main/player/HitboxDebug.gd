@@ -107,7 +107,9 @@ func _draw_body_ref(ch: BasePlayerCharacter, cur_anim: String, cur_frame: int, f
 	var body_rect := Rect2(center - Vector2(float(b.w), float(b.h)) / 2.0, Vector2(float(b.w), float(b.h)))
 	draw_rect(body_rect, Color(0, 0.5, 1, 0.2), true)
 	draw_rect(body_rect, Color(0, 0.5, 1, 0.9), false, 1.0)
-	_diag("身体bbox 节点本地 中心(%d,%d) 尺寸%dx%d" % [int(center.x), int(center.y), int(b.w), int(b.h)])
+	var msg := "身体bbox 节点本地 中心(%d,%d) 尺寸%dx%d" % [
+		int(center.x), int(center.y), int(b.get("w", 0)), int(b.get("h", 0))]
+	_diag(str(msg))  # str() 显式兜底：避免 % 格式化结果被推断为非 String 时传参报错
 
 
 ## 一帧可能多个 box（数组）：全部画出，颜色随索引渐变区分
