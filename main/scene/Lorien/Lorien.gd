@@ -18,9 +18,8 @@ const FEET_MAX := 520.0
 ## 玩家可走带 = 完整地板范围（草冠沿 y=295 ~ 画面底 600；body 中心，feet = origin+53）
 const PLAYER_Y_MIN := 242.0
 const PLAYER_Y_MAX := 547.0
-## 玩家身体形状尺寸：由角色 DAMAGE BOX 数据（anim_clips["Stay"].hitboxes 全帧并集）解析，
-## 见 _resolve_player_body_size()；门可达判定 _trigger_reachable 用其半箱（同源，天然一致）。
-## 默认 30×100 为回退值（角色无数据时）。
+## 玩家身体形状尺寸：由角色 DAMAGE BOX 数据逐帧驱动（anim_clips[anim].hitboxes，见 _boxes_span）；
+## 门可达判定 _trigger_reachable 用其半箱（同源，天然一致）。默认 30×100 为回退值。
 var _player_body_size := Vector2(30.0, 100.0)
 const DOOR_DELTA := {"right": Vector2i(1, 0), "left": Vector2i(-1, 0), "up": Vector2i(0, -1), "down": Vector2i(0, 1)}
 ## 非标准传送覆盖（greed 掩码之外的用户自定义门对）：格 → {门朝向 → 传送目标}
@@ -181,7 +180,6 @@ func _spawn_player() -> void:
 ##    该形状是 body_entered（门扇 Trigger / 敌人 DetectionArea 索敌）所必需，不额外叠加
 ## ⚠️ 代码受击箱（DungeonHurtBox）已移除（2026-09-11）——受击判定同样走 DAMAGE BOX 数据体系
 var _player_shape: CollisionShape2D = null
-var _player_body_size := Vector2(30.0, 100.0)   # 当前形状尺寸（回退/最近有效值）
 var _player_shape_key := ""                     # "动画/帧" 去重，避免重复解析
 
 
