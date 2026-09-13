@@ -11,6 +11,7 @@
     extract-chr           三角色 .chr → 明文缓存 + chr_attributes JSON（原 extract_chr.py）
     skl-skills            PVF .skl 批量反编译 → {职业}_skills.json（原 extract_skl_skills.py）
     bullet-boxes          子弹 .ani ATTACK_BOX → bullet_boxes.json（原 extract_bullet_boxes.py）
+    char-attack-boxes                      角色 .ani ATTACK_BOX → {角色}_attack_boxes.json
     item-icons-extract    NPK 装备图标 PNG + icon_map.json（原 extract_item_icons.py [icon_map.txt]）
   【构建类】装备库合并 / 图集打包 / UI 底图组装 / 动画·配置构建
     equip-merge           equip/ 散件 JSON → equipment.json 合并（原 merge_equip_json.py）
@@ -882,6 +883,64 @@ class BulletBoxesTool:
         with open(BulletBoxesTool.OUT, 'w', encoding='utf-8') as f:
             json.dump(result, f, ensure_ascii=False, indent=1)
         print(f'写入: {BulletBoxesTool.OUT}')
+
+
+# ============================================================================
+# char_attack_boxes.py → CharAttackBoxesTool（角色 .ani ATTACK_BOX 导出）
+# ============================================================================
+
+class CharAttackBoxesTool:
+    """导出角色 .ani 的 ATTACK_BOX → main/player/{角色}/{角色}_attack_boxes.json（逐帧多盒）。
+
+    数据源：Script_extracted/character/{job}/animation/*.ani（复用 BulletBoxesTool.parse_boxes）。
+    动画名映射：.ani 文件名小写 ↔ {角色}.json 的 anim_clips 键（Attack1 ↔ attack1.ani，实测帧数一致）。
+    盒坐标：DNF 画法（面左），已归一化为 {x, y, w, h}（x=最左）；运行时按 facing 镜像。
+
+    ⚠️ 覆盖不完整：
+      · 普攻前几段（男鬼 Attack1/Attack2）的判定在 atattackinfo/*.atk（二进制，未解析）
+      · 女鬼目录不在该客户端（f_swordman 缺失，需从 PVF 解包后另补）
+
+    用法: python tools/dnf/dnf_tools.py char-attack-boxes
+    输出: main/player/GhostKnight_male/GhostKnight_male_attack_boxes.json
+          main/player/Gunner_female/Gunner_female_attack_boxes.json
+    """
+    JOBS = {'GhostKnight_male': 'swordman', 'Gunner_female': 'gunner'}
+    SCRIPT_ROOT = r'C:\Workspace\game\86幻境\86幻境客户端\Script_extracted\character'
+    PLAYER_DIR = r'C:\Workspace\4dev\godot\godot-demo\main\player'
+
+    @staticmethod
+    def run(argv):
+        for char, job in CharAttackBoxesTool.JOBS.items():
+            ani_dir = os.path.join(CharAttackBoxesTool.SCRIPT_ROOT, job, 'animation')
+            char_json = os.path.join(CharAttackBoxesTool.PLAYER_DIR, char, char + '.json')
+            if not os.path.isdir(ani_dir) or not os.path.exists(char_json):
+                print(f'[跳过] {char}: .ani 目录或角色 json 缺失')
+                continue
+            with open(char_json, encoding='utf-8-sig') as f:
+                clips = json.load(f).get('anim_clips', {})
+            lower_map = {k.lower(): k for k in clips}
+            result = {}
+            fails = 0
+            for fn in sorted(os.listdir(ani_dir)):
+                if not fn.lower().endswith('.ani'):
+                    continue
+                key = lower_map.get(fn[:-4].lower())
+                if key is None:
+                    continue  # 该 .ani 不在 anim_clips（如 pvp 版/未使用动画）
+                try:
+                    frames = BulletBoxesTool.parse_boxes(os.path.join(ani_dir, fn))
+                except Exception as exc:  # noqa: BLE001
+                    fails += 1
+                    continue
+                if any(frames):
+                    result[key] = frames
+            out_path = os.path.join(CharAttackBoxesTool.PLAYER_DIR, char, char + '_attack_boxes.json')
+            with open(out_path, 'w', encoding='utf-8') as f:
+                json.dump(result, f, ensure_ascii=False, indent=1)
+            total_frames = sum(sum(1 for fr in v if fr) for v in result.values())
+            print(f'{char}: {len(result)} 个动画带 ATTACK_BOX（有效帧 {total_frames}）'
+                  + (f'，解析失败 {fails}' if fails else '')
+                  + f' → {out_path}')
 
 
 # ============================================================================
@@ -3114,6 +3173,7 @@ SUBCOMMANDS = {
     "extract-chr": ExtractChrTool,
     "skl-skills": SklSkillsTool,
     "bullet-boxes": BulletBoxesTool,
+    "char-attack-boxes": CharAttackBoxesTool,
     "item-icons-extract": ItemIconsExtractTool,
     # 构建类
     "equip-merge": EquipMergeTool,
