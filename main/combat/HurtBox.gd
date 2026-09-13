@@ -1,8 +1,11 @@
-﻿class_name HurtBox extends Area2D
+class_name HurtBox extends Area2D
 
 signal damage_received(damage: float, knockback: Vector2)
 
 @export var owner_stats: BaseStats
+## 受击后无敌时长（秒）：0 = 无无敌（敌人用，保证连段每一击都生效）；
+## 玩家侧可设 0.5 做受击保护
+@export var invincible_time: float = 0.5
 
 var _invincible: bool = false
 var _invincible_timer: Timer
@@ -21,8 +24,10 @@ func _on_area_entered(area: Area2D) -> void:
 	if not hit_box:
 		return
 	damage_received.emit(hit_box.damage, hit_box.knockback)
+	if invincible_time <= 0.0:
+		return  # 无无敌帧：下一次命中立即生效
 	_invincible = true
-	_invincible_timer.start(0.5)
+	_invincible_timer.start(invincible_time)
 
 func _on_invincible_timeout() -> void:
 	_invincible = false
