@@ -71,11 +71,13 @@ func _process(_delta: float) -> void:
 
 
 ## 当前绘制状态标识（live → 跟随 AnimatedSprite2D；否则用固定 anim/frame）
+## 含 Inspector 开关：改 show_attack_boxes / live 也要重绘（否则勾了没反应）
 func _current_state_key() -> String:
+	var flags := "%d%d" % [1 if show_attack_boxes else 0, 1 if live else 0]
 	var spr := _sprite()
 	if live and spr:
-		return "%s/%d/%d" % [spr.animation, spr.frame, 1 if spr.flip_h else 0]
-	return "%s/%d/fixed" % [anim, frame]
+		return "%s/%d/%d/%s" % [spr.animation, spr.frame, 1 if spr.flip_h else 0, flags]
+	return "%s/%d/fixed/%s" % [anim, frame, flags]
 
 
 func _draw() -> void:
