@@ -110,14 +110,19 @@ func _draw() -> void:
 	if live and spr:
 		cur_anim = spr.animation
 		cur_frame = spr.frame
-	# 受击箱数据已整合进 anim_clips[anim].hitboxes（动画属性内嵌），防御非 Dictionary
-	var clip: Variant = ch._anim_clips_data.get(cur_anim)
+	# ⚠️ 防御：@tool 热重载后父节点实例可能"半新半旧"（成员槽位错位），明确报因而不是静默画不出
+	var clips: Variant = ch._anim_clips_data
+	if not (clips is Dictionary):
+		_diag("⚠️ 父节点 _anim_clips_data 类型异常（%s，应为 Dictionary）——@tool 脚本热重载残留的脏实例，请重启编辑器（只重载场景不够）"
+			% type_string(typeof(clips)))
+		return
+	var clip: Variant = clips.get(cur_anim)
 	if not (clip is Dictionary):
 		_diag("动画 %s 无 anim_clips 条目，跳过绘制" % cur_anim)
 		return
 	var box_data: Variant = (clip as Dictionary).get("hitboxes")
 	if not (box_data is Dictionary):
-		_diag("动画 %s 无碰撞箱数据（anim_clips 含 %d 个动画）" % [cur_anim, ch._anim_clips_data.size()])
+		_diag("动画 %s 无碰撞箱数据（anim_clips 含 %d 个动画）" % [cur_anim, clips.size()])
 		return
 	var frames_dict: Dictionary = box_data
 	var facing: float = -1.0 if (spr and spr.flip_h) else 1.0
@@ -238,6 +243,10 @@ func _draw_label(boxes: Variant, facing: float, delta: Vector2, text: String) ->
 ## 诊断打印：同一条消息只打一次（去重，避免刷屏；不同消息都会打出来，
 ## 因此"没显示"时能在输出面板看到卡在哪一步：_ready / _draw 进入 / 数据缺失）
 func _diag(msg: String) -> void:
+	# ⚠️ @tool 脚本热重载不给已存在实例重跑成员初始化（_diag_seen 会是 null）→ 先自愈再打印，
+	#    否则诊断本身会抛 "Nonexistent function 'has' in base 'Nil'"，把真正的错误盖掉。
+	if not (_diag_seen is Dictionary):
+		_diag_seen = {}
 	if _diag_seen.has(msg):
 		return
 	_diag_seen[msg] = true
