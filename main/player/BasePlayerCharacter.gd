@@ -192,6 +192,10 @@ var _state_animations: Dictionary = {}
 var _anim_clips_data: Dictionary = {}
 var _attack_frames_data: Dictionary = {}
 
+# 身体形状（BodyShape）：角色自身的物理形状，所有场景一致；尺寸逐帧由 DNF DAMAGE BOX 数据驱动
+const BODY_SHAPE_FALLBACK := Vector2(30.0, 100.0)
+var _body_shape_key: String = ""
+
 # 通用移动音效（DNF sounds_effect.npk，所有角色共用）
 const MOVE_SOUND_PATH: String = "res://assets/dnf/common/sound/stonewalk_01.ogg"  # 走路（WALK_STONE）
 const DASH_SOUND_PATH: String = "res://assets/dnf/common/sound/pub_run_01.ogg"    # 跑步（RUN_STONE_LOOP）
@@ -560,10 +564,18 @@ func _get_weapon_type() -> String:
 	return ""
 
 func _build_nodes() -> void:
-	# ⚠️ 玩家身体碰撞箱（BodyCollision）已移除（2026-09-13 用户指令）：@tool 使编辑器下也会
-	# 创建该 CollisionShape2D 并在 2D 视口显示（青蓝色框）；玩家物理身体形状改由后续方案提供。
-	# ⚠️ 影响：玩家 CharacterBody2D 无形状时，依赖 Area2D.body_entered 的检测将不再感知玩家
-	#（洛兰副本内有 _patch_player 的 30×100 形状兜底；城镇/房间的 body_entered 交互需另行提供形状）。
+	# 身体形状（BodyShape）= 角色自身的物理形状（所有场景一致，不再由副本代劳创建）。
+	# 尺寸逐帧由 DNF DAMAGE BOX 数据驱动（anim_clips[anim].hitboxes 全帧并集，
+	# 即 HitboxDebug 显示的那套受击盒数据）；用途：Area2D 感知——
+	# 敌人 DetectionArea 索敌 / 副本门扇 Trigger 传送 / 城镇 body_entered 交互。
+	if get_node_or_null("BodyShape") == null:
+		var col := CollisionShape2D.new()
+		col.name = "BodyShape"
+		var body_shape := RectangleShape2D.new()
+		body_shape.size = BODY_SHAPE_FALLBACK
+		col.shape = body_shape
+		col.position = Vector2.ZERO  # 精灵居中约定（origin=身体中心）
+		add_child(col)
 	if has_node("AnimatedSprite2D"):
 		animated_sprite = $AnimatedSprite2D
 		if not Engine.is_editor_hint():
@@ -671,6 +683,71 @@ func _build_nodes() -> void:
 
 		# 确保部件容器顺序与渲染顺序一致（不依赖 config 键顺序）
 		_reorder_equip_containers(equip_root)
+
+
+## 身体形状尺寸：当前动画帧的 DAMAGE BOX 并集（无数据 → 回退常量）
+func get_body_shape_size() -> Vector2:
+	var span := _boxes_span(_anim_clips_anim(), _anim_clips_frame())
+	return span if span != Vector2.ZERO else BODY_SHAPE_FALLBACK
+
+
+## 换帧同步身体形状（同帧去重；无数据帧保留旧尺寸，避免 Area2D 感知抖动）
+func _sync_body_shape() -> void:
+	var col := get_node_or_null("BodyShape") as CollisionShape2D
+	if col == null or animated_sprite == null:
+		return
+	var key := "%s/%d" % [animated_sprite.animation, animated_sprite.frame]
+	if key == _body_shape_key:
+		return
+	var span := _boxes_span(_anim_clips_anim(), _anim_clips_frame())
+	if span == Vector2.ZERO:
+		return
+	_body_shape_key = key
+	var sh := col.shape as RectangleShape2D
+	if sh:
+		sh.size = span
+
+
+func _anim_clips_anim() -> String:
+	return str(animated_sprite.animation) if animated_sprite else _default_anim
+
+
+func _anim_clips_frame() -> int:
+	return animated_sprite.frame if animated_sprite else -1
+
+
+## 取某动画某帧的 DAMAGE BOX 并集尺寸（frame < 0 → 该动画全部帧）；无数据返回 ZERO
+func _boxes_span(anim: String, frame: int) -> Vector2:
+	var clip: Variant = _anim_clips_data.get(anim)
+	if not (clip is Dictionary):
+		return Vector2.ZERO
+	var hb: Variant = (clip as Dictionary).get("hitboxes")
+	if not (hb is Dictionary) or (hb as Dictionary).is_empty():
+		return Vector2.ZERO
+	var keys: Array = (hb as Dictionary).keys() if frame < 0 else [str(frame)]
+	var min_x := INF
+	var min_y := INF
+	var max_x := -INF
+	var max_y := -INF
+	for k: Variant in keys:
+		var boxes: Variant = (hb as Dictionary).get(str(k))
+		var arr: Array = boxes if boxes is Array else [boxes]
+		for b: Variant in arr:
+			if not (b is Dictionary):
+				continue
+			var bx := float((b as Dictionary).get("x", 0.0))
+			var by := float((b as Dictionary).get("y", 0.0))
+			var bw := float((b as Dictionary).get("w", 0.0))
+			var bh := float((b as Dictionary).get("h", 0.0))
+			if bw <= 0.0 or bh <= 0.0:
+				continue
+			min_x = min(min_x, bx - bw / 2.0)
+			max_x = max(max_x, bx + bw / 2.0)
+			min_y = min(min_y, by - bh / 2.0)
+			max_y = max(max_y, by + bh / 2.0)
+	if max_x > min_x and max_y > min_y:
+		return Vector2(max_x - min_x, max_y - min_y)
+	return Vector2.ZERO
 
 
 ## 创建角色调试节点（F3 切换显示）：展示状态机当前/上一状态、连击、冲刺、
@@ -1632,6 +1709,7 @@ func _on_level_up(new_level: int) -> void:
 # ============================================================================
 
 func _on_animated_frame_changed() -> void:
+	_sync_body_shape()  # 身体形状随动画帧更新（DAMAGE BOX 数据驱动）
 	var anim_name := animated_sprite.animation
 	var local_frame := animated_sprite.frame
 	var start_frame: int = anim_start_frames.get(anim_name, 0)
