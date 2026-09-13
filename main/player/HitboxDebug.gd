@@ -19,6 +19,13 @@ extends Node2D
 @export var runtime_enabled: bool = true
 ## 是否绘制攻击盒（绿色，来自 .ani ATTACK_BOX 数据）；卡顿/只想看受击箱时可关闭
 @export var show_attack_boxes: bool = true
+## 诊断开关：同帧画出 ATTACK_BOX 的**候选坐标语义**，用来肉眼判定 .ani 六元组槽位顺序。
+## .json 里只存了导出后的「中心 x,y + 宽高」，三种候选都能由它反推（形状/位置不同）：
+##   绿 = L1 中心(cx,cy) 尺寸(w,h)  ← 当前实现
+##   品红 = L2 中心(cx,cy) 尺寸(h,w) ← 只把宽高对调
+##   橙 = L3 中心(cy,cx) 尺寸(h,w)  ← 中心与宽高都对调
+## 选一帧攻击动画（如 Attack3 f2/f3），哪个框贴住刀光/弹道，哪个就是正确语义。
+@export var show_attack_box_variants: bool = false
 
 @export var fill_color: Color = Color(1, 0, 0, 0.4)
 @export var outline_color: Color = Color(1, 1, 1, 1.0)
@@ -89,7 +96,8 @@ func _process(delta: float) -> void:
 ## 当前绘制状态标识（live → 跟随 AnimatedSprite2D；否则用固定 anim/frame）
 ## 含 Inspector 开关：改 show_attack_boxes / live 也要重绘（否则勾了没反应）
 func _current_state_key() -> String:
-	var flags := "%d%d" % [1 if show_attack_boxes else 0, 1 if live else 0]
+	var flags := "%d%d%d" % [1 if show_attack_boxes else 0, 1 if live else 0,
+		1 if show_attack_box_variants else 0]
 	var spr := _sprite()
 	if live and spr:
 		return "%s/%d/%d/%s" % [spr.animation, spr.frame, 1 if spr.flip_h else 0, flags]
@@ -136,17 +144,19 @@ func _draw() -> void:
 	_draw_body_ref(ch, cur_anim, cur_frame, facing)
 	# 攻击盒（绿色）：真实 .ani ATTACK_BOX 数据（tools/dnf char-attack-boxes 生成；一帧多盒取并集）
 	# —— 与受击箱对照即可判断坐标系是否对齐；卡顿时可在 Inspector 关闭 show_attack_boxes
-	if show_attack_boxes:
+	if show_attack_boxes or show_attack_box_variants:
 		var atk_key := "%s/%d" % [cur_anim, cur_frame]
 		if atk_key != _atk_cache_key:
 			_atk_cache_key = atk_key
 			_atk_cache_rect = _attack_rect(ch, cur_anim, cur_frame)
-		if _atk_cache_rect.size != Vector2.ZERO:
+		if show_attack_boxes and _atk_cache_rect.size != Vector2.ZERO:
 			var ac: Vector2 = _atk_cache_rect.get_center()
 			var ar_rect := Rect2(Vector2(ac.x * facing - _atk_cache_rect.size.x * 0.5,
 				ac.y - _atk_cache_rect.size.y * 0.5), _atk_cache_rect.size)
 			draw_rect(ar_rect, Color(0, 1, 0, 0.25), true)
 			draw_rect(ar_rect, Color(0, 1, 0, 0.9), false, 1.5)
+		if show_attack_box_variants and _atk_cache_rect.size != Vector2.ZERO:
+			_draw_attack_variants(_atk_cache_rect, facing)
 	if cur_frame < 0:
 		for key: String in frames_dict:
 			_draw_frame_boxes(frames_dict[key], facing, delta)
@@ -169,6 +179,26 @@ func _attack_rect(ch: BasePlayerCharacter, anim_name: String, frame: int) -> Rec
 	if not (fb is Array) or (fb as Array).is_empty():
 		return Rect2()
 	return ch._union_box_rect(fb)
+
+
+## 画 ATTACK_BOX 的候选语义（判定 .ani 六元组槽位顺序用；见 show_attack_box_variants 说明）
+func _draw_attack_variants(base: Rect2, facing: float) -> void:
+	var c := base.get_center()
+	var s := base.size
+	_draw_semantic_rect(c, Vector2(s.y, s.x), facing, Color(1, 0, 1, 0.95))              # L2 品红
+	_draw_semantic_rect(Vector2(c.y, c.x), Vector2(s.y, s.x), facing, Color(1, 0.55, 0, 0.95))  # L3 橙
+	var legend := "ATK语义 绿=L1(现) %.0fx%.0f  品红=L2 %.0fx%.0f  橙=L3 %.0fx%.0f" % [
+		s.x, s.y, s.y, s.x, s.y, s.x]
+	draw_string(ThemeDB.fallback_font, Vector2(-70.0, -78.0), legend,
+		HORIZONTAL_ALIGNMENT_LEFT, -1, 11, Color(1, 1, 0))
+
+
+func _draw_semantic_rect(center: Vector2, size: Vector2, facing: float, col: Color) -> void:
+	if size.x <= 0.0 or size.y <= 0.0:
+		return
+	var r := Rect2(Vector2(center.x * facing - size.x * 0.5, center.y - size.y * 0.5), size)
+	draw_rect(r, Color(col.r, col.g, col.b, 0.12), true)
+	draw_rect(r, col, false, 1.5)
 
 
 ## 画当前帧身体的 bbox（蓝色），对照 DAMAGE BOX 是否贴合
