@@ -51,10 +51,9 @@ func _on_hurtbox_damage_received(damage: float, knockback: Vector2) -> void:
 	# 伤害结算：攻击力 - 防御*0.5（与 HitBox 伤害公式一致），最低 1
 	var final_dmg: float = max(1.0, damage - (stats.armor if stats else 0.0) * 0.5)
 	take_damage(final_dmg, null)
-	# 命中反馈：受击闪白 + 伤害数字（显示在受伤者右上角；敌人原点=脚底 → 右上偏移到胸/头高度）
+	# 命中反馈：受击闪白 + 击退（伤害数字暂移除，如需恢复：FloatingText.show_at(受伤者位置+右上偏移, …)）
 	_flash_hurt()
 	apply_knockback(knockback)
-	FloatingText.show_at(global_position + Vector2(30.0, -55.0), int(final_dmg), false, self)
 	if ai_state_machine:
 		ai_state_machine.switch_state(AIStateMachine.StateType.DAMAGE)
 
