@@ -7,9 +7,16 @@ var player_spawn_override: Vector2 = Vector2(-1, -1)  # 覆盖玩家出生点（
 static var configFilePath = "res://config/config.json"
 var config = null
 
+## 运行时是否绘制引擎碰撞形状调试图层（overlay）
+## ⚠️ 该 overlay 由引擎直接画在视口最上层、**不受节点 z_index 控制**，会盖在敌人/角色素材之上；
+##    编辑器 Debug 菜单勾选「可见碰撞形状」会把状态带到运行实例，故在 autoload 统一强制关闭。
+##    （放 autoload 而非 main.gd：F6 单场景运行不经过 main.gd，autoload 则 F5/F6 必经）
+const SHOW_COLLISION_SHAPES := false
+
 func _ready() -> void:
 	log.info("Global 初始化完成")
 	config = read_json(configFilePath)
+	get_tree().debug_collisions_hint = SHOW_COLLISION_SHAPES
 
 func write_json(file_path: String, data: Dictionary) -> bool:
 	var json_string = JSON.stringify(data, "\t")

@@ -1,17 +1,11 @@
 extends Node
 
-## 运行时是否绘制碰撞形状（引擎调试 overlay）
-## ⚠️ 编辑器 Debug 菜单勾选「可见碰撞形状」会把该状态带到运行实例，
-##    届时敌人/玩家的判定框会盖在素材之上——且该 overlay 不受节点 z_index 控制，
-##    故在入口统一强制关闭（纯运行时属性，不写入 project.godot）
-const SHOW_COLLISION_SHAPES := false
+##
 
 func _ready() -> void:
 	log.info("game = {}", self)
 	log.info("OS Name = {}", OS.get_name())
 	log.info("Screen Resolution: {} x {}", r.windowSize())
-
-	get_tree().debug_collisions_hint = SHOW_COLLISION_SHAPES
 
 	GameWindow.size(1119, 600)
 	var screen_size := DisplayServer.screen_get_size()
