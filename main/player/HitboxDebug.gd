@@ -30,6 +30,17 @@ extends Node2D
 var attack_box_semantics: int = 0
 ## 叠画**当前装备武器类别**的武器盒（同帧多武器模型有差异时全部画出）
 @export var show_weapon_boxes: bool = true
+## 一次性把五种候选语义**全部画出来**（各配色 + 角标 C1..C5），不用来回切下拉：
+##   绿=C1 四角 / 橙=C2 两组对调 / 品红=C3 中心+尺寸 / 青=C4 左上+尺寸 / 黄=C5 分组
+## 勾上后直接看哪一色贴住刀光（武器盒仍按 attack_box_semantics 那一档画）
+@export var compare_all_semantics: bool = false
+
+## 候选配色（与 C1..C5 一一对应）
+const SEMANTIC_COLORS: Array[Color] = [
+	Color(0, 1, 0, 0.95), Color(1, 0.55, 0, 0.95), Color(1, 0, 1, 0.95),
+	Color(0, 1, 1, 0.95), Color(1, 1, 0, 0.95),
+]
+const SEMANTIC_NAMES: Array[String] = ["C1", "C2", "C3", "C4", "C5"]
 
 @export var fill_color: Color = Color(1, 0, 0, 0.4)
 @export var outline_color: Color = Color(1, 1, 1, 1.0)
@@ -100,8 +111,8 @@ func _process(delta: float) -> void:
 ## 当前绘制状态标识（live → 跟随 AnimatedSprite2D；否则用固定 anim/frame）
 ## 含 Inspector 开关：改 show_attack_boxes / live 也要重绘（否则勾了没反应）
 func _current_state_key() -> String:
-	var flags := "%d%d%d%d" % [1 if show_attack_boxes else 0, 1 if live else 0,
-		1 if show_weapon_boxes else 0, attack_box_semantics]
+	var flags := "%d%d%d%d%d" % [1 if show_attack_boxes else 0, 1 if live else 0,
+		1 if show_weapon_boxes else 0, attack_box_semantics, 1 if compare_all_semantics else 0]
 	var spr := _sprite()
 	if live and spr:
 		return "%s/%d/%d/%s" % [spr.animation, spr.frame, 1 if spr.flip_h else 0, flags]
@@ -150,19 +161,23 @@ func _draw() -> void:
 	#   绿 = 身体动画盒 ∪（同帧多盒取并集）   橙 = 当前装备武器类别的武器盒（每模型一条）
 	# 槽位读法由 attack_box_semantics 选择；与受击盒对照即可判断坐标系/语义是否对齐
 	if show_attack_boxes:
+		if compare_all_semantics:
+			# 一次性画出全部候选（各自配色 + 角标 C1..C5），不用来回切下拉
+			_draw_all_semantics(ch, cur_anim, cur_frame, facing, delta)
 		var atk_key := "%s/%d/%d" % [cur_anim, cur_frame, attack_box_semantics]
 		if atk_key != _atk_cache_key:
 			_atk_cache_key = atk_key
 			_atk_cache_rect = _body_attack_rect(ch, cur_anim, cur_frame, facing, delta)
-		if _atk_cache_rect.size != Vector2.ZERO:
+		if not compare_all_semantics and _atk_cache_rect.size != Vector2.ZERO:
 			draw_rect(_atk_cache_rect, Color(0, 1, 0, 0.22), true)
 			draw_rect(_atk_cache_rect, Color(0, 1, 0, 0.9), false, 1.5)
 		if show_weapon_boxes:
 			var wr := _draw_weapon_boxes(ch, cur_anim, cur_frame, facing, delta)
 			var dirs: Array = ch.get_weapon_ani_dirs()
 			draw_string(ThemeDB.fallback_font, Vector2(-70.0, -78.0),
-				"ATK C%d 语义  身体 %.0fx%.0f  武器 %.0fx%.0f  [%s]" % [
-					attack_box_semantics + 1, _atk_cache_rect.size.x, _atk_cache_rect.size.y,
+				"ATK %s  身体 %.0fx%.0f  武器 %.0fx%.0f  [%s]" % [
+					"全部对照" if compare_all_semantics else "C%d" % (attack_box_semantics + 1),
+					_atk_cache_rect.size.x, _atk_cache_rect.size.y,
 					wr.size.x, wr.size.y,
 					", ".join(dirs) if not dirs.is_empty() else "无武器盒数据"],
 				HORIZONTAL_ALIGNMENT_LEFT, -1, 11, Color(1, 1, 0))
@@ -232,6 +247,33 @@ func _body_attack_rect(ch: BasePlayerCharacter, anim_name: String, frame: int, f
 		out = r if first else out.merge(r)
 		first = false
 	return out
+
+
+## 五种候选语义一次性全部画出（各自配色 + 角标），用于一眼判定 .ani 槽位读法
+func _draw_all_semantics(ch: BasePlayerCharacter, anim_name: String, frame: int, facing: float, delta: Vector2) -> void:
+	var boxes: Array = ch.get_attack_boxes_raw(anim_name, frame)
+	if boxes.is_empty():
+		return
+	for mode in range(SEMANTIC_COLORS.size()):
+		var r := Rect2()
+		var first := true
+		for b: Variant in boxes:
+			if not (b is Array):
+				continue
+			var rr := _place_local(_rect_of(b as Array, mode), facing, delta)
+			if rr.size.x <= 0.0 or rr.size.y <= 0.0:
+				continue
+			r = rr if first else r.merge(rr)
+			first = false
+		if r.size.x <= 0.0 or r.size.y <= 0.0:
+			continue
+		var col: Color = SEMANTIC_COLORS[mode]
+		draw_rect(r, Color(col.r, col.g, col.b, 0.08), true)
+		draw_rect(r, col, false, 1.5)
+		draw_string(ThemeDB.fallback_font,
+			r.position + Vector2(1.0, -1.0) + Vector2(0.0, 12.0 * mode),
+			"%s %.0fx%.0f" % [SEMANTIC_NAMES[mode], r.size.x, r.size.y],
+			HORIZONTAL_ALIGNMENT_LEFT, -1, 11, col)
 
 
 ## 武器盒：**当前装备武器**（条目 → 它的模型目录）当前帧的候选；返回并集矩形（画不出来时为空）
