@@ -22,6 +22,7 @@ size = Vector2(60, 35)
 script = ExtResource("1")
 stats = null
 character_id = "swordman"
+editor_preview_play = false
 facing_right = false
 
 [node name="BodyShape" type="CollisionShape2D" parent="." unique_id=2089794252]
