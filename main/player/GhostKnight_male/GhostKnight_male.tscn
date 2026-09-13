@@ -10,13 +10,13 @@
 [ext_resource type="PackedScene" uid="uid://bhdfkdtf60m77" path="res://main/ui/dnf/UserInfoWindow.tscn" id="9_userinfo"]
 
 [sub_resource type="RectangleShape2D" id="BodyShape_rect"]
-size = Vector2(30, 35)
+size = Vector2(60, 35)
 
 [sub_resource type="RectangleShape2D" id="AttackHitBox_rect"]
 size = Vector2(60, 40)
 
 [sub_resource type="RectangleShape2D" id="HurtBox_rect"]
-size = Vector2(30, 35)
+size = Vector2(60, 35)
 
 [node name="GhostKnight_male" type="CharacterBody2D" unique_id=1570965276]
 script = ExtResource("1")
@@ -47,7 +47,8 @@ shape = SubResource("HurtBox_rect")
 [node name="AnimatedSprite2D" type="AnimatedSprite2D" parent="." unique_id=352001365]
 visible = false
 sprite_frames = null
-animation = &"WanXiangJianZhen"
+animation = &"Attack3"
+frame = 1
 
 [node name="Equipment" type="Node2D" parent="." unique_id=1591616498]
 
@@ -85,7 +86,7 @@ theme_override_constants/outline_size = 3
 theme_override_font_sizes/font_size = 12
 text = "POS  g(0, 0)  l(0, 0)
 STATE  Stay
-ANIM   WanXiangJianZhen  f0"
+ANIM   Attack3  f1"
 script = ExtResource("4")
 
 [node name="HitboxDebug" type="Node2D" parent="." unique_id=969770594]

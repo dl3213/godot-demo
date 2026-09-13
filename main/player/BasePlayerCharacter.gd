@@ -755,11 +755,8 @@ func _sync_hurt_shape() -> void:
 
 ## 攻击盒逐帧数据懒加载（{角色}_attack_boxes.json，tools/dnf char-attack-boxes 生成）
 ## 缺失/该动画无数据 → 返回空数组 → 走手写回退（attack_frames + hitbox_size/offset）
-## ⚠️ 编辑器（@tool）里直接返回空：避免编辑器预览时读 json / 打日志拖慢或干扰动画预览；
-##    编辑器里攻击盒预览走回退配置即可，真实数据仅在运行时生效
+## 注：只加载一次（_attack_boxes_loaded）；编辑器里也加载（便于 @tool 预览攻击盒），但不打日志
 func _get_attack_boxes(anim: String) -> Array:
-	if Engine.is_editor_hint():
-		return []
 	if not _attack_boxes_loaded:
 		_attack_boxes_loaded = true
 		var path: String = get_script().resource_path.get_base_dir().path_join(_char_name + "_attack_boxes.json")
@@ -767,7 +764,8 @@ func _get_attack_boxes(anim: String) -> Array:
 			var data: Variant = CharacterConfig.parse_json_file(path)
 			if data is Dictionary:
 				_attack_boxes = data
-				log.info("BasePC 攻击盒数据载入: {} 个动画", _attack_boxes.size())
+				if not Engine.is_editor_hint():
+					log.info("BasePC 攻击盒数据载入: {} 个动画", _attack_boxes.size())
 	return _attack_boxes.get(anim, [])
 
 
