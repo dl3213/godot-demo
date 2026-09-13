@@ -87,6 +87,9 @@ func _ready() -> void:
 		push_warning("Lorien: entry_cell (%d,%d) 越界或未静态化，回退 (0,0)" % [_cur.x, _cur.y])
 		_cur = Vector2i.ZERO
 	log.info("Lorien: 出生格 (%d,%d) 真boss格 (%d,%d)" % [_cur.x, _cur.y, _boss_cell.x, _boss_cell.y])
+	# 场景事件规则（SceneEventManager）：进格 → 门先不可传送；本房清怪/无怪 → 门可传送（清怪开门）
+	_events.on("cell_entered", _on_cell_entered)
+	_events.on("room_cleared", _on_room_cleared)
 	_build_cell(_cur)
 	# 出生点：右移避开 Room_0_0 左门门扇触发框（x≤108.5——出生即传送），150=框外+余量
 	_player.position = Vector2(150.0, 347.0)
@@ -478,6 +481,10 @@ func _build_cell(cell_key: Vector2i) -> void:
 			if is_thrower:
 				_cur_has_boss = true
 	log.info("Lorien: 格 (%d,%d) [%s] 怪物 %d" % [cell_key.x, cell_key.y, str(_cell_rooms[cell_key]), _alive])
+	# 事件：进格先关门（默认不可传送）；本房无怪/已清空 → 直接开门
+	_events.fire("cell_entered", {"cell": cell_key})
+	if _alive == 0:
+		_events.fire("room_cleared", {"cell": cell_key})
 
 
 func _on_enemy_died() -> void:
@@ -486,8 +493,36 @@ func _on_enemy_died() -> void:
 		return
 	# 本格清空：留痕（回访不刷怪）；真 boss 格 → 通关
 	_cleared[_cur] = true
+	_events.fire("room_cleared", {"cell": _cur})  # 清怪 → 本房门可传送（Light 亮起 + 放行）
 	if _cur == _boss_cell:
 		_on_cleared()
+
+
+## —— 场景事件规则（SceneEventManager）——
+## 进格：本房所有门先置为不可传送（默认状态，无 Light）
+func _on_cell_entered(_payload: Variant) -> void:
+	_set_room_doors_teleportable(false)
+
+
+## 本房怪物清空（或无怪）：本房所有门可传送（Light 亮起 + 走门放行）
+func _on_room_cleared(_payload: Variant) -> void:
+	_set_room_doors_teleportable(true)
+
+
+## 统一设置本房所有门组件的可传送状态（兼容直接子节点与 Door 子节点两种摆法）
+func _set_room_doors_teleportable(v: bool) -> void:
+	var gates := _room_gates(_cur)
+	if gates == null:
+		return
+	var n := 0
+	for child in gates.get_children():
+		var door := child as LorienDoor
+		if door == null:
+			door = (child as Node2D).get_node_or_null(^"Door") as LorienDoor
+		if door != null:
+			door.teleportable = v
+			n += 1
+	log.info("Lorien: 格 (%d,%d) 门可传送=%s（%d 座）" % [_cur.x, _cur.y, str(v), n])
 
 
 func _on_cleared() -> void:
