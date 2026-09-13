@@ -42,7 +42,7 @@ func setup(p_shooter: Node2D, p_direction: Vector2, p_speed: float, p_range: flo
 
 func _ready() -> void:
 	super()  # HitBox: body_entered -> _on_body_entered（伤害判定）
-	collision_layer = 4   # 玩家攻击层（与玩家 AttackHitBox 一致）
+	collision_layer = CombatLayers.PLAYER_ATTACK   # 玩家攻击层（与 AttackHitBox 一致）
 	collision_mask = 64   # 敌人受击层
 	monitoring = true
 	# 敌人伤害由 HurtBox.area_entered 侧结算（damage_received），子弹侧监听 area_entered
@@ -132,9 +132,7 @@ func _physics_process(delta: float) -> void:
 ## 命中敌人 HurtBox（伤害由 HurtBox.damage_received 结算，这里只通知发射方 + 销毁）
 func _on_area_entered(area: Area2D) -> void:
 	if area is HurtBox:
-		if HitBox.LOG_HITS:
-			print("[碰撞] 攻击方 %s  →  受击方 %s  (位移 %d)" % [
-				HitBox.describe(self), HitBox.describe(area), int(_traveled)])
+		CombatLog.hit(self, area, "(位移 %d)" % int(_traveled))
 		hit_landed.emit(area, damage)
 		_despawn("命中")
 

@@ -10,8 +10,6 @@ func enter(host: Node) -> void:
 		if absf(dx) > 0.001:
 			host.animated_sprite.flip_h = dx < 0.0
 	host.animated_sprite.play("attack")
-	if host.hit_box:
-		host.hit_box.reset_hits()
 
 
 func exit(host: Node) -> void:

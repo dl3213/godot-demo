@@ -2,12 +2,8 @@ class_name HitBox extends Area2D
 
 signal hit_landed(target: Node, damage: float)
 
-## 碰撞日志开关：打印「谁的什么碰撞箱 → 谁的什么碰撞箱」（调试用，发布可关）
-const LOG_HITS := true
-
 @export var damage: float = 10.0
 @export var knockback: Vector2 = Vector2(50, -20)
-@export var hit_stun: float = 0.3
 
 # ┌───────────────────┬──────────────────┬──────────────────┐
 # ├───────────────────┼──────────────────┼──────────────────┤
@@ -20,20 +16,8 @@ func _ready() -> void:
 	body_entered.connect(_on_body_entered)
 
 
-## 碰撞箱描述：「宿主名 的 节点名(类型)」——供日志使用
-static func describe(node: Node) -> String:
-	if node == null:
-		return "<null>"
-	var host: Node = node.get_parent()
-	var host_name := str(host.name) if host != null else "?"
-	return "%s 的「%s」(%s)" % [host_name, str(node.name), node.get_class()]
-
-
 func _on_body_entered(body: Node) -> void:
-	if LOG_HITS:
-		print("[碰撞] 攻击方 %s  →  受击方(body) %s%s" % [
-			describe(self), describe(body),
-			"  [本段已命中过，忽略]" if body in _already_hit else ""])
+	CombatLog.hit(self, body, "[本段已命中过，忽略]" if body in _already_hit else "")
 	if body in _already_hit:
 		return
 
@@ -56,6 +40,9 @@ func _on_body_entered(body: Node) -> void:
 		if ts and "armor" in ts:
 			target_armor = ts.armor
 
+	# ⚠️ 本路径(body_entered)与 HurtBox 路径(area_entered)都会做 armor 减免：
+	#    同一目标只应走其中一条（当前玩家/敌人攻击盒均走 area 路径，本路径仅备用于打 PhysicsBody）；
+	#    若将来两者同时可达，需改为"只在受击方结算"
 	var final_dmg: float = max(1.0, attacker_atk - target_armor * 0.5)
 
 	var target_node := hurtbox.get_parent()

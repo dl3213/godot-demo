@@ -11,8 +11,8 @@ var _life: float = LIFETIME
 
 func _ready() -> void:
 	super._ready()
-	collision_layer = 8    # 敌人攻击层
-	collision_mask = 32    # 玩家受击层
+	collision_layer = CombatLayers.ENEMY_ATTACK   # 敌人攻击层
+	collision_mask = CombatLayers.PLAYER_HURT     # 玩家受击层
 	monitoring = true
 	monitorable = true
 	z_index = 200
@@ -42,6 +42,5 @@ func _process(delta: float) -> void:
 
 func _on_area_entered(area: Area2D) -> void:
 	if area is HurtBox:
-		if HitBox.LOG_HITS:
-			print("[碰撞] 攻击方 %s  →  受击方 %s" % [HitBox.describe(self), HitBox.describe(area)])
+		CombatLog.hit(self, area)
 		queue_free()

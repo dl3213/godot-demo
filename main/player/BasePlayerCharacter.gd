@@ -714,7 +714,6 @@ func _update_attack_hitbox(anim_name: String, local_frame: int) -> void:
 	box.knockback = Vector2(50.0 * facing_sign, -20.0)
 	if cs and cs.shape is RectangleShape2D:
 		(cs.shape as RectangleShape2D).size = size
-	box.reset_hits()
 
 
 ## 受击盒形状同步（场景静态 HurtBox 的 CollisionShape2D）：与身体形状同源（DAMAGE BOX 并集）；

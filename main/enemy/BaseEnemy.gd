@@ -24,6 +24,7 @@ const HIT_SFX_PATHS: Array[String] = [
 
 var _hit_sfx: AudioStreamPlayer = null
 var _hurt_tween: Tween = null      # 受击闪白 tween（连续受击时先 kill 旧的）
+static var _hit_sfx_cache: Array[AudioStream] = []  # 受击音效流缓存（全敌人共享，只加载一次）
 var _knockback_tween: Tween = null # 击退位移 tween（连续受击时先 kill 旧的）
 
 ## 击退位移倍率/时长：knockback(50,-20) 为基准，×KNOCKBACK_SCALE 得实际位移
@@ -87,10 +88,14 @@ func apply_knockback(kb: Vector2) -> void:
 func _play_hit_sfx() -> void:
 	if _hit_sfx == null or HIT_SFX_PATHS.is_empty():
 		return
-	var stream: AudioStream = load(HIT_SFX_PATHS[randi() % HIT_SFX_PATHS.size()]) as AudioStream
-	if stream == null:
+	if _hit_sfx_cache.is_empty():  # 首次预加载全部受击音（热路径不再 load）
+		for p: String in HIT_SFX_PATHS:
+			var st: AudioStream = load(p) as AudioStream
+			if st != null:
+				_hit_sfx_cache.append(st)
+	if _hit_sfx_cache.is_empty():
 		return
-	_hit_sfx.stream = stream
+	_hit_sfx.stream = _hit_sfx_cache[randi() % _hit_sfx_cache.size()]
 	_hit_sfx.play()
 
 
