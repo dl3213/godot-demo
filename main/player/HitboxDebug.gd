@@ -23,10 +23,14 @@ extends Node2D
 @export var fill_color: Color = Color(1, 0, 0, 0.4)
 @export var outline_color: Color = Color(1, 1, 1, 1.0)
 
-var _diag_done := false
+var _diag_seen := {}              # 已打印过的诊断（按消息去重；不再"只打第一条"）
 var _atk_cache_key := ""          # 攻击盒并集缓存键（"动画/帧"）
 var _atk_cache_rect := Rect2()    # 缓存的攻击盒并集矩形
 var _state_key := ""              # 上次绘制状态（动画/帧/朝向），变化才重绘
+var _editor_accum := 0.0          # 编辑器重绘节流累计
+
+## 编辑器重绘节流间隔（秒）：10Hz。够跟手，又不像每帧重绘那样让编辑器视口持续重画
+const EDITOR_REDRAW_INTERVAL := 0.1
 
 
 func _ready() -> void:
@@ -40,6 +44,10 @@ func _ready() -> void:
 	if not Engine.is_editor_hint() and not runtime_enabled:
 		set_process(false)
 	queue_redraw()  # 保证进树后至少绘制一次（不依赖信号/编辑器是否重画视口）
+	_diag("_ready editor=%s sprite=%s parent=%s process=%s" % [
+		Engine.is_editor_hint(), spr, get_parent(), is_processing()])
+	if not visible:
+		_diag("⚠️ visible=false —— 本节点不会绘制任何东西（Scene 面板点眼睛图标 / Inspector 勾 Visible）")
 
 
 ## 取角色的 AnimatedSprite2D（父节点字段未赋值时按场景节点名兜底）
@@ -56,15 +64,23 @@ func _on_frame_changed() -> void:
 	queue_redraw()
 
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
 	# 编辑器里**不**每帧重绘（每帧重画叠加攻击盒计算会让编辑器视口持续重画、操作迟钝），
-	# 但必须在"动画/帧/朝向"变化时重绘——原生帧模式下编辑器不会自动播动画，
+	# 但必须周期性检查状态并重绘——原生帧模式下编辑器不会自动播动画，
 	# 光靠 frame_changed 信号不足以覆盖（切动画只改属性、首帧绘制可能早于 _setup 数据就绪）。
 	if Engine.is_editor_hint():
+		_editor_accum += delta
+		if _editor_accum < EDITOR_REDRAW_INTERVAL:
+			return
+		_editor_accum = 0.0
+		if not visible:
+			_diag("⚠️ visible=false —— 本节点不会绘制任何东西（Scene 面板点眼睛图标 / Inspector 勾 Visible）")
+			return
 		var key := _current_state_key()
 		if key != _state_key:
 			_state_key = key
 			queue_redraw()
+			_diag("editor 状态变化 → queue_redraw  %s" % key)
 		return
 	if runtime_enabled:
 		queue_redraw()
@@ -81,6 +97,7 @@ func _current_state_key() -> String:
 
 
 func _draw() -> void:
+	_diag("_draw 进入 editor=%s runtime=%s" % [Engine.is_editor_hint(), runtime_enabled])
 	if not Engine.is_editor_hint() and not runtime_enabled:
 		return
 	var ch := get_parent() as BasePlayerCharacter
@@ -218,9 +235,10 @@ func _draw_label(boxes: Variant, facing: float, delta: Vector2, text: String) ->
 		HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color.WHITE)
 
 
-## 只在编辑器里打印一次诊断，避免刷屏
+## 诊断打印：同一条消息只打一次（去重，避免刷屏；不同消息都会打出来，
+## 因此"没显示"时能在输出面板看到卡在哪一步：_ready / _draw 进入 / 数据缺失）
 func _diag(msg: String) -> void:
-	if _diag_done:
+	if _diag_seen.has(msg):
 		return
-	_diag_done = true
+	_diag_seen[msg] = true
 	print("[HitboxDebug] ", msg)

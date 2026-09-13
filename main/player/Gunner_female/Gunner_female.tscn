@@ -76,7 +76,6 @@ ANIM   Stay  f6"
 script = ExtResource("3")
 
 [node name="HitboxDebug" type="Node2D" parent="." unique_id=2104903814]
-visible = false
 z_index = 300
 script = ExtResource("4")
 
