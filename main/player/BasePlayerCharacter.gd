@@ -144,11 +144,11 @@ var anim_frames_count: int = 1
 var animation_locked: bool = false
 
 # Editor animation preview state
-## 编辑器预览：是否自动播放动画（@tool）
-## false = 编辑器里停在当前帧不自动推进 —— 便于逐帧对位、观察某帧的判定框/装备层；
-## 关闭后可在 AnimatedSprite2D 的 Inspector 里拖 frame 手动切帧
-@export var editor_preview_play: bool = true
+## 编辑器预览：false（默认）= 交还 Godot 原生显示 AnimatedSprite2D 帧（可自由切动画/帧，不空白）；
+## true = 脚本手动推进帧 + 装备层渲染（看"带装备的动画"，但只认 anim_clips 内的动画名）
+@export var editor_preview_play: bool = false
 
+var _editor_native_mode_applied := false  # 原生帧模式是否已应用（避免每帧遍历装备层）
 var _editor_anim_name: String = "Stay"
 var _editor_anim_frame: int = 0
 var _editor_anim_timer: float = 0.0
@@ -922,9 +922,13 @@ func _process(delta: float) -> void:
 	if Engine.is_editor_hint():
 		if not is_instance_valid(animated_sprite):
 			return  # 编辑器下 _ready 可能尚未完成（或已被中途错误打断），跳过预览
-		# 编辑器预览开关：关闭后停在当前帧（便于逐帧观察判定框/装备层）
+		# 编辑器预览两模式（见 editor_preview_play 说明）：
+		#   false（默认）：交还 Godot 原生——显示 AnimatedSprite2D 自身帧，可自由切动画/拖帧，不空白
+		#   true         ：脚本手动推进帧 + 装备层渲染（看"带装备的动画"，但只认 anim_clips 内的动画名）
 		if editor_preview_play:
 			_editor_animate(delta)
+		else:
+			_editor_show_native_frames()
 		return
 
 	# 方向输入（组合组件 Playable）：方向键边沿 + 双击检测 + 位移应用
@@ -1076,6 +1080,24 @@ func _process(delta: float) -> void:
 # ============================================================================
 # Editor animation (manual timer for @tool preview)
 # ============================================================================
+
+## 编辑器"原生帧"模式（editor_preview_play=false）：把动画交还给 Godot——
+##   · AnimatedSprite2D 显示自身帧（Inspector 选任意动画/拖帧都能正常显示，不再空白）
+##   · 装备层 Sprite 隐藏（避免与原始帧双重显示；要看装备请开 editor_preview_play）
+func _editor_show_native_frames() -> void:
+	if not _editor_native_mode_applied:
+		_editor_native_mode_applied = true
+		if is_instance_valid(animated_sprite):
+			animated_sprite.visible = true
+		var equip_root := get_node_or_null("Equipment")
+		if equip_root:
+			for part in equip_root.get_children():
+				for spr in part.get_children():
+					if spr is Sprite2D:
+						spr.visible = false
+				if part is Sprite2D:
+					part.visible = false
+
 
 func _editor_animate(delta: float) -> void:
 	if not is_instance_valid(animated_sprite):
