@@ -1,0 +1,91 @@
+extends SceneTree
+
+## 强校验脚本：**强制 load 关键脚本与场景**并枚举 @tool 调试节点的导出属性。
+##
+## 为什么需要它：`Godot --headless --path . --quit` **不会解析未被加载的脚本/场景**，
+## 所以它对 `main/player/*.gd` 这类"只有打开场景才会用到的脚本"报不出错误。
+## 实测漏网案例（2026-09-13）：`HitboxDebug.gd` 的 `@export_enum("C1:四角(s0,s1)-…")` 标签里
+## 含逗号 → 编辑器里 Parser Error、脚本整个加载不了、Inspector 里看不到任何导出属性，
+## 而 `--quit` 那一遍一直是 "compile clean"。
+##
+## 用法（cwd=项目根）：
+##   Godot --headless --path . --script tools/check_scripts.gd
+##
+## 判据：全部 OK 且 `DONE fail=0`（退出码 0）；任何 FAIL / ⚠ / Parser Error / SCRIPT ERROR 都要处理。
+
+const SCRIPTS := [
+	"res://main/player/BasePlayerCharacter.gd",
+	"res://main/player/HitboxDebug.gd",
+	"res://main/player/CharacterDebug.gd",
+	"res://main/enemy/BaseEnemy.gd",
+	"res://main/enemy/EnemyHitboxDebug.gd",
+	"res://main/combat/HitBox.gd",
+	"res://main/combat/HurtBox.gd",
+]
+
+const SCENES := [
+	"res://main/player/GhostKnight_male/GhostKnight_male.tscn",
+	"res://main/player/GhostKnight_female/GhostKnight_female.tscn",
+	"res://main/player/Gunner_female/Gunner_female.tscn",
+	"res://main/scene/Lorien/Lorien.tscn",
+	"res://main/enemy/Goblin/Goblin.tscn",
+	"res://main/enemy/Goblin/GoblinThrower.tscn",
+]
+
+## 按**脚本文件名**认节点（不按节点名；敌人场景里节点也叫 HitboxDebug 但脚本是 EnemyHitboxDebug.gd）
+## 值 = 该脚本应当导出的属性（能全部枚举到，说明脚本真的加载成功了）
+const EXPECT := {
+	"HitboxDebug.gd": ["attack_box_semantics", "show_attack_boxes", "show_weapon_boxes", "compare_all_semantics"],
+	"EnemyHitboxDebug.gd": ["enabled", "hurt_color", "hit_color", "detect_color", "outline_width"],
+}
+
+
+func _initialize() -> void:
+	var fail := 0
+	for p in SCRIPTS:
+		var s: Script = load(p)
+		if s == null or not s.can_instantiate():
+			print("FAIL script ", p)
+			fail += 1
+		else:
+			print("OK   script ", p)
+	for p in SCENES:
+		var ps: PackedScene = load(p)
+		if ps == null:
+			print("FAIL scene ", p)
+			fail += 1
+			continue
+		var n: Node = ps.instantiate()
+		if n == null:
+			print("FAIL instantiate ", p)
+			fail += 1
+			continue
+		print("OK   scene ", p)
+		fail += _check_node(n, p)
+		n.free()
+	print("DONE fail=%d" % fail)
+	quit(0 if fail == 0 else 1)
+
+
+## 递归检查节点：脚本属于 EXPECT 表 → 核对其导出属性是否齐全（缺 = 脚本没加载成功）
+func _check_node(node: Node, scene_path: String) -> int:
+	var fails := 0
+	var scr := node.get_script() as Script
+	if scr != null:
+		var fname := scr.resource_path.get_file()
+		if EXPECT.has(fname):
+			var want: Array = EXPECT[fname]
+			var got: Array[String] = []
+			for d: Dictionary in node.get_property_list():
+				var nm := String(d.get("name", ""))
+				if want.has(nm):
+					got.append(nm)
+			if got.size() == want.size():
+				print("     %-16s %-18s 导出项 %d/%d OK" % [node.name, fname, got.size(), want.size()])
+			else:
+				print("     ⚠ %s 的 %s(%s) 导出项 %d/%d：%s（期望 %s）——脚本可能未加载或属性改名"
+					% [scene_path, node.name, fname, got.size(), want.size(), str(got), str(want)])
+				fails += 1
+	for c in node.get_children():
+		fails += _check_node(c, scene_path)
+	return fails
