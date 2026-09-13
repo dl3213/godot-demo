@@ -335,14 +335,19 @@ func _setup() -> void:
 		# load equipment textures & coords
 		if _use_equip:
 			_load_equipment_data()
-		# hide AnimatedSprite2D (prevents double-render, body/equip rendered by Sprites)
-		animated_sprite.visible = false
 		# init editor animation state
 		_editor_anim_name = _default_anim
 		_editor_anim_frame = 0
 		_editor_anim_timer = 0.0
-		animated_sprite.animation = _default_anim
-		animated_sprite.frame = 0
+		if editor_preview_play:
+			# 脚本接管预览：隐藏原始帧防双重渲染（身体/装备由 Sprite 层渲染），从默认动画起播
+			animated_sprite.visible = false
+			animated_sprite.animation = _default_anim
+			animated_sprite.frame = 0
+		else:
+			# 原生帧模式（默认）：显示 AnimatedSprite2D 自身帧，且不碰 animation/frame ——
+			# 保留场景里保存的动画与帧号，编辑器动画面板/帧列表自由切换
+			animated_sprite.visible = true
 		animated_sprite.frame_changed.connect(_on_animated_frame_changed) # render initial frame
 		_on_animated_frame_changed()
 		return
@@ -2590,10 +2595,13 @@ func _build_sprite_frames_from_inline() -> void:
 			push_warning("动画 %s: 未加载到任何帧 (start=%d, count=%d)" % [anim_name, start_frame, frame_count])
 
 	log.info("_build_sprite_frames_from_inline DONE  anim_count={}", sf.get_animation_names().size())
+	# 编辑器：不覆盖场景里挂的 {职业}_frames.tres —— 编辑器动画列表/原生播放要用那份完整帧表，
+	# 编辑器下本函数只负责填 body_texture_cache（供 editor_preview_play 的装备层预览）。
+	if Engine.is_editor_hint():
+		return
 	animated_sprite.sprite_frames = sf
 	animated_sprite.animation = _default_anim
-	if not Engine.is_editor_hint():
-		animated_sprite.play()
+	animated_sprite.play()
 
 
 func _build_sprite_frames_from_file() -> void:
@@ -2662,6 +2670,8 @@ func _build_sprite_frames_from_file() -> void:
 			push_warning("动画 %s: 未加载到任何帧 (start=%d, count=%d)" % [anim_name, start_frame, frame_count])
 
 	log.info("_build_sprite_frames_from_file DONE  anim_count={}  frame_total={}", sf.get_animation_names().size(), sf.get_frame_count("Stay") if sf.has_animation("Stay") else 0)
+	if Engine.is_editor_hint():
+		return  # 同 _build_sprite_frames_from_inline：编辑器不覆盖场景帧表资源
 	animated_sprite.sprite_frames = sf
 	animated_sprite.animation = "Stay"
 	animated_sprite.play()

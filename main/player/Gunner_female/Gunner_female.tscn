@@ -6,7 +6,6 @@
 [ext_resource type="Script" uid="uid://ctvhhvl7rgdm3" path="res://main/ui/EquipmentPanel.gd" id="7_equip_panel"]
 
 [ext_resource type="Script" path="res://main/combat/HurtBox.gd" id="7_hurtbox"]
-
 [sub_resource type="RectangleShape2D" id="BodyShape_rect"]
 size = Vector2(30, 100)
 

@@ -8,7 +8,6 @@
 [ext_resource type="Script" uid="uid://ctfnc85qhyo1b" path="res://main/combat/HurtBox.gd" id="7_hurtbox"]
 [ext_resource type="PackedScene" uid="uid://dnfinv0000001" path="res://main/ui/dnf/DnfInventoryWindow.tscn" id="8_dnf"]
 [ext_resource type="PackedScene" uid="uid://bhdfkdtf60m77" path="res://main/ui/dnf/UserInfoWindow.tscn" id="9_userinfo"]
-
 [sub_resource type="RectangleShape2D" id="BodyShape_rect"]
 size = Vector2(60, 35)
 
