@@ -33,7 +33,8 @@ var attack_box_semantics: int = 0
 ## 一次性把五种候选语义**全部画出来**（各配色 + 角标 C1..C5），不用来回切下拉：
 ##   绿=C1 四角 / 橙=C2 两组对调 / 品红=C3 中心+尺寸 / 青=C4 左上+尺寸 / 黄=C5 分组
 ## 勾上后直接看哪一色贴住刀光（武器盒仍按 attack_box_semantics 那一档画）
-@export var compare_all_semantics: bool = false
+## ⚠️ 默认开：语义未定稿期间要的就是"一眼看全"，定稿后此开关与 attack_box_semantics 都可撤掉
+@export var compare_all_semantics: bool = true
 
 ## 候选配色（与 C1..C5 一一对应）
 const SEMANTIC_COLORS: Array[Color] = [
@@ -254,6 +255,7 @@ func _draw_all_semantics(ch: BasePlayerCharacter, anim_name: String, frame: int,
 	var boxes: Array = ch.get_attack_boxes_raw(anim_name, frame)
 	if boxes.is_empty():
 		return
+	var parts: Array[String] = []
 	for mode in range(SEMANTIC_COLORS.size()):
 		var r := Rect2()
 		var first := true
@@ -274,6 +276,10 @@ func _draw_all_semantics(ch: BasePlayerCharacter, anim_name: String, frame: int,
 			r.position + Vector2(1.0, -1.0) + Vector2(0.0, 12.0 * mode),
 			"%s %.0fx%.0f" % [SEMANTIC_NAMES[mode], r.size.x, r.size.y],
 			HORIZONTAL_ALIGNMENT_LEFT, -1, 11, col)
+		parts.append("%s %.0fx%.0f@(%.0f,%.0f)" % [SEMANTIC_NAMES[mode], r.size.x, r.size.y,
+			r.position.x, r.position.y])
+	# 同步打一行到输出面板（找不到检查器时也能读数字；同帧只打一次）
+	_diag("%s f%d 候选: %s" % [anim_name, frame, " | ".join(parts)])
 
 
 ## 武器盒：**当前装备武器**（条目 → 它的模型目录）当前帧的候选；返回并集矩形（画不出来时为空）
