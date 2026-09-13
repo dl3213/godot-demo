@@ -18,9 +18,10 @@ const FEET_MAX := 520.0
 ## 玩家可走带 = 完整地板范围（草冠沿 y=295 ~ 画面底 600；body 中心，feet = origin+53）
 const PLAYER_Y_MIN := 242.0
 const PLAYER_Y_MAX := 547.0
-## 玩家半箱（_trigger_reachable 可达判定用，必须与 _patch_player 的 30×100 形状一致）
-const PLAYER_HALF_X := 15.0
-const PLAYER_HALF_Y := 50.0
+## 玩家身体形状尺寸：由角色 DAMAGE BOX 数据（anim_clips["Stay"].hitboxes 全帧并集）解析，
+## 见 _resolve_player_body_size()；门可达判定 _trigger_reachable 用其半箱（同源，天然一致）。
+## 默认 30×100 为回退值（角色无数据时）。
+var _player_body_size := Vector2(30.0, 100.0)
 const DOOR_DELTA := {"right": Vector2i(1, 0), "left": Vector2i(-1, 0), "up": Vector2i(0, -1), "down": Vector2i(0, 1)}
 ## 非标准传送覆盖（greed 掩码之外的用户自定义门对）：格 → {门朝向 → 传送目标}
 ## 目标值：{"cell": 目标格, "door": 目标门朝向}（落到目标拱 get_landing_point 门口朝向前）或 null（禁用该门传送，删隐形兜底带）
@@ -174,16 +175,54 @@ func _spawn_player() -> void:
 
 
 ## 玩家运行时补全（副本专用，不改角色 tscn/基类）：
-## ① "player" 组（AI 索敌约定）② 碰撞形状（此前玩家无形状=一切 Area2D 永不感知）
+## ① "player" 组（AI 索敌约定）② 身体碰撞形状——尺寸取自角色 DAMAGE BOX 数据
 ## ⚠️ 代码受击箱（DungeonHurtBox）已移除（2026-09-11）——玩家受击将改用 DNF 原始
 ##    DAMAGE BOX 数据（anim_clips[anim].hitboxes，逐帧受击盒），待接入
 func _patch_player() -> void:
 	_player.add_to_group("player")
+	_resolve_player_body_size()
 	var body_cs := CollisionShape2D.new()
 	var body_shape := RectangleShape2D.new()
-	body_shape.size = Vector2(30, 100)
+	body_shape.size = _player_body_size
 	body_cs.shape = body_shape
 	_player.add_child(body_cs)
+
+
+## 从玩家 DAMAGE BOX 数据解析身体形状尺寸：anim_clips["Stay"].hitboxes 全帧盒并集
+## （盒坐标为盒中心，取其 min/max 得到宽高）；无数据时保持默认 30×100
+func _resolve_player_body_size() -> void:
+	var clips: Variant = _player.get("_anim_clips_data") if _player else null
+	if not (clips is Dictionary):
+		return
+	var stay: Variant = (clips as Dictionary).get("Stay")
+	if not (stay is Dictionary):
+		return
+	var hb: Variant = (stay as Dictionary).get("hitboxes")
+	if not (hb is Dictionary) or (hb as Dictionary).is_empty():
+		return
+	var min_x := INF
+	var min_y := INF
+	var max_x := -INF
+	var max_y := -INF
+	for key: String in (hb as Dictionary):
+		var boxes: Variant = (hb as Dictionary)[key]
+		var arr: Array = boxes if boxes is Array else [boxes]
+		for b: Variant in arr:
+			if not (b is Dictionary):
+				continue
+			var bx := float((b as Dictionary).get("x", 0.0))
+			var by := float((b as Dictionary).get("y", 0.0))
+			var bw := float((b as Dictionary).get("w", 0.0))
+			var bh := float((b as Dictionary).get("h", 0.0))
+			if bw <= 0.0 or bh <= 0.0:
+				continue
+			min_x = min(min_x, bx - bw / 2.0)
+			max_x = max(max_x, bx + bw / 2.0)
+			min_y = min(min_y, by - bh / 2.0)
+			max_y = max(max_y, by + bh / 2.0)
+	if max_x > min_x and max_y > min_y:
+		_player_body_size = Vector2(max_x - min_x, max_y - min_y)
+		log.info("Lorien: 玩家身体形状 %.0fx%.0f（来自 Stay DAMAGE BOX 并集）" % [_player_body_size.x, _player_body_size.y])
 
 
 func _process(_delta: float) -> void:
@@ -314,11 +353,12 @@ func _trigger_reachable(door: LorienDoor, w: float) -> bool:
 	if rect == null:
 		return false
 	var half: Vector2 = rect.size * 0.5
+	var player_half: Vector2 = _player_body_size * 0.5
 	var center: Vector2 = (door.get_parent() as Node2D).position + cs.position
-	return center.x + half.x + PLAYER_HALF_X > 20.0 \
-		and center.x - half.x - PLAYER_HALF_X < w - 20.0 \
-		and center.y + half.y + PLAYER_HALF_Y > PLAYER_Y_MIN \
-		and center.y - half.y - PLAYER_HALF_Y < PLAYER_Y_MAX
+	return center.x + half.x + player_half.x > 20.0 \
+		and center.x - half.x - player_half.x < w - 20.0 \
+		and center.y + half.y + player_half.y > PLAYER_Y_MIN \
+		and center.y - half.y - player_half.y < PLAYER_Y_MAX
 
 
 func _wire_room_doors(cell_key: Vector2i) -> void:
