@@ -42,4 +42,6 @@ func _process(delta: float) -> void:
 
 func _on_area_entered(area: Area2D) -> void:
 	if area is HurtBox:
+		if HitBox.LOG_HITS:
+			print("[碰撞] 攻击方 %s  →  受击方 %s" % [HitBox.describe(self), HitBox.describe(area)])
 		queue_free()
