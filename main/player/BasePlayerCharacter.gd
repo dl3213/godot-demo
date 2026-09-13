@@ -357,6 +357,10 @@ func _setup() -> void:
 		push_error("BasePC  stats 加载失败!")
 	_build_sprite_frames()
 	_load_attack_frame_config()
+	# 攻击命中反馈：敌人 HurtBox 侧命中后回调本盒 hit_landed → 播命中音效（各职业 _get_attack_hit_sfx_paths）
+	var atk_box := get_node_or_null("AttackHitBox") as HitBox
+	if atk_box and not atk_box.hit_landed.is_connected(_on_attack_landed):
+		atk_box.hit_landed.connect(_on_attack_landed)
 	# 运行时装备层分帧懒加载（body 先出，装备逐层补全，不堵主线程）
 	if _use_equip:
 		_start_equip_async_load()
@@ -1816,6 +1820,17 @@ func _on_attack_frame(_anim_name: String, _local_frame: int, _facing_sign: float
 ## 近战判定开关 hook：返回 false 时攻击帧不激活 AttackHitBox（子弹类角色用），默认开启
 func _attack_hitbox_enabled(_anim_name: String) -> bool:
 	return true
+
+
+## 攻击命中回调（敌人 HurtBox 命中后回发本盒 hit_landed）：播本职业的命中音效
+func _on_attack_landed(_target: Node, _damage: float) -> void:
+	var paths: Array[String] = _get_attack_hit_sfx_paths()
+	if paths.is_empty():
+		return
+	var bus := get_tree().root.get_node_or_null("EventBus")
+	if bus == null:
+		return
+	bus.emit_signal("sfx_play", paths[randi() % paths.size()], 0.0, 0.0)
 
 
 ## 当前动画 image_pos 相对 Stay 的差值（渲染锚点 _ref_center 按此平移）

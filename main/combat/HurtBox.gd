@@ -45,6 +45,7 @@ func _on_area_entered(area: Area2D) -> void:
 	if LOG_HITS:
 		print("      └ 结算：伤害 %s  击退 %s" % [str(hit_box.damage), str(hit_box.knockback)])
 	damage_received.emit(hit_box.damage, hit_box.knockback)
+	hit_box.hit_landed.emit(self, hit_box.damage)  # 通知攻击方：命中成功（攻击方据此播命中音效/特效）
 	if invincible_time <= 0.0:
 		return  # 无无敌帧：下一次命中立即生效
 	_invincible = true

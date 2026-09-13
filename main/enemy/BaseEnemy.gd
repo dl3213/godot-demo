@@ -23,6 +23,7 @@ const HIT_SFX_PATHS: Array[String] = [
 @onready var ai_state_machine: AIStateMachine = $AIStateMachine
 
 var _hit_sfx: AudioStreamPlayer = null
+var _hurt_tween: Tween = null  # 受击闪白 tween（连续受击时先 kill 旧的）
 
 
 func _ready() -> void:
@@ -45,8 +46,24 @@ func _on_hurtbox_damage_received(damage: float, knockback: Vector2) -> void:
 	# 伤害结算：攻击力 - 防御*0.5（与 HitBox 伤害公式一致），最低 1
 	var final_dmg: float = max(1.0, damage - (stats.armor if stats else 0.0) * 0.5)
 	take_damage(final_dmg, null)
+	# 命中反馈：受击闪白 + 伤害数字
+	_flash_hurt()
+	FloatingText.show_at(global_position + Vector2(0.0, -60.0), int(final_dmg), false, self)
 	if ai_state_machine:
 		ai_state_machine.switch_state(AIStateMachine.StateType.DAMAGE)
+
+
+## 受击闪白（modulate tween；时长取 stats.hit_stun_duration 的一半，成对回到白色）
+func _flash_hurt() -> void:
+	if animated_sprite == null:
+		return
+	if _hurt_tween != null and _hurt_tween.is_valid():
+		_hurt_tween.kill()  # 连续受击时避免多个 tween 叠加
+	animated_sprite.modulate = Color.WHITE
+	var d: float = maxf(0.05, (stats.hit_stun_duration if stats else 0.3) * 0.5)
+	_hurt_tween = create_tween()
+	_hurt_tween.tween_property(animated_sprite, "modulate", Color(1.0, 0.45, 0.45), d)
+	_hurt_tween.tween_property(animated_sprite, "modulate", Color.WHITE, d)
 
 
 ## 播放通用受击音效（随机取一）
