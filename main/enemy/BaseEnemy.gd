@@ -23,7 +23,12 @@ const HIT_SFX_PATHS: Array[String] = [
 @onready var ai_state_machine: AIStateMachine = $AIStateMachine
 
 var _hit_sfx: AudioStreamPlayer = null
-var _hurt_tween: Tween = null  # 受击闪白 tween（连续受击时先 kill 旧的）
+var _hurt_tween: Tween = null      # 受击闪白 tween（连续受击时先 kill 旧的）
+var _knockback_tween: Tween = null # 击退位移 tween（连续受击时先 kill 旧的）
+
+## 击退位移倍率/时长：knockback(50,-20) 为基准，×KNOCKBACK_SCALE 得实际位移
+const KNOCKBACK_SCALE := 2.0
+const KNOCKBACK_TIME := 0.12
 
 
 func _ready() -> void:
@@ -46,8 +51,9 @@ func _on_hurtbox_damage_received(damage: float, knockback: Vector2) -> void:
 	# 伤害结算：攻击力 - 防御*0.5（与 HitBox 伤害公式一致），最低 1
 	var final_dmg: float = max(1.0, damage - (stats.armor if stats else 0.0) * 0.5)
 	take_damage(final_dmg, null)
-	# 命中反馈：受击闪白 + 伤害数字
+	# 命中反馈：受击闪白 + 伤害数字 + 击退
 	_flash_hurt()
+	apply_knockback(knockback)
 	FloatingText.show_at(global_position + Vector2(0.0, -60.0), int(final_dmg), false, self)
 	if ai_state_machine:
 		ai_state_machine.switch_state(AIStateMachine.StateType.DAMAGE)
@@ -64,6 +70,18 @@ func _flash_hurt() -> void:
 	_hurt_tween = create_tween()
 	_hurt_tween.tween_property(animated_sprite, "modulate", Color(1.0, 0.45, 0.45), d)
 	_hurt_tween.tween_property(animated_sprite, "modulate", Color.WHITE, d)
+
+
+## 受击击退：按 HitBox.knockback 做短距位移（tween，不干扰 AI 移动/物理帧 clamp）
+func apply_knockback(kb: Vector2) -> void:
+	if kb == Vector2.ZERO:
+		return
+	if _knockback_tween != null and _knockback_tween.is_valid():
+		_knockback_tween.kill()  # 连击时后一击接管位移，避免叠加飞出
+	var target := position + kb * KNOCKBACK_SCALE
+	_knockback_tween = create_tween()
+	_knockback_tween.tween_property(self, "position", target, KNOCKBACK_TIME) \
+		.set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 
 
 ## 播放通用受击音效（随机取一）
