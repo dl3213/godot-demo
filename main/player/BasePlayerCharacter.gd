@@ -144,6 +144,11 @@ var anim_frames_count: int = 1
 var animation_locked: bool = false
 
 # Editor animation preview state
+## 编辑器预览：是否自动播放动画（@tool）
+## false = 编辑器里停在当前帧不自动推进 —— 便于逐帧对位、观察某帧的判定框/装备层；
+## 关闭后可在 AnimatedSprite2D 的 Inspector 里拖 frame 手动切帧
+@export var editor_preview_play: bool = true
+
 var _editor_anim_name: String = "Stay"
 var _editor_anim_frame: int = 0
 var _editor_anim_timer: float = 0.0
@@ -917,7 +922,9 @@ func _process(delta: float) -> void:
 	if Engine.is_editor_hint():
 		if not is_instance_valid(animated_sprite):
 			return  # 编辑器下 _ready 可能尚未完成（或已被中途错误打断），跳过预览
-		_editor_animate(delta)
+		# 编辑器预览开关：关闭后停在当前帧（便于逐帧观察判定框/装备层）
+		if editor_preview_play:
+			_editor_animate(delta)
 		return
 
 	# 方向输入（组合组件 Playable）：方向键边沿 + 双击检测 + 位移应用
