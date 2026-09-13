@@ -225,18 +225,21 @@ func _rebuild_door_zones(cell_key: Vector2i) -> void:
 			var trg := door.get_door_trigger()
 			if not trg.has_meta("lorien_wired"):
 				if covered:
-					trg.body_entered.connect(_on_door_override_entered.bind(cfg["cell"], cfg["door"], cell_key))
+					trg.body_entered.connect(_on_door_override_entered.bind(cfg["cell"], cfg["door"], cell_key, door))
 				else:
-					trg.body_entered.connect(_on_door_zone_entered.bind(DOOR_DELTA[dir], cell_key))
+					trg.body_entered.connect(_on_door_zone_entered.bind(DOOR_DELTA[dir], cell_key, door))
 				trg.set_meta("lorien_wired", true)
 	_wire_room_doors(cell_key)
 
 
 ## override 门对传送入口（DOOR_TELEPORT_OVERRIDE 配置）；source_cell 校验防邻格越界 Trigger
-func _on_door_override_entered(body: Node2D, target_cell: Vector2i, target_door: String, source_cell: Vector2i) -> void:
+func _on_door_override_entered(body: Node2D, target_cell: Vector2i, target_door: String, source_cell: Vector2i, source_door: LorienDoor) -> void:
 	if _transitioning or body != _player:
 		return
 	if source_cell != _cur:
+		return
+	# 门自身可传送状态：默认不可传送 → 忽略触发（teleportable 同时驱动 Light 显隐）
+	if source_door == null or not source_door.teleportable:
 		return
 	_teleport_to(target_cell, target_door)
 
@@ -384,10 +387,13 @@ func _compute_cell_orders() -> void:
 
 
 ## 走门事件入口：仅玩家本体响应；_transitioning 防换格途中重复触发；source_cell 校验防邻格越界 Trigger
-func _on_door_zone_entered(body: Node2D, dir: Vector2i, source_cell: Vector2i) -> void:
+func _on_door_zone_entered(body: Node2D, dir: Vector2i, source_cell: Vector2i, source_door: LorienDoor) -> void:
 	if _transitioning or body != _player:
 		return
 	if source_cell != _cur:
+		return
+	# 门自身可传送状态：默认不可传送 → 忽略触发（teleportable 同时驱动 Light 显隐）
+	if source_door == null or not source_door.teleportable:
 		return
 	_goto_cell(dir)
 
