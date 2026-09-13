@@ -173,9 +173,10 @@ func _spawn_player() -> void:
 	_patch_player()
 
 
-## 玩家受击链运行时补全（副本专用，不改角色 tscn/基类）：
+## 玩家运行时补全（副本专用，不改角色 tscn/基类）：
 ## ① "player" 组（AI 索敌约定）② 碰撞形状（此前玩家无形状=一切 Area2D 永不感知）
-## ③ HurtBox（敌人攻击层 8 → 玩家受击层 32）→ _on_damage_received（受击打断）
+## ⚠️ 代码受击箱（DungeonHurtBox）已移除（2026-09-11）——玩家受击将改用 DNF 原始
+##    DAMAGE BOX 数据（anim_clips[anim].hitboxes，逐帧受击盒），待接入
 func _patch_player() -> void:
 	_player.add_to_group("player")
 	var body_cs := CollisionShape2D.new()
@@ -183,17 +184,6 @@ func _patch_player() -> void:
 	body_shape.size = Vector2(30, 100)
 	body_cs.shape = body_shape
 	_player.add_child(body_cs)
-	var hurt := HurtBox.new()
-	hurt.name = "DungeonHurtBox"
-	hurt.collision_layer = 32
-	hurt.collision_mask = 8
-	var hurt_cs := CollisionShape2D.new()
-	var hurt_shape := RectangleShape2D.new()
-	hurt_shape.size = Vector2(26, 80)
-	hurt_cs.shape = hurt_shape
-	hurt.add_child(hurt_cs)
-	hurt.damage_received.connect(_player._on_damage_received)
-	_player.add_child(hurt)
 
 
 func _process(_delta: float) -> void:
