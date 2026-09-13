@@ -1,4 +1,4 @@
-﻿@tool
+@tool
 class_name BasePlayerCharacter extends CharacterBody2D
 
 # Export properties (migrated from PlayerCharacter.gd)
@@ -560,17 +560,10 @@ func _get_weapon_type() -> String:
 	return ""
 
 func _build_nodes() -> void:
-	# 身体碰撞箱（消费 json config.collision.size——此前该配置无人消费，
-	# 玩家 CharacterBody2D 无物理形状，Area2D body_entered 永不触发）。
-	# 安全性：全场景无 StaticBody，敌人 body layer=2 与玩家 mask=1 不相交，无物理副作用。
-	if get_node_or_null("BodyCollision") == null:
-		var col := CollisionShape2D.new()
-		col.name = "BodyCollision"
-		var body_shape := RectangleShape2D.new()
-		body_shape.size = config.get("collision_size", Vector2(28, 64))
-		col.shape = body_shape
-		col.position = Vector2.ZERO  # 精灵居中约定（origin=身体中心），碰撞箱同心
-		add_child(col)
+	# ⚠️ 玩家身体碰撞箱（BodyCollision）已移除（2026-09-13 用户指令）：@tool 使编辑器下也会
+	# 创建该 CollisionShape2D 并在 2D 视口显示（青蓝色框）；玩家物理身体形状改由后续方案提供。
+	# ⚠️ 影响：玩家 CharacterBody2D 无形状时，依赖 Area2D.body_entered 的检测将不再感知玩家
+	#（洛兰副本内有 _patch_player 的 30×100 形状兜底；城镇/房间的 body_entered 交互需另行提供形状）。
 	if has_node("AnimatedSprite2D"):
 		animated_sprite = $AnimatedSprite2D
 		if not Engine.is_editor_hint():
