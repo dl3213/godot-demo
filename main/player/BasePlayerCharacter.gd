@@ -564,18 +564,14 @@ func _get_weapon_type() -> String:
 	return ""
 
 func _build_nodes() -> void:
-	# 身体形状（BodyShape）= 角色自身的物理形状（所有场景一致，不再由副本代劳创建）。
+	# 身体形状（BodyShape）= 角色自身的物理形状，**场景静态节点**（所有场景一致，副本不再代劳）。
 	# 尺寸逐帧由 DNF DAMAGE BOX 数据驱动（anim_clips[anim].hitboxes 全帧并集，
 	# 即 HitboxDebug 显示的那套受击盒数据）；用途：Area2D 感知——
 	# 敌人 DetectionArea 索敌 / 副本门扇 Trigger 传送 / 城镇 body_entered 交互。
+	# 身体形状 = **场景静态节点**（节点化约定：不在代码里动态生成，避免"找不到来源"）
+	# 各角色 tscn 内已有 CollisionShape2D「BodyShape」；缺节点时告警（而非静默创建）
 	if get_node_or_null("BodyShape") == null:
-		var col := CollisionShape2D.new()
-		col.name = "BodyShape"
-		var body_shape := RectangleShape2D.new()
-		body_shape.size = BODY_SHAPE_FALLBACK
-		col.shape = body_shape
-		col.position = Vector2.ZERO  # 精灵居中约定（origin=身体中心）
-		add_child(col)
+		push_warning("BasePC: 场景缺少 BodyShape 节点——请在角色 tscn 中添加 CollisionShape2D（名 BodyShape）")
 	if has_node("AnimatedSprite2D"):
 		animated_sprite = $AnimatedSprite2D
 		if not Engine.is_editor_hint():
