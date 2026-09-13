@@ -28,6 +28,7 @@ position = Vector2(0, -24)
 shape = SubResource("body")
 
 [node name="HurtBox" type="Area2D" parent="."]
+z_index = -1
 collision_layer = 64
 collision_mask = 4
 script = ExtResource("2")
@@ -37,6 +38,7 @@ position = Vector2(0, -24)
 shape = SubResource("hurt")
 
 [node name="HitBox" type="Area2D" parent="."]
+z_index = -1
 collision_layer = 8
 collision_mask = 32
 monitorable = false
@@ -47,6 +49,7 @@ position = Vector2(0, -24)
 shape = SubResource("hit")
 
 [node name="DetectionArea" type="Area2D" parent="."]
+z_index = -1
 collision_layer = 0
 collision_mask = 1
 monitorable = false
