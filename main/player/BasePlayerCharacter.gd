@@ -376,7 +376,6 @@ func _setup() -> void:
 	log.info("BasePC._setup() DONE  name={}", name)
 
 	# Damage number popup
-	damage_taken.connect(_on_damage_taken)
 
 	# Death handling
 	died.connect(_on_died)
@@ -1741,13 +1740,6 @@ func _on_anim_finished(_state: State) -> void:
 # ============================================================================
 # Damage feedback
 # ============================================================================
-
-func _on_damage_taken(_amount: float, _source) -> void:
-	# 伤害数字暂移除（位置观感待定）；恢复时取消下面两行注释
-	pass
-	# var pos := global_position + Vector2(26, -46)
-	# FloatingText.show_at(pos, int(_amount), false, self)
-
 
 # ============================================================================
 # Level up auto-save
