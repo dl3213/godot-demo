@@ -6,6 +6,8 @@
 [ext_resource type="PackedScene" path="res://main/scene/Lorien/LorienDoorUp.tscn" id="72_fd_u"]
 [ext_resource type="PackedScene" path="res://main/scene/Lorien/LorienDoorDown.tscn" id="73_fd_d"]
 
+[ext_resource type="Script" path="res://main/scene/SceneEventManager.gd" id="90_scenev"]
+
 [node name="Lorien" type="Node2D" unique_id=1071684153]
 script = ExtResource("1")
 
@@ -967,6 +969,9 @@ position = Vector2(476.5, 209.5)
 [node name="RoomRoot" type="Node2D" parent="." unique_id=2003387571]
 
 [node name="PlayerContainer" type="Node2D" parent="." unique_id=1562513637]
+
+[node name="SceneEvents" type="Node" parent="."]
+script = ExtResource("90_scenev")
 
 [node name="Camera2D" type="Camera2D" parent="." unique_id=1713567068]
 

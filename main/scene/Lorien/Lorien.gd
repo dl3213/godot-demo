@@ -47,6 +47,8 @@ const CELL_ROOM_OVERRIDE := {Vector2i(1, 2): "Room_1_2"}
 @onready var _rooms_root: Node2D = $Rooms
 @onready var _camera: Camera2D = $Camera2D
 @onready var _clear_panel: Control = $HUD/ClearPanel
+## 场景事件管理器（本场景实例）：事件规则后续补充，接口见 SceneEventManager.gd
+@onready var _events: SceneEventManager = $SceneEvents
 
 ## 调试用入口格：场景编辑器根节点 Inspector 直接改；越界/未静态化自动回退 (0,0)
 @export var entry_cell := Vector2i.ZERO
