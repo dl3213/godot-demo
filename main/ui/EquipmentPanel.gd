@@ -295,10 +295,20 @@ func _persist_bag_order(changes: Array) -> void:
 		var comma := "," if old_line.contains(",") else ""
 		var new_line := "   \"order\": %d%s" % [int(ch.get("order", 0)), comma]
 		text = text.substr(0, line_start) + new_line + text.substr(line_end)
+	# 事件写入：内容未变则不落盘；带 BOM 时写回保留
+	if text == FileAccess.get_file_as_string(db_path):
+		return
+	var raw := FileAccess.open(db_path, FileAccess.READ)
+	var has_bom := false
+	if raw:
+		has_bom = raw.get_8() == 0xEF and raw.get_8() == 0xBB and raw.get_8() == 0xBF
+		raw.close()
 	var f := FileAccess.open(db_path, FileAccess.WRITE)
 	if f == null:
 		push_error("背包排序写回失败（文件被占用?）: " + db_path)
 		return
+	if has_bom:
+		f.store_string(char(0xFEFF))
 	f.store_string(text)
 	f.close()
 	log.info("背包排序已写回 equipment.json: {} 项", changes.size())

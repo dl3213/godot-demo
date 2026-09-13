@@ -2029,15 +2029,36 @@ func _persist_equipment_to_json() -> void:
 	if lines.size() > 1:
 		lines[lines.size() - 1] = lines[lines.size() - 1].trim_suffix(",")
 	lines.append("%s}," % indent)  # equipment 是 config 中间节，结束带逗号
-	var new_section := "\n".join(lines)
+	# 保持原文件换行风格（CRLF/LF），避免写回后整份行级 diff
+	var nl := "\r\n" if text.contains("\r\n") else "\n"
+	var new_section := nl.join(lines)
 	text = text.substr(0, line_start) + new_section + text.substr(line_end)
+	# 事件写入：内容未变则不落盘（无谓重写会丢 BOM/换行、污染 git 工作区）
+	if text == FileAccess.get_file_as_string(class_json_path):
+		return
+	# 原文件带 BOM 时写回保留（否则编辑器/工具视为不同文件）
+	var has_bom: bool = _file_has_bom(class_json_path)
 	var f := FileAccess.open(class_json_path, FileAccess.WRITE)
 	if f == null:
 		push_error("写回失败（文件被占用?）: " + class_json_path)
 		return
+	if has_bom:
+		f.store_string(char(0xFEFF))
 	f.store_string(text)
 	f.close()
 	log.info("已写回装备配置: {} ({} 部位)", class_json_path, _equipment_config.size())
+
+
+## 文件是否带 UTF-8 BOM（写回时保留，避免格式差异导致整份 diff）
+func _file_has_bom(path: String) -> bool:
+	var raw := FileAccess.open(path, FileAccess.READ)
+	if raw == null:
+		return false
+	var b0 := raw.get_8()
+	var b1 := raw.get_8()
+	var b2 := raw.get_8()
+	raw.close()
+	return b0 == 0xEF and b1 == 0xBB and b2 == 0xBF
 
 
 ## 输出全局装备渲染顺序（按 z=layer_variation 升序），供场景树对比验证。
