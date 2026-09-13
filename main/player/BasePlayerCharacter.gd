@@ -766,6 +766,13 @@ func _sync_hurt_shape() -> void:
 ## 攻击盒逐帧数据懒加载（{角色}_attack_boxes.json，tools/dnf char-attack-boxes 生成）
 ## 缺失/该动画无数据 → 返回空数组 → 走手写回退（attack_frames + hitbox_size/offset）
 ## 注：只加载一次（_attack_boxes_loaded）；编辑器里也加载（便于 @tool 预览攻击盒），但不打日志
+##
+## ⚠️ v2 结构（2026-09-13 起）：json 顶层 = {version, body, weapon, body_center}
+##   · body_center = 旧读法（slot0/2=x, slot1/3=y）逐帧「中心+宽高」，运行期先用它（行为不变）
+##   · body / weapon = **原始六元组**（未换算；weapon 按武器类别分，含各武器模型差异）
+##   —— 武器盒尚未参与运行期合成：普攻判定框主要写在**武器动画**里（身体动画常为空），
+##      且"武器长短"编码在武器盒内，待坐标语义定稿后再做「身体盒 ∪ 武器盒」。
+## v1（平铺 {动画: [[{x,y,w,h}]]}）仍兼容。
 func _get_attack_boxes(anim: String) -> Array:
 	if not _attack_boxes_loaded:
 		_attack_boxes_loaded = true
@@ -773,9 +780,11 @@ func _get_attack_boxes(anim: String) -> Array:
 		if FileAccess.file_exists(path):
 			var data: Variant = CharacterConfig.parse_json_file(path)
 			if data is Dictionary:
-				_attack_boxes = data
+				var d := data as Dictionary
+				var body_center: Variant = d.get("body_center")
+				_attack_boxes = body_center if body_center is Dictionary else d
 				if not Engine.is_editor_hint():
-					log.info("BasePC 攻击盒数据载入: {} 个动画", _attack_boxes.size())
+					log.info("BasePC 攻击盒数据载入: {} 个动画（v={}）", _attack_boxes.size(), d.get("version", 1))
 	return _attack_boxes.get(anim, [])
 
 

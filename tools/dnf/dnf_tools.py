@@ -779,8 +779,13 @@ class BulletBoxesTool:
     GLOBAL_PARAM_LEN = {0: 1, 1: 1, 3: 2, 28: 2, 18: 15}
 
     @staticmethod
-    def parse_boxes(path):
-        """返回每帧的盒列表 [[{x,y,w,h},...], ...]，只取 ATTACK_BOX(15)。"""
+    def parse_boxes(path, raw=False):
+        """返回每帧的盒列表，只取 ATTACK_BOX(15)。
+
+        raw=False（默认）→ [[{x,y,w,h}, ...], ...]：左上角+宽高（子弹/盒渲染用）
+        raw=True          → [[(s0..s5), ...], ...]：**原始六元组**，不做任何语义换算
+                            （角色攻击盒导出用：槽位语义待定，不能先丢信息）
+        """
         data = open(path, 'rb').read()
         pos = 0
         total = len(data)
@@ -823,11 +828,14 @@ class BulletBoxesTool:
                 bt = r16()
                 vals = [r32() for _ in range(6)]
                 if bt == 15:  # ATTACK_BOX
-                    x1, y1, x2, y2 = vals[0], vals[1], vals[2], vals[3]
-                    frame_boxes.append({
-                        'x': min(x1, x2), 'y': min(y1, y2),
-                        'w': abs(x1 - x2), 'h': abs(y1 - y2),
-                    })
+                    if raw:
+                        frame_boxes.append(tuple(vals))
+                    else:
+                        x1, y1, x2, y2 = vals[0], vals[1], vals[2], vals[3]
+                        frame_boxes.append({
+                            'x': min(x1, x2), 'y': min(y1, y2),
+                            'w': abs(x1 - x2), 'h': abs(y1 - y2),
+                        })
             img_id = r16s()
             if img_id >= 0:
                 r16()
@@ -890,62 +898,152 @@ class BulletBoxesTool:
 # ============================================================================
 
 class CharAttackBoxesTool:
-    """导出角色 .ani 的 ATTACK_BOX → main/player/{角色}/{角色}_attack_boxes.json（逐帧多盒）。
+    """导出**身体 + 武器**动画的 ATTACK_BOX → main/player/{角色}/{角色}_attack_boxes.json（v2）。
 
-    数据源：Script_extracted/character/{job}/animation/*.ani（复用 BulletBoxesTool.parse_boxes）。
-    动画名映射：.ani 文件名小写 ↔ {角色}.json 的 anim_clips 键（Attack1 ↔ attack1.ani，实测帧数一致）。
-    盒坐标：DNF 画法（面左），已归一化为 {x, y, w, h}（x=最左）；运行时按 facing 镜像。
+    数据源：
+      · 身体：Script_extracted/character/{job}/animation/*.ani
+      · 武器：Script_extracted/equipment/character/{job}/weapon/{武器类别}/{模型子目录}/*.ani
+    动画名映射：.ani 文件名小写 ↔ {角色}.json 的 anim_clips 键（Attack1 ↔ attack1.ani，帧数实测一致）。
 
-    ⚠️ 覆盖不完整：
-      · 普攻前几段（男鬼 Attack1/Attack2）的判定在 atattackinfo/*.atk（二进制，未解析）
-      · 女鬼目录不在该客户端（f_swordman 缺失，需从 PVF 解包后另补）
+    ⚠️ 为什么必须带武器：普攻判定框主要写在**武器动画**里（身体动画常常一个都没有，如男鬼
+       Attack1/Attack2）；而"武器长短"也编码在武器盒里 —— 同一动作不同武器模型的盒，差异落在
+       slot3（伸到多远）与 slot4/5（盒尺寸），实测：太刀 attack3 f3 的 slot3 = 137/141/150，
+       巨剑 attack1 f4 的 slot4 = 29，光剑 26，钝器/太刀 23。故范围 = f(角色动作, 武器类别/模型)。
+
+    输出结构（v2；**原始六元组原样保留、不做任何语义换算**，读法待定）：
+      {
+        "version": 2,
+        "note": "...",
+        "body":   {"Attack3": {"frames": {"2": [[s0..s5], ...], "3": [...]}}},
+        "weapon": {"katana": {"Attack1": {"frames": {"4": [{"box": [s0..s5], "dirs": ["katanab"]}]}}}},
+        "body_center": {"Attack3": [[], [], [{"x","y","w","h"}], ...]}   ← 旧读法，供运行期沿用
+      }
+      同一 (动作,帧) 在多个武器模型下取值不同时，列全部候选并标注来源子目录。
 
     用法: python tools/dnf/dnf_tools.py char-attack-boxes
     输出: main/player/GhostKnight_male/GhostKnight_male_attack_boxes.json
           main/player/Gunner_female/Gunner_female_attack_boxes.json
+
+    ⚠️ 仍缺：女鬼（该客户端无 f_swordman 目录，需另行解包）。
     """
     JOBS = {'GhostKnight_male': 'swordman', 'Gunner_female': 'gunner'}
-    SCRIPT_ROOT = r'C:\Workspace\game\86幻境\86幻境客户端\Script_extracted\character'
+    SCRIPT_ROOT = r'C:\Workspace\game\86幻境\86幻境客户端\Script_extracted'
     PLAYER_DIR = r'C:\Workspace\4dev\godot\godot-demo\main\player'
+
+    @staticmethod
+    def parse_attack_raw(path):
+        """逐帧 ATTACK_BOX(15) 的**原始六元组** [[(s0..s5), ...], ...]（不做语义换算）。
+
+        ⚠️ 直接复用 BulletBoxesTool.parse_boxes(raw=True) —— 曾经复制过一份解析器，
+           `pt==11` 分支多算 4 字节、`pt==16` 又写成 `pos += r32()`（吞掉长度字段本身）
+           导致 146 个动画解析错位、命中数从 131 掉到 64。解析器只有一份，别再复制。
+        """
+        return BulletBoxesTool.parse_boxes(path, raw=True)
+
+
+    @staticmethod
+    def _sparse(frames):
+        """[[..], ..] → {"帧号": [[六元组], ...]}（只保留有盒的帧）"""
+        out = {}
+        for i, fr in enumerate(frames):
+            if fr:
+                out[str(i)] = [list(b) for b in fr]
+        return out
+
+    @staticmethod
+    def _center(frames):
+        """旧读法（slot0/2 = x，slot1/3 = y）→ 逐帧 [{x,y,w,h}] 中心语义，供运行期/调试沿用。"""
+        out = []
+        for fr in frames:
+            out.append([{
+                'x': (b[0] + b[2]) / 2, 'y': (b[1] + b[3]) / 2,
+                'w': abs(b[0] - b[2]), 'h': abs(b[1] - b[3]),
+            } for b in fr])
+        return out
 
     @staticmethod
     def run(argv):
         for char, job in CharAttackBoxesTool.JOBS.items():
-            ani_dir = os.path.join(CharAttackBoxesTool.SCRIPT_ROOT, job, 'animation')
             char_json = os.path.join(CharAttackBoxesTool.PLAYER_DIR, char, char + '.json')
-            if not os.path.isdir(ani_dir) or not os.path.exists(char_json):
-                print(f'[跳过] {char}: .ani 目录或角色 json 缺失')
+            body_dir = os.path.join(CharAttackBoxesTool.SCRIPT_ROOT, 'character', job, 'animation')
+            weapon_root = os.path.join(CharAttackBoxesTool.SCRIPT_ROOT, 'equipment', 'character', job, 'weapon')
+            if not os.path.exists(char_json) or not os.path.isdir(body_dir):
+                print(f'[跳过] {char}: 角色 json 或动画目录缺失')
                 continue
             with open(char_json, encoding='utf-8-sig') as f:
                 clips = json.load(f).get('anim_clips', {})
             lower_map = {k.lower(): k for k in clips}
-            result = {}
-            fails = 0
-            for fn in sorted(os.listdir(ani_dir)):
+            result = {
+                'version': 2,
+                'note': ('box = .ani ATTACK_BOX 原始六元组 [s0..s5]，未做语义换算；'
+                         'body=角色动画，weapon=按武器类别的武器动画（同帧多模型差异列全部候选）；'
+                         'body_center=旧读法(slot0/2=x, slot1/3=y)逐帧中心+宽高，供运行期沿用'),
+                'body': {}, 'weapon': {}, 'body_center': {},
+            }
+
+            # ① 身体动画
+            for fn in sorted(os.listdir(body_dir)):
                 if not fn.lower().endswith('.ani'):
                     continue
                 key = lower_map.get(fn[:-4].lower())
                 if key is None:
-                    continue  # 该 .ani 不在 anim_clips（如 pvp 版/未使用动画）
+                    continue
                 try:
-                    frames = BulletBoxesTool.parse_boxes(os.path.join(ani_dir, fn))
-                except Exception as exc:  # noqa: BLE001
-                    fails += 1
+                    frames = CharAttackBoxesTool.parse_attack_raw(os.path.join(body_dir, fn))
+                except Exception:  # noqa: BLE001
                     continue
                 if any(frames):
-                    # 与 anim_clips.hitboxes / HitboxDebug 统一为「盒中心」语义
-                    # （parse_boxes 产出的是左上角+宽高）
-                    result[key] = [[
-                        {'x': b['x'] + b['w'] / 2, 'y': b['y'] + b['h'] / 2,
-                         'w': b['w'], 'h': b['h']} for b in fr
-                    ] for fr in frames]
+                    result['body'][key] = {'frames': CharAttackBoxesTool._sparse(frames)}
+                    result['body_center'][key] = CharAttackBoxesTool._center(frames)
+
+            # ② 武器动画（按武器类别；同帧同动作用集合去重并记录来源模型子目录）
+            scanned = 0
+            if os.path.isdir(weapon_root):
+                for cls_name in sorted(os.listdir(weapon_root)):
+                    cls_dir = os.path.join(weapon_root, cls_name)
+                    if not os.path.isdir(cls_dir):
+                        continue
+                    per = {}  # 动画 → 帧号 → {六元组: [子目录, ...]}
+                    for sub in sorted(os.listdir(cls_dir)):
+                        sub_dir = os.path.join(cls_dir, sub)
+                        if not os.path.isdir(sub_dir):
+                            continue
+                        for fn in sorted(os.listdir(sub_dir)):
+                            if not fn.lower().endswith('.ani'):
+                                continue
+                            key = lower_map.get(fn[:-4].lower())
+                            if key is None:
+                                continue
+                            try:
+                                frames = CharAttackBoxesTool.parse_attack_raw(os.path.join(sub_dir, fn))
+                            except Exception:  # noqa: BLE001
+                                continue
+                            scanned += 1
+                            for i, fr in enumerate(frames):
+                                for b in fr:
+                                    cand = per.setdefault(key, {}).setdefault(str(i), {})
+                                    cand.setdefault(b, [])
+                                    if sub not in cand[b]:
+                                        cand[b].append(sub)
+                    if per:
+                        result['weapon'][cls_name] = {
+                            key: {'frames': {
+                                fi: [{'box': list(b), 'dirs': dirs}
+                                     for b, dirs in sorted(cands.items())]
+                                for fi, cands in sorted(frames.items(), key=lambda kv: int(kv[0]))
+                            }}
+                            for key, frames in sorted(per.items())
+                        }
+                        print(f'  {char}/{cls_name}: {len(per)} 个动作带 ATTACK_BOX')
+
             out_path = os.path.join(CharAttackBoxesTool.PLAYER_DIR, char, char + '_attack_boxes.json')
             with open(out_path, 'w', encoding='utf-8') as f:
-                json.dump(result, f, ensure_ascii=False, indent=1)
-            total_frames = sum(sum(1 for fr in v if fr) for v in result.values())
-            print(f'{char}: {len(result)} 个动画带 ATTACK_BOX（有效帧 {total_frames}）'
-                  + (f'，解析失败 {fails}' if fails else '')
-                  + f' → {out_path}')
+                json.dump(result, f, ensure_ascii=False, separators=(',', ':'))
+            body_frames = sum(len(v['frames']) for v in result['body'].values())
+            w_motions = sum(len(v) for v in result['weapon'].values())
+            print(f'{char}: 身体 {len(result["body"])} 动作/{body_frames} 帧；'
+                  f'武器 {len(result["weapon"])} 类/{w_motions} 动作（扫描 {scanned} 个武器动画） → {out_path}')
+
 
 
 # ============================================================================
