@@ -1,4 +1,4 @@
-﻿class_name AIStateMachine extends Node
+class_name AIStateMachine extends Node
 
 ##
 ##   ai_state_machine.add_state(AIStateMachine.StateType.IDLE, IdleState.new())
@@ -33,7 +33,9 @@ func switch_state(new_type: StateType) -> void:
 		push_error("AIStateMachine: 状态未注册: ", StateType.keys()[new_type])
 		return
 
-	if new_type == _current_type:
+	# ⚠️ 必须带 _current_state != null 判断：_current_type 初值即 IDLE，
+	# 首次 switch_state(IDLE) 若直接 return，_current_state 永远为 null → 所有状态不 update（AI 完全不动）
+	if new_type == _current_type and _current_state != null:
 		return
 
 	if _current_state:
