@@ -188,6 +188,11 @@ var _last_attack_frame_key: String = ""
 # Nested config (from CharacterConfig JSON)
 var _state_animations: Dictionary = {}
 
+# 攻击盒逐帧数据（{角色}_attack_boxes.json，tools/dnf char-attack-boxes 生成）
+# 动画名 → [[{x,y,w,h}, …], …]；x/y 为盒中心，语义与 anim_clips.hitboxes 一致
+var _attack_boxes: Dictionary = {}
+var _attack_boxes_loaded := false
+
 # Inline animation data (from class JSON config, e.g. GhostKnight_male.json)
 var _anim_clips_data: Dictionary = {}
 var _attack_frames_data: Dictionary = {}
@@ -696,24 +701,40 @@ func _update_attack_hitbox(anim_name: String, local_frame: int) -> void:
 	var box := get_node_or_null("AttackHitBox") as HitBox
 	if box == null:
 		return
-	var rng: Variant = attack_frame_config.get(anim_name)
-	var active: bool = _attack_hitbox_enabled(anim_name) \
-		and rng is Array and (rng as Array).size() >= 2 \
-		and local_frame >= int((rng as Array)[0]) and local_frame <= int((rng as Array)[1])
 	var cs := box.get_node_or_null("CollisionShape2D") as CollisionShape2D
+	var active := false
+	var box_center := Vector2.ZERO
+	var box_size := Vector2.ZERO
+	# ① 优先：真实 ATTACK_BOX 数据（逐帧；一帧多盒取并集）
+	var frames: Array = _get_attack_boxes(anim_name)
+	if local_frame >= 0 and local_frame < frames.size():
+		var fb: Variant = frames[local_frame]
+		if fb is Array:
+			var rect := _union_box_rect(fb)
+			if rect.size != Vector2.ZERO:
+				active = _attack_hitbox_enabled(anim_name)
+				box_center = rect.get_center()
+				box_size = rect.size
+	# ② 回退：手写 attack_frames + config.hitbox_size / hitbox_offset
+	if not active:
+		var rng: Variant = attack_frame_config.get(anim_name)
+		if _attack_hitbox_enabled(anim_name) \
+				and rng is Array and (rng as Array).size() >= 2 \
+				and local_frame >= int((rng as Array)[0]) and local_frame <= int((rng as Array)[1]):
+			active = true
+			box_center = config.get("hitbox_offset", Vector2(40, -30))
+			box_size = config.get("hitbox_size", Vector2(55, 38))
 	if cs:
 		cs.disabled = not active
 	if not active:
 		return
-	# 激活：按配置摆位/尺寸；新一段攻击允许再次命中（reset_hits）
+	# 激活：按真实盒/配置摆位（x 随朝向镜像）
 	var facing_sign := -1.0 if (animated_sprite and animated_sprite.flip_h) else 1.0
-	var offset: Vector2 = config.get("hitbox_offset", Vector2(40, -30))
-	var size: Vector2 = config.get("hitbox_size", Vector2(55, 38))
-	box.position = Vector2(offset.x * facing_sign, offset.y)
+	box.position = Vector2(box_center.x * facing_sign, box_center.y)
 	box.damage = stats.attack if stats else 10.0
 	box.knockback = Vector2(50.0 * facing_sign, -20.0)
 	if cs and cs.shape is RectangleShape2D:
-		(cs.shape as RectangleShape2D).size = size
+		(cs.shape as RectangleShape2D).size = box_size
 
 
 ## 受击盒形状同步（场景静态 HurtBox 的 CollisionShape2D）：与身体形状同源（DAMAGE BOX 并集）；
@@ -730,6 +751,40 @@ func _sync_hurt_shape() -> void:
 		return
 	if cs.shape is RectangleShape2D:
 		(cs.shape as RectangleShape2D).size = span
+
+
+## 攻击盒逐帧数据懒加载（{角色}_attack_boxes.json，tools/dnf char-attack-boxes 生成）
+## 缺失/该动画无数据 → 返回空数组 → 走手写回退（attack_frames + hitbox_size/offset）
+func _get_attack_boxes(anim: String) -> Array:
+	if not _attack_boxes_loaded:
+		_attack_boxes_loaded = true
+		var path: String = get_script().resource_path.get_base_dir().path_join(_char_name + "_attack_boxes.json")
+		if FileAccess.file_exists(path):
+			var data: Variant = CharacterConfig.parse_json_file(path)
+			if data is Dictionary:
+				_attack_boxes = data
+				log.info("BasePC 攻击盒数据载入: {} 个动画", _attack_boxes.size())
+	return _attack_boxes.get(anim, [])
+
+
+## 一帧多盒 → 并集矩形（盒坐标语义 = 中心 + 宽高，与 anim_clips.hitboxes 一致）
+func _union_box_rect(boxes: Array) -> Rect2:
+	var mn := Vector2(INF, INF)
+	var mx := Vector2(-INF, -INF)
+	for b: Variant in boxes:
+		if not (b is Dictionary):
+			continue
+		var d := b as Dictionary
+		var w := float(d.get("w", 0.0))
+		var h := float(d.get("h", 0.0))
+		if w <= 0.0 or h <= 0.0:
+			continue
+		var c := Vector2(float(d.get("x", 0.0)), float(d.get("y", 0.0)))
+		mn = mn.min(c - Vector2(w, h) * 0.5)
+		mx = mx.max(c + Vector2(w, h) * 0.5)
+	if mx.x <= mn.x or mx.y <= mn.y:
+		return Rect2()
+	return Rect2(mn, mx - mn)
 
 
 ## 身体形状尺寸：当前动画帧的 DAMAGE BOX 并集（无数据 → 回退常量）

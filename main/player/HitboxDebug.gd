@@ -74,6 +74,18 @@ func _draw() -> void:
 	draw_line(Vector2(0, -m), Vector2(0, m), Color(0, 1, 1, 0.9), 1.5)
 	# 身体参考框（蓝色）：显示该帧实际身体 bbox 在节点本地的位置，用于对照 box
 	_draw_body_ref(ch, cur_anim, cur_frame, facing)
+	# 攻击盒（绿色）：真实 .ani ATTACK_BOX 数据（tools/dnf char-attack-boxes 生成；一帧多盒取并集）
+	# —— 与受击箱对照即可判断坐标系是否对齐
+	var atk_frames: Array = ch._get_attack_boxes(cur_anim)
+	if cur_frame >= 0 and cur_frame < atk_frames.size():
+		var fb: Variant = atk_frames[cur_frame]
+		if fb is Array and not (fb as Array).is_empty():
+			var ar: Rect2 = ch._union_box_rect(fb)
+			if ar.size != Vector2.ZERO:
+				var ac: Vector2 = ar.get_center()
+				var ar_rect := Rect2(Vector2(ac.x * facing - ar.size.x * 0.5, ac.y - ar.size.y * 0.5), ar.size)
+				draw_rect(ar_rect, Color(0, 1, 0, 0.25), true)
+				draw_rect(ar_rect, Color(0, 1, 0, 0.9), false, 1.5)
 	if cur_frame < 0:
 		for key: String in frames_dict:
 			_draw_frame_boxes(frames_dict[key], facing, delta)

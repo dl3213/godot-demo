@@ -933,7 +933,12 @@ class CharAttackBoxesTool:
                     fails += 1
                     continue
                 if any(frames):
-                    result[key] = frames
+                    # 与 anim_clips.hitboxes / HitboxDebug 统一为「盒中心」语义
+                    # （parse_boxes 产出的是左上角+宽高）
+                    result[key] = [[
+                        {'x': b['x'] + b['w'] / 2, 'y': b['y'] + b['h'] / 2,
+                         'w': b['w'], 'h': b['h']} for b in fr
+                    ] for fr in frames]
             out_path = os.path.join(CharAttackBoxesTool.PLAYER_DIR, char, char + '_attack_boxes.json')
             with open(out_path, 'w', encoding='utf-8') as f:
                 json.dump(result, f, ensure_ascii=False, indent=1)
