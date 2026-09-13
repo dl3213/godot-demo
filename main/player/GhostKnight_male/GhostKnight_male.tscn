@@ -16,7 +16,7 @@ character_id = "swordman"
 visible = false
 sprite_frames = null
 animation = &"Stay"
-frame = 5
+frame = 3
 
 [node name="Equipment" type="Node2D" parent="." unique_id=1591616498]
 
@@ -54,11 +54,10 @@ theme_override_constants/outline_size = 3
 theme_override_font_sizes/font_size = 12
 text = "POS  g(0, 0)  l(0, 0)
 STATE  Stay
-ANIM   Stay  f5"
+ANIM   Stay  f3"
 script = ExtResource("4")
 
 [node name="HitboxDebug" type="Node2D" parent="." unique_id=969770594]
-visible = false
 z_index = 300
 script = ExtResource("5")
 
