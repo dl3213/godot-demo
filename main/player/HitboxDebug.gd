@@ -24,6 +24,8 @@ extends Node2D
 @export var outline_color: Color = Color(1, 1, 1, 1.0)
 
 var _diag_done := false
+var _atk_cache_key := ""          # 攻击盒并集缓存键（"动画/帧"）
+var _atk_cache_rect := Rect2()    # 缓存的攻击盒并集矩形
 
 
 func _ready() -> void:
@@ -41,7 +43,9 @@ func _on_frame_changed() -> void:
 
 
 func _process(_delta: float) -> void:
-	if Engine.is_editor_hint() or runtime_enabled:
+	# ⚠️ 编辑器里不每帧重绘：帧变化已由 animated_sprite.frame_changed 触发 queue_redraw，
+	#    每帧重绘会让编辑器视口持续重画（叠加攻击盒计算后明显卡顿，表现为编辑器操作迟钝）
+	if not Engine.is_editor_hint() and runtime_enabled:
 		queue_redraw()
 
 
@@ -79,16 +83,16 @@ func _draw() -> void:
 	# 攻击盒（绿色）：真实 .ani ATTACK_BOX 数据（tools/dnf char-attack-boxes 生成；一帧多盒取并集）
 	# —— 与受击箱对照即可判断坐标系是否对齐；卡顿时可在 Inspector 关闭 show_attack_boxes
 	if show_attack_boxes:
-		var atk_frames: Array = ch._get_attack_boxes(cur_anim)
-		if cur_frame >= 0 and cur_frame < atk_frames.size():
-			var fb: Variant = atk_frames[cur_frame]
-			if fb is Array and not (fb as Array).is_empty():
-				var ar: Rect2 = ch._union_box_rect(fb)
-				if ar.size != Vector2.ZERO:
-					var ac: Vector2 = ar.get_center()
-					var ar_rect := Rect2(Vector2(ac.x * facing - ar.size.x * 0.5, ac.y - ar.size.y * 0.5), ar.size)
-					draw_rect(ar_rect, Color(0, 1, 0, 0.25), true)
-					draw_rect(ar_rect, Color(0, 1, 0, 0.9), false, 1.5)
+		var atk_key := "%s/%d" % [cur_anim, cur_frame]
+		if atk_key != _atk_cache_key:
+			_atk_cache_key = atk_key
+			_atk_cache_rect = _attack_rect(ch, cur_anim, cur_frame)
+		if _atk_cache_rect.size != Vector2.ZERO:
+			var ac: Vector2 = _atk_cache_rect.get_center()
+			var ar_rect := Rect2(Vector2(ac.x * facing - _atk_cache_rect.size.x * 0.5,
+				ac.y - _atk_cache_rect.size.y * 0.5), _atk_cache_rect.size)
+			draw_rect(ar_rect, Color(0, 1, 0, 0.25), true)
+			draw_rect(ar_rect, Color(0, 1, 0, 0.9), false, 1.5)
 	if cur_frame < 0:
 		for key: String in frames_dict:
 			_draw_frame_boxes(frames_dict[key], facing, delta)
@@ -100,6 +104,17 @@ func _draw() -> void:
 		else:
 			_diag("动画 %s 帧 %d 无 box 数据（共 %d 帧）" % [cur_anim, cur_frame, frames_dict.size()])
 	_diag("绘制 %s f%d" % [cur_anim, cur_frame])
+
+
+## 取某动画某帧的攻击盒并集矩形（节点本地；无数据返回空 Rect2）——结果由 _draw 按帧缓存
+func _attack_rect(ch: BasePlayerCharacter, anim_name: String, frame: int) -> Rect2:
+	var frames: Array = ch._get_attack_boxes(anim_name)
+	if frame < 0 or frame >= frames.size():
+		return Rect2()
+	var fb: Variant = frames[frame]
+	if not (fb is Array) or (fb as Array).is_empty():
+		return Rect2()
+	return ch._union_box_rect(fb)
 
 
 ## 画当前帧身体的 bbox（蓝色），对照 DAMAGE BOX 是否贴合
