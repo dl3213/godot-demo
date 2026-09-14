@@ -2,35 +2,38 @@
 
 [ext_resource type="Script" uid="uid://dqhkqyru8vfdc" path="res://main/player/GhostKnight_male/GhostKnight_male.gd" id="1"]
 [ext_resource type="Script" uid="uid://ujrx7x66o2pg" path="res://main/player/CharacterDebug.gd" id="4"]
-[ext_resource type="Script" uid="uid://xcvg3e6o1hu4" path="res://main/player/HitboxDebug.gd" id="5"]
+[ext_resource type="Script" uid="uid://dchyke8rf5vjl" path="res://main/player/BoxPainter.gd" id="5"]
 [ext_resource type="Script" uid="uid://c6q6j7uhup2no" path="res://main/combat/HitBox.gd" id="6_hitbox"]
 [ext_resource type="Script" uid="uid://ctvhhvl7rgdm3" path="res://main/ui/EquipmentPanel.gd" id="7_equip_panel"]
 [ext_resource type="Script" uid="uid://ctfnc85qhyo1b" path="res://main/combat/HurtBox.gd" id="7_hurtbox"]
 [ext_resource type="PackedScene" uid="uid://dnfinv0000001" path="res://main/ui/dnf/DnfInventoryWindow.tscn" id="8_dnf"]
 [ext_resource type="PackedScene" uid="uid://bhdfkdtf60m77" path="res://main/ui/dnf/UserInfoWindow.tscn" id="9_userinfo"]
+[ext_resource type="Script" uid="uid://mn6gsqfgcyq3" path="res://main/player/BoxGroup.gd" id="10_boxgroup"]
 [sub_resource type="RectangleShape2D" id="BodyShape_rect"]
-size = Vector2(60, 35)
+size = Vector2(63, 35)
 
 [sub_resource type="RectangleShape2D" id="AttackHitBox_rect"]
-size = Vector2(60, 40)
+size = Vector2(14, 150)
 
 [sub_resource type="RectangleShape2D" id="HurtBox_rect"]
-size = Vector2(60, 35)
+size = Vector2(63, 35)
 
 [node name="GhostKnight_male" type="CharacterBody2D" unique_id=1570965276]
 script = ExtResource("1")
 stats = null
 character_id = "swordman"
-editor_preview_play = false
+editor_preview_play = true
 facing_right = false
 
 [node name="BodyShape" type="CollisionShape2D" parent="." unique_id=2089794252]
 shape = SubResource("BodyShape_rect")
 
 [node name="AttackHitBox" type="Area2D" parent="." unique_id=3441690]
+position = Vector2(8, 62)
 collision_layer = 4
 collision_mask = 64
 script = ExtResource("6_hitbox")
+damage = 80.0
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="AttackHitBox" unique_id=976114711]
 shape = SubResource("AttackHitBox_rect")
@@ -45,10 +48,9 @@ script = ExtResource("7_hurtbox")
 shape = SubResource("HurtBox_rect")
 
 [node name="AnimatedSprite2D" type="AnimatedSprite2D" parent="." unique_id=352001365]
-visible = false
 sprite_frames = null
-animation = &"Attack3"
-frame = 1
+animation = &"Dash"
+frame_progress = 0.006638676
 
 [node name="Equipment" type="Node2D" parent="." unique_id=1591616498]
 
@@ -85,13 +87,26 @@ theme_override_colors/font_outline_color = Color(0, 0, 0, 0.9)
 theme_override_constants/outline_size = 3
 theme_override_font_sizes/font_size = 12
 text = "POS  g(0, 0)  l(0, 0)
-STATE  Stay
-ANIM   Attack3  f1"
+STATE  UNKNOWN
+ANIM   Dash  f1"
 script = ExtResource("4")
 
-[node name="HitboxDebug" type="Node2D" parent="." unique_id=969770594]
+[node name="BoxPainter" type="Node2D" parent="." unique_id=969770594]
 z_index = 300
 script = ExtResource("5")
+character_json = "res://main/player/GhostKnight_male/GhostKnight_male.json"
+attack_boxes_json = "res://main/player/GhostKnight_male/GhostKnight_male_attack_boxes.json"
+follow_sprite = NodePath("../AnimatedSprite2D")
+weapon_dirs = PackedStringArray()
+
+[node name="AttackBoxes" type="Node2D" parent="BoxPainter" unique_id=1740505570]
+script = ExtResource("10_boxgroup")
+
+[node name="WeaponBoxes" type="Node2D" parent="BoxPainter" unique_id=563864474]
+script = ExtResource("10_boxgroup")
+
+[node name="DamageBoxes" type="Node2D" parent="BoxPainter" unique_id=1282907323]
+script = ExtResource("10_boxgroup")
 
 [node name="EquipmentUI" type="CanvasLayer" parent="." unique_id=1733435787]
 layer = 110
