@@ -438,13 +438,12 @@ func collect_rects() -> Dictionary:
 
 
 # ══════════════════════ 绘制（自绘，规则与 HitboxDebug 一致） ══════════════════════
-## 屏幕上只画这些（无任何子节点/文字）：
-##   ① 原点十字（青，±6px）
-##   ② 身体攻击盒：compare_all_semantics → 五种读法各 1 个**并集**框（各自配色，填充 alpha 0.08）；
+## 屏幕上只画这三组矩形（无子节点、无文字、无原点标记）：
+##   ① 身体攻击盒：compare_all_semantics → 五种读法各 1 个**并集**框（各自配色，填充 alpha 0.08）；
 ##                  否则 → 选定读法的**并集**框（该读法配色，填充 0.22）
-##   ③ 武器盒：**逐盒**（橙，填充 0.18）
-##   ④ 受击盒：**逐盒**（红，多盒逐个加深填充 0.25+0.2i）
-## 不再画：文字标签（状态行/读法角标）、身体 bbox 参考框。计数看输出面板 _diag 或 collect_rects()。
+##   ② 武器盒：**逐盒**（橙，填充 0.18）
+##   ③ 受击盒：**逐盒**（红，多盒逐个加深填充 0.25+0.2i）
+## 计数看输出面板 _diag 或 collect_rects()。
 
 func _draw() -> void:
 	if not enabled:
@@ -454,11 +453,6 @@ func _draw() -> void:
 	var f: int = st["frame"]
 	var facing: float = st["facing"]
 	var delta := image_pos_delta(a) if use_image_pos_delta else Vector2.ZERO
-
-	# 原点十字（青）：确认绘制本身生效
-	var m := 6.0
-	draw_line(Vector2(-m, 0), Vector2(m, 0), Color(0, 1, 1, 0.9), 1.5)
-	draw_line(Vector2(0, -m), Vector2(0, m), Color(0, 1, 1, 0.9), 1.5)
 
 	var n_atk := 0
 	var n_wpn := 0
@@ -495,8 +489,7 @@ func _draw() -> void:
 			i += 1
 			n_dmg += 1
 
-	# 文字标签（状态行/读法角标）已按用户要求去掉：屏幕上只留矩形与原点十字；
-	# 计数仍可从输出面板的 _diag 行或 collect_rects() 读到
+	# 屏幕上只有上面三组矩形（文字标签/原点十字都已去掉）；计数看这行 _diag
 	_diag("绘制 %s f%d 受击 %d / 攻击 %d / 武器 %d（dirs=%s）" % [
 		a, f, n_dmg, n_atk, n_wpn,
 		", ".join(weapon_dir_list()) if not weapon_dir_list().is_empty() else "无"])
