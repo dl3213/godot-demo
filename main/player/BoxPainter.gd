@@ -1,5 +1,5 @@
 @tool
-class_name DnfBoxPainter
+class_name BoxPainter
 extends Node2D
 
 ## 独立的 DNF 碰撞箱绘制节点 —— 只要 HitboxDebug 的绘制能力，**不依赖 BasePlayerCharacter**。
@@ -19,8 +19,9 @@ extends Node2D
 ##   · 不假设挂载位置、**不动 z_index**（要盖在角色上请自行设，建议 300；不覆盖场景里的值）
 ##   · 不画"身体 bbox 参考框"（那是图像对齐参考，不是碰撞箱）
 ##
-## 用法：场景放一个 Node2D 挂本脚本 → 填 character_json / attack_boxes_json
-## → 填 anim + frame（或 follow_sprite 跟随动画精灵）→ 编辑器即画。
+## 用法：角色场景里挂一个名为 `BoxPainter` 的 Node2D（挂本脚本）→ 填 character_json /
+## attack_boxes_json → 填 anim + frame（或 follow_sprite 跟随动画精灵）→ 编辑器即画。
+## 角色类侧通过 `box_painter` 成员引用该节点（单向依赖：角色知道 BoxPainter，反向不成立）。
 
 # ── 数据来源 ──
 ## 角色主 JSON（{职业}.json）：受击盒 + image_pos 锚点
@@ -502,4 +503,4 @@ func _diag(msg: String) -> void:
 	if _diag_seen.has(msg):
 		return
 	_diag_seen[msg] = true
-	print("[DnfBoxPainter] ", msg)
+	print("[BoxPainter] ", msg)

@@ -66,6 +66,12 @@ var STATS_PATH: String = ""
 # Node references
 var animated_sprite: AnimatedSprite2D
 var debug_node: CharacterDebug
+## 碰撞箱绘制节点（场景里的 `BoxPainter` 节点；独立类 BoxPainter，反向不依赖本类）。
+## 角色侧持有引用以便后续把数据推给它（如当前装备武器条目）；场景里没有该节点时为 null。
+## ⚠️ 用 preload 常量而非 class_name 做类型：--script/headless 下全局类缓存未刷新时 class_name 不可见
+##    （同 DnfSkillInput/Playable 的约定；重命名/新增类后尤其明显）
+const BoxPainterScript := preload("res://main/player/BoxPainter.gd")
+var box_painter: BoxPainterScript = null
 # 可见角色渲染层（Equipment 装备根）。运行时 animated_sprite 隐藏（纯动画驱动），
 # 实际可见的是 Equipment 下的 skin/coat/weapon 层——跳跃 Z 位移必须作用到这里。
 var visual_root: Node2D = null
@@ -383,6 +389,8 @@ func _setup() -> void:
 	var atk_box := get_node_or_null("AttackHitBox") as HitBox
 	if atk_box and not atk_box.hit_landed.is_connected(_on_attack_landed):
 		atk_box.hit_landed.connect(_on_attack_landed)
+	# 碰撞箱绘制节点（场景静态 BoxPainter，独立类）：只取引用，数据由场景导出项/后续推送提供
+	box_painter = get_node_or_null("BoxPainter") as BoxPainterScript
 	# 运行时装备层分帧懒加载（body 先出，装备逐层补全，不堵主线程）
 	if _use_equip:
 		_start_equip_async_load()
