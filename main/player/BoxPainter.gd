@@ -494,13 +494,15 @@ func _draw() -> void:
 			i += 1
 			n_dmg += 1
 
-	_draw_status(a, f, n_dmg, n_atk, n_wpn)
+	# 文字标签（状态行/读法角标）已按用户要求去掉：屏幕上只留矩形与原点十字；
+	# 计数仍可从输出面板的 _diag 行或 collect_rects() 读到
 	_diag("绘制 %s f%d 受击 %d / 攻击 %d / 武器 %d（dirs=%s）" % [
 		a, f, n_dmg, n_atk, n_wpn,
 		", ".join(weapon_dir_list()) if not weapon_dir_list().is_empty() else "无"])
 
 
-## 五种候选读法各画一个并集框 + 角标（"哪个贴住刀光"用）；返回画出的读法数
+## 五种候选读法各画一个并集框（"哪个贴住刀光"用）；返回画出的读法数。
+## 读法/尺寸文字已去掉，改由输出面板一行 _diag 报（同帧只打一次）
 func _draw_semantics(a: String, f: int, raw: Array, facing: float, delta: Vector2) -> int:
 	if raw.is_empty():
 		_diag("%s f%d 身体攻击盒无数据（对照模式无可画）" % [a, f])
@@ -514,9 +516,6 @@ func _draw_semantics(a: String, f: int, raw: Array, facing: float, delta: Vector
 		var col: Color = SEMANTIC_COLORS[mode]
 		draw_rect(u, Color(col.r, col.g, col.b, 0.08), true)
 		draw_rect(u, col, false, 1.5)
-		draw_string(ThemeDB.fallback_font, u.position + Vector2(1.0, 12.0 * (mode + 1)),
-			"%s %.0fx%.0f" % [SEMANTIC_NAMES[mode], u.size.x, u.size.y],
-			HORIZONTAL_ALIGNMENT_LEFT, -1, 11, col)
 		parts.append("%s %.0fx%.0f@(%.0f,%.0f)" % [SEMANTIC_NAMES[mode], u.size.x, u.size.y,
 			u.position.x, u.position.y])
 		n += 1
@@ -532,17 +531,6 @@ func _union(rects: Array[Rect2]) -> Rect2:
 	for i in range(1, rects.size()):
 		u = u.merge(rects[i])
 	return u
-
-
-## 状态行（黄）：当前动画/帧 + 三组盒数 + 读法 + 武器目录
-func _draw_status(a: String, f: int, n_dmg: int, n_atk: int, n_wpn: int) -> void:
-	var dirs := weapon_dir_list()
-	draw_string(ThemeDB.fallback_font, Vector2(-90.0, -92.0),
-		"%s f%d   受击 %d   攻击 %d%s   武器 %d%s" % [
-			a, f, n_dmg, n_atk,
-			"" if compare_all_semantics else " (C%d)" % (attack_box_semantics + 1),
-			n_wpn, ("  [%s]" % ", ".join(dirs)) if not dirs.is_empty() else ""],
-		HORIZONTAL_ALIGNMENT_LEFT, -1, 11, Color(1, 1, 0))
 
 
 # ══════════════════════ 诊断 ══════════════════════
