@@ -16,6 +16,7 @@ extends Node2D
 ## 与 HitboxDebug 的关系：绘制规则 / 槽位读法 / 配色一致；区别是本类
 ##   · 不读父节点类型、不读任何角色实例字段（零 BasePlayerCharacter 依赖）
 ##   · 不连 sprite 信号 —— 编辑器与运行时都靠 10Hz 状态键轮询重绘（避开 _ready 时序坑）
+##   · 绘制方式与 HitboxDebug 一致：全部在 `_draw()` 里自绘，不生成任何子节点
 ##   · 不假设挂载位置、**不动 z_index**（要盖在角色上请自行设，建议 300；不覆盖场景里的值）
 ##   · 不画"身体 bbox 参考框"（那是图像对齐参考，不是碰撞箱）
 ##
@@ -111,8 +112,6 @@ func _ready() -> void:
 
 
 func _process(delta: float) -> void:
-	if not enabled:
-		return
 	# 编辑器与运行时统一走 10Hz 状态键轮询：切动画/选帧/改开关都能刷出来，且不连 sprite 信号
 	_accum += delta
 	if _accum < REDRAW_INTERVAL:
@@ -124,14 +123,15 @@ func _process(delta: float) -> void:
 		queue_redraw()
 
 
-## 当前绘制状态标识（动画/帧/朝向 + 两个路径 + 全部开关 + 武器目录）
+## 当前状态标识（开关 + 动画/帧/朝向 + 两个路径 + 武器目录）
 func _state_key_now() -> String:
 	var st := _frame_state()
-	return "%s/%d/%d|%s|%s|%s|%s|%d%d%d%d%d|%s" % [
+	return "%s/%d/%d|%s|%s|%s|%s|%d%d%d%d%d%d|%s" % [
 		st["anim"], st["frame"], int(st["facing"]),
 		character_json, attack_boxes_json,
 		"all" if compare_all_semantics else str(attack_box_semantics),
 		"1" if use_image_pos_delta else "0", reference_anim,
+		1 if enabled else 0,
 		1 if show_damage_boxes else 0, 1 if show_attack_boxes else 0,
 		1 if show_weapon_boxes else 0, 1 if live else 0, 1 if flip_h else 0,
 		",".join(weapon_dirs)]
@@ -377,7 +377,9 @@ func placed_damage_boxes(boxes: Array, facing: float, delta: Vector2) -> Array[R
 	return out
 
 
-## 当前帧三组盒的矩形（已换算/已镜像/已减锚点差）——供外部读取与测试，不依赖绘制
+## 当前帧三组盒的矩形（已换算/已镜像/已减锚点差）—— **逐盒原始数据**，供外部读取与测试；
+## 注意与绘制结果的差别：绘制时攻击盒按读法并集（对照模式 5 个并集框）、武器盒与受击盒逐盒，
+## 见 `_draw()`。不依赖绘制。
 func collect_rects() -> Dictionary:
 	var st := _frame_state()
 	var a: String = st["anim"]
@@ -395,7 +397,13 @@ func collect_rects() -> Dictionary:
 	}
 
 
-# ══════════════════════ 绘制 ══════════════════════
+# ══════════════════════ 绘制（自绘，规则与 HitboxDebug 一致） ══════════════════════
+## 三组盒的绘制规则完全照搬 HitboxDebug：
+##   ① 身体攻击盒：compare_all_semantics → 五种读法各 1 个**并集**框 + 角标；
+##                  否则 → 选定读法的**并集**框（绿）
+##   ② 武器盒：**逐盒**（橙）
+##   ③ 受击盒：**逐盒**（红，多盒逐个加深填充）
+## 另有原点十字（青）与状态行（黄）——与 HitboxDebug 的对应物一致；不画身体 bbox 参考框。
 
 func _draw() -> void:
 	if not enabled:
@@ -415,44 +423,41 @@ func _draw() -> void:
 	var n_wpn := 0
 	var n_dmg := 0
 
-	# ① 身体攻击盒：对照模式 → 五种读法各一个并集框；否则 → 选定读法逐盒
+	# ① 身体攻击盒
 	if show_attack_boxes:
 		var raw := attack_boxes_raw(a, f)
 		if compare_all_semantics:
 			n_atk += _draw_semantics(a, f, raw, facing, delta)
 		else:
-			var rs := placed_boxes(raw, attack_box_semantics, facing, delta)
+			var u := _union(placed_boxes(raw, attack_box_semantics, facing, delta))
 			var col: Color = SEMANTIC_COLORS[clampi(attack_box_semantics, 0, SEMANTIC_COLORS.size() - 1)]
-			_draw_rect_list(rs, Color(col.r, col.g, col.b, 0.22), col)
-			n_atk += rs.size()
+			if u.size.x > 0.0 and u.size.y > 0.0:
+				draw_rect(u, Color(col.r, col.g, col.b, 0.22), true)
+				draw_rect(u, col, false, 1.5)
+				n_atk += 1
 
 	# ② 武器盒（橙，逐盒）
 	if show_weapon_boxes:
-		var rs2 := placed_boxes(weapon_boxes_raw(a, f), attack_box_semantics, facing, delta)
-		_draw_rect_list(rs2, Color(weapon_color.r, weapon_color.g, weapon_color.b, 0.18), weapon_color)
-		n_wpn += rs2.size()
+		for r: Rect2 in placed_boxes(weapon_boxes_raw(a, f), attack_box_semantics, facing, delta):
+			draw_rect(r, Color(weapon_color.r, weapon_color.g, weapon_color.b, 0.18), true)
+			draw_rect(r, weapon_color, false, 1.5)
+			n_wpn += 1
 
 	# ③ 受击盒（红，逐盒；多盒逐个加深填充）
 	if show_damage_boxes:
-		var rs3 := placed_damage_boxes(damage_boxes(a, f), facing, delta)
 		var i := 0
-		for r: Rect2 in rs3:
-			var col := fill_color
-			col.a = minf(0.9, 0.25 + 0.2 * i)
-			draw_rect(r, col, true)
+		for r: Rect2 in placed_damage_boxes(damage_boxes(a, f), facing, delta):
+			var col2 := fill_color
+			col2.a = minf(0.9, 0.25 + 0.2 * i)
+			draw_rect(r, col2, true)
 			draw_rect(r, outline_color, false, 1.5)
 			i += 1
-		n_dmg += rs3.size()
+			n_dmg += 1
 
 	_draw_status(a, f, n_dmg, n_atk, n_wpn)
 	_diag("绘制 %s f%d 受击 %d / 攻击 %d / 武器 %d（dirs=%s）" % [
-		a, f, n_dmg, n_atk, n_wpn, ", ".join(weapon_dir_list()) if not weapon_dir_list().is_empty() else "无"])
-
-
-func _draw_rect_list(rects: Array[Rect2], fill: Color, outline: Color) -> void:
-	for r: Rect2 in rects:
-		draw_rect(r, fill, true)
-		draw_rect(r, outline, false, 1.5)
+		a, f, n_dmg, n_atk, n_wpn,
+		", ".join(weapon_dir_list()) if not weapon_dir_list().is_empty() else "无"])
 
 
 ## 五种候选读法各画一个并集框 + 角标（"哪个贴住刀光"用）；返回画出的读法数
@@ -463,12 +468,9 @@ func _draw_semantics(a: String, f: int, raw: Array, facing: float, delta: Vector
 	var n := 0
 	var parts: Array[String] = []
 	for mode in range(SEMANTIC_COLORS.size()):
-		var rs := placed_boxes(raw, mode, facing, delta)
-		if rs.is_empty():
+		var u := _union(placed_boxes(raw, mode, facing, delta))
+		if u.size.x <= 0.0 or u.size.y <= 0.0:
 			continue
-		var u: Rect2 = rs[0]
-		for i in range(1, rs.size()):
-			u = u.merge(rs[i])
 		var col: Color = SEMANTIC_COLORS[mode]
 		draw_rect(u, Color(col.r, col.g, col.b, 0.08), true)
 		draw_rect(u, col, false, 1.5)
@@ -478,8 +480,18 @@ func _draw_semantics(a: String, f: int, raw: Array, facing: float, delta: Vector
 		parts.append("%s %.0fx%.0f@(%.0f,%.0f)" % [SEMANTIC_NAMES[mode], u.size.x, u.size.y,
 			u.position.x, u.position.y])
 		n += 1
-	_diag("%s f%d 候选: %s" % [a, f, " | ".join(parts)])
+	if not parts.is_empty():
+		_diag("%s f%d 候选: %s" % [a, f, " | ".join(parts)])
 	return n
+
+
+func _union(rects: Array[Rect2]) -> Rect2:
+	if rects.is_empty():
+		return Rect2()
+	var u: Rect2 = rects[0]
+	for i in range(1, rects.size()):
+		u = u.merge(rects[i])
+	return u
 
 
 ## 状态行（黄）：当前动画/帧 + 三组盒数 + 读法 + 武器目录
