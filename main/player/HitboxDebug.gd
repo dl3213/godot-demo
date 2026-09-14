@@ -58,6 +58,7 @@ var _atk_cache_key := ""          # 攻击盒并集缓存键（"动画/帧"）
 var _atk_cache_rect := Rect2()    # 缓存的攻击盒并集矩形
 var _state_key := ""              # 上次绘制状态（动画/帧/朝向），变化才重绘
 var _editor_accum := 0.0          # 编辑器重绘节流累计
+var _scrub_ready := false         # _ready 之后才响应控帧 setter（防"载入场景时把存下来的 scrub 值套到精灵上"抢掉用户存的帧）
 
 ## 编辑器重绘节流间隔（秒）：10Hz。够跟手，又不像每帧重绘那样让编辑器视口持续重画
 const EDITOR_REDRAW_INTERVAL := 0.1
@@ -66,7 +67,7 @@ const EDITOR_REDRAW_INTERVAL := 0.1
 ## 编辑器切动画（Inspector 改 scrub_anim 即调用）
 func _set_scrub_anim(v: String) -> void:
 	scrub_anim = v
-	if not Engine.is_editor_hint() or v.is_empty():
+	if not Engine.is_editor_hint() or not _scrub_ready or v.is_empty():
 		return
 	var spr := _sprite()
 	if spr == null or spr.sprite_frames == null or not spr.sprite_frames.has_animation(v):
@@ -81,7 +82,7 @@ func _set_scrub_anim(v: String) -> void:
 ## 编辑器切帧（Inspector 改 scrub_frame / 按上下箭头即调用）
 func _set_scrub_frame(v: int) -> void:
 	scrub_frame = v
-	if not Engine.is_editor_hint() or v < 0:
+	if not Engine.is_editor_hint() or not _scrub_ready or v < 0:
 		return
 	var spr := _sprite()
 	if spr == null or spr.sprite_frames == null:
@@ -107,6 +108,7 @@ func _ready() -> void:
 		Engine.is_editor_hint(), spr, get_parent(), is_processing()])
 	if not visible:
 		_diag("⚠️ visible=false —— 本节点不会绘制任何东西（Scene 面板点眼睛图标 / Inspector 勾 Visible）")
+	_scrub_ready = true
 
 
 ## 取角色的 AnimatedSprite2D（父节点字段未赋值时按场景节点名兜底）
