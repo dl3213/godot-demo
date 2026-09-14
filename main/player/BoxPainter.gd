@@ -99,6 +99,7 @@ var _atk_path := ""                  # 已载入的 attack_boxes_json
 var _diag_seen := {}                 # 诊断去重（按消息）
 var _state_key := ""                 # 上次绘制状态，变化才重绘
 var _accum := 0.0                    # 轮询累计
+var _sig_sprite: AnimatedSprite2D = null   # 已连信号的精灵（换帧/换动画立刻重绘）
 
 
 # ══════════════════════ 生命周期 ══════════════════════
@@ -112,7 +113,8 @@ func _ready() -> void:
 
 
 func _process(delta: float) -> void:
-	# 编辑器与运行时统一走 10Hz 状态键轮询：切动画/选帧/改开关都能刷出来，且不连 sprite 信号
+	_ensure_sprite_signals()   # 精灵可能晚于本节点解析出来 → 每次轮询补连一次
+	# 编辑器与运行时统一走 10Hz 状态键轮询：切动画/选帧/改开关都能刷出来
 	_accum += delta
 	if _accum < REDRAW_INTERVAL:
 		return
@@ -123,18 +125,56 @@ func _process(delta: float) -> void:
 		queue_redraw()
 
 
-## 当前状态标识（开关 + 动画/帧/朝向 + 两个路径 + 武器目录）
+## 连精灵信号：换帧/换动画**立刻**重绘，不必等下一次轮询（与 HitboxDebug 连 frame_changed 同理）。
+## 已连过就直接返回；follow_sprite 变了则给新精灵重连。
+func _ensure_sprite_signals() -> void:
+	var spr := _sprite()
+	if spr == null:
+		_sig_sprite = null
+		return
+	if spr == _sig_sprite:
+		return
+	_sig_sprite = spr
+	if not spr.frame_changed.is_connected(_on_sprite_frame):
+		spr.frame_changed.connect(_on_sprite_frame)
+	if not spr.animation_changed.is_connected(_on_sprite_anim):
+		spr.animation_changed.connect(_on_sprite_anim)
+
+
+func _on_sprite_frame() -> void:
+	_state_key = ""      # 置空 → 下次轮询也会重新算（属性改动一样能刷）
+	queue_redraw()
+
+
+func _on_sprite_anim() -> void:
+	_state_key = ""
+	queue_redraw()
+
+
+## 当前状态标识（开关 + 动画/帧/朝向 + 两个路径 + 武器目录）。
+## ⚠️ 用数组拼装而不是**单个** % 格式串：格式串占位符与参数个数不一致时，每次轮询都会抛
+##    "String formatting error" → queue_redraw 永不执行 → 表现就是"盒子画一次后再也不动"
+##    （2026-09-14 实测踩过：给格式串加 enabled 那一位时漏了对应的 %d）。
 func _state_key_now() -> String:
 	var st := _frame_state()
-	return "%s/%d/%d|%s|%s|%s|%s|%d%d%d%d%d%d|%s" % [
-		st["anim"], st["frame"], int(st["facing"]),
-		character_json, attack_boxes_json,
+	var parts: Array[String] = [
+		"%s/%d/%d" % [st["anim"], st["frame"], int(st["facing"])],
+		character_json,
+		attack_boxes_json,
 		"all" if compare_all_semantics else str(attack_box_semantics),
-		"1" if use_image_pos_delta else "0", reference_anim,
-		1 if enabled else 0,
-		1 if show_damage_boxes else 0, 1 if show_attack_boxes else 0,
-		1 if show_weapon_boxes else 0, 1 if live else 0, 1 if flip_h else 0,
-		",".join(weapon_dirs)]
+		"1" if use_image_pos_delta else "0",
+		reference_anim,
+		",".join(weapon_dirs),
+		"%d%d%d%d%d%d" % [
+			1 if enabled else 0,
+			1 if show_damage_boxes else 0,
+			1 if show_attack_boxes else 0,
+			1 if show_weapon_boxes else 0,
+			1 if live else 0,
+			1 if flip_h else 0,
+		],
+	]
+	return "|".join(parts)
 
 
 ## 当前动画/帧/朝向（live 且精灵有效 → 跟随精灵；否则用导出项）
