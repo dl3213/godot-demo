@@ -35,7 +35,8 @@ const SCENES := [
 ## 按**脚本文件名**认节点（不按节点名；敌人场景里节点也叫 HitboxDebug 但脚本是 EnemyHitboxDebug.gd）
 ## 值 = 该脚本应当导出的属性（能全部枚举到，说明脚本真的加载成功了）
 const EXPECT := {
-	"HitboxDebug.gd": ["attack_box_semantics", "show_attack_boxes", "show_weapon_boxes", "compare_all_semantics"],
+	"HitboxDebug.gd": ["attack_box_semantics", "show_attack_boxes", "show_weapon_boxes", "compare_all_semantics",
+		"scrub_anim", "scrub_frame"],
 	"EnemyHitboxDebug.gd": ["enabled", "hurt_color", "hit_color", "detect_color", "outline_width"],
 }
 

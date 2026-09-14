@@ -47,6 +47,12 @@ const SEMANTIC_NAMES: Array[String] = ["C1", "C2", "C3", "C4", "C5"]
 @export var fill_color: Color = Color(1, 0, 0, 0.4)
 @export var outline_color: Color = Color(1, 1, 1, 1.0)
 
+# ── 编辑器精确控帧（底部动画面板**点帧不改节点当前帧**，只有播放/移动帧按钮才改 → 用这两个变量控帧）──
+## 编辑器：切到该动画（空 = 不动）；改值即生效
+@export var scrub_anim: String = "": set = _set_scrub_anim
+## 编辑器：切到该帧（-1 = 不动；改值/按上下箭头即生效，碰撞箱会跟着重画）
+@export var scrub_frame: int = -1: set = _set_scrub_frame
+
 var _diag_seen := {}              # 已打印过的诊断（按消息去重；不再"只打第一条"）
 var _atk_cache_key := ""          # 攻击盒并集缓存键（"动画/帧"）
 var _atk_cache_rect := Rect2()    # 缓存的攻击盒并集矩形
@@ -55,6 +61,35 @@ var _editor_accum := 0.0          # 编辑器重绘节流累计
 
 ## 编辑器重绘节流间隔（秒）：10Hz。够跟手，又不像每帧重绘那样让编辑器视口持续重画
 const EDITOR_REDRAW_INTERVAL := 0.1
+
+
+## 编辑器切动画（Inspector 改 scrub_anim 即调用）
+func _set_scrub_anim(v: String) -> void:
+	scrub_anim = v
+	if not Engine.is_editor_hint() or v.is_empty():
+		return
+	var spr := _sprite()
+	if spr == null or spr.sprite_frames == null or not spr.sprite_frames.has_animation(v):
+		return
+	spr.animation = v
+	spr.frame = 0
+	scrub_frame = 0
+	_state_key = ""
+	queue_redraw()
+
+
+## 编辑器切帧（Inspector 改 scrub_frame / 按上下箭头即调用）
+func _set_scrub_frame(v: int) -> void:
+	scrub_frame = v
+	if not Engine.is_editor_hint() or v < 0:
+		return
+	var spr := _sprite()
+	if spr == null or spr.sprite_frames == null:
+		return
+	var count: int = spr.sprite_frames.get_frame_count(spr.animation)
+	spr.frame = clampi(v, 0, maxi(0, count - 1))
+	_state_key = ""
+	queue_redraw()
 
 
 func _ready() -> void:
