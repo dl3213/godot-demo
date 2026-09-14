@@ -17,6 +17,7 @@ const SCRIPTS := [
 	"res://main/player/BasePlayerCharacter.gd",
 	"res://main/player/HitboxDebug.gd",
 	"res://main/player/BoxPainter.gd",
+	"res://main/player/BoxGroup.gd",
 	"res://main/player/CharacterDebug.gd",
 	"res://main/enemy/BaseEnemy.gd",
 	"res://main/enemy/EnemyHitboxDebug.gd",
@@ -42,6 +43,7 @@ const EXPECT := {
 		"show_damage_boxes", "show_attack_boxes", "show_weapon_boxes", "enabled",
 		"attack_box_semantics", "compare_all_semantics", "weapon_dirs"],
 	"EnemyHitboxDebug.gd": ["enabled", "hurt_color", "hit_color", "detect_color", "outline_width"],
+	"BoxGroup.gd": ["items"],
 }
 
 

@@ -13,15 +13,18 @@ extends Node2D
 ##        · weapon_dir  → 按**武器模型目录**的武器盒（六元组）
 ##        · weapon_item → 武器条目 id → 模型目录（weapon_dirs 里可直接填 id，自动展开）
 ##
-## 与 HitboxDebug 的关系：绘制规则 / 槽位读法 / 配色一致；区别是本类
+## 与 HitboxDebug 的关系：盒的绘制规则 / 槽位读法 / 配色一致；区别是本类
 ##   · 不读父节点类型、不读任何角色实例字段（零 BasePlayerCharacter 依赖）
-##   · 不连 sprite 信号 —— 编辑器与运行时都靠 10Hz 状态键轮询重绘（避开 _ready 时序坑）
-##   · 绘制方式与 HitboxDebug 一致：全部在 `_draw()` 里自绘，不生成任何子节点
+##   · 本节点**自己不画**：把三组盒分别推给同名子节点，在各子节点下绘制（见下），
+##     因此每组可单独挪位/隐藏/调层级；**缺哪个子节点就跳过哪组**
+##   · 换帧/换动画靠精灵信号即时推送，另有 10Hz 状态键轮询兜底"改属性"（开关/路径/读法）
 ##   · 不假设挂载位置、**不动 z_index**（要盖在角色上请自行设，建议 300；不覆盖场景里的值）
 ##   · 不画"身体 bbox 参考框"（那是图像对齐参考，不是碰撞箱）
 ##
 ## 用法：角色场景里挂一个名为 `BoxPainter` 的 Node2D（挂本脚本）→ 填 character_json /
-## attack_boxes_json → 填 anim + frame（或 follow_sprite 跟随动画精灵）→ 编辑器即画。
+## attack_boxes_json → 填 anim + frame（或 follow_sprite 跟随动画精灵）；
+## 再在它下面挂三个子节点（各挂 `BoxGroup.gd`，名字固定）：
+##   `AttackBoxes` 身体攻击盒 / `WeaponBoxes` 武器盒 / `DamageBoxes` 受击盒
 ## 角色类侧通过 `box_painter` 成员引用该节点（单向依赖：角色知道 BoxPainter，反向不成立）。
 
 # ── 数据来源 ──
@@ -99,7 +102,7 @@ var _atk_path := ""                  # 已载入的 attack_boxes_json
 var _diag_seen := {}                 # 诊断去重（按消息）
 var _state_key := ""                 # 上次绘制状态，变化才重绘
 var _accum := 0.0                    # 轮询累计
-var _sig_sprite: AnimatedSprite2D = null   # 已连信号的精灵（换帧/换动画立刻重绘）
+var _sig_sprite: AnimatedSprite2D = null   # 已连信号的精灵（换帧/换动画立刻推送）
 
 
 # ══════════════════════ 生命周期 ══════════════════════
@@ -109,7 +112,7 @@ func _ready() -> void:
 		Engine.is_editor_hint(), enabled,
 		character_json if not character_json.is_empty() else "(空)",
 		attack_boxes_json if not attack_boxes_json.is_empty() else "(空)"])
-	queue_redraw()   # 进树后至少画一次（不依赖任何信号）
+	_push_groups()   # 进树即推送一次（不依赖任何信号）
 
 
 func _process(delta: float) -> void:
@@ -122,10 +125,10 @@ func _process(delta: float) -> void:
 	var key := _state_key_now()
 	if key != _state_key:
 		_state_key = key
-		queue_redraw()
+		_push_groups()
 
 
-## 连精灵信号：换帧/换动画**立刻**重绘，不必等下一次轮询（与 HitboxDebug 连 frame_changed 同理）。
+## 连精灵信号：换帧/换动画**立刻**推送，不必等下一次轮询。
 ## 已连过就直接返回；follow_sprite 变了则给新精灵重连。
 func _ensure_sprite_signals() -> void:
 	var spr := _sprite()
@@ -143,12 +146,12 @@ func _ensure_sprite_signals() -> void:
 
 func _on_sprite_frame() -> void:
 	_state_key = ""      # 置空 → 下次轮询也会重新算（属性改动一样能刷）
-	queue_redraw()
+	_push_groups()
 
 
 func _on_sprite_anim() -> void:
 	_state_key = ""
-	queue_redraw()
+	_push_groups()
 
 
 ## 当前状态标识（开关 + 动画/帧/朝向 + 两个路径 + 武器目录）。
@@ -437,17 +440,22 @@ func collect_rects() -> Dictionary:
 	}
 
 
-# ══════════════════════ 绘制（自绘，规则与 HitboxDebug 一致） ══════════════════════
-## 屏幕上只画这三组矩形（无子节点、无文字、无原点标记）：
-##   ① 身体攻击盒：compare_all_semantics → 五种读法各 1 个**并集**框（各自配色，填充 alpha 0.08）；
-##                  否则 → 选定读法的**并集**框（该读法配色，填充 0.22）
-##   ② 武器盒：**逐盒**（橙，填充 0.18）
-##   ③ 受击盒：**逐盒**（红，多盒逐个加深填充 0.25+0.2i）
-## 计数看输出面板 _diag 或 collect_rects()。
+# ══════════════════════ 推送给三个子节点（本节点自己不画） ══════════════════════
+## 三组盒分别推给同名子节点，在各子节点下绘制；**缺哪个子节点就跳过哪组**：
+##   AttackBoxes ← 身体攻击盒：对照模式 → 五种读法各 1 个**并集**框（各自配色，填充 alpha 0.08）；
+##                             否则 → 选定读法的**并集**框（该读法配色，填充 0.22）
+##   WeaponBoxes ← 武器盒：**逐盒**（橙，填充 0.18）
+##   DamageBoxes ← 受击盒：**逐盒**（红，多盒逐个加深填充 0.25+0.2i）
+## 子节点各自可挪位/隐藏/调层级（节点顺序 = 绘制顺序）。计数看输出面板 _diag 或 collect_rects()。
 
-func _draw() -> void:
-	if not enabled:
-		return
+## 三组 → 子节点名（改场景里节点名要同步改这里）
+const GROUP_NAMES := {
+	"attack": "AttackBoxes",
+	"weapon": "WeaponBoxes",
+	"damage": "DamageBoxes",
+}
+
+func _push_groups() -> void:
 	var st := _frame_state()
 	var a: String = st["anim"]
 	var f: int = st["frame"]
@@ -458,66 +466,75 @@ func _draw() -> void:
 	var n_wpn := 0
 	var n_dmg := 0
 
-	# ① 身体攻击盒
-	if show_attack_boxes:
+	# ① 身体攻击盒 → AttackBoxes
+	var atk_items: Array = []
+	if enabled and show_attack_boxes:
 		var raw := attack_boxes_raw(a, f)
 		if compare_all_semantics:
-			n_atk += _draw_semantics(a, f, raw, facing, delta)
-		else:
-			var u := _union(placed_boxes(raw, attack_box_semantics, facing, delta))
-			var col: Color = SEMANTIC_COLORS[clampi(attack_box_semantics, 0, SEMANTIC_COLORS.size() - 1)]
-			if u.size.x > 0.0 and u.size.y > 0.0:
-				draw_rect(u, Color(col.r, col.g, col.b, 0.22), true)
-				draw_rect(u, col, false, 1.5)
+			var parts: Array[String] = []
+			for mode in range(SEMANTIC_COLORS.size()):
+				var u := _union(placed_boxes(raw, mode, facing, delta))
+				if u.size.x <= 0.0 or u.size.y <= 0.0:
+					continue
+				var col: Color = SEMANTIC_COLORS[mode]
+				atk_items.append(_item(u, Color(col.r, col.g, col.b, 0.08), col))
+				parts.append("%s %.0fx%.0f@(%.0f,%.0f)" % [SEMANTIC_NAMES[mode], u.size.x, u.size.y,
+					u.position.x, u.position.y])
 				n_atk += 1
+			if raw.is_empty():
+				_diag("%s f%d 身体攻击盒无数据（对照模式无可画）" % [a, f])
+			elif not parts.is_empty():
+				_diag("%s f%d 候选: %s" % [a, f, " | ".join(parts)])
+		else:
+			var u2 := _union(placed_boxes(raw, attack_box_semantics, facing, delta))
+			var c2: Color = SEMANTIC_COLORS[clampi(attack_box_semantics, 0, SEMANTIC_COLORS.size() - 1)]
+			if u2.size.x > 0.0 and u2.size.y > 0.0:
+				atk_items.append(_item(u2, Color(c2.r, c2.g, c2.b, 0.22), c2))
+				n_atk += 1
+	_push_group("attack", atk_items)
 
-	# ② 武器盒（橙，逐盒）
-	if show_weapon_boxes:
+	# ② 武器盒 → WeaponBoxes（逐盒，橙）
+	var wpn_items: Array = []
+	if enabled and show_weapon_boxes:
 		for r: Rect2 in placed_boxes(weapon_boxes_raw(a, f), attack_box_semantics, facing, delta):
-			draw_rect(r, Color(weapon_color.r, weapon_color.g, weapon_color.b, 0.18), true)
-			draw_rect(r, weapon_color, false, 1.5)
+			wpn_items.append(_item(r, Color(weapon_color.r, weapon_color.g, weapon_color.b, 0.18),
+				weapon_color))
 			n_wpn += 1
+	_push_group("weapon", wpn_items)
 
-	# ③ 受击盒（红，逐盒；多盒逐个加深填充）
-	if show_damage_boxes:
+	# ③ 受击盒 → DamageBoxes（逐盒，红；多盒逐个加深填充）
+	var dmg_items: Array = []
+	if enabled and show_damage_boxes:
 		var i := 0
 		for r: Rect2 in placed_damage_boxes(damage_boxes(a, f), facing, delta):
-			var col2 := fill_color
-			col2.a = minf(0.9, 0.25 + 0.2 * i)
-			draw_rect(r, col2, true)
-			draw_rect(r, outline_color, false, 1.5)
+			var col3 := fill_color
+			col3.a = minf(0.9, 0.25 + 0.2 * i)
+			dmg_items.append(_item(r, col3, outline_color))
 			i += 1
 			n_dmg += 1
+	_push_group("damage", dmg_items)
 
-	# 屏幕上只有上面三组矩形（文字标签/原点十字都已去掉）；计数看这行 _diag
-	_diag("绘制 %s f%d 受击 %d / 攻击 %d / 武器 %d（dirs=%s）" % [
+	_diag("推送 %s f%d 受击 %d / 攻击 %d / 武器 %d（dirs=%s）" % [
 		a, f, n_dmg, n_atk, n_wpn,
 		", ".join(weapon_dir_list()) if not weapon_dir_list().is_empty() else "无"])
 
 
-## 五种候选读法各画一个并集框（"哪个贴住刀光"用）；返回画出的读法数。
-## 读法/尺寸文字已去掉，改由输出面板一行 _diag 报（同帧只打一次）
-func _draw_semantics(a: String, f: int, raw: Array, facing: float, delta: Vector2) -> int:
-	if raw.is_empty():
-		_diag("%s f%d 身体攻击盒无数据（对照模式无可画）" % [a, f])
-		return 0
-	var n := 0
-	var parts: Array[String] = []
-	for mode in range(SEMANTIC_COLORS.size()):
-		var u := _union(placed_boxes(raw, mode, facing, delta))
-		if u.size.x <= 0.0 or u.size.y <= 0.0:
-			continue
-		var col: Color = SEMANTIC_COLORS[mode]
-		draw_rect(u, Color(col.r, col.g, col.b, 0.08), true)
-		draw_rect(u, col, false, 1.5)
-		parts.append("%s %.0fx%.0f@(%.0f,%.0f)" % [SEMANTIC_NAMES[mode], u.size.x, u.size.y,
-			u.position.x, u.position.y])
-		n += 1
-	if not parts.is_empty():
-		_diag("%s f%d 候选: %s" % [a, f, " | ".join(parts)])
-	return n
+## 一条绘制项（BoxGroup 的 items 元素）
+func _item(r: Rect2, fill: Color, outline: Color, width: float = 1.5) -> Dictionary:
+	return {"rect": r, "fill": fill, "outline": outline, "width": width}
 
 
+## 把一组的 items 推给同名子节点；子节点不存在（或没挂 BoxGroup 脚本）→ 该组不画并报一次诊断
+func _push_group(key: String, items: Array) -> void:
+	var nm: String = GROUP_NAMES.get(key, "")
+	var node := get_node_or_null(nm)
+	if node == null or not node.has_method("set_items"):
+		_diag("⚠ 没有可用的子节点 '%s'（需挂 BoxGroup.gd）→ 「%s」这组不绘制" % [nm, key])
+		return
+	node.set_items(items)
+
+
+## 一帧多盒 → 并集矩形（对照模式下每种读法合成 1 个框）；空数组返回空 Rect2
 func _union(rects: Array[Rect2]) -> Rect2:
 	if rects.is_empty():
 		return Rect2()
