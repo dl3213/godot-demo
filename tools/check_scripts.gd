@@ -16,6 +16,7 @@ extends SceneTree
 const SCRIPTS := [
 	"res://main/player/BasePlayerCharacter.gd",
 	"res://main/player/HitboxDebug.gd",
+	"res://main/player/DnfBoxPainter.gd",
 	"res://main/player/CharacterDebug.gd",
 	"res://main/enemy/BaseEnemy.gd",
 	"res://main/enemy/EnemyHitboxDebug.gd",
