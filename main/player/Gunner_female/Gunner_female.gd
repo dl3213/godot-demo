@@ -1,6 +1,9 @@
 @tool
 class_name Gunner_female extends BasePlayerCharacter
 
+## 来源标记：本角色出自哪条素材链（DNF 原版 = "dnf"；MUGEN 侧角色为 "mugen"）
+@export var from: String = "dnf"
+
 # 显式 preload（不依赖 class_name 缓存，headless/新文件环境均可用）
 const BulletScript := preload("res://main/combat/Bullet.gd")
 const ShellScript := preload("res://main/combat/ShellCasing.gd")
