@@ -301,22 +301,26 @@ func weapon_boxes_raw(a: String, f: int) -> Array:
 
 
 ## 指定模型目录的武器盒原始六元组（同帧多目录合并）。
-## 运行期"当前装备武器"的目录由 BasePlayerCharacter 解析后从这里传进来（BoxPainter 不碰角色装备）
+## `dirs` 留空 → 用 `weapon_dir_list()`（运行期推入的装备目录，或 Inspector 的 weapon_dirs）
 func weapon_boxes_raw_of(dirs: PackedStringArray, a: String, f: int) -> Array:
-	if dirs.is_empty():
+	var d := dirs if not dirs.is_empty() else weapon_dir_list()
+	if d.is_empty():
 		return []
 	_ensure_atk()
 	var wd: Variant = _atk_data.get("weapon_dir")
 	if not (wd is Dictionary):
 		return []
 	var out: Array = []
-	for d: String in dirs:
-		out.append_array(_frames_of((wd as Dictionary).get(d, {}), a, f))
+	for dir_name: String in d:
+		out.append_array(_frames_of((wd as Dictionary).get(dir_name, {}), a, f))
 	return out
 
 
 ## 要画武器盒的模型目录：weapon_dirs 里既可直接填目录名，也可填武器条目 id（经 weapon_item 展开）
+## 运行期优先用角色推入的 `runtime_weapon_dirs`（= 当前装备武器的目录）
 func weapon_dir_list() -> PackedStringArray:
+	if not runtime_weapon_dirs.is_empty():
+		return runtime_weapon_dirs
 	var out := PackedStringArray()
 	if weapon_dirs.is_empty():
 		return out
@@ -548,6 +552,16 @@ func dirs_for_weapon_item(item_id: String) -> PackedStringArray:
 var attack_active: bool = false
 ## 无真实 ATTACK_BOX 数据时的**手写回退矩形**（角色算好交来；空 = 无回退）
 var attack_fallback: Rect2 = Rect2()
+## 运行期武器模型目录（角色按当前装备推入；非空时优先于 Inspector 的 `weapon_dirs`）
+## ⚠️ 用独立变量而不是写 `weapon_dirs` 导出项——@tool 下写导出项会把值存进场景文件
+var runtime_weapon_dirs := PackedStringArray()
+
+## 角色推入"当前装备武器用的模型目录"（变了才刷新；武器盒的**判定与绘制**都跟着它走）
+func set_weapon_dirs(dirs: PackedStringArray) -> void:
+	if dirs == runtime_weapon_dirs:
+		return
+	runtime_weapon_dirs = dirs
+	_push_groups()
 
 ## 角色每帧调用：更新攻击窗口状态 → 立刻同步形状
 func apply_attack_state(active: bool, fallback: Rect2 = Rect2()) -> void:
@@ -558,7 +572,7 @@ func apply_attack_state(active: bool, fallback: Rect2 = Rect2()) -> void:
 
 ## 把本帧的盒写进各组判定区的 `CollisionShape2D`（本类是这些形状的**唯一写入者**）。
 ## ⚠️ 与"画不画"无关：`enabled` / `show_*` 只管绘制，判定形状照常驱动。
-##   · attack ← 身体攻击盒并集（第 2 步再接武器盒）；无真实数据 → 用 `attack_fallback`；
+##   · attack ← **身体攻击盒 ∪ 武器盒**（2026-09-13 定稿；两者都空 → 用 `attack_fallback`）；
 ##              形状 `disabled = not attack_active`
 ##   · damage ← 受击盒并集（总是驱动；无数据不动，保留旧形状防抖动）
 func sync_shapes() -> void:
@@ -567,6 +581,11 @@ func sync_shapes() -> void:
 	var f: int = st["frame"]
 	var facing: float = st["facing"]
 	var atk := _union(attack_rects(a, f, facing))
+	var wpn := _union(weapon_rects(a, f, facing))
+	if atk.size == Vector2.ZERO:
+		atk = wpn
+	elif wpn.size != Vector2.ZERO:
+		atk = atk.merge(wpn)
 	if atk.size == Vector2.ZERO:
 		atk = attack_fallback
 	_drive_shape("attack", atk, not attack_active)
@@ -637,10 +656,11 @@ func _push_groups() -> void:
 	var n_wpn := 0
 	var n_dmg := 0
 
-	# ① 身体攻击盒 → AttackBoxes
+	# ① 身体攻击盒 ∪ 武器盒 → AttackBoxes（画出的并集框与判定形状一致）
 	var atk_items: Array = []
 	if enabled and show_attack_boxes:
 		var raw := attack_boxes_raw(a, f)
+		raw.append_array(weapon_boxes_raw(a, f))
 		if compare_all_semantics:
 			# 考古对照：把**旧的 C1..C5**（= mode 1..5）五种读法各画 1 个并集框
 			var parts: Array[String] = []

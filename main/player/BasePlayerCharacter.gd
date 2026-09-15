@@ -733,19 +733,23 @@ func _hurt_box_node() -> HurtBox:
 
 
 ## 攻击盒（BoxPainter 子树 `AttackBoxes/HitArea`）帧驱动：只在攻击帧区间内激活。
-## **几何由 BoxPainter 唯一写入**（真实盒矩形，或本类给的手写回退）；本类只决定
-## "是否处于攻击帧" + 伤害/击退参数 + ② 分支的回退矩形。
+## **几何由 BoxPainter 唯一写入**（身体盒 ∪ 武器盒，或本类给的手写回退）；本类只决定
+## "这一帧算不算攻击帧" + 伤害/击退参数。
+## 激活口径（2026-09-14 定稿）：
+##   ① 该动画有真实盒数据（身体 ∪ 武器）→ **有盒的帧**就是攻击帧（数据说了算）
+##   ② 整个动画一个盒都没有（如女鬼无 attack_boxes.json）→ 手写 attack_frames 窗口 + config 盒
 ## 命中链：本区 layer=4 → 敌人 HurtBox(layer64/mask4) 的 area_entered → damage_received → 扣血。
 ## 子类可关闭：_attack_hitbox_enabled()（如女枪普攻伤害全交子弹 → false）
 func _update_attack_hitbox(anim_name: String, local_frame: int) -> void:
+	if box_painter == null:
+		return
+	box_painter.set_weapon_dirs(_weapon_dirs_packed())   # 传当前装备武器的模型目录（判定/绘制共用）
 	var enabled := _attack_hitbox_enabled(anim_name)
 	var active := false
 	var fallback := Rect2()
-	if _attack_box_rect(anim_name, local_frame).size != Vector2.ZERO:
-		# ① 真实 ATTACK_BOX 数据（逐帧；一帧多盒取并集）→ 几何交给 BoxPainter
-		active = enabled
+	if _has_attack_box_data(anim_name):
+		active = enabled and _has_attack_box_on(anim_name, local_frame)
 	else:
-		# ② 回退：手写 attack_frames + config.collision.hitbox_size/hitbox_offset（**中心口径**）
 		var rng: Variant = attack_frame_config.get(anim_name)
 		if enabled and rng is Array and (rng as Array).size() >= 2 \
 				and local_frame >= int((rng as Array)[0]) and local_frame <= int((rng as Array)[1]):
@@ -753,14 +757,31 @@ func _update_attack_hitbox(anim_name: String, local_frame: int) -> void:
 			var center: Vector2 = config.get("hitbox_offset", Vector2(40, -30))
 			var size: Vector2 = config.get("hitbox_size", Vector2(55, 38))
 			fallback = Rect2(Vector2(center.x * _facing_sign(), center.y) - size * 0.5, size)
-	if box_painter == null:
-		return
 	box_painter.apply_attack_state(active, fallback)
 	var area := _attack_box_node()
 	if area == null:
 		return
 	area.damage = stats.attack if stats else 10.0
 	area.knockback = Vector2(50.0 * _facing_sign(), -20.0)
+
+
+## 该动画是否**有任何**真实攻击盒数据（身体 ∪ 武器；frame < 0 = 全部帧）
+## false → 该动画只能走手写回退（② 分支）
+func _has_attack_box_data(anim: String) -> bool:
+	if box_painter == null:
+		return false
+	if not box_painter.attack_boxes_raw(anim, -1).is_empty():
+		return true
+	return not get_weapon_attack_boxes_raw(anim, -1).is_empty()
+
+
+## 该**帧**是否有真实攻击盒（身体 ∪ 武器）
+func _has_attack_box_on(anim: String, frame: int) -> bool:
+	if box_painter == null or frame < 0:
+		return false
+	if not box_painter.attack_boxes_raw(anim, frame).is_empty():
+		return true
+	return not get_weapon_attack_boxes_raw(anim, frame).is_empty()
 
 
 # ══════════════════════ 盒数据源（唯一来源 = BoxPainter 节点） ══════════════════════
@@ -807,10 +828,15 @@ func get_attack_boxes_raw(anim: String, frame: int) -> Array:
 func get_weapon_attack_boxes_raw(anim: String, frame: int) -> Array:
 	if box_painter == null:
 		return []
-	var dirs := PackedStringArray()
+	return box_painter.weapon_boxes_raw_of(_weapon_dirs_packed(), anim, frame)
+
+
+## 当前装备武器的模型目录（PackedStringArray，供 BoxPainter 用）
+func _weapon_dirs_packed() -> PackedStringArray:
+	var out := PackedStringArray()
 	for d: Variant in get_weapon_ani_dirs():
-		dirs.append(str(d))
-	return box_painter.weapon_boxes_raw_of(dirs, anim, frame)
+		out.append(str(d))
+	return out
 
 
 ## 当前装备武器使用的武器动画**模型目录**列表（空 = 无数据/未装备）
