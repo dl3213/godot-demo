@@ -893,8 +893,8 @@ func _anim_clips_frame() -> int:
 
 
 ## 取某动画某帧的 DAMAGE BOX 并集**尺寸**（frame < 0 → 该动画全部帧）；无数据返回 ZERO
-## ⚠️ 口径（2026-09-14 定稿）：`hitboxes[*]` 的 `(x,y)` 是**左上角**（不是中心），`(w,h)` 是尺寸
-##    —— 与 `.ani` 盒槽位 `[相对X, 相对Y, 相对Z, 宽度, 高度, 深度]` 一致（见 BoxGeometry 头注释）
+## ⚠️ 口径：`hitboxes[*]` 是**中心 + 宽高**（遗留字段，见 `BoxGeometry` 头注释——它**不是** .ani 的
+##    DAMAGE_BOX，实测中心读法更贴身体；2026-09-14 曾误改为左上角，当天已回退）
 ## 数据源 = BoxPainter；只需要尺寸的调用方（`get_body_shape_size()`）用它，形状同步用 `_body_box_rect()`
 func _boxes_span(anim: String, frame: int) -> Vector2:
 	return _body_box_rect(anim, frame).size

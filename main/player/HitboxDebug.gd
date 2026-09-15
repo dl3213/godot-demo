@@ -386,7 +386,7 @@ func _draw_frame_boxes(boxes: Variant, facing: float, delta: Vector2) -> void:
 
 
 func _draw_box(box: Dictionary, facing: float, delta: Vector2, color: Color = Color(-1, -1, -1, -1)) -> void:
-	# ⚠️ 2026-09-14 口径修正：hitboxes 的 (x,y) 是**左上角**（与 .ani 盒槽位一致），不是中心
+	# ⚠️ 口径：hitboxes 的 (x,y) 是**中心**（遗留字段，非 .ani DAMAGE_BOX；2026-09-14 误改左上角已回退）
 	var r := BoxGeometryScript.dict_rect(box)
 	if r.size.x <= 0.0 or r.size.y <= 0.0:
 		return  # 0 宽/高（退化 box）不画，避免看不见的矩形
