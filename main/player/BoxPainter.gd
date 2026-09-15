@@ -36,11 +36,10 @@ extends Node2D
 ##   · 旁证：同帧身体盒 `[-32,-13,0,179,26,94]` 与武器盒 `[-32,-10,0,179,20,94]` 的差异恰好落在
 ##     s1(相对Y) 与 s4(高度) 上 —— 与"武器盒比身体盒低 3、窄 6"完全吻合（旧读法解释不了）。
 ##   · 本类 `rect_of()` 的 mode 0 即该读法（默认）；mode 1..5 = 旧的 C1..C5 候选（仅供考古对照）。
-##   ⚠️ **尚未落地**：运行期 `BasePlayerCharacter._update_attack_hitbox()` 仍读 JSON 里按 C1 口径预算的
-##     `body_center`；`char-attack-boxes` 也还没改换算 —— 清单见下方"待落地"与 Obsidian 笔记。
-##   ⚠️ **连带发现（待修）**：受击盒 `anim_clips[*].hitboxes` 的 `(x,y)` 是**左上角**而非中心
-##     （按左上角并集左缘正好 = 身体包围盒左缘 8；按中心则越过 7 单位）→
-##     `placed_damage_boxes()` 与运行期 `_boxes_span()` 的"中心 ± w/2"口径都偏了。
+##   ✅ **运行期已落地（2026-09-14）**：运行期改读原始六元组（`BoxGeometry.ani_rect`），
+##     `char-attack-boxes` 工具同步改为 v4（删 `body_center`、改权威换算，仅 bullet-boxes 需重跑）；
+##     `placed_damage_boxes()` 与运行期 `_boxes_span()` 的受击盒口径也已一并改为左上角。
+##     ⚠️ 仍待落地：运行期"身体盒 ∪ 武器盒"合成（当前只取身体盒）、`AttackHitBox` 逐盒多形状。
 ##   · 完整结论 / 待落地清单 / 复现方法：Obsidian `godot-dnf/design/攻击盒槽位语义.md`。
 
 # ── 数据来源 ──
@@ -116,6 +115,8 @@ const REDRAW_INTERVAL := 0.1
 
 # JSON 工具显式 preload（不依赖 class_name 缓存，headless/--script 环境可用；且带 BOM 剥离）
 const CC := preload("res://common/CharacterConfig.gd")
+## `.ani` 盒几何的唯一换算处（权威读法 / 左上角口径）——本类 mode 0 与受击盒都走它
+const BoxGeometryScript := preload("res://main/player/BoxGeometry.gd")
 
 var _char_data: Dictionary = {}      # character_json 解析结果
 var _char_path := ""                 # 已载入的 character_json（路径变了才重载）
@@ -406,8 +407,8 @@ func rect_of(box: Array, mode: int) -> Rect2:
 			return Rect2(Vector2(minf(s2, s3), minf(s0, s1)), Vector2(absf(s2 - s3), absf(s0 - s1)))
 		5:   # 旧C1 四角 (s0,s1)-(s2,s3)
 			return Rect2(Vector2(minf(s0, s2), minf(s1, s3)), Vector2(absf(s0 - s2), absf(s1 - s3)))
-		_:   # 0 = 权威：[相对X, 相对Y, 相对Z, 宽度, 高度, 深度]
-			return Rect2(Vector2(s0, s1), Vector2(absf(s3), absf(s4)))
+		_:   # 0 = 权威：[相对X, 相对Y, 相对Z, 宽度, 高度, 深度] → 委托唯一换算处
+			return BoxGeometryScript.ani_rect(box)
 
 
 ## 本地矩形 → 实际绘制矩形：减锚点差、facing<0 时 x 镜像（与受击盒同一套换算）
@@ -430,20 +431,16 @@ func placed_boxes(raw: Array, mode: int, facing: float, delta: Vector2) -> Array
 	return out
 
 
-## 受击盒（中心+宽高）→ 矩形数组（**逐盒**；w/h ≤ 0 的退化盒跳过）
+## 受击盒 → 矩形数组（**逐盒**；`(x,y)` = 左上角 + `(w,h)` 尺寸，与 `.ani` 盒同一口径）
 func placed_damage_boxes(boxes: Array, facing: float, delta: Vector2) -> Array[Rect2]:
 	var out: Array[Rect2] = []
 	for b: Variant in boxes:
 		if not (b is Dictionary):
 			continue
-		var d := b as Dictionary
-		var w := float(d.get("w", 0.0))
-		var h := float(d.get("h", 0.0))
-		if w <= 0.0 or h <= 0.0:
+		var r := BoxGeometryScript.dict_rect(b as Dictionary)
+		if r.size.x <= 0.0 or r.size.y <= 0.0:
 			continue
-		var c := Vector2(float(d.get("x", 0.0)) - delta.x, float(d.get("y", 0.0)) - delta.y)
-		c.x *= facing
-		out.append(Rect2(c - Vector2(w, h) * 0.5, Vector2(w, h)))
+		out.append(place_local(r, facing, delta))
 	return out
 
 

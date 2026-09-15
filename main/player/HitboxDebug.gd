@@ -2,6 +2,9 @@
 class_name HitboxDebug
 extends Node2D
 
+## `.ani` 盒几何的唯一换算处（受击盒左上角口径；与运行期/BoxPainter 同源）
+const BoxGeometryScript := preload("res://main/player/BoxGeometry.gd")
+
 ## 编辑器调试节点：显示角色指定动画/帧的 DAMAGE BOX（受击碰撞箱/hurtbox）。
 ## DNF .ani 的 DAMAGE BOX 是角色「受击判定」区域（非攻击判定），随动画姿态变化。
 ## 挂在 BasePlayerCharacter 下，放角色本地原点 (0,0)，绘制矩形与角色对齐。
@@ -234,6 +237,7 @@ func _draw() -> void:
 
 
 ## 取某动画某帧的攻击盒并集矩形（节点本地；无数据返回空 Rect2）——结果由 _draw 按帧缓存
+## ⚠️ 运行期的攻击盒已在 `BasePlayerCharacter` 内换算成 Rect2 数组（BoxGeometry 权威口径）
 func _attack_rect(ch: BasePlayerCharacter, anim_name: String, frame: int) -> Rect2:
 	var frames: Array = ch._get_attack_boxes(anim_name)
 	if frame < 0 or frame >= frames.size():
@@ -382,13 +386,11 @@ func _draw_frame_boxes(boxes: Variant, facing: float, delta: Vector2) -> void:
 
 
 func _draw_box(box: Dictionary, facing: float, delta: Vector2, color: Color = Color(-1, -1, -1, -1)) -> void:
-	var bx := (float(box.get("x", 0.0)) - delta.x) * facing
-	var by := float(box.get("y", 0.0)) - delta.y
-	var bw := float(box.get("w", 1.0))
-	var bh := float(box.get("h", 1.0))
-	var rect := Rect2(bx - bw / 2.0, by - bh / 2.0, bw, bh)
-	if bw <= 0.0 or bh <= 0.0:
+	# ⚠️ 2026-09-14 口径修正：hitboxes 的 (x,y) 是**左上角**（与 .ani 盒槽位一致），不是中心
+	var r := BoxGeometryScript.dict_rect(box)
+	if r.size.x <= 0.0 or r.size.y <= 0.0:
 		return  # 0 宽/高（退化 box）不画，避免看不见的矩形
+	var rect := BoxGeometryScript.place(r, facing, delta)
 	draw_rect(rect, color if color.a >= 0.0 else fill_color, true)
 	draw_rect(rect, outline_color, false, 1.5)
 
@@ -402,10 +404,11 @@ func _draw_label(boxes: Variant, facing: float, delta: Vector2, text: String) ->
 		first = (boxes as Array)[0] as Dictionary
 	if first.is_empty():
 		return
-	var bx := (float(first.get("x", 0.0)) - delta.x) * facing
-	var by := float(first.get("y", 0.0)) - delta.y
-	var bh := float(first.get("h", 1.0))
-	draw_string(ThemeDB.fallback_font, Vector2(bx, by - bh / 2.0 - 4.0), text,
+	var r := BoxGeometryScript.dict_rect(first)
+	if r.size.x <= 0.0 or r.size.y <= 0.0:
+		return
+	var rect := BoxGeometryScript.place(r, facing, delta)
+	draw_string(ThemeDB.fallback_font, Vector2(rect.position.x, rect.position.y - 4.0), text,
 		HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color.WHITE)
 
 

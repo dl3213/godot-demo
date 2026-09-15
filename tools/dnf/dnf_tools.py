@@ -831,10 +831,11 @@ class BulletBoxesTool:
                     if raw:
                         frame_boxes.append(tuple(vals))
                     else:
-                        x1, y1, x2, y2 = vals[0], vals[1], vals[2], vals[3]
+                        # 权威读法（2026-09-14 定稿，同 BoxGeometry.gd）：
+                        # 六槽 = [相对X, 相对Y, 相对Z, 宽度, 高度, 深度]，(x,y)=左上角
                         frame_boxes.append({
-                            'x': min(x1, x2), 'y': min(y1, y2),
-                            'w': abs(x1 - x2), 'h': abs(y1 - y2),
+                            'x': vals[0], 'y': vals[1],
+                            'w': abs(vals[3]), 'h': abs(vals[4]),
                         })
             img_id = r16s()
             if img_id >= 0:
@@ -910,15 +911,18 @@ class CharAttackBoxesTool:
        slot3（伸到多远）与 slot4/5（盒尺寸），实测：太刀 attack3 f3 的 slot3 = 137/141/150，
        巨剑 attack1 f4 的 slot4 = 29，光剑 26，钝器/太刀 23。故范围 = f(角色动作, 武器类别/模型)。
 
-    输出结构（v2；**原始六元组原样保留、不做任何语义换算**，读法待定）：
+    输出结构（v4；**原始六元组原样保留、不做任何语义换算**）：
       {
-        "version": 2,
+        "version": 4,
         "note": "...",
-        "body":   {"Attack3": {"frames": {"2": [[s0..s5], ...], "3": [...]}}},
-        "weapon": {"katana": {"Attack1": {"frames": {"4": [{"box": [s0..s5], "dirs": ["katanab"]}]}}}},
-        "body_center": {"Attack3": [[], [], [{"x","y","w","h"}], ...]}   ← 旧读法，供运行期沿用
+        "body":       {"Attack3": {"frames": {"2": [[s0..s5], ...], "3": [...]}}},
+        "weapon_dir": {"katana": {"Attack1": {"frames": {"4": [[s0..s5], ...]}}}},
+        "weapon_item":{"101020036": ["katana", ...]}
       }
-      同一 (动作,帧) 在多个武器模型下取值不同时，列全部候选并标注来源子目录。
+      读法定稿（2026-09-14，同 main/player/BoxGeometry.gd）：
+        六槽 = [相对X, 相对Y, 相对Z, 宽度, 高度, 深度] → Rect2(相对X, 相对Y, |宽|, |高|)
+        （(x,y) 是**左上角**，不是中心；对照表见 Obsidian godot-dnf/design/攻击盒槽位语义.md）
+      v3 的 body_center（旧读法中心语义）已删——运行期改读原始六元组。
 
     用法: python tools/dnf/dnf_tools.py char-attack-boxes
     输出: main/player/GhostKnight_male/GhostKnight_male_attack_boxes.json
@@ -948,17 +952,6 @@ class CharAttackBoxesTool:
         for i, fr in enumerate(frames):
             if fr:
                 out[str(i)] = [list(b) for b in fr]
-        return out
-
-    @staticmethod
-    def _center(frames):
-        """旧读法（slot0/2 = x，slot1/3 = y）→ 逐帧 [{x,y,w,h}] 中心语义，供运行期/调试沿用。"""
-        out = []
-        for fr in frames:
-            out.append([{
-                'x': (b[0] + b[2]) / 2, 'y': (b[1] + b[3]) / 2,
-                'w': abs(b[0] - b[2]), 'h': abs(b[1] - b[3]),
-            } for b in fr])
         return out
 
     @staticmethod
@@ -1073,12 +1066,13 @@ class CharAttackBoxesTool:
                 clips = json.load(f).get('anim_clips', {})
             lower_map = {k.lower(): k for k in clips}
             result = {
-                'version': 3,
+                'version': 4,
                 'note': ('box = .ani ATTACK_BOX 原始六元组 [s0..s5]，未做语义换算；'
+                         '读法（2026-09-14 定稿）= [相对X, 相对Y, 相对Z, 宽度, 高度, 深度]，'
+                         '(相对X,相对Y) 为左上角；'
                          'body=角色动画；weapon_dir=按**武器模型目录**的武器动画（条目间共享）；'
-                         'weapon_item=工程武器条目 → 该条目 .equ 声明的模型目录（基础职业那组）；'
-                         'body_center=旧读法(slot0/2=x, slot1/3=y)逐帧中心+宽高，供运行期沿用'),
-                'body': {}, 'body_center': {}, 'weapon_dir': {}, 'weapon_item': {},
+                         'weapon_item=工程武器条目 → 该条目 .equ 声明的模型目录（基础职业那组）'),
+                'body': {}, 'weapon_dir': {}, 'weapon_item': {},
             }
 
             # ① 身体动画
@@ -1094,7 +1088,6 @@ class CharAttackBoxesTool:
                     continue
                 if any(frames):
                     result['body'][key] = {'frames': CharAttackBoxesTool._sparse(frames)}
-                    result['body_center'][key] = CharAttackBoxesTool._center(frames)
 
             # ② 武器动画：只扫"工程现有武器条目实际用到的模型目录"，按**目录**出盒（条目间共享）
             #    ⚠️ 攻击范围按**武器本体**定义：每个 .equ 用 [layer variation] <id> <目录> 声明

@@ -71,6 +71,8 @@ var debug_node: CharacterDebug
 ## ⚠️ 用 preload 常量而非 class_name 做类型：--script/headless 下全局类缓存未刷新时 class_name 不可见
 ##    （同 DnfSkillInput/Playable 的约定；重命名/新增类后尤其明显）
 const BoxPainterScript := preload("res://main/player/BoxPainter.gd")
+## `.ani` 盒几何的唯一换算处（左上角 + 尺寸口径）；详见 BoxGeometry 头注释
+const BoxGeometryScript := preload("res://main/player/BoxGeometry.gd")
 var box_painter: BoxPainterScript = null
 # 可见角色渲染层（Equipment 装备根）。运行时 animated_sprite 隐藏（纯动画驱动），
 # 实际可见的是 Equipment 下的 skin/coat/weapon 层——跳跃 Z 位移必须作用到这里。
@@ -783,19 +785,17 @@ func _sync_hurt_shape() -> void:
 ## 缺失/该动画无数据 → 返回空数组 → 走手写回退（attack_frames + hitbox_size/offset）
 ## 注：只加载一次（_attack_boxes_loaded）；编辑器里也加载（便于 @tool 预览攻击盒），但不打日志
 ##
-## ⚠️ v3 结构（2026-09-13 起）：json 顶层 = {version, body, body_center, weapon_dir, weapon_item}
-##   · body_center = 旧读法（slot0/2=x, slot1/3=y）逐帧「中心+宽高」，运行期先用它（行为不变）
-##   · body = 身体动画的**原始六元组**；weapon_dir = 按**武器模型目录**的武器动画原始六元组
-##   · weapon_item = 武器条目 id → 该 .equ 声明的模型目录（攻击范围按**武器本体**定义）
-##   —— 武器盒尚未参与运行期伤害合成：普攻判定框主要写在**武器动画**里（身体动画常为空），
-##      且"武器长短"编码在武器盒内，待坐标语义定稿后再做「身体盒 ∪ 武器盒」。
-## v2（weapon 按类别）/ v1（平铺 {动画: [[{x,y,w,h}]]}）仍兼容。
+## ⚠️ v4 结构（2026-09-14 起）：json 顶层 = {version, body, weapon_dir, weapon_item}
+##   · **body = 身体动画的原始六元组**（运行期由 `BoxGeometry.ani_rect()` 换算成矩形）
+##   · weapon_dir = 按**武器模型目录**的武器动画原始六元组；weapon_item = 武器条目 → 模型目录
+##   · v3 的 body_center（旧 C1 口径预算盒）已从工具输出删除，仅为老 JSON 保留下方 compat 分支
+##   —— 武器盒尚未参与运行期伤害合成（"身体盒 ∪ 武器盒"的第 2 步）
 func _get_attack_boxes(anim: String) -> Array:
 	_ensure_attack_boxes()
 	return _attack_boxes.get(anim, [])
 
 
-## 攻击盒 json 只加载一次（v1 平铺 / v2 结构化都兼容）
+## 攻击盒 json 只加载一次。**换算是唯一一处**：走 BoxGeometry（左上角 + 尺寸口径）
 func _ensure_attack_boxes() -> void:
 	if _attack_boxes_loaded:
 		return
@@ -807,11 +807,15 @@ func _ensure_attack_boxes() -> void:
 	if not (data is Dictionary):
 		return
 	var d := data as Dictionary
-	var body_center: Variant = d.get("body_center")
-	_attack_boxes = body_center if body_center is Dictionary else d
 	var body_raw: Variant = d.get("body")
 	if body_raw is Dictionary:
+		# 主路径：原始六元组 → 逐帧逐盒 Rect2（左上角口径，见 BoxGeometry 头注释）
 		_attack_boxes_body_raw = body_raw
+		_attack_boxes = _build_attack_rects(body_raw)
+	else:
+		# 兼容老 JSON（v1 平铺 / 只有 body_center 预算盒）：那些是"中心 + 宽高"口径 → 转成 Rect2
+		var body_center: Variant = d.get("body_center")
+		_attack_boxes = _build_center_rects(body_center if body_center is Dictionary else d)
 	var weapon_raw: Variant = d.get("weapon_dir")   # v3：按武器模型目录
 	if weapon_raw is Dictionary:
 		_attack_boxes_weapon_raw = weapon_raw
@@ -826,6 +830,53 @@ func _ensure_attack_boxes() -> void:
 		log.info("BasePC 攻击盒数据载入: {} 个动画（v={}，武器目录 {} / 条目 {}）",
 			_attack_boxes.size(), d.get("version", 1),
 			_attack_boxes_weapon_raw.size(), _attack_boxes_weapon_item.size())
+
+
+## `{动画: {"frames": {帧号: [[六元组], …]}}}` → `{动画: [ [Rect2, …], … ]}`（帧号连续化）
+func _build_attack_rects(src: Dictionary) -> Dictionary:
+	var out: Dictionary = {}
+	for anim: String in src:
+		var clip: Variant = src[anim]
+		if not (clip is Dictionary):
+			continue
+		var frames: Variant = (clip as Dictionary).get("frames")
+		if not (frames is Dictionary):
+			continue
+		var max_frame := -1
+		for k: String in (frames as Dictionary):
+			max_frame = maxi(max_frame, int(k))
+		var seq: Array = []
+		seq.resize(max_frame + 1)
+		for i in range(max_frame + 1):
+			var v: Variant = (frames as Dictionary).get(str(i))
+			seq[i] = BoxGeometryScript.ani_rects(v if v is Array else [])
+		out[anim] = seq
+	return out
+
+
+## 兼容老 JSON：`{动画: [[{x,y,w,h}(中心+宽高), …], …]}` → `{动画: [[Rect2, …], …]}`
+func _build_center_rects(src: Dictionary) -> Dictionary:
+	var out: Dictionary = {}
+	for anim: String in src:
+		var frames: Variant = src[anim]
+		if not (frames is Array):
+			continue
+		var seq: Array = []
+		for fb: Variant in frames:
+			var rects: Array[Rect2] = []
+			for b: Variant in (fb if fb is Array else [fb]):
+				if not (b is Dictionary):
+					continue
+				var d2 := b as Dictionary
+				var w := float(d2.get("w", 0.0))
+				var h := float(d2.get("h", 0.0))
+				if w <= 0.0 or h <= 0.0:
+					continue
+				rects.append(Rect2(Vector2(float(d2.get("x", 0.0)) - w * 0.5,
+					float(d2.get("y", 0.0)) - h * 0.5), Vector2(w, h)))
+			seq.append(rects)
+		out[anim] = seq
+	return out
 
 
 ## 身体动画某帧的攻击盒**原始六元组**（v2 json 的 body；无数据返回空数组）
@@ -877,24 +928,9 @@ func _attack_boxes_raw_of(src: Dictionary, anim: String, frame: int) -> Array:
 	return boxes if boxes is Array else []
 
 
-## 一帧多盒 → 并集矩形（盒坐标语义 = 中心 + 宽高，与 anim_clips.hitboxes 一致）
+## 一帧多盒 → 并集矩形（输入 = 该帧的 Rect2 数组，口径见 BoxGeometry；空/退化 → 空 Rect2）
 func _union_box_rect(boxes: Array) -> Rect2:
-	var mn := Vector2(INF, INF)
-	var mx := Vector2(-INF, -INF)
-	for b: Variant in boxes:
-		if not (b is Dictionary):
-			continue
-		var d := b as Dictionary
-		var w := float(d.get("w", 0.0))
-		var h := float(d.get("h", 0.0))
-		if w <= 0.0 or h <= 0.0:
-			continue
-		var c := Vector2(float(d.get("x", 0.0)), float(d.get("y", 0.0)))
-		mn = mn.min(c - Vector2(w, h) * 0.5)
-		mx = mx.max(c + Vector2(w, h) * 0.5)
-	if mx.x <= mn.x or mx.y <= mn.y:
-		return Rect2()
-	return Rect2(mn, mx - mn)
+	return BoxGeometryScript.union_rects(boxes)
 
 
 ## 身体形状尺寸：当前动画帧的 DAMAGE BOX 并集（无数据 → 回退常量）
@@ -929,6 +965,8 @@ func _anim_clips_frame() -> int:
 
 
 ## 取某动画某帧的 DAMAGE BOX 并集尺寸（frame < 0 → 该动画全部帧）；无数据返回 ZERO
+## ⚠️ 口径（2026-09-14 定稿）：`hitboxes[*]` 的 `(x,y)` 是**左上角**（不是中心），`(w,h)` 是尺寸
+##    —— 与 `.ani` 盒槽位 `[相对X, 相对Y, 相对Z, 宽度, 高度, 深度]` 一致（见 BoxGeometry 头注释）
 func _boxes_span(anim: String, frame: int) -> Vector2:
 	var clip: Variant = _anim_clips_data.get(anim)
 	if not (clip is Dictionary):
@@ -947,16 +985,13 @@ func _boxes_span(anim: String, frame: int) -> Vector2:
 		for b: Variant in arr:
 			if not (b is Dictionary):
 				continue
-			var bx := float((b as Dictionary).get("x", 0.0))
-			var by := float((b as Dictionary).get("y", 0.0))
-			var bw := float((b as Dictionary).get("w", 0.0))
-			var bh := float((b as Dictionary).get("h", 0.0))
-			if bw <= 0.0 or bh <= 0.0:
+			var r := BoxGeometryScript.dict_rect(b as Dictionary)
+			if r.size.x <= 0.0 or r.size.y <= 0.0:
 				continue
-			min_x = min(min_x, bx - bw / 2.0)
-			max_x = max(max_x, bx + bw / 2.0)
-			min_y = min(min_y, by - bh / 2.0)
-			max_y = max(max_y, by + bh / 2.0)
+			min_x = min(min_x, r.position.x)
+			max_x = max(max_x, r.position.x + r.size.x)
+			min_y = min(min_y, r.position.y)
+			max_y = max(max_y, r.position.y + r.size.y)
 	if max_x > min_x and max_y > min_y:
 		return Vector2(max_x - min_x, max_y - min_y)
 	return Vector2.ZERO
