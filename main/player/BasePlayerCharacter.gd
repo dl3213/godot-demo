@@ -153,6 +153,11 @@ var animation_locked: bool = false
 ## 编辑器预览：false（默认）= 交还 Godot 原生显示 AnimatedSprite2D 帧（可自由切动画/帧，不空白）；
 ## true = 脚本手动推进帧 + 装备层渲染（看"带装备的动画"，但只认 anim_clips 内的动画名）
 @export var editor_preview_play: bool = false
+## 编辑器预览：暂停自动走帧（仅 `editor_preview_play=true` 时有意义）。
+## 勾上后帧完全由你控制——Inspector 的 `AnimatedSprite2D.Frame` 滑条，或 `BoxPainter.Scrub Frame`；
+## 不勾则按 anim_clips 的 fps 自动推进（此时手动改帧会在 1/fps 秒后被覆盖）。
+## 用途：定格某一帧看判定盒/对比五种 slot 读法。
+@export var editor_preview_pause: bool = false
 
 var _editor_native_mode_applied := false  # 原生帧模式是否已应用（避免每帧遍历装备层）
 var _editor_anim_name: String = "Stay"
@@ -1218,9 +1223,11 @@ func _editor_animate(delta: float) -> void:
 	if frame_count <= 0:
 		return
 
-	# 用户在 inspector 手动改了 frame（选帧看碰撞箱）→ 采纳并暂停自动走帧，
-	# 否则下一帧会被自动播放覆盖。改动画名即恢复自动播放。
-	if animated_sprite.frame != _editor_anim_frame:
+	# 暂停：帧完全交给用户（Inspector 的 Frame 滑条 / BoxPainter.Scrub Frame），不自动推进。
+	# 这里同步一次 _editor_anim_frame，取消暂停时从当前帧继续播。
+	# ⚠️ 旧实现是"检测到手动改帧就暂停"，但它只停一帧——下一次判断时"精灵帧==脚本帧"已成立，
+	#    1/fps 秒后照旧自动推进，表现为"点了帧还是继续播"。改为显式开关。
+	if editor_preview_pause:
 		_editor_anim_frame = animated_sprite.frame
 		_editor_anim_timer = 0.0
 		return
