@@ -27,23 +27,21 @@ extends Node2D
 ##   `AttackBoxes` 身体攻击盒 / `WeaponBoxes` 武器盒 / `DamageBoxes` 受击盒
 ## 角色类侧通过 `box_painter` 成员引用该节点（单向依赖：角色知道 BoxPainter，反向不成立）。
 ##
-## ⚠️⚠️ **ATTACK_BOX 槽位语义未定稿（2026-09-14 挂起）—— 改 `rect_of()` / `attack_box_semantics` 前必读**
-##   · `.ani` 的攻击盒是 6 个 int32 `[s0..s5]`，槽位含义**无文档**；`rect_of()` 里的 C1..C5 是候选读法
-##     （C1 四角 / C2 两组对调 / C3 中心+尺寸 / C4 左上+尺寸 / C5 分组式），只为"肉眼对照挑一个"。
-##   · 已做的量化评估（用"身体矩形"当参照，样本 = 9 帧，其中 6 帧有身体攻击盒）：
-##       C1 在 **6/6 帧越界**（平均一半面积垂到脚下方、三分之一在身后）→ 基本可排除；
-##       **C5 最稳**（后方越界 0%、下方 4.2%、平均向前 64 单位），C2 次之（同族"身前横带"，厚 32 vs 19）；
-##       但 `DashAttack f5` 上只有 C3/C4 合理 → **没有任何读法能在全部帧上自洽**，
-##       真实格式很可能不是"从 6 槽里取 4 个当两角/点+尺寸"（疑为「起点 + 方向 + 长度 + 厚度」）。
-##   · 因此**运行期判定没有采用本类的任何候选**：`BasePlayerCharacter._update_attack_hitbox()` 仍读
-##     JSON 里预算好的旧读法 `body_center`（= C1 口径）。男主普攻第三段（Attack3）观感可接受（用户判断），
-##     所以先挂起、不阻塞其他进度。
-##   · 另有一条**已撤回**的误判（别重犯）：曾以为"渲染与盒空间差 0~22 单位 = 对位 bug"，
-##     实际用"受击盒应盖住身体"测出覆盖率 **0.91 / 中位 0.99 / 99% 帧 >0.5** → **无对位 bug**，
-##     当时是拿"受击盒并集中心"当身体中心导致的假阳性。
-##   · 完整结论、数据缺口、以及后续解法（**像素反解**：从 atlas 裁帧量刀身像素 bbox 与 6 槽联立，
-##     样本帧 Attack3 f2 / Up_Attack f2 / DashAttack f5）见 Obsidian
-##     `godot-dnf/design/攻击盒槽位语义-待定稿.md`。
+## ✅ **ATTACK_BOX 槽位语义已定稿（2026-09-14）**：6 槽 = **[相对X, 相对Y, 相对Z, 宽度, 高度, 深度]**
+##   → 2D 矩形 = **`Rect2(s0, s1, s3, s4)`**（跳掉 s2=Z 与 s5=深度）。
+##   · 来源：`NeroBlackstone/dfo-pvf-skill` → `skills/dfo-pvf/references/ani_format.md`
+##     （作者与 `tools/dnf/dnf_tools.py` 引用的 `ani-binary.ts` 同人）。
+##   · 数据验证（2026-09-14，男鬼 8 帧样本，判据"攻击盒不应垂到脚下/穿到身后"）：
+##     权威读法 **0/8 帧越界**；旧的 C1 8/8、C4 6/8、C3 4/8、C2 2/8、C5 1/8。
+##   · 旁证：同帧身体盒 `[-32,-13,0,179,26,94]` 与武器盒 `[-32,-10,0,179,20,94]` 的差异恰好落在
+##     s1(相对Y) 与 s4(高度) 上 —— 与"武器盒比身体盒低 3、窄 6"完全吻合（旧读法解释不了）。
+##   · 本类 `rect_of()` 的 mode 0 即该读法（默认）；mode 1..5 = 旧的 C1..C5 候选（仅供考古对照）。
+##   ⚠️ **尚未落地**：运行期 `BasePlayerCharacter._update_attack_hitbox()` 仍读 JSON 里按 C1 口径预算的
+##     `body_center`；`char-attack-boxes` 也还没改换算 —— 清单见下方"待落地"与 Obsidian 笔记。
+##   ⚠️ **连带发现（待修）**：受击盒 `anim_clips[*].hitboxes` 的 `(x,y)` 是**左上角**而非中心
+##     （按左上角并集左缘正好 = 身体包围盒左缘 8；按中心则越过 7 单位）→
+##     `placed_damage_boxes()` 与运行期 `_boxes_span()` 的"中心 ± w/2"口径都偏了。
+##   · 完整结论 / 待落地清单 / 复现方法：Obsidian `godot-dnf/design/攻击盒槽位语义.md`。
 
 # ── 数据来源 ──
 ## 角色主 JSON（{职业}.json）：受击盒 + image_pos 锚点
@@ -74,16 +72,15 @@ extends Node2D
 @export var enabled: bool = true
 
 # ── 攻击盒槽位读法 ──
-## 六元组 [s0..s5] 的坐标读法（.ani 槽位语义**未定稿**，用 compare_all_semantics 肉眼判定）
-## ⚠️ 定稿结论与量化评估见**类头注释**（以及 Obsidian `godot-dnf/design/攻击盒槽位语义-待定稿.md`）：
-##    目前没有一种候选全帧自洽（C1 6/6 帧越界、C5 最稳、DashAttack f5 只有 C3/C4 合理），
-##    运行期判定**没有**采用这里的任何一档（仍用 JSON 里旧读法的 `body_center`）。
+## 六元组 [s0..s5] 的坐标读法。**已定稿：权威读法 = mode 0**（`Rect2(s0, s1, s3, s4)`，
+## 即 [相对X, 相对Y, 相对Z, 宽度, 高度, 深度] 里取 X/Y/宽/高）——来源与验证见类头注释。
+## 其余 5 档是旧的 C1..C5 候选（当时靠肉眼/量化试出来的），**仅供考古对照**，不要用于新代码。
 ## ⚠️ 标签里**不能出现逗号**：@export_enum 把逗号当参数分隔符（写成 (s0,s1) 直接 Parser Error）
-@export_enum("C1 四角 s0 s1 - s2 s3", "C2 两组对调", "C3 中心 s0 s1 + 尺寸 s4 s5", "C4 左上 s0 s1 + 尺寸 s4 s5", "C5 分组 x=s2 s3 / y=s0 s1")
+@export_enum("权威 relX relY W H", "旧C1 四角 s0 s1 - s2 s3", "旧C2 两组对调", "旧C3 中心 s0 s1 + 尺寸 s4 s5", "旧C4 左上 s0 s1 + 尺寸 s4 s5", "旧C5 分组 x=s2 s3 / y=s0 s1")
 var attack_box_semantics: int = 0
-## true = 一次性把五种读法全画出来（每种读法一帧内并集成 1 个框 + 角标 C1..C5），用于选语义
-## false = 只画 attack_box_semantics 那一档，且**逐盒**画（与运行期要生成的形状一一对应）
-@export var compare_all_semantics: bool = true
+## true = 把**旧的五种候选**全画出来（每种读法一帧内并集成 1 个框 + 角标 C1..C5），考古对照用
+## false（默认）= 只画 `attack_box_semantics` 那一档，且**逐盒**画（权威读法下的真实判定区域）
+@export var compare_all_semantics: bool = false
 
 # ── 武器盒选哪些目录 ──
 ## 模型目录名（如 beamswdc1）**或**武器条目 id（如 101040374，自动展开成目录）；空 = 不画武器盒
@@ -103,14 +100,16 @@ var attack_box_semantics: int = 0
 ## 武器盒颜色
 @export var weapon_color: Color = Color(1, 0.55, 0, 0.95)
 
-## 五种候选语义配色（C1..C5，与 attack_box_semantics 标签同序）
-## ⚠️ C2 原本用橙 `(1,0.55,0)`，与武器盒颜色**完全相同**（对照模式下一眼看不出哪个橙是 C2、哪个是武器盒）
-##    → 2026-09-14 改为深棕，武器盒保持橙
+## 五种**旧候选**语义配色（C1..C5，与 attack_box_semantics 的 mode 1..5 对应；仅考古对照模式使用）
+## ⚠️ C2 原本用橙 `(1,0.55,0)`，与武器盒颜色**完全相同** → 2026-09-14 改为深棕，武器盒保持橙
 const SEMANTIC_COLORS: Array[Color] = [
 	Color(0, 1, 0, 0.95), Color(0.6, 0.3, 0, 0.95), Color(1, 0, 1, 0.95),
 	Color(0, 1, 1, 0.95), Color(1, 1, 0, 0.95),
 ]
+## 五种旧候选的名字（C1..C5，与 mode 1..5 对应）
 const SEMANTIC_NAMES: Array[String] = ["C1", "C2", "C3", "C4", "C5"]
+## **权威读法**（mode 0）的绘制颜色：亮绿
+const AUTHORITATIVE_COLOR := Color(0.1, 1.0, 0.2, 0.95)
 
 ## 重绘轮询间隔（秒）：10Hz。够跟手，又不让编辑器视口持续重画
 const REDRAW_INTERVAL := 0.1
@@ -387,23 +386,28 @@ func _unwrap(items: Array) -> Array:
 # ══════════════════════ 几何换算（纯函数，与 HitboxDebug 同规则） ══════════════════════
 
 ## 六元组 [s0..s5] → 节点本地矩形（按读法；未做 facing / 锚点差）
+## **mode 0 = 权威读法（已定稿）**：槽位 = [相对X, 相对Y, 相对Z, 宽度, 高度, 深度]
+##   → `Rect2(s0, s1, |s3|, |s4|)`（跳掉 Z 与深度）。来源/验证见类头注释。
+## mode 1..5 = 旧的 C1..C5 候选，仅供考古对照（C1 8/8 帧越界、C5 最接近但仍错位）。
 func rect_of(box: Array, mode: int) -> Rect2:
 	if box.size() < 6:
 		return Rect2()
 	var s0 := float(box[0]); var s1 := float(box[1])
 	var s2 := float(box[2]); var s3 := float(box[3])
-	var s4 := absf(float(box[4])); var s5 := absf(float(box[5]))
+	var s4 := float(box[4]); var s5 := float(box[5])
 	match mode:
-		1:   # C2 两组对调
+		1:   # 旧C2 两组对调
 			return Rect2(Vector2(minf(s1, s3), minf(s0, s2)), Vector2(absf(s1 - s3), absf(s0 - s2)))
-		2:   # C3 位置(s0,s1) 作中心 + 尺寸(s4,s5)
-			return Rect2(Vector2(s0 - s4 * 0.5, s1 - s5 * 0.5), Vector2(s4, s5))
-		3:   # C4 位置(s0,s1) 作左上角 + 尺寸(s4,s5)
-			return Rect2(Vector2(s0, s1), Vector2(s4, s5))
-		4:   # C5 分组式：x 取 s2/s3，y 取 s0/s1
+		2:   # 旧C3 位置(s0,s1) 作中心 + 尺寸(s4,s5)
+			return Rect2(Vector2(s0 - absf(s4) * 0.5, s1 - absf(s5) * 0.5), Vector2(absf(s4), absf(s5)))
+		3:   # 旧C4 位置(s0,s1) 作左上角 + 尺寸(s4,s5)
+			return Rect2(Vector2(s0, s1), Vector2(absf(s4), absf(s5)))
+		4:   # 旧C5 分组式：x 取 s2/s3，y 取 s0/s1
 			return Rect2(Vector2(minf(s2, s3), minf(s0, s1)), Vector2(absf(s2 - s3), absf(s0 - s1)))
-		_:   # C1 四角 (s0,s1)-(s2,s3)
+		5:   # 旧C1 四角 (s0,s1)-(s2,s3)
 			return Rect2(Vector2(minf(s0, s2), minf(s1, s3)), Vector2(absf(s0 - s2), absf(s1 - s3)))
+		_:   # 0 = 权威：[相对X, 相对Y, 相对Z, 宽度, 高度, 深度]
+			return Rect2(Vector2(s0, s1), Vector2(absf(s3), absf(s4)))
 
 
 ## 本地矩形 → 实际绘制矩形：减锚点差、facing<0 时 x 镜像（与受击盒同一套换算）
@@ -494,23 +498,26 @@ func _push_groups() -> void:
 	if enabled and show_attack_boxes:
 		var raw := attack_boxes_raw(a, f)
 		if compare_all_semantics:
+			# 考古对照：把**旧的 C1..C5**（= mode 1..5）五种读法各画 1 个并集框
 			var parts: Array[String] = []
-			for mode in range(SEMANTIC_COLORS.size()):
+			for i in range(SEMANTIC_COLORS.size()):
+				var mode := i + 1
 				var u := _union(placed_boxes(raw, mode, facing, delta))
 				if u.size.x <= 0.0 or u.size.y <= 0.0:
 					continue
-				var col: Color = SEMANTIC_COLORS[mode]
+				var col: Color = SEMANTIC_COLORS[i]
 				atk_items.append(_item(u, Color(col.r, col.g, col.b, 0.08), col))
-				parts.append("%s %.0fx%.0f@(%.0f,%.0f)" % [SEMANTIC_NAMES[mode], u.size.x, u.size.y,
+				parts.append("%s %.0fx%.0f@(%.0f,%.0f)" % [SEMANTIC_NAMES[i], u.size.x, u.size.y,
 					u.position.x, u.position.y])
 				n_atk += 1
 			if raw.is_empty():
 				_diag("%s f%d 身体攻击盒无数据（对照模式无可画）" % [a, f])
 			elif not parts.is_empty():
-				_diag("%s f%d 候选: %s" % [a, f, " | ".join(parts)])
+				_diag("%s f%d 旧候选: %s" % [a, f, " | ".join(parts)])
 		else:
 			var u2 := _union(placed_boxes(raw, attack_box_semantics, facing, delta))
-			var c2: Color = SEMANTIC_COLORS[clampi(attack_box_semantics, 0, SEMANTIC_COLORS.size() - 1)]
+			var c2: Color = AUTHORITATIVE_COLOR if attack_box_semantics == 0 \
+				else SEMANTIC_COLORS[clampi(attack_box_semantics - 1, 0, SEMANTIC_COLORS.size() - 1)]
 			if u2.size.x > 0.0 and u2.size.y > 0.0:
 				atk_items.append(_item(u2, Color(c2.r, c2.g, c2.b, 0.22), c2))
 				n_atk += 1
