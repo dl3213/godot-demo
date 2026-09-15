@@ -26,6 +26,24 @@ extends Node2D
 ## 再在它下面挂三个子节点（各挂 `BoxGroup.gd`，名字固定）：
 ##   `AttackBoxes` 身体攻击盒 / `WeaponBoxes` 武器盒 / `DamageBoxes` 受击盒
 ## 角色类侧通过 `box_painter` 成员引用该节点（单向依赖：角色知道 BoxPainter，反向不成立）。
+##
+## ⚠️⚠️ **ATTACK_BOX 槽位语义未定稿（2026-09-14 挂起）—— 改 `rect_of()` / `attack_box_semantics` 前必读**
+##   · `.ani` 的攻击盒是 6 个 int32 `[s0..s5]`，槽位含义**无文档**；`rect_of()` 里的 C1..C5 是候选读法
+##     （C1 四角 / C2 两组对调 / C3 中心+尺寸 / C4 左上+尺寸 / C5 分组式），只为"肉眼对照挑一个"。
+##   · 已做的量化评估（用"身体矩形"当参照，样本 = 9 帧，其中 6 帧有身体攻击盒）：
+##       C1 在 **6/6 帧越界**（平均一半面积垂到脚下方、三分之一在身后）→ 基本可排除；
+##       **C5 最稳**（后方越界 0%、下方 4.2%、平均向前 64 单位），C2 次之（同族"身前横带"，厚 32 vs 19）；
+##       但 `DashAttack f5` 上只有 C3/C4 合理 → **没有任何读法能在全部帧上自洽**，
+##       真实格式很可能不是"从 6 槽里取 4 个当两角/点+尺寸"（疑为「起点 + 方向 + 长度 + 厚度」）。
+##   · 因此**运行期判定没有采用本类的任何候选**：`BasePlayerCharacter._update_attack_hitbox()` 仍读
+##     JSON 里预算好的旧读法 `body_center`（= C1 口径）。男主普攻第三段（Attack3）观感可接受（用户判断），
+##     所以先挂起、不阻塞其他进度。
+##   · 另有一条**已撤回**的误判（别重犯）：曾以为"渲染与盒空间差 0~22 单位 = 对位 bug"，
+##     实际用"受击盒应盖住身体"测出覆盖率 **0.91 / 中位 0.99 / 99% 帧 >0.5** → **无对位 bug**，
+##     当时是拿"受击盒并集中心"当身体中心导致的假阳性。
+##   · 完整结论、数据缺口、以及后续解法（**像素反解**：从 atlas 裁帧量刀身像素 bbox 与 6 槽联立，
+##     样本帧 Attack3 f2 / Up_Attack f2 / DashAttack f5）见 Obsidian
+##     `godot-dnf/design/攻击盒槽位语义-待定稿.md`。
 
 # ── 数据来源 ──
 ## 角色主 JSON（{职业}.json）：受击盒 + image_pos 锚点
@@ -56,7 +74,10 @@ extends Node2D
 @export var enabled: bool = true
 
 # ── 攻击盒槽位读法 ──
-## 六元组 [s0..s5] 的坐标读法（.ani 槽位语义未定稿，用 compare_all_semantics 肉眼判定）
+## 六元组 [s0..s5] 的坐标读法（.ani 槽位语义**未定稿**，用 compare_all_semantics 肉眼判定）
+## ⚠️ 定稿结论与量化评估见**类头注释**（以及 Obsidian `godot-dnf/design/攻击盒槽位语义-待定稿.md`）：
+##    目前没有一种候选全帧自洽（C1 6/6 帧越界、C5 最稳、DashAttack f5 只有 C3/C4 合理），
+##    运行期判定**没有**采用这里的任何一档（仍用 JSON 里旧读法的 `body_center`）。
 ## ⚠️ 标签里**不能出现逗号**：@export_enum 把逗号当参数分隔符（写成 (s0,s1) 直接 Parser Error）
 @export_enum("C1 四角 s0 s1 - s2 s3", "C2 两组对调", "C3 中心 s0 s1 + 尺寸 s4 s5", "C4 左上 s0 s1 + 尺寸 s4 s5", "C5 分组 x=s2 s3 / y=s0 s1")
 var attack_box_semantics: int = 0
