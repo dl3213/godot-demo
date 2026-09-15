@@ -11,9 +11,8 @@ extends RefCounted
 ##   详见 Obsidian `godot-dnf/design/攻击盒槽位语义.md`。
 ##
 ## 谁在用它（都应只走这里，别再各自换算）：
-##   · `BasePlayerCharacter._ensure_attack_boxes()` —— 运行期攻击盒
-##   · `BasePlayerCharacter._boxes_span()` —— 受击盒/BodyShape 尺寸（同一左上角口径）
-##   · `BoxPainter` —— 调试绘制（`rect_of` mode 0 直接委托本类）
+##   · `BoxPainter` —— 盒数据的**唯一读取处**（运行期形状 + 调试绘制都从这里拿；`rect_of` mode 0 委托本类）
+##   · `BasePlayerCharacter._body_box_rect()` / `_attack_box_rect()` —— 受击盒/BodyShape 与攻击盒形状
 ##   · `HitboxDebug` —— 旧调试器（同样口径）
 ##   · `tools/dnf/dnf_tools.py` 的 `CharAttackBoxesTool` / `BulletBoxesTool` —— Python 侧同一公式
 

@@ -21,6 +21,10 @@ extends Node2D
 ##   · 不假设挂载位置、**不动 z_index**（要盖在角色上请自行设，建议 300；不覆盖场景里的值）
 ##   · 不画"身体 bbox 参考框"（那是图像对齐参考，不是碰撞箱）
 ##
+## 本节点同时是**运行期盒数据的唯一来源**（见下方"运行期查询"段）：`damage_rects()` /
+## `attack_rects()` / `weapon_rects()` / `dirs_for_weapon_item()` 给 `BodyShape`、`HurtBox`、
+## `AttackHitBox` 提供形状矩形，角色类不再自己解析 `{职业}.json` / `{职业}_attack_boxes.json`。
+##
 ## 用法：角色场景里挂一个名为 `BoxPainter` 的 Node2D（挂本脚本）→ 填 character_json /
 ## attack_boxes_json → 填 anim + frame（或 follow_sprite 跟随动画精灵）；
 ## 再在它下面挂三个子节点（各挂 `BoxGroup.gd`，名字固定）：
@@ -293,12 +297,20 @@ func attack_boxes_raw(a: String, f: int) -> Array:
 
 ## 武器盒原始六元组（按 weapon_dir_list() 的目录逐个取，同帧多目录合并返回）
 func weapon_boxes_raw(a: String, f: int) -> Array:
+	return weapon_boxes_raw_of(weapon_dir_list(), a, f)
+
+
+## 指定模型目录的武器盒原始六元组（同帧多目录合并）。
+## 运行期"当前装备武器"的目录由 BasePlayerCharacter 解析后从这里传进来（BoxPainter 不碰角色装备）
+func weapon_boxes_raw_of(dirs: PackedStringArray, a: String, f: int) -> Array:
+	if dirs.is_empty():
+		return []
 	_ensure_atk()
 	var wd: Variant = _atk_data.get("weapon_dir")
 	if not (wd is Dictionary):
 		return []
 	var out: Array = []
-	for d: String in weapon_dir_list():
+	for d: String in dirs:
 		out.append_array(_frames_of((wd as Dictionary).get(d, {}), a, f))
 	return out
 
@@ -340,6 +352,11 @@ func image_pos_delta(a: String) -> Vector2:
 	if not (clips is Dictionary):
 		return Vector2.ZERO
 	return _image_pos_of(clips as Dictionary, a) - _image_pos_of(clips as Dictionary, reference_anim)
+
+
+## 实际参与换算的锚点差（`use_image_pos_delta=false` 时恒为 0）
+func _delta_for(a: String) -> Vector2:
+	return image_pos_delta(a) if use_image_pos_delta else Vector2.ZERO
 
 
 func _image_pos_of(clips: Dictionary, a: String) -> Vector2:
@@ -452,7 +469,7 @@ func collect_rects() -> Dictionary:
 	var a: String = st["anim"]
 	var f: int = st["frame"]
 	var facing: float = st["facing"]
-	var delta := image_pos_delta(a) if use_image_pos_delta else Vector2.ZERO
+	var delta := _delta_for(a)
 	return {
 		"anim": a,
 		"frame": f,
@@ -462,6 +479,67 @@ func collect_rects() -> Dictionary:
 		"attack": placed_boxes(attack_boxes_raw(a, f), attack_box_semantics, facing, delta),
 		"weapon": placed_boxes(weapon_boxes_raw(a, f), attack_box_semantics, facing, delta),
 	}
+
+
+# ══════════════════════ 运行期查询（判定形状的数据源入口） ══════════════════════
+## 本类是角色**盒数据的唯一来源**：`BodyShape` / `HurtBox` / `AttackHitBox` 的形状都由这里取，
+## 运行期不再各自解析 JSON。下面 `*_rects()` 返回**已换算 + 已减锚点差 + 已镜像**的角色本地矩形
+## （与绘制/渲染同一空间），可直接当 `CollisionShape2D` 的 `position` + `size` 用。
+## ⚠️ 运行期一律走**定稿读法**（mode 0），与调试用的 `attack_box_semantics`（旧 C1..C5 考古档）无关。
+
+## 受击盒（DAMAGE BOX）逐盒矩形（`f < 0` = 该动画全部帧）
+func damage_rects(a: String, f: int, facing: float) -> Array[Rect2]:
+	return placed_damage_boxes(damage_boxes(a, f), facing, _delta_for(a))
+
+
+## 身体攻击盒（ATTACK_BOX）逐盒矩形
+func attack_rects(a: String, f: int, facing: float) -> Array[Rect2]:
+	return placed_boxes(attack_boxes_raw(a, f), 0, facing, _delta_for(a))
+
+
+## 武器盒逐盒矩形（`dirs` = 武器模型目录；留空则用 Inspector 的 `weapon_dirs`）
+func weapon_rects(a: String, f: int, facing: float, dirs: PackedStringArray = PackedStringArray()) -> Array[Rect2]:
+	return placed_boxes(weapon_boxes_raw_of(dirs, a, f), 0, facing, _delta_for(a))
+
+
+## 某动画**逐帧**身体攻击盒矩形（`[[Rect2,…], …]`，帧号连续化；未做 facing/锚点差）
+## 供 HitboxDebug 这类"按读法考古对照"的调试器逐帧取用
+func attack_frames_rects(a: String) -> Array:
+	var out: Array = []
+	_ensure_atk()
+	var body: Variant = _atk_data.get("body")
+	if not (body is Dictionary):
+		return out
+	var clip: Variant = (body as Dictionary).get(a)
+	if not (clip is Dictionary):
+		return out
+	var frames: Variant = (clip as Dictionary).get("frames")
+	if not (frames is Dictionary):
+		return out
+	var max_frame := -1
+	for k: String in (frames as Dictionary):
+		max_frame = maxi(max_frame, int(k))
+	out.resize(max_frame + 1)
+	for i in range(max_frame + 1):
+		var v: Variant = (frames as Dictionary).get(str(i))
+		out[i] = BoxGeometryScript.ani_rects(v if v is Array else [])
+	return out
+
+
+## 武器条目 id → 该条目 `.equ` 声明的武器动画模型目录（攻击盒 JSON 的 `weapon_item`）
+func dirs_for_weapon_item(item_id: String) -> PackedStringArray:
+	var out := PackedStringArray()
+	if item_id.is_empty():
+		return out
+	_ensure_atk()
+	var wi: Variant = _atk_data.get("weapon_item")
+	if not (wi is Dictionary):
+		return out
+	var dirs: Variant = (wi as Dictionary).get(item_id)
+	if dirs is Array:
+		for d: Variant in dirs:
+			out.append(str(d))
+	return out
 
 
 # ══════════════════════ 推送给三个子节点（本节点自己不画） ══════════════════════
@@ -484,7 +562,7 @@ func _push_groups() -> void:
 	var a: String = st["anim"]
 	var f: int = st["frame"]
 	var facing: float = st["facing"]
-	var delta := image_pos_delta(a) if use_image_pos_delta else Vector2.ZERO
+	var delta := _delta_for(a)
 
 	var n_atk := 0
 	var n_wpn := 0

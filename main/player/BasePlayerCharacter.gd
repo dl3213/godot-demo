@@ -206,13 +206,7 @@ var _last_attack_frame_key: String = ""
 # Nested config (from CharacterConfig JSON)
 var _state_animations: Dictionary = {}
 
-# 攻击盒逐帧数据（{角色}_attack_boxes.json，tools/dnf char-attack-boxes 生成）
-# 动画名 → [[{x,y,w,h}, …], …]；x/y 为盒中心，语义与 anim_clips.hitboxes 一致
-var _attack_boxes: Dictionary = {}
-var _attack_boxes_loaded := false
-var _attack_boxes_body_raw: Dictionary = {}     # v2/v3 json 的 body：{动画: {"frames": {帧号: [[s0..s5], ...]}}}
-var _attack_boxes_weapon_raw: Dictionary = {}   # v3 weapon_dir：{模型目录: {动画: {"frames": {帧号: [[s0..s5]]}}}}
-var _attack_boxes_weapon_item: Dictionary = {}  # v3 weapon_item：{武器条目 id: [模型目录, ...]}
+# 盒数据（攻击盒/受击盒）**不在这里存**：唯一来源 = 场景里的 BoxPainter 节点（见 box_painter 字段）
 
 # Inline animation data (from class JSON config, e.g. GhostKnight_male.json)
 var _anim_clips_data: Dictionary = {}
@@ -337,6 +331,9 @@ func _state_for_step(step: int) -> State:
 ## 角色初始化主入口。父类不占 `_ready` 生命周期回调——由各职业子类的
 ## `_ready()` 显式调用本方法，子类可在 _setup 前后插入角色特有初始化。
 func _setup() -> void:
+	# 碰撞箱数据源（场景静态 BoxPainter，独立类）：**编辑器/运行期都要解析**——
+	# 形状（BodyShape/HurtBox/AttackHitBox）与绘制都从它取盒，本类不再自己解析盒 JSON
+	box_painter = get_node_or_null("BoxPainter") as BoxPainterScript
 	if Engine.is_editor_hint():
 		print("========== BasePC._setup() EDITOR MODE ==========")
 		print("  GhostKnight_male @tool 脚本已执行")
@@ -396,8 +393,7 @@ func _setup() -> void:
 	var atk_box := get_node_or_null("AttackHitBox") as HitBox
 	if atk_box and not atk_box.hit_landed.is_connected(_on_attack_landed):
 		atk_box.hit_landed.connect(_on_attack_landed)
-	# 碰撞箱绘制节点（场景静态 BoxPainter，独立类）：只取引用，数据由场景导出项/后续推送提供
-	box_painter = get_node_or_null("BoxPainter") as BoxPainterScript
+	# 碰撞箱绘制节点（场景静态 BoxPainter，独立类）：引用已在 _setup 开头解析（两种模式都有）
 	# 运行时装备层分帧懒加载（body 先出，装备逐层补全，不堵主线程）
 	if _use_equip:
 		_start_equip_async_load()
@@ -722,27 +718,23 @@ func _build_nodes() -> void:
 
 
 ## 攻击盒（场景静态节点 AttackHitBox）帧驱动：仅在攻击帧区间内激活。
-## 数据：attack_frame_config（{职业}.json 的 attack_frames）+ config.collision.hitbox_size/hitbox_offset。
+## **数据源 = BoxPainter**（唯一盒来源）：真实盒矩形已含 facing 镜像与锚点差，本类只摆位/开关。
 ## 命中链：本盒 layer=4 → 敌人 HurtBox(layer64/mask4) 的 area_entered → damage_received → 扣血。
 ## 子类可关闭：_attack_hitbox_enabled()（如女枪普攻伤害全交子弹 → false）
+## 回退：无盒数据的动画仍走手写 attack_frames + config.collision.hitbox_size/hitbox_offset
 func _update_attack_hitbox(anim_name: String, local_frame: int) -> void:
 	var box := get_node_or_null("AttackHitBox") as HitBox
 	if box == null:
 		return
 	var cs := box.get_node_or_null("CollisionShape2D") as CollisionShape2D
 	var active := false
-	var box_center := Vector2.ZERO
-	var box_size := Vector2.ZERO
-	# ① 优先：真实 ATTACK_BOX 数据（逐帧；一帧多盒取并集）
-	var frames: Array = _get_attack_boxes(anim_name)
-	if local_frame >= 0 and local_frame < frames.size():
-		var fb: Variant = frames[local_frame]
-		if fb is Array:
-			var rect := _union_box_rect(fb)
-			if rect.size != Vector2.ZERO:
-				active = _attack_hitbox_enabled(anim_name)
-				box_center = rect.get_center()
-				box_size = rect.size
+	var placed := Rect2()       # ① 真实盒（已镜像/已减锚点差）
+	var center := Vector2.ZERO  # ② 手写回退（中心语义，需手动镜像）
+	var size := Vector2.ZERO
+	# ① 优先：真实 ATTACK_BOX 数据（逐帧；一帧多盒取并集）——数据源 = BoxPainter
+	placed = _attack_box_rect(anim_name, local_frame)
+	if placed.size != Vector2.ZERO:
+		active = _attack_hitbox_enabled(anim_name)
 	# ② 回退：手写 attack_frames + config.hitbox_size / hitbox_offset
 	if not active:
 		var rng: Variant = attack_frame_config.get(anim_name)
@@ -750,23 +742,27 @@ func _update_attack_hitbox(anim_name: String, local_frame: int) -> void:
 				and rng is Array and (rng as Array).size() >= 2 \
 				and local_frame >= int((rng as Array)[0]) and local_frame <= int((rng as Array)[1]):
 			active = true
-			box_center = config.get("hitbox_offset", Vector2(40, -30))
-			box_size = config.get("hitbox_size", Vector2(55, 38))
+			center = config.get("hitbox_offset", Vector2(40, -30))
+			size = config.get("hitbox_size", Vector2(55, 38))
 	if cs:
 		cs.disabled = not active
 	if not active:
 		return
-	# 激活：按真实盒/配置摆位（x 随朝向镜像）
-	var facing_sign := -1.0 if (animated_sprite and animated_sprite.flip_h) else 1.0
-	box.position = Vector2(box_center.x * facing_sign, box_center.y)
+	# 激活：真实盒直接用它的 position+size（坐标已含朝向）；回退路径按旧中心口径手动镜像
+	var facing_sign := _facing_sign()
+	if placed.size != Vector2.ZERO:
+		box.position = placed.get_center()
+		size = placed.size
+	else:
+		box.position = Vector2(center.x * facing_sign, center.y)
 	box.damage = stats.attack if stats else 10.0
 	box.knockback = Vector2(50.0 * facing_sign, -20.0)
 	if cs and cs.shape is RectangleShape2D:
-		(cs.shape as RectangleShape2D).size = box_size
+		(cs.shape as RectangleShape2D).size = size
 
 
-## 受击盒形状同步（场景静态 HurtBox 的 CollisionShape2D）：与身体形状同源（DAMAGE BOX 并集）；
-## 无数据帧保留旧尺寸（避免受击判定抖动）
+## 受击盒形状同步（场景静态 HurtBox 的 CollisionShape2D）：与 BodyShape 同源（BoxPainter 的 DAMAGE BOX）；
+## **位置 + 尺寸都跟盒走**；无数据帧保留旧形状（避免受击判定抖动）
 func _sync_hurt_shape() -> void:
 	var hurt := get_node_or_null("HurtBox") as HurtBox
 	if hurt == null:
@@ -774,158 +770,76 @@ func _sync_hurt_shape() -> void:
 	var cs := hurt.get_node_or_null("CollisionShape2D") as CollisionShape2D
 	if cs == null:
 		return
-	var span := _boxes_span(_anim_clips_anim(), _anim_clips_frame())
-	if span == Vector2.ZERO:
+	var rect := _body_box_rect(_anim_clips_anim(), _anim_clips_frame())
+	if rect.size == Vector2.ZERO:
 		return
 	if cs.shape is RectangleShape2D:
-		(cs.shape as RectangleShape2D).size = span
+		(cs.shape as RectangleShape2D).size = rect.size
+	cs.position = rect.get_center()
 
 
-## 攻击盒逐帧数据懒加载（{角色}_attack_boxes.json，tools/dnf char-attack-boxes 生成）
-## 缺失/该动画无数据 → 返回空数组 → 走手写回退（attack_frames + hitbox_size/offset）
-## 注：只加载一次（_attack_boxes_loaded）；编辑器里也加载（便于 @tool 预览攻击盒），但不打日志
-##
-## ⚠️ v4 结构（2026-09-14 起）：json 顶层 = {version, body, weapon_dir, weapon_item}
-##   · **body = 身体动画的原始六元组**（运行期由 `BoxGeometry.ani_rect()` 换算成矩形）
-##   · weapon_dir = 按**武器模型目录**的武器动画原始六元组；weapon_item = 武器条目 → 模型目录
-##   · v3 的 body_center（旧 C1 口径预算盒）已从工具输出删除，仅为老 JSON 保留下方 compat 分支
-##   —— 武器盒尚未参与运行期伤害合成（"身体盒 ∪ 武器盒"的第 2 步）
+# ══════════════════════ 盒数据源（唯一来源 = BoxPainter 节点） ══════════════════════
+## 本类**不再解析** `{职业}.json` 的 `hitboxes` 与 `{职业}_attack_boxes.json`：
+##   · `BoxPainter` 是盒数据的唯一读取 + 换算处（内部走 `BoxGeometry.gd`）；本类只取并集、摆形状
+##   · 形状载体仍是**场景静态节点** `BodyShape` / `HurtBox` / `AttackHitBox`（不动态建节点）
+##   · `box_painter == null`（场景缺 BoxPainter 节点）→ 返回空 → 保留旧形状 / 走手写回退
+## 攻击盒 JSON v4 结构（2026-09-14）：`{version, body, weapon_dir, weapon_item}`；读法见 BoxGeometry
+
+## 朝向符号（+1 右 / -1 左）：与 BoxPainter `_frame_state()` 同源，保证形状与绘制一致
+func _facing_sign() -> float:
+	return -1.0 if (animated_sprite and animated_sprite.flip_h) else 1.0
+
+
+## 某动画某帧的**受击盒并集矩形**（角色本地；已镜像/已减锚点差）——BodyShape 与 HurtBox 共用
+func _body_box_rect(anim: String, frame: int) -> Rect2:
+	if box_painter == null:
+		return Rect2()
+	return _union_box_rect(box_painter.damage_rects(anim, frame, _facing_sign()))
+
+
+## 某动画某帧的**身体攻击盒并集矩形**（同口径）；无数据 → 空 Rect2（调用方走手写回退）
+func _attack_box_rect(anim: String, frame: int) -> Rect2:
+	if box_painter == null or frame < 0:
+		return Rect2()
+	return _union_box_rect(box_painter.attack_rects(anim, frame, _facing_sign()))
+
+
+## 某动画**逐帧**攻击盒矩形（`[[Rect2,…], …]`）——供 HitboxDebug 这类按读法考古对照的调试器用
 func _get_attack_boxes(anim: String) -> Array:
-	_ensure_attack_boxes()
-	return _attack_boxes.get(anim, [])
+	return box_painter.attack_frames_rects(anim) if box_painter != null else []
 
 
-## 攻击盒 json 只加载一次。**换算是唯一一处**：走 BoxGeometry（左上角 + 尺寸口径）
-func _ensure_attack_boxes() -> void:
-	if _attack_boxes_loaded:
-		return
-	_attack_boxes_loaded = true
-	var path: String = get_script().resource_path.get_base_dir().path_join(_char_name + "_attack_boxes.json")
-	if not FileAccess.file_exists(path):
-		return
-	var data: Variant = CharacterConfig.parse_json_file(path)
-	if not (data is Dictionary):
-		return
-	var d := data as Dictionary
-	var body_raw: Variant = d.get("body")
-	if body_raw is Dictionary:
-		# 主路径：原始六元组 → 逐帧逐盒 Rect2（左上角口径，见 BoxGeometry 头注释）
-		_attack_boxes_body_raw = body_raw
-		_attack_boxes = _build_attack_rects(body_raw)
-	else:
-		# 兼容老 JSON（v1 平铺 / 只有 body_center 预算盒）：那些是"中心 + 宽高"口径 → 转成 Rect2
-		var body_center: Variant = d.get("body_center")
-		_attack_boxes = _build_center_rects(body_center if body_center is Dictionary else d)
-	var weapon_raw: Variant = d.get("weapon_dir")   # v3：按武器模型目录
-	if weapon_raw is Dictionary:
-		_attack_boxes_weapon_raw = weapon_raw
-	else:
-		var weapon_v2: Variant = d.get("weapon")     # v2：按武器类别
-		if weapon_v2 is Dictionary:
-			_attack_boxes_weapon_raw = weapon_v2
-	var weapon_item: Variant = d.get("weapon_item")  # v3：武器条目 → 模型目录
-	if weapon_item is Dictionary:
-		_attack_boxes_weapon_item = weapon_item
-	if not Engine.is_editor_hint():
-		log.info("BasePC 攻击盒数据载入: {} 个动画（v={}，武器目录 {} / 条目 {}）",
-			_attack_boxes.size(), d.get("version", 1),
-			_attack_boxes_weapon_raw.size(), _attack_boxes_weapon_item.size())
-
-
-## `{动画: {"frames": {帧号: [[六元组], …]}}}` → `{动画: [ [Rect2, …], … ]}`（帧号连续化）
-func _build_attack_rects(src: Dictionary) -> Dictionary:
-	var out: Dictionary = {}
-	for anim: String in src:
-		var clip: Variant = src[anim]
-		if not (clip is Dictionary):
-			continue
-		var frames: Variant = (clip as Dictionary).get("frames")
-		if not (frames is Dictionary):
-			continue
-		var max_frame := -1
-		for k: String in (frames as Dictionary):
-			max_frame = maxi(max_frame, int(k))
-		var seq: Array = []
-		seq.resize(max_frame + 1)
-		for i in range(max_frame + 1):
-			var v: Variant = (frames as Dictionary).get(str(i))
-			seq[i] = BoxGeometryScript.ani_rects(v if v is Array else [])
-		out[anim] = seq
-	return out
-
-
-## 兼容老 JSON：`{动画: [[{x,y,w,h}(中心+宽高), …], …]}` → `{动画: [[Rect2, …], …]}`
-func _build_center_rects(src: Dictionary) -> Dictionary:
-	var out: Dictionary = {}
-	for anim: String in src:
-		var frames: Variant = src[anim]
-		if not (frames is Array):
-			continue
-		var seq: Array = []
-		for fb: Variant in frames:
-			var rects: Array[Rect2] = []
-			for b: Variant in (fb if fb is Array else [fb]):
-				if not (b is Dictionary):
-					continue
-				var d2 := b as Dictionary
-				var w := float(d2.get("w", 0.0))
-				var h := float(d2.get("h", 0.0))
-				if w <= 0.0 or h <= 0.0:
-					continue
-				rects.append(Rect2(Vector2(float(d2.get("x", 0.0)) - w * 0.5,
-					float(d2.get("y", 0.0)) - h * 0.5), Vector2(w, h)))
-			seq.append(rects)
-		out[anim] = seq
-	return out
-
-
-## 身体动画某帧的攻击盒**原始六元组**（v2 json 的 body；无数据返回空数组）
-## 供 HitboxDebug 判定 .ani 槽位语义用；运行期伤害判定仍走 _get_attack_boxes()（中心盒）
+## 身体动画某帧的攻击盒**原始六元组**（无数据返回空数组）
+## 供 HitboxDebug 判定 .ani 槽位语义用——数据源 = BoxPainter；运行期判定不含武器盒（第 2 步再接）
 func get_attack_boxes_raw(anim: String, frame: int) -> Array:
-	return _attack_boxes_raw_of(_attack_boxes_body_raw, anim, frame)
+	return box_painter.attack_boxes_raw(anim, frame) if box_painter != null else []
 
 
-## 当前装备**武器本体**某帧的攻击盒**原始六元组**候选（同帧多候选按目录列出）
-## v3：武器条目 → 该 .equ 声明的**模型目录**（`weapon_item`）→ 目录盒（`weapon_dir`）；
-## v2 回退：按武器类别（`weapon`）
-## ⚠️ 攻击范围按武器本体定义（同类别的不同武器长度不同 → 目录不同 → 盒不同），类别只是目录分组
+## 当前装备**武器本体**某帧的攻击盒**原始六元组**（同帧多目录合并）
+## 目录来源：武器条目 → 该 `.equ` 声明的**模型目录**（BoxPainter 的 `weapon_item`），类别只是目录分组
+## 数据源 = BoxPainter（本类只负责"当前装备是哪个条目"）
 func get_weapon_attack_boxes_raw(anim: String, frame: int) -> Array:
-	var out: Array = []
-	for dir: Variant in get_weapon_ani_dirs():
-		var dir_data: Variant = _attack_boxes_weapon_raw.get(dir)
-		if not (dir_data is Dictionary):
-			continue
-		for b: Variant in _attack_boxes_raw_of(dir_data as Dictionary, anim, frame):
-			# v3 直接是六元组数组；v2 是 {"box": [...], "dirs": [...]}
-			out.append((b as Dictionary).get("box", []) if b is Dictionary else b)
-	return out
+	if box_painter == null:
+		return []
+	var dirs := PackedStringArray()
+	for d: Variant in get_weapon_ani_dirs():
+		dirs.append(str(d))
+	return box_painter.weapon_boxes_raw_of(dirs, anim, frame)
 
 
 ## 当前装备武器使用的武器动画**模型目录**列表（空 = 无数据/未装备）
+## 条目查不到声明目录 → 回退按武器类别（旧 v2 口径）
 func get_weapon_ani_dirs() -> Array:
-	_ensure_attack_boxes()
 	var weapon_cfg: Variant = _equipment_config.get("weapon", {})
 	var item_id := ""
 	if weapon_cfg is Dictionary:
 		item_id = str((weapon_cfg as Dictionary).get("id", ""))
-	var dirs: Variant = _attack_boxes_weapon_item.get(item_id)
-	if dirs is Array and not (dirs as Array).is_empty():
-		return dirs
+	if box_painter != null and not item_id.is_empty():
+		var dirs := box_painter.dirs_for_weapon_item(item_id)
+		if not dirs.is_empty():
+			return Array(dirs)
 	var cls := _get_weapon_type()   # v2 回退：按类别
 	return [cls] if not cls.is_empty() else []
-
-
-## 从 {动画: {"frames": {帧号: [...]}}} 取某帧（body / weapon 两种结构共用）
-func _attack_boxes_raw_of(src: Dictionary, anim: String, frame: int) -> Array:
-	_ensure_attack_boxes()
-	var clip: Variant = src.get(anim)
-	if not (clip is Dictionary):
-		return []
-	var frames: Variant = (clip as Dictionary).get("frames")
-	if not (frames is Dictionary):
-		return []
-	var boxes: Variant = (frames as Dictionary).get(str(frame))
-	return boxes if boxes is Array else []
 
 
 ## 一帧多盒 → 并集矩形（输入 = 该帧的 Rect2 数组，口径见 BoxGeometry；空/退化 → 空 Rect2）
@@ -939,7 +853,8 @@ func get_body_shape_size() -> Vector2:
 	return span if span != Vector2.ZERO else BODY_SHAPE_FALLBACK
 
 
-## 换帧同步身体形状（同帧去重；无数据帧保留旧尺寸，避免 Area2D 感知抖动）
+## 换帧同步身体形状（同帧去重；无数据帧保留旧形状，避免 Area2D 感知抖动）
+## **位置 + 尺寸都跟盒走**（与 HurtBox 完全同源），不再只改尺寸
 func _sync_body_shape() -> void:
 	var col := get_node_or_null("BodyShape") as CollisionShape2D
 	if col == null or animated_sprite == null:
@@ -947,13 +862,14 @@ func _sync_body_shape() -> void:
 	var key := "%s/%d" % [animated_sprite.animation, animated_sprite.frame]
 	if key == _body_shape_key:
 		return
-	var span := _boxes_span(_anim_clips_anim(), _anim_clips_frame())
-	if span == Vector2.ZERO:
+	var rect := _body_box_rect(_anim_clips_anim(), _anim_clips_frame())
+	if rect.size == Vector2.ZERO:
 		return
 	_body_shape_key = key
 	var sh := col.shape as RectangleShape2D
 	if sh:
-		sh.size = span
+		sh.size = rect.size
+	col.position = rect.get_center()
 
 
 func _anim_clips_anim() -> String:
@@ -964,37 +880,12 @@ func _anim_clips_frame() -> int:
 	return animated_sprite.frame if animated_sprite else -1
 
 
-## 取某动画某帧的 DAMAGE BOX 并集尺寸（frame < 0 → 该动画全部帧）；无数据返回 ZERO
+## 取某动画某帧的 DAMAGE BOX 并集**尺寸**（frame < 0 → 该动画全部帧）；无数据返回 ZERO
 ## ⚠️ 口径（2026-09-14 定稿）：`hitboxes[*]` 的 `(x,y)` 是**左上角**（不是中心），`(w,h)` 是尺寸
 ##    —— 与 `.ani` 盒槽位 `[相对X, 相对Y, 相对Z, 宽度, 高度, 深度]` 一致（见 BoxGeometry 头注释）
+## 数据源 = BoxPainter；只需要尺寸的调用方（`get_body_shape_size()`）用它，形状同步用 `_body_box_rect()`
 func _boxes_span(anim: String, frame: int) -> Vector2:
-	var clip: Variant = _anim_clips_data.get(anim)
-	if not (clip is Dictionary):
-		return Vector2.ZERO
-	var hb: Variant = (clip as Dictionary).get("hitboxes")
-	if not (hb is Dictionary) or (hb as Dictionary).is_empty():
-		return Vector2.ZERO
-	var keys: Array = (hb as Dictionary).keys() if frame < 0 else [str(frame)]
-	var min_x := INF
-	var min_y := INF
-	var max_x := -INF
-	var max_y := -INF
-	for k: Variant in keys:
-		var boxes: Variant = (hb as Dictionary).get(str(k))
-		var arr: Array = boxes if boxes is Array else [boxes]
-		for b: Variant in arr:
-			if not (b is Dictionary):
-				continue
-			var r := BoxGeometryScript.dict_rect(b as Dictionary)
-			if r.size.x <= 0.0 or r.size.y <= 0.0:
-				continue
-			min_x = min(min_x, r.position.x)
-			max_x = max(max_x, r.position.x + r.size.x)
-			min_y = min(min_y, r.position.y)
-			max_y = max(max_y, r.position.y + r.size.y)
-	if max_x > min_x and max_y > min_y:
-		return Vector2(max_x - min_x, max_y - min_y)
-	return Vector2.ZERO
+	return _body_box_rect(anim, frame).size
 
 
 ## 创建角色调试节点（F3 切换显示）：展示状态机当前/上一状态、连击、冲刺、
