@@ -139,6 +139,13 @@ func _ready() -> void:
 		Engine.is_editor_hint(), enabled,
 		character_json if not character_json.is_empty() else "(空)",
 		attack_boxes_json if not attack_boxes_json.is_empty() else "(空)"])
+	if not Engine.is_editor_hint():
+		# 运行期：场景里那个静态 CollisionShape2D 交给形状池接管——先禁用，
+		# 免得"这一帧没有盒"时它仍以场景里的占位尺寸参与判定
+		for group: String in AREA_NAMES:
+			var cs := _static_shape(group)
+			if cs != null:
+				cs.disabled = true
 	_push_groups()   # 进树即推送一次（不依赖任何信号）
 
 
@@ -555,6 +562,8 @@ var attack_fallback: Rect2 = Rect2()
 ## 运行期武器模型目录（角色按当前装备推入；非空时优先于 Inspector 的 `weapon_dirs`）
 ## ⚠️ 用独立变量而不是写 `weapon_dirs` 导出项——@tool 下写导出项会把值存进场景文件
 var runtime_weapon_dirs := PackedStringArray()
+## 判定形状池：组 → Array[CollisionShape2D]（**仅运行期建**；编辑器只用场景里那 1 个静态形状）
+var _pool: Dictionary = {}
 
 ## 角色推入"当前装备武器用的模型目录"（变了才刷新；武器盒的**判定与绘制**都跟着它走）
 func set_weapon_dirs(dirs: PackedStringArray) -> void:
@@ -570,26 +579,24 @@ func apply_attack_state(active: bool, fallback: Rect2 = Rect2()) -> void:
 	sync_shapes()
 
 
-## 把本帧的盒写进各组判定区的 `CollisionShape2D`（本类是这些形状的**唯一写入者**）。
+## 把本帧的盒写进各组判定区的形状（本类是这些形状的**唯一写入者**）。
 ## ⚠️ 与"画不画"无关：`enabled` / `show_*` 只管绘制，判定形状照常驱动。
-##   · attack ← **身体攻击盒 ∪ 武器盒**（2026-09-13 定稿；两者都空 → 用 `attack_fallback`）；
-##              形状 `disabled = not attack_active`
-##   · damage ← 受击盒并集（总是驱动；无数据不动，保留旧形状防抖动）
+##   · attack ← **身体攻击盒 ∪ 武器盒**（逐盒；2026-09-13 定稿）；一个盒都没有 → 用 `attack_fallback`；
+##              形状 `disabled = not attack_active`；无盒无回退 → 全部禁用
+##   · damage ← 受击盒**逐盒**；该帧无数据时不动作（保留旧形状防抖动）
 func sync_shapes() -> void:
 	var st := _frame_state()
 	var a: String = st["anim"]
 	var f: int = st["frame"]
 	var facing: float = st["facing"]
-	var atk := _union(attack_rects(a, f, facing))
-	var wpn := _union(weapon_rects(a, f, facing))
-	if atk.size == Vector2.ZERO:
-		atk = wpn
-	elif wpn.size != Vector2.ZERO:
-		atk = atk.merge(wpn)
-	if atk.size == Vector2.ZERO:
-		atk = attack_fallback
-	_drive_shape("attack", atk, not attack_active)
-	_drive_shape("damage", _union(damage_rects(a, f, facing)), false)
+	var atk := attack_rects(a, f, facing)
+	atk.append_array(weapon_rects(a, f, facing))
+	if atk.is_empty() and attack_fallback.size != Vector2.ZERO:
+		atk.append(attack_fallback)
+	_drive_shapes("attack", atk, not attack_active)
+	var dmg := damage_rects(a, f, facing)
+	if not dmg.is_empty():
+		_drive_shapes("damage", dmg, false)
 
 
 ## 判定区（Area2D）：`<组画布>/<AREA_NAMES[组]>`；没有 → null（该组只画不判定）
@@ -601,15 +608,65 @@ func area_of(group: String) -> Area2D:
 	return get_node_or_null("%s/%s" % [g, n]) as Area2D
 
 
-## 判定形状（判定区下的 `CollisionShape2D`）；没有 → null
-func shape_of(group: String) -> CollisionShape2D:
+## 场景里那个静态 `CollisionShape2D`（运行期会被形状池接管为 0 号槽；没有 → null）
+func _static_shape(group: String) -> CollisionShape2D:
 	var area := area_of(group)
 	if area == null:
 		return null
 	return area.get_node_or_null("CollisionShape2D") as CollisionShape2D
 
 
-## 写一个组的判定形状（位置 + 尺寸）；空矩形 → 只改 `disabled`，不动几何（保留旧形状）
+## 判定形状（判定区下的 `CollisionShape2D`，即 0 号槽）；没有 → null
+func shape_of(group: String) -> CollisionShape2D:
+	return _static_shape(group)
+
+
+## 逐盒写入一个组的判定形状。
+## · **运行期**：一帧 N 盒 → N 个 `CollisionShape2D`（`Shape0..N-1` 自建，各自一个 `RectangleShape2D`），
+##   多余的槽 `disabled=true` 留着复用（不删节点）。0 号槽复用场景里那个静态形状。
+## · **编辑器**：只驱动场景里那 1 个静态形状（取并集）——@tool 下**不往场景里塞节点**（免得被存进 tscn）
+func _drive_shapes(group: String, rects: Array[Rect2], disabled: bool) -> void:
+	if Engine.is_editor_hint():
+		_drive_shape(group, _union(rects), disabled)
+		return
+	var slots := _pool_slots(group, rects.size())
+	for i in slots.size():
+		var cs: CollisionShape2D = slots[i]
+		if i >= rects.size():
+			cs.disabled = true
+			continue
+		cs.disabled = disabled
+		cs.position = rects[i].get_center()
+		var sh := cs.shape as RectangleShape2D
+		if sh == null:
+			sh = RectangleShape2D.new()
+			cs.shape = sh
+		sh.size = rects[i].size
+
+
+## 取（按需扩到）某组的形状池；0 号槽优先复用场景里的静态 `CollisionShape2D`
+func _pool_slots(group: String, n: int) -> Array:
+	var area := area_of(group)
+	if area == null:
+		return []
+	var slots: Array = _pool.get(group, [])
+	for i in range(slots.size() - 1, -1, -1):   # 清理失效引用（节点被换掉/释放）
+		if not is_instance_valid(slots[i]):
+			slots.remove_at(i)
+	while slots.size() < n:
+		var cs: CollisionShape2D = null
+		if slots.is_empty():
+			cs = _static_shape(group)
+		if cs == null:
+			cs = CollisionShape2D.new()
+			cs.name = "Shape%d" % slots.size()
+			area.add_child(cs)
+		slots.append(cs)
+	_pool[group] = slots
+	return slots
+
+
+## 单形状写入（编辑器路径 / 旧行为）：空矩形 → 只改 `disabled`，不动几何（保留旧形状）
 func _drive_shape(group: String, rect: Rect2, disabled: bool) -> void:
 	var shape := shape_of(group)
 	if shape == null:
