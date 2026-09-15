@@ -926,11 +926,21 @@ class CharAttackBoxesTool:
 
     用法: python tools/dnf/dnf_tools.py char-attack-boxes
     输出: main/player/GhostKnight_male/GhostKnight_male_attack_boxes.json
+          main/player/GhostKnight_female/GhostKnight_female_attack_boxes.json
           main/player/Gunner_female/Gunner_female_attack_boxes.json
 
-    ⚠️ 仍缺：女鬼（该客户端无 f_swordman 目录，需另行解包）。
+    ⚠️ 女鬼/女枪的动画在客户端里叫 `at*`（`atanimation`），**不是** `animation`——见 JOBS 注释
+       （2026-09-14 修正：此前女鬼判定为"客户端无数据"、女枪则错用了男枪动画集）。
     """
-    JOBS = {'GhostKnight_male': 'swordman', 'Gunner_female': 'gunner'}
+    ## 角色 → (job 目录, 动画子目录)。
+    ## ⚠️ **女鬼/女枪的动画目录是 `at*` 变体**：`swordman/atanimation`、`gunner/atanimation`
+    ##    （`character/swordman/animation` 是**男鬼**的、名字只匹配女鬼 4%；`gunner/animation` 是男枪的、
+    ##    只匹配女枪 57%）——2026-09-14 实测修正。与 `AnimDelaysTool.CHARACTERS` 的映射保持一致。
+    JOBS = {
+        'GhostKnight_male':   ('swordman', 'animation'),
+        'GhostKnight_female': ('swordman', 'atanimation'),
+        'Gunner_female':      ('gunner',   'atanimation'),
+    }
     SCRIPT_ROOT = r'C:\Workspace\game\86幻境\86幻境客户端\Script_extracted'
     PLAYER_DIR = r'C:\Workspace\4dev\godot\godot-demo\main\player'
 
@@ -1055,9 +1065,9 @@ class CharAttackBoxesTool:
 
     @staticmethod
     def run(argv):
-        for char, job in CharAttackBoxesTool.JOBS.items():
+        for char, (job, anim_sub) in CharAttackBoxesTool.JOBS.items():
             char_json = os.path.join(CharAttackBoxesTool.PLAYER_DIR, char, char + '.json')
-            body_dir = os.path.join(CharAttackBoxesTool.SCRIPT_ROOT, 'character', job, 'animation')
+            body_dir = os.path.join(CharAttackBoxesTool.SCRIPT_ROOT, 'character', job, anim_sub)
             weapon_root = os.path.join(CharAttackBoxesTool.SCRIPT_ROOT, 'equipment', 'character', job, 'weapon')
             if not os.path.exists(char_json) or not os.path.isdir(body_dir):
                 print(f'[跳过] {char}: 角色 json 或动画目录缺失')

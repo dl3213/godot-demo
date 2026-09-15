@@ -737,7 +737,7 @@ func _hurt_box_node() -> HurtBox:
 ## "这一帧算不算攻击帧" + 伤害/击退参数。
 ## 激活口径（2026-09-14 定稿）：
 ##   ① 该动画有真实盒数据（身体 ∪ 武器）→ **有盒的帧**就是攻击帧（数据说了算）
-##   ② 整个动画一个盒都没有（如女鬼无 attack_boxes.json）→ 手写 attack_frames 窗口 + config 盒
+##   ② 整个动画一个盒都没有（盒 JSON 缺失 / 该动作确实无盒）→ 手写 attack_frames 窗口 + config 盒
 ## 命中链：本区 layer=4 → 敌人 HurtBox(layer64/mask4) 的 area_entered → damage_received → 扣血。
 ## 子类可关闭：_attack_hitbox_enabled()（如女枪普攻伤害全交子弹 → false）
 func _update_attack_hitbox(anim_name: String, local_frame: int) -> void:
