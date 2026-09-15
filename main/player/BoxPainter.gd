@@ -104,8 +104,10 @@ var attack_box_semantics: int = 0
 @export var weapon_color: Color = Color(1, 0.55, 0, 0.95)
 
 ## 五种候选语义配色（C1..C5，与 attack_box_semantics 标签同序）
+## ⚠️ C2 原本用橙 `(1,0.55,0)`，与武器盒颜色**完全相同**（对照模式下一眼看不出哪个橙是 C2、哪个是武器盒）
+##    → 2026-09-14 改为深棕，武器盒保持橙
 const SEMANTIC_COLORS: Array[Color] = [
-	Color(0, 1, 0, 0.95), Color(1, 0.55, 0, 0.95), Color(1, 0, 1, 0.95),
+	Color(0, 1, 0, 0.95), Color(0.6, 0.3, 0, 0.95), Color(1, 0, 1, 0.95),
 	Color(0, 1, 1, 0.95), Color(1, 1, 0, 0.95),
 ]
 const SEMANTIC_NAMES: Array[String] = ["C1", "C2", "C3", "C4", "C5"]
