@@ -332,8 +332,10 @@ func _state_for_step(step: int) -> State:
 ## `_ready()` 显式调用本方法，子类可在 _setup 前后插入角色特有初始化。
 func _setup() -> void:
 	# 碰撞箱数据源（场景静态 BoxPainter，独立类）：**编辑器/运行期都要解析**——
-	# 形状（BodyShape/HurtBox/AttackHitBox）与绘制都从它取盒，本类不再自己解析盒 JSON
+	# 盒数据、判定形状、绘制全由它负责；本类不再自己解析盒 JSON，也不写判定形状几何
 	box_painter = get_node_or_null("BoxPainter") as BoxPainterScript
+	if box_painter == null:
+		push_warning("BasePC: 场景缺少 BoxPainter 节点——盒数据/判定形状都依赖它（角色 tscn 应挂一个）")
 	if Engine.is_editor_hint():
 		print("========== BasePC._setup() EDITOR MODE ==========")
 		print("  GhostKnight_male @tool 脚本已执行")
@@ -385,15 +387,14 @@ func _setup() -> void:
 		push_error("BasePC  stats 加载失败!")
 	_build_sprite_frames()
 	_load_attack_frame_config()
-	# 玩家受击盒（场景静态 HurtBox, layer32/mask8）：被敌人攻击盒命中 → 扣血/硬直/闪红
-	var hurt_box := get_node_or_null("HurtBox") as HurtBox
+	# 玩家受击判定区（BoxPainter/DamageBoxes/HurtArea, layer32/mask8）：被敌人攻击盒命中 → 扣血/硬直/闪红
+	var hurt_box := _hurt_box_node()
 	if hurt_box and not hurt_box.damage_received.is_connected(_on_damage_received):
 		hurt_box.damage_received.connect(_on_damage_received)
 	# 攻击命中反馈：敌人 HurtBox 侧命中后回调本盒 hit_landed → 播命中音效（各职业 _get_attack_hit_sfx_paths）
-	var atk_box := get_node_or_null("AttackHitBox") as HitBox
+	var atk_box := _attack_box_node()
 	if atk_box and not atk_box.hit_landed.is_connected(_on_attack_landed):
 		atk_box.hit_landed.connect(_on_attack_landed)
-	# 碰撞箱绘制节点（场景静态 BoxPainter，独立类）：引用已在 _setup 开头解析（两种模式都有）
 	# 运行时装备层分帧懒加载（body 先出，装备逐层补全，不堵主线程）
 	if _use_equip:
 		_start_equip_async_load()
@@ -717,72 +718,57 @@ func _build_nodes() -> void:
 		_reorder_equip_containers(equip_root)
 
 
-## 攻击盒（场景静态节点 AttackHitBox）帧驱动：仅在攻击帧区间内激活。
-## **数据源 = BoxPainter**（唯一盒来源）：真实盒矩形已含 facing 镜像与锚点差，本类只摆位/开关。
-## 命中链：本盒 layer=4 → 敌人 HurtBox(layer64/mask4) 的 area_entered → damage_received → 扣血。
+## 攻击判定区（BoxPainter 子树：`AttackBoxes/HitArea`）——几何由 BoxPainter 驱动；无该节点 = 无近战盒
+func _attack_box_node() -> HitBox:
+	if box_painter == null:
+		return null
+	return box_painter.area_of("attack") as HitBox
+
+
+## 受击判定区（BoxPainter 子树：`DamageBoxes/HurtArea`）——几何由 BoxPainter 驱动
+func _hurt_box_node() -> HurtBox:
+	if box_painter == null:
+		return null
+	return box_painter.area_of("damage") as HurtBox
+
+
+## 攻击盒（BoxPainter 子树 `AttackBoxes/HitArea`）帧驱动：只在攻击帧区间内激活。
+## **几何由 BoxPainter 唯一写入**（真实盒矩形，或本类给的手写回退）；本类只决定
+## "是否处于攻击帧" + 伤害/击退参数 + ② 分支的回退矩形。
+## 命中链：本区 layer=4 → 敌人 HurtBox(layer64/mask4) 的 area_entered → damage_received → 扣血。
 ## 子类可关闭：_attack_hitbox_enabled()（如女枪普攻伤害全交子弹 → false）
-## 回退：无盒数据的动画仍走手写 attack_frames + config.collision.hitbox_size/hitbox_offset
 func _update_attack_hitbox(anim_name: String, local_frame: int) -> void:
-	var box := get_node_or_null("AttackHitBox") as HitBox
-	if box == null:
-		return
-	var cs := box.get_node_or_null("CollisionShape2D") as CollisionShape2D
+	var enabled := _attack_hitbox_enabled(anim_name)
 	var active := false
-	var placed := Rect2()       # ① 真实盒（已镜像/已减锚点差）
-	var center := Vector2.ZERO  # ② 手写回退（中心语义，需手动镜像）
-	var size := Vector2.ZERO
-	# ① 优先：真实 ATTACK_BOX 数据（逐帧；一帧多盒取并集）——数据源 = BoxPainter
-	placed = _attack_box_rect(anim_name, local_frame)
-	if placed.size != Vector2.ZERO:
-		active = _attack_hitbox_enabled(anim_name)
-	# ② 回退：手写 attack_frames + config.hitbox_size / hitbox_offset
-	if not active:
+	var fallback := Rect2()
+	if _attack_box_rect(anim_name, local_frame).size != Vector2.ZERO:
+		# ① 真实 ATTACK_BOX 数据（逐帧；一帧多盒取并集）→ 几何交给 BoxPainter
+		active = enabled
+	else:
+		# ② 回退：手写 attack_frames + config.collision.hitbox_size/hitbox_offset（**中心口径**）
 		var rng: Variant = attack_frame_config.get(anim_name)
-		if _attack_hitbox_enabled(anim_name) \
-				and rng is Array and (rng as Array).size() >= 2 \
+		if enabled and rng is Array and (rng as Array).size() >= 2 \
 				and local_frame >= int((rng as Array)[0]) and local_frame <= int((rng as Array)[1]):
 			active = true
-			center = config.get("hitbox_offset", Vector2(40, -30))
-			size = config.get("hitbox_size", Vector2(55, 38))
-	if cs:
-		cs.disabled = not active
-	if not active:
+			var center: Vector2 = config.get("hitbox_offset", Vector2(40, -30))
+			var size: Vector2 = config.get("hitbox_size", Vector2(55, 38))
+			fallback = Rect2(Vector2(center.x * _facing_sign(), center.y) - size * 0.5, size)
+	if box_painter == null:
 		return
-	# 激活：真实盒直接用它的 position+size（坐标已含朝向）；回退路径按旧中心口径手动镜像
-	var facing_sign := _facing_sign()
-	if placed.size != Vector2.ZERO:
-		box.position = placed.get_center()
-		size = placed.size
-	else:
-		box.position = Vector2(center.x * facing_sign, center.y)
-	box.damage = stats.attack if stats else 10.0
-	box.knockback = Vector2(50.0 * facing_sign, -20.0)
-	if cs and cs.shape is RectangleShape2D:
-		(cs.shape as RectangleShape2D).size = size
-
-
-## 受击盒形状同步（场景静态 HurtBox 的 CollisionShape2D）：与 BodyShape 同源（BoxPainter 的 DAMAGE BOX）；
-## **位置 + 尺寸都跟盒走**；无数据帧保留旧形状（避免受击判定抖动）
-func _sync_hurt_shape() -> void:
-	var hurt := get_node_or_null("HurtBox") as HurtBox
-	if hurt == null:
+	box_painter.apply_attack_state(active, fallback)
+	var area := _attack_box_node()
+	if area == null:
 		return
-	var cs := hurt.get_node_or_null("CollisionShape2D") as CollisionShape2D
-	if cs == null:
-		return
-	var rect := _body_box_rect(_anim_clips_anim(), _anim_clips_frame())
-	if rect.size == Vector2.ZERO:
-		return
-	if cs.shape is RectangleShape2D:
-		(cs.shape as RectangleShape2D).size = rect.size
-	cs.position = rect.get_center()
+	area.damage = stats.attack if stats else 10.0
+	area.knockback = Vector2(50.0 * _facing_sign(), -20.0)
 
 
 # ══════════════════════ 盒数据源（唯一来源 = BoxPainter 节点） ══════════════════════
-## 本类**不再解析** `{职业}.json` 的 `hitboxes` 与 `{职业}_attack_boxes.json`：
-##   · `BoxPainter` 是盒数据的唯一读取 + 换算处（内部走 `BoxGeometry.gd`）；本类只取并集、摆形状
-##   · 形状载体仍是**场景静态节点** `BodyShape` / `HurtBox` / `AttackHitBox`（不动态建节点）
-##   · `box_painter == null`（场景缺 BoxPainter 节点）→ 返回空 → 保留旧形状 / 走手写回退
+## 本类**不再解析** `{职业}.json` 的 `hitboxes` 与 `{职业}_attack_boxes.json`，也**不写判定形状几何**：
+##   · `BoxPainter` 是盒数据的唯一读取 + 换算 + **形状写入**处（内部走 `BoxGeometry.gd`）
+##   · 判定节点都在 BoxPainter 子树里：`AttackBoxes/HitArea`(HitBox) / `DamageBoxes/HurtArea`(HurtBox)
+##   · 唯一留在角色根下的是 `BodyShape`——它是 `CharacterBody2D` 的**物理形状**（副本查询半箱用），
+##     不是判定盒；由 `_sync_body_shape()` 按 BoxPainter 的受击盒并集驱动
 ## 攻击盒 JSON v4 结构（2026-09-14）：`{version, body, weapon_dir, weapon_item}`；读法见 BoxGeometry
 
 ## 朝向符号（+1 右 / -1 左）：与 BoxPainter `_frame_state()` 同源，保证形状与绘制一致
@@ -1879,8 +1865,8 @@ func _on_level_up(new_level: int) -> void:
 # ============================================================================
 
 func _on_animated_frame_changed() -> void:
-	_sync_body_shape()   # 身体形状随动画帧更新（DAMAGE BOX 数据驱动）
-	_sync_hurt_shape()   # 受击盒形状同源更新（受击判定用）
+	_sync_body_shape()   # 身体形状（角色物理形状 BodyShape）随动画帧更新
+	# 受击判定区形状不用管：BoxPainter 每次推送时自会驱动它自己的 HitArea/HurtArea
 	var anim_name := animated_sprite.animation
 	var local_frame := animated_sprite.frame
 	_update_attack_hitbox(anim_name, local_frame)  # 攻击帧内激活攻击盒（见下）

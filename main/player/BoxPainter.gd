@@ -542,6 +542,67 @@ func dirs_for_weapon_item(item_id: String) -> PackedStringArray:
 	return out
 
 
+# ══════════════════════ 判定形状驱动（CollisionShape2D 的唯一写入者） ══════════════════════
+## 攻击判定区状态——**由 `BasePlayerCharacter` 喂入**：只有角色知道"攻击帧窗口 + 子类开关"
+## （如女枪普攻不用近战盒）。几何仍由本节点算。
+var attack_active: bool = false
+## 无真实 ATTACK_BOX 数据时的**手写回退矩形**（角色算好交来；空 = 无回退）
+var attack_fallback: Rect2 = Rect2()
+
+## 角色每帧调用：更新攻击窗口状态 → 立刻同步形状
+func apply_attack_state(active: bool, fallback: Rect2 = Rect2()) -> void:
+	attack_active = active
+	attack_fallback = fallback
+	sync_shapes()
+
+
+## 把本帧的盒写进各组判定区的 `CollisionShape2D`（本类是这些形状的**唯一写入者**）。
+## ⚠️ 与"画不画"无关：`enabled` / `show_*` 只管绘制，判定形状照常驱动。
+##   · attack ← 身体攻击盒并集（第 2 步再接武器盒）；无真实数据 → 用 `attack_fallback`；
+##              形状 `disabled = not attack_active`
+##   · damage ← 受击盒并集（总是驱动；无数据不动，保留旧形状防抖动）
+func sync_shapes() -> void:
+	var st := _frame_state()
+	var a: String = st["anim"]
+	var f: int = st["frame"]
+	var facing: float = st["facing"]
+	var atk := _union(attack_rects(a, f, facing))
+	if atk.size == Vector2.ZERO:
+		atk = attack_fallback
+	_drive_shape("attack", atk, not attack_active)
+	_drive_shape("damage", _union(damage_rects(a, f, facing)), false)
+
+
+## 判定区（Area2D）：`<组画布>/<AREA_NAMES[组]>`；没有 → null（该组只画不判定）
+func area_of(group: String) -> Area2D:
+	var g: Variant = GROUP_NAMES.get(group)
+	var n: Variant = AREA_NAMES.get(group)
+	if g == null or n == null:
+		return null
+	return get_node_or_null("%s/%s" % [g, n]) as Area2D
+
+
+## 判定形状（判定区下的 `CollisionShape2D`）；没有 → null
+func shape_of(group: String) -> CollisionShape2D:
+	var area := area_of(group)
+	if area == null:
+		return null
+	return area.get_node_or_null("CollisionShape2D") as CollisionShape2D
+
+
+## 写一个组的判定形状（位置 + 尺寸）；空矩形 → 只改 `disabled`，不动几何（保留旧形状）
+func _drive_shape(group: String, rect: Rect2, disabled: bool) -> void:
+	var shape := shape_of(group)
+	if shape == null:
+		return
+	shape.disabled = disabled
+	if rect.size == Vector2.ZERO:
+		return
+	shape.position = rect.get_center()
+	if shape.shape is RectangleShape2D:
+		(shape.shape as RectangleShape2D).size = rect.size
+
+
 # ══════════════════════ 推送给三个子节点（本节点自己不画） ══════════════════════
 ## 三组盒分别推给同名子节点，在各子节点下绘制；**缺哪个子节点就跳过哪组**：
 ##   AttackBoxes ← 身体攻击盒：对照模式 → 五种读法各 1 个**并集**框（各自配色，填充 alpha 0.08）；
@@ -557,7 +618,15 @@ const GROUP_NAMES := {
 	"damage": "DamageBoxes",
 }
 
+## 组 → 判定区子节点名（各画布的子节点，挂 `HitBox.gd` / `HurtBox.gd`；缺 → 该组只画不判定）
+## 判定形状 = 判定区下的 `CollisionShape2D`，几何由本节点 `sync_shapes()` 唯一写入
+const AREA_NAMES := {
+	"attack": "HitArea",
+	"damage": "HurtArea",
+}
+
 func _push_groups() -> void:
+	sync_shapes()   # 判定形状与"画不画"无关：先驱动，再决定推多少绘制项
 	var st := _frame_state()
 	var a: String = st["anim"]
 	var f: int = st["frame"]

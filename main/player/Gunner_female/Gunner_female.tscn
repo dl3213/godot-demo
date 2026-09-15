@@ -22,14 +22,6 @@ editor_preview_play = true
 [node name="BodyShape" type="CollisionShape2D" parent="."]
 shape = SubResource("BodyShape_rect")
 
-[node name="HurtBox" type="Area2D" parent="."]
-collision_layer = 32
-collision_mask = 8
-script = ExtResource("7_hurtbox")
-
-[node name="CollisionShape2D" type="CollisionShape2D" parent="HurtBox"]
-shape = SubResource("HurtBox_rect")
-
 [node name="AnimatedSprite2D" type="AnimatedSprite2D" parent="." unique_id=1270172934]
 visible = false
 sprite_frames = null
@@ -91,6 +83,14 @@ script = ExtResource("10_boxgroup")
 
 [node name="DamageBoxes" type="Node2D" parent="BoxPainter"]
 script = ExtResource("10_boxgroup")
+
+[node name="HurtArea" type="Area2D" parent="BoxPainter/DamageBoxes"]
+collision_layer = 32
+collision_mask = 8
+script = ExtResource("7_hurtbox")
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="BoxPainter/DamageBoxes/HurtArea"]
+shape = SubResource("HurtBox_rect")
 
 [node name="EquipmentUI" type="CanvasLayer" parent="." unique_id=2147312239]
 layer = 110
