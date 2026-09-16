@@ -911,17 +911,16 @@ class CharAttackBoxesTool:
        slot3（伸到多远）与 slot4/5（盒尺寸），实测：太刀 attack3 f3 的 slot3 = 137/141/150，
        巨剑 attack1 f4 的 slot4 = 29，光剑 26，钝器/太刀 23。故范围 = f(角色动作, 武器类别/模型)。
 
-    输出结构（v4；**原始六元组原样保留、不做任何语义换算**）：
-      {
-        "version": 4,
-        "note": "...",
-        "body":       {"Attack3": {"frames": {"2": [[s0..s5], ...], "3": [...]}}},
-        "weapon_dir": {"katana": {"Attack1": {"frames": {"4": [[s0..s5], ...]}}}},
-        "weapon_item":{"101020036": ["katana", ...]}
-      }
+    输出（v5；**原始六元组原样保留、不做任何语义换算**，单一事实）：
+      · **角色动画**的攻击盒 → 写进 `{角色}.json` 的 `anim_clips[*].attack_box`（与 `damage_box` 同处）：
+          "Attack3": { ..., "attack_box": {"2": [[s0..s5], ...], "3": [...]} }
+      · **武器动画**的攻击盒 → `{角色}_attack_boxes.json`（本文件只剩武器部分）：
+          {"version": 5, "note": "...", "weapon_dir": {"katana": {"Attack1": {...}}}, "weapon_item": {...}}
       读法定稿（2026-09-14，同 main/player/BoxGeometry.gd）：
-        六槽 = [相对X, 相对Y, 相对Z, 宽度, 高度, 深度] → Rect2(相对X, 相对Y, |宽|, |高|)
-        （(x,y) 是**左上角**，不是中心；对照表见 Obsidian godot-dnf/design/攻击盒槽位语义.md）
+        · 攻击盒六槽 = [相对X, 相对Y, 相对Z, 宽度, 高度, 深度] → Rect2(s0, s1, |s3|, |s4|)（**左上角**）
+        · 受击盒六槽 = [x1, y1, x2, y2, z1, z2]（两对角点 + 深度范围）→
+          Rect2(min(x1,x2), min(y1,y2), |x2-x1|, |y2-y1|)（`damage_box`，由角色 JSON 侧维护）
+        （对照表见 Obsidian godot-dnf/design/攻击盒槽位语义.md）
       v3 的 body_center（旧读法中心语义）已删——运行期改读原始六元组。
 
     用法: python tools/dnf/dnf_tools.py char-attack-boxes
@@ -1073,19 +1072,24 @@ class CharAttackBoxesTool:
                 print(f'[跳过] {char}: 角色 json 或动画目录缺失')
                 continue
             with open(char_json, encoding='utf-8-sig') as f:
-                clips = json.load(f).get('anim_clips', {})
+                char_data = json.load(f)
+            clips = char_data.get('anim_clips', {})
             lower_map = {k.lower(): k for k in clips}
             result = {
-                'version': 4,
-                'note': ('box = .ani ATTACK_BOX 原始六元组 [s0..s5]，未做语义换算；'
+                'version': 5,
+                'note': ('只放**武器动画**的攻击盒（角色动画的攻击盒在 {角色}.json 的 '
+                         'anim_clips[*].attack_box，单一事实）；'
+                         'box = .ani [ATTACK BOX] 原始六元组 [s0..s5]，未做语义换算；'
                          '读法（2026-09-14 定稿）= [相对X, 相对Y, 相对Z, 宽度, 高度, 深度]，'
-                         '(相对X,相对Y) 为左上角；'
-                         'body=角色动画；weapon_dir=按**武器模型目录**的武器动画（条目间共享）；'
+                         '(相对X,相对Y) 为左上角（唯一换算处 main/player/BoxGeometry.gd 的 ani_rect）；'
+                         'weapon_dir=按**武器模型目录**的武器动画（条目间共享）；'
                          'weapon_item=工程武器条目 → 该条目 .equ 声明的模型目录（基础职业那组）'),
-                'body': {}, 'weapon_dir': {}, 'weapon_item': {},
+                'weapon_dir': {}, 'weapon_item': {},
             }
 
-            # ① 身体动画
+            # ① 身体动画 → 写进**角色 JSON** 的 anim_clips[*].attack_box（与 damage_box 同处，单一事实）
+            #    形状与 damage_box 平行：{ "帧号": [[s0..s5], …] }；本次没扫到盒的动画清掉旧值
+            body_boxes = {}
             for fn in sorted(os.listdir(body_dir)):
                 if not fn.lower().endswith('.ani'):
                     continue
@@ -1097,7 +1101,14 @@ class CharAttackBoxesTool:
                 except Exception:  # noqa: BLE001
                     continue
                 if any(frames):
-                    result['body'][key] = {'frames': CharAttackBoxesTool._sparse(frames)}
+                    body_boxes[key] = CharAttackBoxesTool._sparse(frames)
+            for key in clips:
+                clips[key].pop('attack_box', None)
+            for key, frames in body_boxes.items():
+                clips[key]['attack_box'] = frames
+            with open(char_json, 'w', encoding='utf-8', newline='\n') as f:
+                json.dump(char_data, f, ensure_ascii=False, indent='\t')
+                f.write('\n')
 
             # ② 武器动画：只扫"工程现有武器条目实际用到的模型目录"，按**目录**出盒（条目间共享）
             #    ⚠️ 攻击范围按**武器本体**定义：每个 .equ 用 [layer variation] <id> <目录> 声明
@@ -1140,11 +1151,12 @@ class CharAttackBoxesTool:
             out_path = os.path.join(CharAttackBoxesTool.PLAYER_DIR, char, char + '_attack_boxes.json')
             with open(out_path, 'w', encoding='utf-8') as f:
                 json.dump(result, f, ensure_ascii=False, separators=(',', ':'))
-            body_frames = sum(len(v['frames']) for v in result['body'].values())
+            body_frames = sum(len(v) for v in body_boxes.values())
             w_motions = sum(len(v) for v in result['weapon_dir'].values())
-            print(f'{char}: 身体 {len(result["body"])} 动作/{body_frames} 帧；'
-                  f'武器 {len(result["weapon_item"])} 条目/{len(result["weapon_dir"])} 目录/{w_motions} 动作'
-                  f'（扫描 {scanned} 个武器动画；缺 .equ {len(missing)} 条） → {out_path}')
+            print(f'{char}: 身体攻击盒 {len(body_boxes)} 动作/{body_frames} 帧 → 写入 {char}.json 的 '
+                  f'anim_clips[*].attack_box；武器 {len(result["weapon_item"])} 条目/'
+                  f'{len(result["weapon_dir"])} 目录/{w_motions} 动作 → {out_path}'
+                  f'（扫描 {scanned} 个武器动画；缺 .equ {len(missing)} 条）')
 
 
 
