@@ -369,26 +369,24 @@ func _draw_body_ref(ch: BasePlayerCharacter, cur_anim: String, cur_frame: int, f
 	_diag(str(msg))  # str() 显式兜底：避免 % 格式化结果被推断为非 String 时传参报错
 
 
-## 一帧可能多个 box（数组）：全部画出，颜色随索引渐变区分
+## 一帧可能多个 box（六元组数组的数组）：全部画出，颜色随索引渐变区分
 func _draw_frame_boxes(boxes: Variant, facing: float, delta: Vector2) -> void:
-	if boxes is Dictionary:
-		_draw_box(boxes as Dictionary, facing, delta)
-		return
 	if not (boxes is Array):
 		return
 	var idx := 0
 	for b: Variant in boxes:
-		if b is Dictionary:
-			var col := fill_color
-			col.a = min(0.9, 0.25 + 0.2 * idx)  # 多 box 时逐级加深，区分先后
-			_draw_box(b as Dictionary, facing, delta, col)
-			idx += 1
+		if not (b is Array):
+			continue
+		var col := fill_color
+		col.a = min(0.9, 0.25 + 0.2 * idx)  # 多 box 时逐级加深，区分先后
+		_draw_box(b as Array, facing, delta, col)
+		idx += 1
 
 
-func _draw_box(box: Dictionary, facing: float, delta: Vector2, color: Color = Color(-1, -1, -1, -1)) -> void:
-	# ⚠️ 口径：damage_box（原 hitboxes）的 (x,y) 是**中心**（对应 .ani [DAMAGE BOX] 两对角点的中心；
-	#    2026-09-14 曾误按左上角读，当天已回退）
-	var r := BoxGeometryScript.dict_rect(box)
+func _draw_box(box: Array, facing: float, delta: Vector2, color: Color = Color(-1, -1, -1, -1)) -> void:
+	# ⚠️ 口径：damage_box = pvf `[DAMAGE BOX]` 原始六元组 `[x1,y1,x2,y2,z1,z2]`（两对角点 + 深度范围）
+	#    → `Rect2(min(x1,x2), min(y1,y2), |x2-x1|, |y2-y1|)`。攻击盒读法不同，别套用（见 BoxGeometry）
+	var r := BoxGeometryScript.damage_rect(box)
 	if r.size.x <= 0.0 or r.size.y <= 0.0:
 		return  # 0 宽/高（退化 box）不画，避免看不见的矩形
 	var rect := BoxGeometryScript.place(r, facing, delta)
@@ -398,14 +396,12 @@ func _draw_box(box: Dictionary, facing: float, delta: Vector2, color: Color = Co
 
 func _draw_label(boxes: Variant, facing: float, delta: Vector2, text: String) -> void:
 	# 用第一个 box 的位置放标签
-	var first: Dictionary = {}
-	if boxes is Dictionary:
-		first = boxes as Dictionary
-	elif boxes is Array and (boxes as Array).size() > 0 and (boxes as Array)[0] is Dictionary:
-		first = (boxes as Array)[0] as Dictionary
+	var first: Array = []
+	if boxes is Array and (boxes as Array).size() > 0 and (boxes as Array)[0] is Array:
+		first = (boxes as Array)[0] as Array
 	if first.is_empty():
 		return
-	var r := BoxGeometryScript.dict_rect(first)
+	var r := BoxGeometryScript.damage_rect(first)
 	if r.size.x <= 0.0 or r.size.y <= 0.0:
 		return
 	var rect := BoxGeometryScript.place(r, facing, delta)

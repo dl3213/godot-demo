@@ -6,11 +6,12 @@ extends Node2D
 ##
 ## 数据全部自给，来自两个 JSON 导出路径（留空则该组不画）：
 ##   ① character_json = {职业}.json
-##        · anim_clips[动画].damage_box → 受击盒（对应 pvf `.ani` 的 `[DAMAGE BOX]`，逐盒；{x,y,w,h} = 中心+宽高）
+##        · anim_clips[动画].damage_box → **受击盒**（pvf `.ani` 的 `[DAMAGE BOX]` 原样六元组：
+##          `[[x1,y1,x2,y2,z1,z2], …]` = 两对角点 + 深度范围）
 ##        · anim_clips[动画].image_pos → 锚点差基准（画在与角色对齐的位置）
 ##   ② attack_boxes_json = {职业}_attack_boxes.json
-##        · body        → 身体动画攻击盒（.ani 原始六元组 [[s0..s5], …]）
-##        · weapon_dir  → 按**武器模型目录**的武器盒（六元组）
+##        · attack_box  → **身体动画的攻击盒**（pvf `[ATTACK BOX]` 原样六元组 `[[s0..s5], …]`）
+##        · weapon_dir  → 按**武器模型目录**的武器攻击盒（同为攻击盒六元组）
 ##        · weapon_item → 武器条目 id → 模型目录（weapon_dirs 里可直接填 id，自动展开）
 ##
 ## 与 HitboxDebug 的关系：盒的绘制规则 / 槽位读法 / 配色一致；区别是本类
@@ -42,14 +43,17 @@ extends Node2D
 ##   · 本类 `rect_of()` 的 mode 0 即该读法（默认）；mode 1..5 = 旧的 C1..C5 候选（仅供考古对照）。
 ##   ✅ **运行期已落地（2026-09-14）**：运行期改读原始六元组（`BoxGeometry.ani_rect`），
 ##     `char-attack-boxes` 工具同步改为 v4（删 `body_center`、改权威换算，仅 bullet-boxes 需重跑）；
-##     `placed_damage_boxes()` 与运行期 `_boxes_span()` 的受击盒口径也已一并改为左上角。
 ##     ⚠️ 仍待落地：运行期"身体盒 ∪ 武器盒"合成（当前只取身体盒）、`AttackHitBox` 逐盒多形状。
 ##   · 完整结论 / 待落地清单 / 复现方法：Obsidian `godot-dnf/design/攻击盒槽位语义.md`。
+## ✅ **两类盒已按 pvf 原始六元组分离（2026-09-16）**：
+##   · 受击盒 = `anim_clips[*].damage_box`（角色 JSON）← pvf `[DAMAGE BOX]`，读法 `BoxGeometry.damage_rects`
+##   · 攻击盒 = `attack_boxes_json` 的 `attack_box`（身体动画）+ `weapon_dir`（武器动画）← pvf `[ATTACK BOX]`，
+##     读法 `BoxGeometry.ani_rects`。**两类槽位语义不同（对角点 vs 左上角+尺寸），永不混用。**
 
 # ── 数据来源 ──
 ## 角色主 JSON（{职业}.json）：受击盒 + image_pos 锚点
 @export_file("*.json") var character_json: String = ""
-## 攻击盒 JSON（{职业}_attack_boxes.json）：body / weapon_dir / weapon_item
+## 攻击盒 JSON（{职业}_attack_boxes.json）：attack_box / weapon_dir / weapon_item
 @export_file("*.json") var attack_boxes_json: String = ""
 
 # ── 画哪一帧 ──
@@ -67,7 +71,7 @@ extends Node2D
 # ── 画什么 ──
 ## 受击盒（character_json 的 anim_clips[*].damage_box，逐盒）
 @export var show_damage_boxes: bool = true
-## 身体攻击盒（attack_boxes_json 的 body）
+## 身体攻击盒（attack_boxes_json 的 attack_box）
 @export var show_attack_boxes: bool = true
 ## 武器盒（attack_boxes_json 的 weapon_dir，按 weapon_dirs 选目录）
 @export var show_weapon_boxes: bool = true
@@ -262,16 +266,17 @@ func _ensure_atk() -> void:
 	var d: Variant = CC.parse_json_file(attack_boxes_json)
 	if d is Dictionary:
 		_atk_data = d
-		_diag("攻击盒 JSON 载入 %s（v=%s body %d / 武器目录 %d / 武器条目 %d）" % [
+		_diag("攻击盒 JSON 载入 %s（v=%s attack_box %d / 武器目录 %d / 武器条目 %d）" % [
 			attack_boxes_json, str((_atk_data as Dictionary).get("version", "?")),
-			(_atk_data.get("body", {}) as Dictionary).size(),
+			(_atk_data.get("attack_box", {}) as Dictionary).size(),
 			(_atk_data.get("weapon_dir", {}) as Dictionary).size(),
 			(_atk_data.get("weapon_item", {}) as Dictionary).size()])
 	else:
 		_diag("⚠ 攻击盒 JSON 解析失败：%s" % attack_boxes_json)
 
 
-## 受击盒（{x,y,w,h} 中心+宽高）：某动画某帧；f < 0 → 该动画所有帧的盒全部返回
+## 受击盒原始六元组（pvf `[DAMAGE BOX]` 原样：`[x1,y1,x2,y2,z1,z2]` = 两对角点 + 深度范围）：
+## 某动画某帧；f < 0 → 该动画所有帧的盒全部返回
 func damage_boxes(a: String, f: int) -> Array:
 	_ensure_char()
 	var clips: Variant = _char_data.get("anim_clips")
@@ -299,7 +304,7 @@ func damage_boxes(a: String, f: int) -> Array:
 ## 身体攻击盒原始六元组：某动画某帧（f < 0 = 全部帧）
 func attack_boxes_raw(a: String, f: int) -> Array:
 	_ensure_atk()
-	return _frames_of(_atk_data.get("body", {}), a, f)
+	return _frames_of(_atk_data.get("attack_box", {}), a, f)
 
 
 ## 武器盒原始六元组（按 weapon_dir_list() 的目录逐个取，同帧多目录合并返回）
@@ -459,13 +464,11 @@ func placed_boxes(raw: Array, mode: int, facing: float, delta: Vector2) -> Array
 	return out
 
 
-## 受击盒 → 矩形数组（**逐盒**；`(x,y)` = 左上角 + `(w,h)` 尺寸，与 `.ani` 盒同一口径）
+## 受击盒 → 矩形数组（**逐盒**；pvf `[DAMAGE BOX]` 原始六元组 = 两对角点 + 深度范围，
+## 由 BoxGeometry.damage_rects 换算成 Rect2）
 func placed_damage_boxes(boxes: Array, facing: float, delta: Vector2) -> Array[Rect2]:
 	var out: Array[Rect2] = []
-	for b: Variant in boxes:
-		if not (b is Dictionary):
-			continue
-		var r := BoxGeometryScript.dict_rect(b as Dictionary)
+	for r: Rect2 in BoxGeometryScript.damage_rects(boxes):
 		if r.size.x <= 0.0 or r.size.y <= 0.0:
 			continue
 		out.append(place_local(r, facing, delta))
@@ -518,7 +521,7 @@ func weapon_rects(a: String, f: int, facing: float, dirs: PackedStringArray = Pa
 func attack_frames_rects(a: String) -> Array:
 	var out: Array = []
 	_ensure_atk()
-	var body: Variant = _atk_data.get("body")
+	var body: Variant = _atk_data.get("attack_box")
 	if not (body is Dictionary):
 		return out
 	var clip: Variant = (body as Dictionary).get(a)
