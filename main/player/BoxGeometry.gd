@@ -11,14 +11,20 @@ extends RefCounted
 ##    验证：用"攻击盒不应垂到脚下/穿到身后"当判据，该读法 0/8 帧越界（旧 C1 是 8/8）。
 ##    消费者：`{角色}_attack_boxes.json`（body/weapon_dir）→ 运行期攻击盒、BoxPainter 绘制、Python 工具。
 ##
-## ② 角色 JSON 的 `anim_clips[*].hitboxes`（`dict_rect`）——**遗留数据，口径是「中心 + 宽高」**：
-##    **它不是 .ani 的 DAMAGE_BOX**——实测同一帧数值完全对不上（男鬼 Stay f0：.ani type14 是
-##    `(-17,-5,0,30,10,97)`，而 hitboxes 是 `{x:-8.5, y:12.5, w:17, h:35}`），且本仓历史里找不到
-##    它的生成器（只有消费者）。故**不能把 .ani 的左上角读法套到它身上**：
-##    用"受击盒不应越过身体"当判据实测，中心读法越界更少（男鬼 18% vs 左上 22%、
-##    女鬼 36% vs 62%）→ 该字段按**中心**读（= 2026-09-14 之前的老行为，当天曾误改为左上角，已回退）。
-##    ⚠️ 待办：真正的受击盒应当改用 .ani 的 **type14 DAMAGE_BOX**（工具补导出 `damage` 字段），
-##    届时那部分走 ① 的左上角读法。
+## ② 角色 JSON 的 `anim_clips[*].damage_box`（`dict_rect`，字段原名 `hitboxes`，2026-09-16 改名）
+##    —— **它就是 pvf `.ani` 的 `[DAMAGE BOX]`（type14）**，逐帧逐值一致：
+##    六槽语义 = **`[x1, y1, x2, y2, z1, z2]`（两个对角点 + 深度范围）**
+##    → 存储口径 `{x,y,w,h}` = **中心 + 宽高**：
+##       `x=(x1+x2)/2, y=(y1+y2)/2, w=|x2-x1|, h=|y2-y1|`
+##    （男鬼 Stay f0：.ani `(-17,-5,0,30,10,97)` → 对角点 x[-17,0] y[-5,30]
+##      → 中心 (-8.5,12.5)、宽高 17×35 = JSON 里那组。已用 pvf 本体逐帧验证：
+##      男鬼 299/299、女鬼 56/56、女枪 55/59 帧全等。）
+##    ⚠️ **受击盒与攻击盒的槽位语义不同**：攻击盒（`[ATTACK BOX]`）= `[相对X,相对Y,相对Z,宽,高,深]`，
+##      左上角；受击盒（`[DAMAGE BOX]`）= 两对角点。**别把 ① 的读法套到受击盒上**
+##      （2026-09-14 曾误按左上角读 → 红/蓝框整体右下偏半个盒，当天已回退）。
+##    ⚠️ 已知缺口：帧覆盖不全（pvf 侧有盒 310 帧、JSON 只存 203 帧 → 未存帧沿用上一帧形状）；
+##      女鬼 `Attack3/Attack4` 与女枪 `Attack1/Attack2/attack1shootdown/attack2shootdown/JumpAttack`
+##      是 `.chr` 重建/拼接数据，未记 `pvf_path`（详见 Obsidian `godot-dnf/design/攻击盒槽位语义.md`）。
 ##
 ## 谁在用它（都应只走这里，别再各自换算）：
 ##   · `BoxPainter` —— 盒数据的**唯一读取处**（运行期形状 + 调试绘制都从这里拿；`rect_of` mode 0 委托本类）
@@ -48,8 +54,9 @@ static func ani_rects(boxes: Array) -> Array[Rect2]:
 	return out
 
 
-## `(x, y, w, h)` 字典 → Rect2：**口径 = 中心 + 宽高**（角色 JSON `anim_clips[*].hitboxes` 的遗留口径，
-## 2026-09-14 实测确认：它**不是** .ani 的 DAMAGE_BOX，左上角读法会整体右下偏半个盒）
+## `(x, y, w, h)` 字典 → Rect2：**口径 = 中心 + 宽高**
+## （角色 JSON `anim_clips[*].damage_box` = pvf `.ani` `[DAMAGE BOX]` 两对角点的中心 + 宽高；
+##   左上角读法会让整盒右下偏半个盒——2026-09-14 实测已回退，勿再改）
 ## w/h ≤ 0 → 空 Rect2
 static func dict_rect(d: Dictionary) -> Rect2:
 	var w := float(d.get("w", 0.0))

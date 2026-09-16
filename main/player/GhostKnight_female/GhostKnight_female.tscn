@@ -29,8 +29,8 @@ shape = SubResource("BodyShape_rect")
 [node name="AnimatedSprite2D" type="AnimatedSprite2D" parent="." unique_id=2074242596]
 visible = false
 sprite_frames = null
-animation = &"deepduskbody_body"
-frame = 6
+animation = &"Stay"
+frame = 0
 offset = Vector2(0, -40)
 
 [node name="Equipment" type="Node2D" parent="." unique_id=745358846]
@@ -69,7 +69,7 @@ theme_override_constants/outline_size = 3
 theme_override_font_sizes/font_size = 12
 text = "POS  g(0, 0)  l(0, 0)
 STATE  Stay
-ANIM   deepduskbody_body  f6"
+ANIM   Stay  f0"
 script = ExtResource("3")
 
 [node name="BoxPainter" type="Node2D" parent="." unique_id=1822740701]

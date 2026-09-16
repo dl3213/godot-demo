@@ -602,7 +602,7 @@ func _get_weapon_type() -> String:
 
 func _build_nodes() -> void:
 	# 身体形状（BodyShape）= 角色自身的物理形状，**场景静态节点**（所有场景一致，副本不再代劳）。
-	# 尺寸逐帧由 DNF DAMAGE BOX 数据驱动（anim_clips[anim].hitboxes 全帧并集，
+	# 尺寸逐帧由 DNF DAMAGE BOX 数据驱动（anim_clips[anim].damage_box 全帧并集，
 	# 即 HitboxDebug 显示的那套受击盒数据）；用途：Area2D 感知——
 	# 敌人 DetectionArea 索敌 / 副本门扇 Trigger 传送 / 城镇 body_entered 交互。
 	# 身体形状 = **场景静态节点**（节点化约定：不在代码里动态生成，避免"找不到来源"）
@@ -785,7 +785,7 @@ func _has_attack_box_on(anim: String, frame: int) -> bool:
 
 
 # ══════════════════════ 盒数据源（唯一来源 = BoxPainter 节点） ══════════════════════
-## 本类**不再解析** `{职业}.json` 的 `hitboxes` 与 `{职业}_attack_boxes.json`，也**不写判定形状几何**：
+## 本类**不再解析** `{职业}.json` 的 `damage_box`（受击盒，对应 .ani DAMAGE BOX）与 `{职业}_attack_boxes.json`，也**不写判定形状几何**：
 ##   · `BoxPainter` 是盒数据的唯一读取 + 换算 + **形状写入**处（内部走 `BoxGeometry.gd`）
 ##   · 判定节点都在 BoxPainter 子树里：`AttackBoxes/HitArea`(HitBox) / `DamageBoxes/HurtArea`(HurtBox)
 ##   · 唯一留在角色根下的是 `BodyShape`——它是 `CharacterBody2D` 的**物理形状**（副本查询半箱用），
@@ -893,8 +893,9 @@ func _anim_clips_frame() -> int:
 
 
 ## 取某动画某帧的 DAMAGE BOX 并集**尺寸**（frame < 0 → 该动画全部帧）；无数据返回 ZERO
-## ⚠️ 口径：`hitboxes[*]` 是**中心 + 宽高**（遗留字段，见 `BoxGeometry` 头注释——它**不是** .ani 的
-##    DAMAGE_BOX，实测中心读法更贴身体；2026-09-14 曾误改为左上角，当天已回退）
+## ⚠️ 口径：`damage_box[*]`（原名 `hitboxes`）是**中心 + 宽高**——它就是 pvf `.ani` 的 `[DAMAGE BOX]`
+##    （六槽 = 两对角点 + 深度范围）换算后的存储形式，见 `BoxGeometry` 头注释；
+##    2026-09-14 曾误按左上角读 → 红/蓝框右下偏半个盒，当天已回退）
 ## 数据源 = BoxPainter；只需要尺寸的调用方（`get_body_shape_size()`）用它，形状同步用 `_body_box_rect()`
 func _boxes_span(anim: String, frame: int) -> Vector2:
 	return _body_box_rect(anim, frame).size

@@ -6,7 +6,7 @@ extends Node2D
 ##
 ## 数据全部自给，来自两个 JSON 导出路径（留空则该组不画）：
 ##   ① character_json = {职业}.json
-##        · anim_clips[动画].hitboxes  → 受击盒（DAMAGE BOX，逐盒；{x,y,w,h} = 中心+宽高）
+##        · anim_clips[动画].damage_box → 受击盒（对应 pvf `.ani` 的 `[DAMAGE BOX]`，逐盒；{x,y,w,h} = 中心+宽高）
 ##        · anim_clips[动画].image_pos → 锚点差基准（画在与角色对齐的位置）
 ##   ② attack_boxes_json = {职业}_attack_boxes.json
 ##        · body        → 身体动画攻击盒（.ani 原始六元组 [[s0..s5], …]）
@@ -65,7 +65,7 @@ extends Node2D
 @export var flip_h: bool = false
 
 # ── 画什么 ──
-## 受击盒（character_json 的 anim_clips[*].hitboxes，逐盒）
+## 受击盒（character_json 的 anim_clips[*].damage_box，逐盒）
 @export var show_damage_boxes: bool = true
 ## 身体攻击盒（attack_boxes_json 的 body）
 @export var show_attack_boxes: bool = true
@@ -280,7 +280,7 @@ func damage_boxes(a: String, f: int) -> Array:
 	var clip: Variant = (clips as Dictionary).get(a)
 	if not (clip is Dictionary):
 		return []
-	var hb: Variant = (clip as Dictionary).get("hitboxes")
+	var hb: Variant = (clip as Dictionary).get("damage_box")
 	if not (hb is Dictionary):
 		return []
 	var frames: Dictionary = hb

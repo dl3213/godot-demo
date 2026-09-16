@@ -185,7 +185,7 @@ func _draw() -> void:
 	if not (clip is Dictionary):
 		_diag("动画 %s 无 anim_clips 条目，跳过绘制" % cur_anim)
 		return
-	var box_data: Variant = (clip as Dictionary).get("hitboxes")
+	var box_data: Variant = (clip as Dictionary).get("damage_box")
 	if not (box_data is Dictionary):
 		_diag("动画 %s 无碰撞箱数据（anim_clips 含 %d 个动画）" % [cur_anim, clips.size()])
 		return
@@ -386,7 +386,8 @@ func _draw_frame_boxes(boxes: Variant, facing: float, delta: Vector2) -> void:
 
 
 func _draw_box(box: Dictionary, facing: float, delta: Vector2, color: Color = Color(-1, -1, -1, -1)) -> void:
-	# ⚠️ 口径：hitboxes 的 (x,y) 是**中心**（遗留字段，非 .ani DAMAGE_BOX；2026-09-14 误改左上角已回退）
+	# ⚠️ 口径：damage_box（原 hitboxes）的 (x,y) 是**中心**（对应 .ani [DAMAGE BOX] 两对角点的中心；
+	#    2026-09-14 曾误按左上角读，当天已回退）
 	var r := BoxGeometryScript.dict_rect(box)
 	if r.size.x <= 0.0 or r.size.y <= 0.0:
 		return  # 0 宽/高（退化 box）不画，避免看不见的矩形

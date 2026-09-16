@@ -2,16 +2,15 @@
 
 [ext_resource type="Script" uid="uid://bh54i67x15a8o" path="res://main/player/Gunner_female/Gunner_female.gd" id="1"]
 [ext_resource type="Script" uid="uid://ujrx7x66o2pg" path="res://main/player/CharacterDebug.gd" id="3"]
-[ext_resource type="Script" path="res://main/player/BoxPainter.gd" id="4"]
-[ext_resource type="Script" path="res://main/player/BoxGroup.gd" id="10_boxgroup"]
+[ext_resource type="Script" uid="uid://dchyke8rf5vjl" path="res://main/player/BoxPainter.gd" id="4"]
 [ext_resource type="Script" uid="uid://ctvhhvl7rgdm3" path="res://main/ui/EquipmentPanel.gd" id="7_equip_panel"]
-
-[ext_resource type="Script" path="res://main/combat/HurtBox.gd" id="7_hurtbox"]
+[ext_resource type="Script" uid="uid://ctfnc85qhyo1b" path="res://main/combat/HurtBox.gd" id="7_hurtbox"]
+[ext_resource type="Script" uid="uid://mn6gsqfgcyq3" path="res://main/player/BoxGroup.gd" id="10_boxgroup"]
 [sub_resource type="RectangleShape2D" id="BodyShape_rect"]
-size = Vector2(30, 100)
+size = Vector2(13, 40)
 
 [sub_resource type="RectangleShape2D" id="HurtBox_rect"]
-size = Vector2(60, 40)
+size = Vector2(13, 40)
 
 [node name="Gunner_female" type="CharacterBody2D" unique_id=54895649]
 script = ExtResource("1")
@@ -19,14 +18,15 @@ stats = null
 character_id = "f_gunner"
 editor_preview_play = true
 
-[node name="BodyShape" type="CollisionShape2D" parent="."]
+[node name="BodyShape" type="CollisionShape2D" parent="." unique_id=1952756519]
+position = Vector2(0, 35)
 shape = SubResource("BodyShape_rect")
 
 [node name="AnimatedSprite2D" type="AnimatedSprite2D" parent="." unique_id=1270172934]
 visible = false
 sprite_frames = null
 animation = &"Stay"
-frame = 6
+frame = 4
 offset = Vector2(0, -40)
 
 [node name="Equipment" type="Node2D" parent="." unique_id=1599000001]
@@ -65,7 +65,7 @@ theme_override_constants/outline_size = 3
 theme_override_font_sizes/font_size = 12
 text = "POS  g(0, 0)  l(0, 0)
 STATE  Stay
-ANIM   Stay  f6"
+ANIM   Stay  f4"
 script = ExtResource("3")
 
 [node name="BoxPainter" type="Node2D" parent="." unique_id=2104903814]
@@ -74,22 +74,24 @@ script = ExtResource("4")
 character_json = "res://main/player/Gunner_female/Gunner_female.json"
 attack_boxes_json = "res://main/player/Gunner_female/Gunner_female_attack_boxes.json"
 follow_sprite = NodePath("../AnimatedSprite2D")
+weapon_dirs = PackedStringArray()
 
-[node name="AttackBoxes" type="Node2D" parent="BoxPainter"]
+[node name="AttackBoxes" type="Node2D" parent="BoxPainter" unique_id=455125537]
 script = ExtResource("10_boxgroup")
 
-[node name="WeaponBoxes" type="Node2D" parent="BoxPainter"]
+[node name="WeaponBoxes" type="Node2D" parent="BoxPainter" unique_id=410969377]
 script = ExtResource("10_boxgroup")
 
-[node name="DamageBoxes" type="Node2D" parent="BoxPainter"]
+[node name="DamageBoxes" type="Node2D" parent="BoxPainter" unique_id=211588744]
 script = ExtResource("10_boxgroup")
 
-[node name="HurtArea" type="Area2D" parent="BoxPainter/DamageBoxes"]
+[node name="HurtArea" type="Area2D" parent="BoxPainter/DamageBoxes" unique_id=1399636882]
 collision_layer = 32
 collision_mask = 8
 script = ExtResource("7_hurtbox")
 
-[node name="CollisionShape2D" type="CollisionShape2D" parent="BoxPainter/DamageBoxes/HurtArea"]
+[node name="CollisionShape2D" type="CollisionShape2D" parent="BoxPainter/DamageBoxes/HurtArea" unique_id=462967666]
+position = Vector2(0, 35)
 shape = SubResource("HurtBox_rect")
 
 [node name="EquipmentUI" type="CanvasLayer" parent="." unique_id=2147312239]
