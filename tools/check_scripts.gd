@@ -39,7 +39,7 @@ const SCENES := [
 const EXPECT := {
 	"HitboxDebug.gd": ["attack_box_semantics", "show_attack_boxes", "show_weapon_boxes", "compare_all_semantics",
 		"scrub_anim", "scrub_frame"],
-	"BoxPainter.gd": ["character_json", "attack_boxes_json", "anim", "frame", "follow_sprite", "live",
+	"BoxPainter.gd": ["character_json", "weapon_attack_boxes_json", "anim", "frame", "follow_sprite", "live",
 		"show_damage_boxes", "show_attack_boxes", "show_weapon_boxes", "enabled",
 		"attack_box_semantics", "compare_all_semantics", "weapon_dirs"],
 	"EnemyHitboxDebug.gd": ["enabled", "hurt_color", "hit_color", "detect_color", "outline_width"],

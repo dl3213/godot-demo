@@ -785,7 +785,7 @@ func _has_attack_box_on(anim: String, frame: int) -> bool:
 
 
 # ══════════════════════ 盒数据源（唯一来源 = BoxPainter 节点） ══════════════════════
-## 本类**不再解析** `{职业}.json` 的 `damage_box`（受击盒，对应 .ani DAMAGE BOX）与 `{职业}_attack_boxes.json`，也**不写判定形状几何**：
+## 本类**不再解析** `{职业}.json` 的 `damage_box`（受击盒，对应 .ani DAMAGE BOX）与 `{职业}_weapon_attack_boxes.json`，也**不写判定形状几何**：
 ##   · `BoxPainter` 是盒数据的唯一读取 + 换算 + **形状写入**处（内部走 `BoxGeometry.gd`）
 ##   · 判定节点都在 BoxPainter 子树里：`AttackBoxes/HitArea`(HitBox) / `DamageBoxes/HurtArea`(HurtBox)
 ##   · 唯一留在角色根下的是 `BodyShape`——它是 `CharacterBody2D` 的**物理形状**（副本查询半箱用），

@@ -11,7 +11,7 @@
     extract-chr           三角色 .chr → 明文缓存 + chr_attributes JSON（原 extract_chr.py）
     skl-skills            PVF .skl 批量反编译 → {职业}_skills.json（原 extract_skl_skills.py）
     bullet-boxes          子弹 .ani ATTACK_BOX → bullet_boxes.json（原 extract_bullet_boxes.py）
-    char-attack-boxes                      角色 .ani ATTACK_BOX → {角色}_attack_boxes.json
+    char-attack-boxes                      角色 .ani ATTACK_BOX → {角色}_weapon_attack_boxes.json
     item-icons-extract    NPK 装备图标 PNG + icon_map.json（原 extract_item_icons.py [icon_map.txt]）
   【构建类】装备库合并 / 图集打包 / UI 底图组装 / 动画·配置构建
     equip-merge           equip/ 散件 JSON → equipment.json 合并（原 merge_equip_json.py）
@@ -899,7 +899,7 @@ class BulletBoxesTool:
 # ============================================================================
 
 class CharAttackBoxesTool:
-    """导出**身体 + 武器**动画的 ATTACK_BOX → main/player/{角色}/{角色}_attack_boxes.json（v2）。
+    """导出**身体 + 武器**动画的 ATTACK_BOX → main/player/{角色}/{角色}_weapon_attack_boxes.json（v5）。
 
     数据源：
       · 身体：Script_extracted/character/{job}/animation/*.ani
@@ -914,7 +914,7 @@ class CharAttackBoxesTool:
     输出（v5；**原始六元组原样保留、不做任何语义换算**，单一事实）：
       · **角色动画**的攻击盒 → 写进 `{角色}.json` 的 `anim_clips[*].attack_box`（与 `damage_box` 同处）：
           "Attack3": { ..., "attack_box": {"2": [[s0..s5], ...], "3": [...]} }
-      · **武器动画**的攻击盒 → `{角色}_attack_boxes.json`（本文件只剩武器部分）：
+      · **武器动画**的攻击盒 → `{角色}_weapon_attack_boxes.json`（本文件只剩武器部分）：
           {"version": 5, "note": "...", "weapon_dir": {"katana": {"Attack1": {...}}}, "weapon_item": {...}}
       读法定稿（2026-09-14，同 main/player/BoxGeometry.gd）：
         · 攻击盒六槽 = [相对X, 相对Y, 相对Z, 宽度, 高度, 深度] → Rect2(s0, s1, |s3|, |s4|)（**左上角**）
@@ -924,9 +924,9 @@ class CharAttackBoxesTool:
       v3 的 body_center（旧读法中心语义）已删——运行期改读原始六元组。
 
     用法: python tools/dnf/dnf_tools.py char-attack-boxes
-    输出: main/player/GhostKnight_male/GhostKnight_male_attack_boxes.json
-          main/player/GhostKnight_female/GhostKnight_female_attack_boxes.json
-          main/player/Gunner_female/Gunner_female_attack_boxes.json
+    输出: main/player/GhostKnight_male/GhostKnight_male_weapon_attack_boxes.json
+          main/player/GhostKnight_female/GhostKnight_female_weapon_attack_boxes.json
+          main/player/Gunner_female/Gunner_female_weapon_attack_boxes.json
 
     ⚠️ 女鬼/女枪的动画在客户端里叫 `at*`（`atanimation`），**不是** `animation`——见 JOBS 注释
        （2026-09-14 修正：此前女鬼判定为"客户端无数据"、女枪则错用了男枪动画集）。
@@ -1148,7 +1148,7 @@ class CharAttackBoxesTool:
                 if d not in result['weapon_dir']:
                     print(f'  ⚠ {char}: 目录 {d} 没解析到 ATTACK_BOX（或目录不存在）')
 
-            out_path = os.path.join(CharAttackBoxesTool.PLAYER_DIR, char, char + '_attack_boxes.json')
+            out_path = os.path.join(CharAttackBoxesTool.PLAYER_DIR, char, char + '_weapon_attack_boxes.json')
             with open(out_path, 'w', encoding='utf-8') as f:
                 json.dump(result, f, ensure_ascii=False, separators=(',', ':'))
             body_frames = sum(len(v) for v in body_boxes.values())

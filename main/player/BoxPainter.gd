@@ -10,7 +10,7 @@ extends Node2D
 ##          `[[x1,y1,x2,y2,z1,z2], …]` = 两对角点 + 深度范围）
 ##        · anim_clips[动画].attack_box → 身体动画的攻击盒（pvf `.ani` `[ATTACK BOX]` 原样六元组 `[[s0..s5], …]`）
 ##        · anim_clips[动画].image_pos → 锚点差基准（画在与角色对齐的位置）
-##   ② attack_boxes_json = {职业}_attack_boxes.json —— **只有武器动画的攻击盒**（按武器模型目录分组）
+##   ② weapon_attack_boxes_json = {职业}_weapon_attack_boxes.json —— **只有武器动画的攻击盒**（按武器模型目录分组）
 ##        · weapon_dir  → 按**武器模型目录**的武器攻击盒（六元组）
 ##        · weapon_item → 武器条目 id → 模型目录（weapon_dirs 里可直接填 id，自动展开）
 ##
@@ -24,10 +24,10 @@ extends Node2D
 ##
 ## 本节点同时是**运行期盒数据的唯一来源**（见下方"运行期查询"段）：`damage_rects()` /
 ## `attack_rects()` / `weapon_rects()` / `dirs_for_weapon_item()` 给 `BodyShape`、`HurtBox`、
-## `AttackHitBox` 提供形状矩形，角色类不再自己解析 `{职业}.json` / `{职业}_attack_boxes.json`。
+## `AttackHitBox` 提供形状矩形，角色类不再自己解析 `{职业}.json` / `{职业}_weapon_attack_boxes.json`。
 ##
 ## 用法：角色场景里挂一个名为 `BoxPainter` 的 Node2D（挂本脚本）→ 填 character_json /
-## attack_boxes_json → 填 anim + frame（或 follow_sprite 跟随动画精灵）；
+## weapon_attack_boxes_json → 填 anim + frame（或 follow_sprite 跟随动画精灵）；
 ## 再在它下面挂三个子节点（各挂 `BoxGroup.gd`，名字固定）：
 ##   `AttackBoxes` 身体攻击盒 / `WeaponBoxes` 武器盒 / `DamageBoxes` 受击盒
 ## 角色类侧通过 `box_painter` 成员引用该节点（单向依赖：角色知道 BoxPainter，反向不成立）。
@@ -50,8 +50,8 @@ extends Node2D
 # ── 数据来源 ──
 ## 角色主 JSON（{职业}.json）：受击盒 + image_pos 锚点
 @export_file("*.json") var character_json: String = ""
-## 攻击盒 JSON（{职业}_attack_boxes.json，**只有武器动画的攻击盒**）：weapon_dir / weapon_item
-@export_file("*.json") var attack_boxes_json: String = ""
+## 攻击盒 JSON（{职业}_weapon_attack_boxes.json，**只有武器动画的攻击盒**）：weapon_dir / weapon_item
+@export_file("*.json") var weapon_attack_boxes_json: String = ""
 
 # ── 画哪一帧 ──
 ## 动画名（live=true 且 follow_sprite 有效时忽略）
@@ -70,7 +70,7 @@ extends Node2D
 @export var show_damage_boxes: bool = true
 ## 身体攻击盒（character_json 的 anim_clips[*].attack_box）
 @export var show_attack_boxes: bool = true
-## 武器盒（attack_boxes_json 的 weapon_dir，按 weapon_dirs 选目录）
+## 武器盒（weapon_attack_boxes_json 的 weapon_dir，按 weapon_dirs 选目录）
 @export var show_weapon_boxes: bool = true
 ## 总开关（false = 完全不画，也不轮询）
 @export var enabled: bool = true
@@ -125,8 +125,8 @@ const BoxGeometryScript := preload("res://main/player/BoxGeometry.gd")
 
 var _char_data: Dictionary = {}      # character_json 解析结果
 var _char_path := ""                 # 已载入的 character_json（路径变了才重载）
-var _atk_data: Dictionary = {}       # attack_boxes_json 解析结果
-var _atk_path := ""                  # 已载入的 attack_boxes_json
+var _atk_data: Dictionary = {}       # weapon_attack_boxes_json 解析结果
+var _atk_path := ""                  # 已载入的 weapon_attack_boxes_json
 var _diag_seen := {}                 # 诊断去重（按消息）
 var _state_key := ""                 # 上次绘制状态，变化才重绘
 var _accum := 0.0                    # 轮询累计
@@ -139,7 +139,7 @@ func _ready() -> void:
 	_diag("_ready editor=%s enabled=%s 角色JSON=%s 攻击盒JSON=%s" % [
 		Engine.is_editor_hint(), enabled,
 		character_json if not character_json.is_empty() else "(空)",
-		attack_boxes_json if not attack_boxes_json.is_empty() else "(空)"])
+		weapon_attack_boxes_json if not weapon_attack_boxes_json.is_empty() else "(空)"])
 	if not Engine.is_editor_hint():
 		# 运行期：场景里那个静态 CollisionShape2D 交给形状池接管——先禁用，
 		# 免得"这一帧没有盒"时它仍以场景里的占位尺寸参与判定
@@ -198,7 +198,7 @@ func _state_key_now() -> String:
 	var parts: Array[String] = [
 		"%s/%d/%d" % [st["anim"], st["frame"], int(st["facing"])],
 		character_json,
-		attack_boxes_json,
+		weapon_attack_boxes_json,
 		"all" if compare_all_semantics else str(attack_box_semantics),
 		"1" if use_image_pos_delta else "0",
 		reference_anim,
@@ -254,21 +254,21 @@ func _ensure_char() -> void:
 
 
 func _ensure_atk() -> void:
-	if attack_boxes_json == _atk_path:
+	if weapon_attack_boxes_json == _atk_path:
 		return
-	_atk_path = attack_boxes_json
+	_atk_path = weapon_attack_boxes_json
 	_atk_data = {}
-	if attack_boxes_json.is_empty():
+	if weapon_attack_boxes_json.is_empty():
 		return
-	var d: Variant = CC.parse_json_file(attack_boxes_json)
+	var d: Variant = CC.parse_json_file(weapon_attack_boxes_json)
 	if d is Dictionary:
 		_atk_data = d
 		_diag("武器攻击盒 JSON 载入 %s（v=%s 武器目录 %d / 武器条目 %d）" % [
-			attack_boxes_json, str((_atk_data as Dictionary).get("version", "?")),
+			weapon_attack_boxes_json, str((_atk_data as Dictionary).get("version", "?")),
 			(_atk_data.get("weapon_dir", {}) as Dictionary).size(),
 			(_atk_data.get("weapon_item", {}) as Dictionary).size()])
 	else:
-		_diag("⚠ 攻击盒 JSON 解析失败：%s" % attack_boxes_json)
+		_diag("⚠ 攻击盒 JSON 解析失败：%s" % weapon_attack_boxes_json)
 
 
 ## 角色 JSON 里 `anim_clips[动画][字段]` 的「帧号 → 盒数组」取值（`field` = `"damage_box"` / `"attack_box"`）。

@@ -78,7 +78,7 @@ script = ExtResource("4")
 z_index = 300
 script = ExtResource("5")
 character_json = "res://main/player/GhostKnight_male/GhostKnight_male.json"
-attack_boxes_json = "res://main/player/GhostKnight_male/GhostKnight_male_attack_boxes.json"
+weapon_attack_boxes_json = "res://main/player/GhostKnight_male/GhostKnight_male_weapon_attack_boxes.json"
 follow_sprite = NodePath("../AnimatedSprite2D")
 weapon_dirs = PackedStringArray()
 

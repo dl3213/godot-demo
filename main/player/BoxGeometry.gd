@@ -4,7 +4,7 @@ extends RefCounted
 ##
 ## ⚠️ **两类盒、两种槽位语义、都按 pvf 原始六元组存，别混用**（2026-09-16 定稿）：
 ##
-## ① **攻击盒** `[ATTACK BOX]`（type15）——`.ani` / `{角色}_attack_boxes.json` 的 `attack_box` / `weapon_dir`
+## ① **攻击盒** `[ATTACK BOX]`（type15）——`.ani` / `{角色}_weapon_attack_boxes.json` 的 `attack_box` / `weapon_dir`
 ##    6 槽 = **[相对X, 相对Y, 相对Z, 宽度, 高度, 深度]**（跳掉 s2=Z 与 s5=深度）
 ##    → 2D 矩形 = **`Rect2(s0, s1, |s3|, |s4|)`**，**(x, y) 是左上角**。
 ##    读法 = `ani_rect` / `ani_rects`。来源：`NeroBlackstone/dfo-pvf-skill` 的 `references/ani_format.md`；
