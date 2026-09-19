@@ -37,6 +37,7 @@ enum State {
 	Down,        # 倒地 → 动画 "Down"
 	SkillActive, # 技能播放中 → 动画为技能自身动画
 	Dead,        # 死亡 → 复用倒地动画 "Down"
+	Backstep,    # 后跳 → 动画 "Backstep"（按住 ↓ + C；复用跳跃 Z 轴 + 背向水平位移）
 }
 
 # Config dictionary (subclass provides via _get_class_config())
@@ -47,6 +48,11 @@ var SPEED: float = 340.0
 var DASH_SPEED: float = 620.0
 var JUMP_HEIGHT: float = 85.0
 var JUMP_DURATION: float = 0.55
+# 后跳参数（按住 ↓ + C）：跳起高度 / 滞空时长；**水平距离 = 固定值（各角色 config.params.backstep_distance，
+# 取该角色待机素材帧宽度：男鬼 64 / 女鬼 50 / 女枪 68）**
+var BACKSTEP_HEIGHT: float = 42.0
+var BACKSTEP_DURATION: float = 0.38
+var BACKSTEP_DISTANCE: float = 60.0
 var AIR_CONTROL_MULTIPLIER: float = 0.65
 var ATTACK_COMBO_WINDOW: float = 0.3
 var SKILL_COMBO_WINDOW: float = 0.3  # 多段技能段间按键窗口（段播完停在原地，窗口内按技能键进下一段）
@@ -92,6 +98,15 @@ var jump_z: float = 0.0
 var jump_velocity: float = 0.0
 var jump_gravity: float = 0.0
 var is_jumping: bool = false
+# 后跳中（与 is_jumping 同时为真：复用 Z 轴起落，额外叠加背向水平位移）
+var is_backstepping: bool = false
+# 后跳水平方向（±1；进入时取当时朝向的反向 = 背向）
+var _backstep_dir_x: float = 1.0
+# 后跳水平总距离 / 剩余待位移（按身位长度，逐帧匀速推进 → 落点确定）
+var _backstep_total: float = 0.0
+var _backstep_left: float = 0.0
+# 后跳起始 Y：位移期间锁定（后跳不产生任何向下/纵向位移）
+var _backstep_y0: float = 0.0
 
 # Skills
 var skill_playing: bool = false
@@ -274,6 +289,9 @@ func _apply_config() -> void:
 	DASH_SPEED = config.get("dash_speed", 620.0)
 	JUMP_HEIGHT = config.get("jump_height", 85.0)
 	JUMP_DURATION = config.get("jump_duration", 0.55)
+	BACKSTEP_HEIGHT = config.get("backstep_height", 42.0)
+	BACKSTEP_DURATION = config.get("backstep_duration", 0.38)
+	BACKSTEP_DISTANCE = config.get("backstep_distance", 60.0)
 	AIR_CONTROL_MULTIPLIER = config.get("air_control_multiplier", 0.65)
 	ATTACK_COMBO_WINDOW = config.get("attack_combo_window", 0.3)
 	RUN_SPEED_MULTIPLIER = config.get("run_speed_multiplier", 1.6)
@@ -1019,21 +1037,36 @@ func _process(delta: float) -> void:
 		if (am == null or not am.is_loop_sfx_playing()) and current_state in [State.Move, State.Dash]:
 			_update_move_sfx(current_state)
 
-	# Jump Z-axis visual
+	# Jump / Backstep Z-axis visual
 	if is_jumping:
 		jump_velocity += jump_gravity * delta
 		jump_z += jump_velocity * delta
 		if jump_z <= 0:
 			jump_z = 0
 			is_jumping = false
+			# 落地时补足剩余后跳距离（最后一帧不足一个步长 → 精确落位）
+			if is_backstepping and _backstep_left > 0.0:
+				playable.move_backstep(_backstep_dir_x, _backstep_left)
+				position.y = _backstep_y0
+				_backstep_left = 0.0
+			is_backstepping = false
 			_play_landing_sfx()
-			if current_state == State.Jump:
+			if current_state == State.Jump or current_state == State.Backstep:
 				_change_state(State.Move if _has_move_input() else State.Stay)
 		animated_sprite.position.y = -jump_z
 		if is_instance_valid(visual_root) and visual_root != animated_sprite:
 			visual_root.position.y = -jump_z
-		# 空中水平移动（仅 JUMP 状态，JUMP_ATTACK 锁定方向）
-		if current_state == State.Jump and is_jumping:
+		# 水平移动：后跳=按身位距离匀速推进（显式 delta → 落点确定，不受方向键/物理步长影响）；
+		# 跳跃=空中方向控制；JUMP_ATTACK 锁定方向
+		if current_state == State.Backstep and is_jumping:
+			position.y = _backstep_y0      # 后跳期间锁定 Y：不产生任何向下/纵向位移
+			# 滞空时长 = BACKSTEP_DURATION（与 Jump 同公式：t = 2v/g = T）
+			var air: float = maxf(BACKSTEP_DURATION, 0.001)
+			var step: float = minf(_backstep_total * delta / air, _backstep_left)
+			if step > 0.0:
+				_backstep_left -= step
+				playable.move_backstep(_backstep_dir_x, step)
+		elif current_state == State.Jump and is_jumping:
 			_apply_air_movement()
 
 	# Combo window timer
@@ -1267,9 +1300,14 @@ func _handle_input() -> void:
 	if z_down:
 		return
 
-	# Jump (C)：攻击中不可跳跃打断（攻击锁定，仅 X 可追加连段）
+	# Jump (C) / 后跳 (↓+C)：攻击中不可跳跃打断（攻击锁定，仅 X 可追加连段）
 	if Input.is_action_just_pressed("jump") and not is_jumping and current_state not in _get_attack_states():
-		_start_jump()
+		# ↓ 判定双保险：InputMap 的 down 动作，或 Playable 的方向读取（KEY_DOWN，与移动同源）
+		var down_held: bool = Input.is_action_pressed("down") or _get_move_dir().y > 0.0
+		if down_held:
+			_start_backstep()
+		else:
+			_start_jump()
 		return
 
 	if current_state in [State.Stay, State.Move]:
@@ -1557,6 +1595,24 @@ func _start_jump() -> void:
 	_change_state(State.Jump)
 
 
+## 后跳（Backstep）：按住 ↓ + 按 C 触发（对齐 pvf `backstep.skl` 指令「下(按住)+C」；
+## `.skl` [level info] 为 -600 位移，本实现按 BACKSTEP_SPEED × BACKSTEP_DURATION 折算）。
+## 复用跳跃的 Z 轴起落，额外叠加背向水平位移（Playable.move_backstep 每帧施加，不受方向键影响）。
+## 后跳无音效（pvf backstep.skl 的 sound 为空；工具 NO_SOUND_KEYWORDS 亦含 backstep）。
+func _start_backstep() -> void:
+	is_jumping = true
+	is_backstepping = true
+	_backstep_dir_x = -1.0 if playable.facing_right else 1.0
+	jump_z = 0.0
+	jump_velocity = BACKSTEP_HEIGHT * 2.0 / BACKSTEP_DURATION
+	jump_gravity = -jump_velocity * 2.0 / BACKSTEP_DURATION
+	_backstep_total = BACKSTEP_DISTANCE
+	_backstep_left = _backstep_total
+	_backstep_y0 = position.y
+	log.info("后跳 Backstep 触发（↓+C）dir_x={} 距离={}", _backstep_dir_x, _backstep_total)
+	_change_state(State.Backstep)
+
+
 ## 是否有任意方向输入（供跳跃落地/空中移动判定）
 func _has_move_input() -> bool:
 	return _get_move_dir().length() > 0.1
@@ -1731,18 +1787,21 @@ func _return_to_main_menu() -> void:
 # Animation playback
 # ============================================================================
 
-## 跳跃动画播放速度：Jump 剪辑 fps×count 时长 vs JUMP_DURATION。
-## 返回 1.0 表示正常速度；JUMP 状态下加速使整段剪辑在跳跃过程中播完。
+## 跳跃/后跳动画播放速度：剪辑 fps×count 时长 vs 对应滞空时长（JUMP_DURATION / BACKSTEP_DURATION）。
+## 返回 1.0 表示正常速度；加速使整段剪辑在起落过程中正好播完。
 func _jump_speed_scale(anim_name: String, state: State) -> float:
-	if state != State.Jump:
+	var dur := JUMP_DURATION
+	if state == State.Backstep:
+		dur = BACKSTEP_DURATION
+	elif state != State.Jump:
 		return 1.0
 	var clip: Dictionary = _anim_clips_data.get(anim_name, {})
 	var count: int = clip.get("count", 0)
 	var fps: float = clip.get("fps", 8.0)
-	if count <= 0 or fps <= 0.0 or JUMP_DURATION <= 0.0:
+	if count <= 0 or fps <= 0.0 or dur <= 0.0:
 		return 1.0
 	var clip_duration: float = count / fps
-	return clip_duration / JUMP_DURATION
+	return clip_duration / dur
 
 func _play_animation(state: State) -> void:
 	# 默认动画名 = 状态名（枚举成员名即动画名）；state_animations 配置可覆盖

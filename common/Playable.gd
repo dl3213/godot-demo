@@ -176,6 +176,16 @@ func move_air(delta: float) -> void:
 	_apply_viewport_clamp()
 
 
+## 后跳水平位移：按宿主给的"本帧距离"推进（显式向量 `move_and_collide` → 落点确定，
+## 不受物理步长影响；带碰撞与视口 clamp）。Z 轴起落视觉由宿主负责。
+func move_backstep(dir_x: float, step: float) -> void:
+	var body := host as CharacterBody2D
+	body.velocity = Vector2.ZERO
+	if step > 0.0:
+		body.move_and_collide(Vector2(dir_x * step, 0.0))
+	_apply_viewport_clamp()
+
+
 ## 冲刺方向是否仍按住(松开退出冲刺)
 func is_dash_dir_held() -> bool:
 	if dash_arm_dir.x < 0.0:

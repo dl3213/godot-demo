@@ -76,6 +76,9 @@ static func to_flat(cfg: Dictionary) -> Dictionary:
 	r["double_tap_window"] = p.get("double_tap_window", 0.25)
 	r["run_stop_delay"] = p.get("run_stop_delay", 0.1)
 	r["death_wait_time"] = p.get("death_wait_time", 3.0)
+	r["backstep_distance"] = p.get("backstep_distance", 60.0)
+	r["backstep_height"] = p.get("backstep_height", 42.0)
+	r["backstep_duration"] = p.get("backstep_duration", 0.38)
 
 	# collision 嵌套 → 平铺 + vec2 转换
 	var c: Dictionary = cfg.get("collision", {})
