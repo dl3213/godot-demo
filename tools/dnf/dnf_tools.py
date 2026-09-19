@@ -953,6 +953,124 @@ class CharAttackBoxesTool:
         """
         return BulletBoxesTool.parse_boxes(path, raw=True)
 
+    @staticmethod
+    def parse_ani_full(path):
+        """逐帧解析 .ani → [{'img': 图片索引, 'damage': [[六元组],…], 'attack': [[六元组],…]}, …]。
+
+        ⚠️ 与 `parse_attack_raw` 的关键差别：
+          · **同时返回 DAMAGE_BOX(14) 与 ATTACK_BOX(15)**（原解析器只取 15）
+          · **同时返回每帧的 [IMAGE] 图片索引**——这是"盒与帧表对齐"的必需信息
+          · **一帧可含多个同类盒块**（PVF 允许重复 `[DAMAGE BOX]`/`[ATTACK BOX]` 段，
+            实测女枪 dash.ani 每帧 2 个 DAMAGE BOX、jump.ani f1-f6 每帧 2 个）——
+            旧解析器只取第一个，会静默丢盒。
+        与 BulletBoxesTool.parse_boxes 同源游标规则（长度字段处理完全一致），仅多收 14 与 IMAGE。
+        """
+        data = open(path, 'rb').read()
+        pos = 0
+
+        def r16():
+            nonlocal pos
+            v = struct.unpack_from('<H', data, pos)[0]; pos += 2; return v
+
+        def r32():
+            nonlocal pos
+            v = struct.unpack_from('<i', data, pos)[0]; pos += 4; return v
+
+        def r16s():
+            nonlocal pos
+            v = struct.unpack_from('<h', data, pos)[0]; pos += 2; return v
+
+        def rstr():
+            nonlocal pos
+            n = r32(); pos += n
+
+        frames_count = r16()
+        res_count = r16()
+        for _ in range(res_count):
+            rstr()
+        params = r16()
+        for _ in range(params):
+            t = r16(); pos += BulletBoxesTool.GLOBAL_PARAM_LEN.get(t, 0)
+
+        out = []
+        for _ in range(frames_count):
+            boxes = r16()
+            dmg, atk = [], []
+            for _ in range(boxes):
+                bt = r16()
+                vals = [r32() for _ in range(6)]
+                if bt == 14:
+                    dmg.append(vals)
+                elif bt == 15:
+                    atk.append(vals)
+            # ⚠️ 两个字段：`img_flag`（u16s，实测恒 0）+ `image_index`（u16，真正的 IMAGE 索引）。
+            #    `img_flag >= 0` 时才存在 `image_index`（与 BulletBoxesTool.parse_boxes 游标一致）。
+            #    对齐帧表必须用 `image_index`（旧解析器读完就丢，故无法对齐）。
+            img_flag = r16s()
+            image_index = -1
+            if img_flag >= 0:
+                image_index = r16()
+            r32(); r32()  # image pos x/y
+            prop_count = r16()
+            for _ in range(prop_count):
+                pt = r16()
+                if pt in BulletBoxesTool.NO_DATA_TYPES:
+                    continue
+                if pt in (0, 1, 10):
+                    pos += 1
+                elif pt == 3:
+                    pos += 2
+                elif pt == 7:
+                    pos += 8
+                elif pt in (8, 9):
+                    pos += 4
+                elif pt == 11:
+                    item = r16(); pos += 3 if item == 5 else (4 if item == 6 else 0)
+                elif pt == 12:
+                    pos += 4
+                elif pt in (13, 24):
+                    pos += 2
+                elif pt == 16:
+                    n = r32(); pos += n
+                elif pt == 23:
+                    pos += 4
+                elif pt == 26:
+                    pos += 4
+                elif pt == 27:
+                    pos += 8
+                else:
+                    raise RuntimeError(f'未知属性 {pt}')
+            out.append({'img': image_index, 'damage': dmg, 'attack': atk})
+        return out
+
+    @staticmethod
+    def align_boxes_to_frame_seq(ani_frames, frame_seq, field):
+        """把 .ani 的逐帧盒**对齐到帧表实际显示的 IMAGE 序列**。
+
+        ⚠️ 这是修复"盒与图像错位"的核心（2026-09-19）：
+          · 帧表按 IMAGE 序列取图（`{角色}.json` 的 `frames` 字段，或 `[start, start+count)`）
+          · 而旧提取器按"pvf **前 N 帧**"出盒 → 当 pvf 帧序有重复/非升序时必然错位
+            （实测：女枪 Jump pvf IMAGE=93,94,95,94,… 而帧表=92,93,…,98；
+             男鬼 Jump 帧表 16 项含重复、旧盒只存 8 项）
+          · 本函数按 `frame_seq[i]` 取**该 IMAGE 首次出现**那帧的盒 → `{"i": [[六元组],…]}`
+        `field` ∈ {"damage", "attack"}；返回稀疏字典（只保留有盒的帧号）。
+        """
+        first = {}
+        for f in ani_frames:
+            img = f['img']
+            if img not in first:
+                first[img] = f
+        out = {}
+        for i, img in enumerate(frame_seq):
+            f = first.get(img)
+            if f is None:
+                continue
+            boxes = f.get(field) or []
+            if boxes:
+                out[str(i)] = [list(b) for b in boxes]
+        return out
+
+
 
     @staticmethod
     def _sparse(frames):
@@ -1087,25 +1205,51 @@ class CharAttackBoxesTool:
                 'weapon_dir': {}, 'weapon_item': {},
             }
 
-            # ① 身体动画 → 写进**角色 JSON** 的 anim_clips[*].attack_box（与 damage_box 同处，单一事实）
-            #    形状与 damage_box 平行：{ "帧号": [[s0..s5], …] }；本次没扫到盒的动画清掉旧值
-            body_boxes = {}
-            for fn in sorted(os.listdir(body_dir)):
-                if not fn.lower().endswith('.ani'):
+            # ① 身体动画 → 写进**角色 JSON** 的 anim_clips[*].damage_box / attack_box（单一事实）
+            #    ⚠️ 对齐规则（2026-09-19 定稿）：盒必须对应**帧表第 i 帧实际显示的 IMAGE**，
+            #       而不是"pvf 前 N 帧"。帧表序列 = clip["frames"]（有则用）否则 [start, start+count)。
+            #       旧实现按 pvf 前 N 帧出盒 → pvf 帧序有重复/非升序时错位
+            #       （女枪 Jump/Down、男鬼 Jump、女鬼 Jump/Attack1 都中招）。
+            #       本实现同时产出 damage_box（原来无生成器，靠 .chr 重建/手工，长期与帧表脱节）
+            #       与 attack_box，二者走同一对齐函数。
+            #    ⚠️ 只处理**有 `pvf_path` 的动画**（= 单一 .ani 来源，已逐帧验证可对齐）。
+            #       拼接型动画（女鬼 Attack3/Attack4、女枪 Attack1/2/shootdown/JumpAttack 等
+            #       `pvf_path` 为空、帧序列跨多个 .ani）**保持 JSON 原样不动**——它们的盒由
+            #       人工/`.chr` 重建维护，按单文件重算只会把跨文件的部分算错。
+            body_dmg = {}
+            body_atk = {}
+            skipped_spliced = []
+            for key, clip in clips.items():
+                pvf_path = clip.get('pvf_path')
+                if not pvf_path:
+                    skipped_spliced.append(key)
                     continue
-                key = lower_map.get(fn[:-4].lower())
-                if key is None:
+                src = os.path.join(CharAttackBoxesTool.SCRIPT_ROOT, pvf_path.replace('/', os.sep))
+                if not os.path.isfile(src):
                     continue
                 try:
-                    frames = CharAttackBoxesTool.parse_attack_raw(os.path.join(body_dir, fn))
+                    ani_frames = CharAttackBoxesTool.parse_ani_full(src)
                 except Exception:  # noqa: BLE001
                     continue
-                if any(frames):
-                    body_boxes[key] = CharAttackBoxesTool._sparse(frames)
-            for key in clips:
+                # 帧表实际显示的 IMAGE 序列
+                if clip.get('frames'):
+                    seq = [int(x) for x in clip['frames']]
+                else:
+                    seq = [int(clip.get('start', 0)) + i for i in range(int(clip.get('count', 0)))]
+                d = CharAttackBoxesTool.align_boxes_to_frame_seq(ani_frames, seq, 'damage')
+                a = CharAttackBoxesTool.align_boxes_to_frame_seq(ani_frames, seq, 'attack')
+                if d:
+                    body_dmg[key] = d
+                if a:
+                    body_atk[key] = a
+            # 只覆盖有 pvf_path 的动画；拼接型保留原值
+            for key in list(body_atk.keys()) + list(body_dmg.keys()):
                 clips[key].pop('attack_box', None)
-            for key, frames in body_boxes.items():
+                clips[key].pop('damage_box', None)
+            for key, frames in body_atk.items():
                 clips[key]['attack_box'] = frames
+            for key, frames in body_dmg.items():
+                clips[key]['damage_box'] = frames
             with open(char_json, 'w', encoding='utf-8', newline='\n') as f:
                 json.dump(char_data, f, ensure_ascii=False, indent='\t')
                 f.write('\n')
@@ -1151,12 +1295,15 @@ class CharAttackBoxesTool:
             out_path = os.path.join(CharAttackBoxesTool.PLAYER_DIR, char, char + '_weapon_attack_boxes.json')
             with open(out_path, 'w', encoding='utf-8') as f:
                 json.dump(result, f, ensure_ascii=False, separators=(',', ':'))
-            body_frames = sum(len(v) for v in body_boxes.values())
+            body_frames = sum(len(v) for v in body_atk.values())
+            dmg_frames = sum(len(v) for v in body_dmg.values())
             w_motions = sum(len(v) for v in result['weapon_dir'].values())
-            print(f'{char}: 身体攻击盒 {len(body_boxes)} 动作/{body_frames} 帧 → 写入 {char}.json 的 '
-                  f'anim_clips[*].attack_box；武器 {len(result["weapon_item"])} 条目/'
-                  f'{len(result["weapon_dir"])} 目录/{w_motions} 动作 → {out_path}'
-                  f'（扫描 {scanned} 个武器动画；缺 .equ {len(missing)} 条）')
+            print(f'{char}: 身体受击盒 {len(body_dmg)} 动作/{dmg_frames} 帧 + 攻击盒 '
+                  f'{len(body_atk)} 动作/{body_frames} 帧 → 写入 {char}.json 的 '
+                  f'anim_clips[*].damage_box / attack_box（按帧表 IMAGE 序列对齐；'
+                  f'跳过无 pvf_path 的拼接型 {len(skipped_spliced)} 个：{",".join(skipped_spliced) or "无"}）；武器 '
+                  f'{len(result["weapon_item"])} 条目/{len(result["weapon_dir"])} 目录/{w_motions} 动作 '
+                  f'→ {out_path}（扫描 {scanned} 个武器动画；缺 .equ {len(missing)} 条）')
 
 
 
