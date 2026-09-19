@@ -10,13 +10,13 @@
 [ext_resource type="PackedScene" uid="uid://bhdfkdtf60m77" path="res://main/ui/dnf/UserInfoWindow.tscn" id="9_userinfo"]
 [ext_resource type="Script" uid="uid://mn6gsqfgcyq3" path="res://main/player/BoxGroup.gd" id="10_boxgroup"]
 [sub_resource type="RectangleShape2D" id="BodyShape_rect"]
-size = Vector2(28, 42.5)
+size = Vector2(80, 27)
 
 [sub_resource type="RectangleShape2D" id="AttackHitBox_rect"]
 size = Vector2(179, 26)
 
 [sub_resource type="RectangleShape2D" id="HurtBox_rect"]
-size = Vector2(28, 42.5)
+size = Vector2(80, 27)
 
 [node name="GhostKnight_male" type="CharacterBody2D" unique_id=1570965276]
 script = ExtResource("1")
@@ -26,14 +26,13 @@ facing_right = false
 editor_preview_play = true
 
 [node name="BodyShape" type="CollisionShape2D" parent="." unique_id=2089794252]
-position = Vector2(5.5, 26.25)
+position = Vector2(19, 8.5)
 shape = SubResource("BodyShape_rect")
 
 [node name="AnimatedSprite2D" type="AnimatedSprite2D" parent="." unique_id=352001365]
 visible = false
 sprite_frames = null
-animation = &"Stay"
-frame = 2
+animation = &"Dash"
 
 [node name="Equipment" type="Node2D" parent="." unique_id=1591616498]
 
@@ -71,7 +70,7 @@ theme_override_constants/outline_size = 3
 theme_override_font_sizes/font_size = 12
 text = "POS  g(0, 0)  l(0, 0)
 STATE  Stay
-ANIM   Stay  f2"
+ANIM   Dash  f0"
 script = ExtResource("4")
 
 [node name="BoxPainter" type="Node2D" parent="." unique_id=969770594]
@@ -108,7 +107,7 @@ collision_mask = 8
 script = ExtResource("7_hurtbox")
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="BoxPainter/DamageBoxes/HurtArea" unique_id=1160549108]
-position = Vector2(5.5, 26.25)
+position = Vector2(19, 8.5)
 shape = SubResource("HurtBox_rect")
 
 [node name="EquipmentUI" type="CanvasLayer" parent="." unique_id=1733435787]
