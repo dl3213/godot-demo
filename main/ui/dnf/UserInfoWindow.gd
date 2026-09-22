@@ -97,8 +97,8 @@ func _on_close_pressed() -> void:
 	visible = false
 
 
-## 读取玩家 chr_attributes 的 initial_value + growtypes，生成最终属性字典。
-## 返回 { charkey: value }（growtype 加成已叠加到 initial_value）。
+## 读取玩家 chr_attributes 的 initial_value，生成属性字典（⚠️ 2026-09-22 起角色 JSON 已删 growtypes：转职只影响技能、不影响数值 → 下方 growtypes 分支恒不命中，保留兜底）。
+## 返回 { charkey: value }。
 func _read_attrs() -> Dictionary:
 	var attrs: Dictionary = {}
 	if _player == null:
@@ -114,7 +114,7 @@ func _read_attrs() -> Dictionary:
 	if init is Dictionary:
 		for k in init:
 			attrs[k] = (init as Dictionary)[k]
-	# 当前转职成长加成（取 growtypes[当前growtype]，取第一个非 base 为准）
+	# 转职成长加成：⚠️ 角色 JSON 已删 growtypes（2026-09-22）→ 恒为空，以下为死代码（保留兼容旧数据）
 	var gts: Variant = (ca as Dictionary).get("growtypes")
 	if gts is Array:
 		for gt in gts:
