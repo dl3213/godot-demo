@@ -131,4 +131,296 @@ offset_right = 238.0
 offset_bottom = 39.0
 texture = null
 
+[node name="SkillBar" type="Control" parent="."]
+layout_mode = 3
+anchors_preset = 0
+offset_left = 678.0
+offset_top = 537.0
+offset_right = 858.0
+offset_bottom = 598.0
+
+[node name="Slots" type="GridContainer" parent="SkillBar"]
+layout_mode = 0
+offset_right = 180.0
+offset_bottom = 61.0
+columns = 6
+theme_override_constants/h_separation = 0
+theme_override_constants/v_separation = 1
+
+[node name="SlotQ" type="ColorRect" parent="SkillBar/Slots"]
+custom_minimum_size = Vector2(30, 30)
+layout_mode = 2
+color = Color(1, 1, 1, 0.08)
+
+[node name="Key" type="Label" parent="SkillBar/Slots/SlotQ"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_colors/font_color = Color(1, 0.9, 0.6, 1)
+theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
+theme_override_constants/outline_size = 3
+theme_override_font_sizes/font_size = 10
+text = "Q"
+horizontal_alignment = 2
+vertical_alignment = 2
+
+[node name="SlotW" type="ColorRect" parent="SkillBar/Slots"]
+custom_minimum_size = Vector2(30, 30)
+layout_mode = 2
+color = Color(1, 1, 1, 0.08)
+
+[node name="Key" type="Label" parent="SkillBar/Slots/SlotW"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_colors/font_color = Color(1, 0.9, 0.6, 1)
+theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
+theme_override_constants/outline_size = 3
+theme_override_font_sizes/font_size = 10
+text = "W"
+horizontal_alignment = 2
+vertical_alignment = 2
+
+[node name="SlotE" type="ColorRect" parent="SkillBar/Slots"]
+custom_minimum_size = Vector2(30, 30)
+layout_mode = 2
+color = Color(1, 1, 1, 0.08)
+
+[node name="Icon" type="TextureRect" parent="SkillBar/Slots/SlotE"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+texture = null
+expand_mode = 1
+stretch_mode = 5
+
+[node name="Key" type="Label" parent="SkillBar/Slots/SlotE"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_colors/font_color = Color(1, 0.9, 0.6, 1)
+theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
+theme_override_constants/outline_size = 3
+theme_override_font_sizes/font_size = 10
+text = "E"
+horizontal_alignment = 2
+vertical_alignment = 2
+
+[node name="SlotR" type="ColorRect" parent="SkillBar/Slots"]
+custom_minimum_size = Vector2(30, 30)
+layout_mode = 2
+color = Color(1, 1, 1, 0.08)
+
+[node name="Key" type="Label" parent="SkillBar/Slots/SlotR"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_colors/font_color = Color(1, 0.9, 0.6, 1)
+theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
+theme_override_constants/outline_size = 3
+theme_override_font_sizes/font_size = 10
+text = "R"
+horizontal_alignment = 2
+vertical_alignment = 2
+
+[node name="SlotT" type="ColorRect" parent="SkillBar/Slots"]
+custom_minimum_size = Vector2(30, 30)
+layout_mode = 2
+color = Color(1, 1, 1, 0.08)
+
+[node name="Key" type="Label" parent="SkillBar/Slots/SlotT"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_colors/font_color = Color(1, 0.9, 0.6, 1)
+theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
+theme_override_constants/outline_size = 3
+theme_override_font_sizes/font_size = 10
+text = "T"
+horizontal_alignment = 2
+vertical_alignment = 2
+
+[node name="SlotY" type="ColorRect" parent="SkillBar/Slots"]
+custom_minimum_size = Vector2(30, 30)
+layout_mode = 2
+color = Color(1, 1, 1, 0.08)
+
+[node name="Key" type="Label" parent="SkillBar/Slots/SlotY"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_colors/font_color = Color(1, 0.9, 0.6, 1)
+theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
+theme_override_constants/outline_size = 3
+theme_override_font_sizes/font_size = 10
+text = "Y"
+horizontal_alignment = 2
+vertical_alignment = 2
+
+[node name="SlotA" type="ColorRect" parent="SkillBar/Slots"]
+custom_minimum_size = Vector2(30, 30)
+layout_mode = 2
+color = Color(1, 1, 1, 0.08)
+
+[node name="Key" type="Label" parent="SkillBar/Slots/SlotA"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_colors/font_color = Color(1, 0.9, 0.6, 1)
+theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
+theme_override_constants/outline_size = 3
+theme_override_font_sizes/font_size = 10
+text = "A"
+horizontal_alignment = 2
+vertical_alignment = 2
+
+[node name="SlotS" type="ColorRect" parent="SkillBar/Slots"]
+custom_minimum_size = Vector2(30, 30)
+layout_mode = 2
+color = Color(1, 1, 1, 0.08)
+
+[node name="Icon" type="TextureRect" parent="SkillBar/Slots/SlotS"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+texture = null
+expand_mode = 1
+stretch_mode = 5
+
+[node name="Key" type="Label" parent="SkillBar/Slots/SlotS"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_colors/font_color = Color(1, 0.9, 0.6, 1)
+theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
+theme_override_constants/outline_size = 3
+theme_override_font_sizes/font_size = 10
+text = "S"
+horizontal_alignment = 2
+vertical_alignment = 2
+
+[node name="SlotD" type="ColorRect" parent="SkillBar/Slots"]
+custom_minimum_size = Vector2(30, 30)
+layout_mode = 2
+color = Color(1, 1, 1, 0.08)
+
+[node name="Key" type="Label" parent="SkillBar/Slots/SlotD"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_colors/font_color = Color(1, 0.9, 0.6, 1)
+theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
+theme_override_constants/outline_size = 3
+theme_override_font_sizes/font_size = 10
+text = "D"
+horizontal_alignment = 2
+vertical_alignment = 2
+
+[node name="SlotF" type="ColorRect" parent="SkillBar/Slots"]
+custom_minimum_size = Vector2(30, 30)
+layout_mode = 2
+color = Color(1, 1, 1, 0.08)
+
+[node name="Icon" type="TextureRect" parent="SkillBar/Slots/SlotF"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+texture = null
+expand_mode = 1
+stretch_mode = 5
+
+[node name="Key" type="Label" parent="SkillBar/Slots/SlotF"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_colors/font_color = Color(1, 0.9, 0.6, 1)
+theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
+theme_override_constants/outline_size = 3
+theme_override_font_sizes/font_size = 10
+text = "F"
+horizontal_alignment = 2
+vertical_alignment = 2
+
+[node name="SlotG" type="ColorRect" parent="SkillBar/Slots"]
+custom_minimum_size = Vector2(30, 30)
+layout_mode = 2
+color = Color(1, 1, 1, 0.08)
+
+[node name="Key" type="Label" parent="SkillBar/Slots/SlotG"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_colors/font_color = Color(1, 0.9, 0.6, 1)
+theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
+theme_override_constants/outline_size = 3
+theme_override_font_sizes/font_size = 10
+text = "G"
+horizontal_alignment = 2
+vertical_alignment = 2
+
+[node name="SlotH" type="ColorRect" parent="SkillBar/Slots"]
+custom_minimum_size = Vector2(30, 30)
+layout_mode = 2
+color = Color(1, 1, 1, 0.08)
+
+[node name="Key" type="Label" parent="SkillBar/Slots/SlotH"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_colors/font_color = Color(1, 0.9, 0.6, 1)
+theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
+theme_override_constants/outline_size = 3
+theme_override_font_sizes/font_size = 10
+text = "H"
+horizontal_alignment = 2
+vertical_alignment = 2
+
 
