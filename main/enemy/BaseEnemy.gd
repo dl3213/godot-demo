@@ -25,11 +25,12 @@ const HIT_SFX_PATHS: Array[String] = [
 var _hit_sfx: AudioStreamPlayer = null
 var _hurt_tween: Tween = null      # 受击闪白 tween（连续受击时先 kill 旧的）
 static var _hit_sfx_cache: Array[AudioStream] = []  # 受击音效流缓存（全敌人共享，只加载一次）
-var _knockback_tween: Tween = null # 击退位移 tween（连续受击时先 kill 旧的）
 
-## 击退位移倍率/时长：knockback(50,-20) 为基准，×KNOCKBACK_SCALE 得实际位移
-const KNOCKBACK_SCALE := 2.0
-const KNOCKBACK_TIME := 0.12
+## Hit stop（卡肉/顿帧）：P0 常量（P1 改数据驱动）；冻结 = speed_scale 乘 0
+const HITSTOP_VICTIM_MS: float = 100.0
+const HITSTOP_ATTACKER_MS: float = 60.0
+var _hitstop_until_ms: int = 0
+var _hitstop_timer: Timer = null
 
 
 func _ready() -> void:
@@ -37,6 +38,8 @@ func _ready() -> void:
 
 	if hurt_box:
 		hurt_box.damage_received.connect(_on_hurtbox_damage_received)
+	if hit_box and not hit_box.hit_landed.is_connected(_on_hit_landed):
+		hit_box.hit_landed.connect(_on_hit_landed)  # 敌人作攻方：命中目标时冻结自身
 
 	# 代码构建受击音效播放器（不依赖具体敌人 tscn 是否有音频节点）
 	_hit_sfx = AudioStreamPlayer.new()
@@ -45,15 +48,15 @@ func _ready() -> void:
 	add_child(_hit_sfx)
 
 
-func _on_hurtbox_damage_received(damage: float, knockback: Vector2) -> void:
+func _on_hurtbox_damage_received(damage: float, _knockback: Vector2) -> void:
 	if stats and stats.hp <= 0:
 		return
+	apply_hitstop(HITSTOP_VICTIM_MS)  # 受方 hit stop
 	_play_hit_sfx()
 	# 伤害直接用原值（2026-09-23 起去掉 armor 减免公式，待后续重定公式）
 	take_damage(damage, null)
-	# 命中反馈：受击闪白 + 击退
+	# 命中反馈：受击闪白（击退/击飞已按需求移除）
 	_flash_hurt()
-	apply_knockback(knockback)
 	if ai_state_machine:
 		ai_state_machine.switch_state(AIStateMachine.StateType.DAMAGE)
 
@@ -71,18 +74,6 @@ func _flash_hurt() -> void:
 	_hurt_tween.tween_property(animated_sprite, "modulate", Color.WHITE, d)
 
 
-## 受击击退：按 HitBox.knockback 做短距位移（tween，不干扰 AI 移动/物理帧 clamp）
-func apply_knockback(kb: Vector2) -> void:
-	if kb == Vector2.ZERO:
-		return
-	if _knockback_tween != null and _knockback_tween.is_valid():
-		_knockback_tween.kill()  # 连击时后一击接管位移，避免叠加飞出
-	var target := position + kb * KNOCKBACK_SCALE
-	_knockback_tween = create_tween()
-	_knockback_tween.tween_property(self, "position", target, KNOCKBACK_TIME) \
-		.set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
-
-
 ## 播放通用受击音效（随机取一）
 func _play_hit_sfx() -> void:
 	if _hit_sfx == null or HIT_SFX_PATHS.is_empty():
@@ -96,6 +87,50 @@ func _play_hit_sfx() -> void:
 		return
 	_hit_sfx.stream = _hit_sfx_cache[randi() % _hit_sfx_cache.size()]
 	_hit_sfx.play()
+
+
+## 敌人作攻方命中目标（己方 HitBox.hit_landed 回发）：冻结自身（攻方 hit stop）
+func _on_hit_landed(_target: Node, _damage: float) -> void:
+	apply_hitstop(HITSTOP_ATTACKER_MS)
+
+
+# ============================================================================
+# Hit stop（卡肉/顿帧）
+# ============================================================================
+
+## 冻结自身动画时钟 ms 毫秒；多次命中取较晚到期（max 续期）。
+## 到期用 Timer 唤醒（墙钟判定，不受节点冻结影响）：不用 _process——部分子类覆写
+## _process 未调 super（如 DarkSlayer），基类 _process 不保证执行。
+func apply_hitstop(ms: float) -> void:
+	if ms <= 0.0:
+		return
+	_hitstop_until_ms = maxi(_hitstop_until_ms, Time.get_ticks_msec() + int(ms))
+	if _hitstop_timer == null:
+		_hitstop_timer = Timer.new()
+		_hitstop_timer.one_shot = true
+		_hitstop_timer.timeout.connect(_on_hitstop_timeout)
+		add_child(_hitstop_timer)
+	_refresh_anim_speed()
+	_hitstop_timer.start(maxf(0.001, (_hitstop_until_ms - Time.get_ticks_msec()) * 0.001))
+
+
+func _on_hitstop_timeout() -> void:
+	if Time.get_ticks_msec() < _hitstop_until_ms:
+		_hitstop_timer.start(maxf(0.001, (_hitstop_until_ms - Time.get_ticks_msec()) * 0.001))
+		return
+	_hitstop_until_ms = 0
+	_refresh_anim_speed()
+
+
+## 冻结因子：冻结中 = 0，否则 = 1。
+func _hitstop_scale() -> float:
+	return 0.0 if Time.get_ticks_msec() < _hitstop_until_ms else 1.0
+
+
+## 敌人正常倍速恒 1.0（fps 烘进 SpriteFrames）→ 直接写冻结因子。
+func _refresh_anim_speed() -> void:
+	if is_instance_valid(animated_sprite):
+		animated_sprite.speed_scale = _hitstop_scale()
 
 
 func take_damage(amount: float, source = null) -> void:

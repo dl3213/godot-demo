@@ -108,6 +108,14 @@ var _backstep_left: float = 0.0
 # 后跳起始 Y：位移期间锁定（后跳不产生任何向下/纵向位移）
 var _backstep_y0: float = 0.0
 
+# Hit stop（卡肉/顿帧）：命中瞬间冻结动画时钟 N ms（P0 常量，P1 改数据驱动）
+# 冻结 = speed_scale 乘 0；命中判定走墙钟、到期由 Timer 唤醒（均不受节点冻结影响）
+const HITSTOP_VICTIM_MS: float = 100.0   # 受方时长 ms（采用 DNF 文档值 90~100）
+const HITSTOP_ATTACKER_MS: float = 60.0   # 攻方时长 ms（DNF 攻方=基础值×(2−攻速)，此处取基础值量级）
+var _hitstop_until_ms: int = 0
+var _anim_speed_normal: float = 1.0
+var _hitstop_timer: Timer = null
+
 # Skills
 var skill_playing: bool = false
 var equipped_skills: Array[SkillData] = []
@@ -1756,6 +1764,7 @@ func _on_damage_received(damage: float, knockback: Vector2) -> void:
 		return
 	if current_state == State.Dead:
 		return
+	apply_hitstop(HITSTOP_VICTIM_MS)  # 受方 hit stop
 	# 扣血（受击无敌由 HurtBox.invincible_time 控制，默认 0.5s）
 	if stats:
 		# 伤害直接用原值（2026-09-23 起去掉 armor 减免公式，待后续重定公式）
@@ -1899,6 +1908,55 @@ func _jump_speed_scale(anim_name: String, state: State) -> float:
 	var clip_duration: float = count / fps
 	return clip_duration / dur
 
+# ============================================================================
+# Hit stop（卡肉/顿帧）：命中瞬间冻结动画时钟
+# ============================================================================
+
+## 冻结本方（攻方/受方）动画时钟 ms 毫秒；多次命中取较晚到期（max 续期）。
+## 到期用 Timer 唤醒（墙钟判定，不受节点冻结影响）：不用 _process——子类覆写
+## _process 未必调 super（如 DarkSlayer），基类 _process 不可依赖；与 BaseEnemy 同一套机制。
+func apply_hitstop(ms: float) -> void:
+	if ms <= 0.0:
+		return
+	_hitstop_until_ms = maxi(_hitstop_until_ms, Time.get_ticks_msec() + int(ms))
+	if _hitstop_timer == null:
+		_hitstop_timer = Timer.new()
+		_hitstop_timer.one_shot = true
+		_hitstop_timer.timeout.connect(_on_hitstop_timeout)
+		add_child(_hitstop_timer)
+	_refresh_anim_speed()
+	_hitstop_timer.start(maxf(0.001, (_hitstop_until_ms - Time.get_ticks_msec()) * 0.001))
+
+
+func _on_hitstop_timeout() -> void:
+	if Time.get_ticks_msec() < _hitstop_until_ms:
+		_hitstop_timer.start(maxf(0.001, (_hitstop_until_ms - Time.get_ticks_msec()) * 0.001))
+		return
+	_hitstop_until_ms = 0
+	_refresh_anim_speed()
+
+
+## 冻结因子：冻结中 = 0，否则 = 1。
+func _hitstop_scale() -> float:
+	return 0.0 if Time.get_ticks_msec() < _hitstop_until_ms else 1.0
+
+
+## 统一写入"正常动画倍速"（触发重算：正常倍速 × 冻结因子）。
+func _set_anim_speed(v: float) -> void:
+	_anim_speed_normal = v
+	_refresh_anim_speed()
+
+
+## 正常倍速 × 冻结因子 → 本体动画 + 特效节点池。
+func _refresh_anim_speed() -> void:
+	var scale := _hitstop_scale()
+	if is_instance_valid(animated_sprite):
+		animated_sprite.speed_scale = _anim_speed_normal * scale
+	for n in _effect_nodes:
+		if is_instance_valid(n):
+			n.speed_scale = scale
+
+
 func _play_animation(state: State) -> void:
 	# 默认动画名 = 状态名（枚举成员名即动画名）；state_animations 配置可覆盖
 	var state_name := _state_name(state)
@@ -1931,7 +1989,8 @@ func _play_animation(state: State) -> void:
 			anim_name = found
 		# 未找到则跳过播放（保持当前帧，防御空动画）
 	# 动画倍速 = 跳跃/后跳匹配（Jump/Backstep）× 攻击速度加成（攻击/技能状态）
-	animated_sprite.speed_scale = _jump_speed_scale(anim_name, state) * _attack_speed_scale(state)
+	# 经 _set_anim_speed 统一写入：内部再乘 hit stop 冻结因子（冻结期间为 0）
+	_set_anim_speed(_jump_speed_scale(anim_name, state) * _attack_speed_scale(state))
 	var attack_states := _get_attack_states()
 	if state in attack_states:
 		# 新攻击状态开始：重置攻击帧防重（重播同动画同帧也要重新回调 hook）
@@ -2134,6 +2193,7 @@ func _attack_hitbox_enabled(_anim_name: String) -> bool:
 
 ## 攻击命中回调（敌人 HurtBox 命中后回发本盒 hit_landed）：播本职业的命中音效
 func _on_attack_landed(_target: Node, _damage: float) -> void:
+	apply_hitstop(HITSTOP_ATTACKER_MS)  # 攻方（玩家）hit stop
 	var paths: Array[String] = _get_attack_hit_sfx_paths()
 	if paths.is_empty():
 		return
@@ -2932,6 +2992,7 @@ func _play_skill_effect(fx: Dictionary, seg_idx: int = 0) -> void:
 		node.flip_h = animated_sprite.flip_h
 		node.visible = true
 		node.play(anim_name)
+		node.speed_scale = _hitstop_scale()  # 冻结期间新起的特效也保持冻结
 		# 监听播完自动隐藏，防止特效残留在画面上
 		if not node.animation_finished.is_connected(_on_effect_finished.bind(node)):
 			node.animation_finished.connect(_on_effect_finished.bind(node))
