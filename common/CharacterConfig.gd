@@ -7,7 +7,7 @@ extends RefCounted
 
 ## 从角色 JSON 根层级注入到 config 节的键（动画/坐标大数据在 config 节之外）
 const _INJECT_KEYS: Array[String] = [
-	"anim_clips", "attack_frames",
+	"anim_clips", "attack_frames", "chr_attributes",
 ]
 
 static func vec2(val, default: Variant = null) -> Vector2:
@@ -63,13 +63,13 @@ static func to_flat(cfg: Dictionary) -> Dictionary:
 	r["stats_path"] = cfg.get("stats_path", "")
 	r["attack_frame_config_path"] = cfg.get("attack_frame_config_path", "")
 	r["character_id"] = cfg.get("character_id", "")
+	# PVF 原始属性层（chr_attributes.initial_value）：玩家属性 API 的数据源，UI 经 API 读取
+	r["chr_attributes"] = cfg.get("chr_attributes", {})
 
-	# params 嵌套 → 平铺
-	var p: Dictionary = cfg.get("params", {})
-	r["speed"] = p.get("speed", 340.0)
+	# 平铺参数来源 = chr_attributes.initial_value（2026-09-23 起单一事实源，取代旧 config.params 节）
+	var p: Dictionary = (cfg.get("chr_attributes", {}) as Dictionary).get("initial_value", {})
+	r["speed"] = p.get("speed", p.get("move speed", 340.0))
 	r["dash_speed"] = p.get("dash_speed", 620.0)
-	r["jump_height"] = p.get("jump_height", 85.0)
-	r["jump_duration"] = p.get("jump_duration", 0.55)
 	r["attack_combo_window"] = p.get("attack_combo_window", 0.3)
 	r["combo_count"] = p.get("combo_count", 3)
 	r["run_speed_multiplier"] = p.get("run_speed_multiplier", 1.6)

@@ -1,7 +1,7 @@
 class_name UserInfoWindow
 extends Control
 ## 个人信息(M) 窗口：按 DNF 原版截图精确布局。三级 tab：角色 / 装扮·宠物 / 熟练度。
-## 「角色」页 = 三区块（基础/攻防/元素）ScrollContainer，数据来自玩家 config.chr_attributes。
+## 「角色」页 = 三区块（基础/攻防/元素）ScrollContainer，数据来自玩家属性 API（get_attrs()）。
 ## 图标静态写在 tscn（AtlasTexture SubResource），脚本只负责更新 Label 文本值。
 
 const TAB_PAGES := ["角色页", "装扮宠物页", "熟练度页"]
@@ -11,23 +11,29 @@ const TAB_PAGES := ["角色页", "装扮宠物页", "熟练度页"]
 # 图标帧下标对应 attr_icons_atlas.png 的 frames 数组（manifest v1）。
 
 ## tscn 静态节点名 → 属性定义的映射（运行时更新 Label 文本）
+## ⚠️ PVF 键名陷阱（2026-09-23 考证）：DNF 的 `[physical attack]` / `[magical attack]` /
+## `[physical defense]` / `[magical defense]` 实际是**力量 / 智力 / 体力 / 精神**（4 维主属性），
+## **不是**物攻/魔攻/物防/魔防！真正的攻防用 `[equipment physical attack]` / `[separate attack]` 等键，
+## 那些只出现在**装备条目**上、不在角色 chr `initial_value` 里 → 故 Row_PATK/MATK/PDEF/MDEF 留空
+## charkey（显示 0，需后续从装备派生）。来源：PVF 参数对照表（多份独立资料 + 私服教程行内注释一致）。
 const ROW_MAP := {
 	"Row_HP": [0, "HP", "HP MAX", ""],
 	"Row_MP": [1, "MP", "MP MAX", ""],
-	"Row_STR": [2, "力量", "", ""],
-	"Row_INT": [3, "智力", "", ""],
-	"Row_VIT": [4, "体力", "", ""],
-	"Row_SPL": [5, "精神", "", ""],
-	"Row_PATK": [6, "物理攻击", "physical attack", ""],
-	"Row_MATK": [7, "魔法攻击", "magical attack", ""],
+	"Row_STR": [2, "力量", "physical attack", ""],
+	"Row_INT": [3, "智力", "magical attack", ""],
+	"Row_VIT": [4, "体力", "physical defense", ""],
+	"Row_SPL": [5, "精神", "magical defense", ""],
+	"Row_PATK": [6, "物理攻击", "", ""],
+	"Row_MATK": [7, "魔法攻击", "", ""],
 	"Row_IATK": [-2, "独立攻击力", "", ""],
-	"Row_PDEF": [8, "物理防御", "physical defense", ""],
-	"Row_MDEF": [9, "魔法防御", "magical defense", ""],
+	"Row_PDEF": [8, "物理防御", "", ""],
+	"Row_MDEF": [9, "魔法防御", "", ""],
 	"Row_PCRIT": [10, "物理暴击", "", "%+.1f%%"],
 	"Row_MCRIT": [11, "魔法暴击", "", "%.1f%%"],
-	"Row_ASPD": [12, "攻击速度", "attack speed", "%+.1f%%"],
-	"Row_CSPD": [13, "施法速度", "cast speed", "%+.1f%%"],
-	"Row_MSPD": [14, "移动速度", "move speed", "%+.1f%%"],
+	# 速度三项显示 DNF 内部基准值原数（非百分比加成；旧 `%+.1f%%` 会误显为 +850.0%）
+	"Row_ASPD": [12, "攻击速度", "attack speed", ""],
+	"Row_CSPD": [13, "施法速度", "cast speed", ""],
+	"Row_MSPD": [14, "移动速度", "move speed", ""],
 	"Row_RES": [15, "抗魔", "", ""],
 	"Row_HIT": [16, "命中率", "", "%+.1f%%"],
 	"Row_EVA": [17, "回避率", "", "%.1f%%"],
@@ -97,33 +103,12 @@ func _on_close_pressed() -> void:
 	visible = false
 
 
-## 读取玩家 chr_attributes 的 initial_value，生成属性字典（⚠️ 2026-09-22 起角色 JSON 已删 growtypes：转职只影响技能、不影响数值 → 下方 growtypes 分支恒不命中，保留兜底）。
+## 读取玩家基础属性（经玩家属性 API，数据源 chr_attributes.initial_value）。
 ## 返回 { charkey: value }。
 func _read_attrs() -> Dictionary:
-	var attrs: Dictionary = {}
-	if _player == null:
-		return attrs
-	var cfg: Variant = _player.get("config")
-	if not (cfg is Dictionary):
-		return attrs
-	var ca: Variant = (cfg as Dictionary).get("chr_attributes")
-	if not (ca is Dictionary):
-		return attrs
-	# 初始值
-	var init: Variant = (ca as Dictionary).get("initial_value")
-	if init is Dictionary:
-		for k in init:
-			attrs[k] = (init as Dictionary)[k]
-	# 转职成长加成：⚠️ 角色 JSON 已删 growtypes（2026-09-22）→ 恒为空，以下为死代码（保留兼容旧数据）
-	var gts: Variant = (ca as Dictionary).get("growtypes")
-	if gts is Array:
-		for gt in gts:
-			if gt is Dictionary and gt.get("index", 0) != 0:
-				var add: Variant = gt.get("attributes", {})
-				if add is Dictionary:
-					for k in add:
-						attrs[k] = float(attrs.get(k, 0.0)) + float((add as Dictionary)[k])
-	return attrs
+	if _player == null or not _player.has_method("get_attrs"):
+		return {}
+	return _player.get_attrs()
 
 
 ## 更新「角色」页属性面板：找到 tscn 静态 Row_* 节点，更新 Label 文本。
@@ -134,17 +119,15 @@ func _build_attr_panel() -> void:
 		_update_row_label(row_name, def, attrs)
 
 
-## 找到指定 Row 节点下的 Label，更新属性名+值文本。
+## 找到指定 Row 节点下的 Name/Value 标签，更新属性名+值文本。
 func _update_row_label(row_name: String, def: Array, attrs: Dictionary) -> void:
 	if def.size() < 4:
 		return
 	var attr_name: String = def[1]
 	var attr_key: String = def[2]
 	var fmt: String = def[3]
-	# 空占位跳过
 	if attr_name.is_empty() and attr_key.is_empty():
 		return
-	# 值
 	var val := 0.0
 	if not attr_key.is_empty():
 		val = float(attrs.get(attr_key, 0.0))
@@ -153,20 +136,15 @@ func _update_row_label(row_name: String, def: Array, attrs: Dictionary) -> void:
 		val_str = str(int(val))
 	else:
 		val_str = fmt % val
-	# 找 Row 节点 → Label 子节点
-	var row_paths := [
-		"角色页/ScrollContainer/AttrPanel/Section1/Grid1/" + row_name,
-		"角色页/ScrollContainer/AttrPanel/Section2/" + row_name,  # Row_IATK 在 Section2 直接下
-		"角色页/ScrollContainer/AttrPanel/Section2/Grid2/" + row_name,
-		"角色页/ScrollContainer/AttrPanel/Section3/Grid3/" + row_name,
-	]
-	for path in row_paths:
-		var row := get_node_or_null(path) as HBoxContainer
-		if row != null:
-			var label := row.get_node_or_null("Label") as Label
-			if label != null:
-				label.text = "%s　　%s" % [attr_name, val_str]
-			return
+	var row := find_child(row_name, true, false) as HBoxContainer
+	if row == null:
+		return
+	var name_label := row.get_node_or_null("Name") as Label
+	if name_label != null:
+		name_label.text = attr_name
+	var value_label := row.get_node_or_null("Value") as Label
+	if value_label != null:
+		value_label.text = val_str
 
 
 # ── 装扮·宠物页 ──

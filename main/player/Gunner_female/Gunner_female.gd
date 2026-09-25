@@ -316,7 +316,7 @@ func _spawn_bullet() -> void:
 	var dir := Vector2(facing_sign, 0.0).rotated(deg_to_rad(randf_range(-spread_deg, spread_deg)))
 	var bullet = BulletScript.new()
 	bullet.name = "Bullet"
-	bullet.damage = stats.attack  # 同步玩家攻击力（HitBox 伤害公式用）
+	bullet.damage = stats.attack  # 力量（PVF [physical attack]=力量）同步到子弹（HitBox 伤害用）
 	bullet.setup(
 		self, dir,
 		cfg["speed"], cfg["range"], cfg["scale"], cfg["radius"],

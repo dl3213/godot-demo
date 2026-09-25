@@ -27,6 +27,18 @@ offset_right = 43.0
 offset_bottom = 77.0
 texture = null
 
+[node name="Value" type="Label" parent="HPGroup/Socket"]
+layout_mode = 0
+offset_right = 56.0
+offset_bottom = 56.0
+theme_override_colors/font_color = Color(1, 1, 1, 1)
+theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
+theme_override_constants/outline_size = 4
+theme_override_font_sizes/font_size = 12
+text = "0/0"
+horizontal_alignment = 1
+vertical_alignment = 1
+
 [node name="MPGroup" type="Control" parent="." unique_id=948760440]
 layout_mode = 3
 anchors_preset = 0
@@ -42,6 +54,18 @@ offset_top = 18.0
 offset_right = 31.0
 offset_bottom = 74.0
 texture = null
+
+[node name="Value" type="Label" parent="MPGroup/Socket"]
+layout_mode = 0
+offset_right = 56.0
+offset_bottom = 56.0
+theme_override_colors/font_color = Color(1, 1, 1, 1)
+theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
+theme_override_constants/outline_size = 4
+theme_override_font_sizes/font_size = 12
+text = "0/0"
+horizontal_alignment = 1
+vertical_alignment = 1
 
 [node name="ButtonBar" type="Control" parent="." unique_id=1320765634]
 layout_mode = 3

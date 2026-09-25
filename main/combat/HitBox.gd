@@ -34,16 +34,8 @@ func _on_body_entered(body: Node) -> void:
 		if s and "attack" in s:
 			attacker_atk = s.attack
 
-	var target_armor: float = 0.0
-	if "owner_stats" in hurtbox:
-		var ts: Variant = hurtbox.owner_stats
-		if ts and "armor" in ts:
-			target_armor = ts.armor
-
-	# ⚠️ 本路径(body_entered)与 HurtBox 路径(area_entered)都会做 armor 减免：
-	#    同一目标只应走其中一条（当前玩家/敌人攻击盒均走 area 路径，本路径仅备用于打 PhysicsBody）；
-	#    若将来两者同时可达，需改为"只在受击方结算"
-	var final_dmg: float = max(1.0, attacker_atk - target_armor * 0.5)
+	# 伤害直接用原值（2026-09-23 起去掉 armor 减免公式，待后续重定公式）
+	var final_dmg: float = attacker_atk
 
 	var target_node := hurtbox.get_parent()
 	if target_node and target_node.has_method(&"take_damage"):

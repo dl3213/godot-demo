@@ -227,6 +227,9 @@ var _state_animations: Dictionary = {}
 var _anim_clips_data: Dictionary = {}
 var _attack_frames_data: Dictionary = {}
 
+# PVF 原始属性层（chr_attributes，来自角色 JSON 顶层）：玩家属性 API 的数据源
+var _chr_attributes: Dictionary = {}
+
 # 身体形状（BodyShape）：角色自身的物理形状，所有场景一致；尺寸逐帧由 DNF DAMAGE BOX 数据驱动
 const BODY_SHAPE_FALLBACK := Vector2(30.0, 100.0)
 var _body_shape_key: String = ""
@@ -274,6 +277,7 @@ func _get_class_config() -> Dictionary:
 ## Apply config from _get_class_config() into member variables.
 func _apply_config() -> void:
 	config = _get_class_config()
+	_chr_attributes = config.get("chr_attributes", {})
 
 	# 角色目录名 + packed 前缀：由子类脚本路径推导（res://main/player/{char}/，atlas 直接放角色目录下）
 	_char_name = get_script().resource_path.get_base_dir().get_file()
@@ -287,8 +291,8 @@ func _apply_config() -> void:
 	STATS_PATH = config.get("stats_path", "")
 	SPEED = config.get("speed", 340.0)
 	DASH_SPEED = config.get("dash_speed", 620.0)
-	JUMP_HEIGHT = config.get("jump_height", 85.0)
-	JUMP_DURATION = config.get("jump_duration", 0.55)
+	JUMP_HEIGHT = get_attr("jump power", 85.0)
+	JUMP_DURATION = get_attr("jump speed", 0.55)
 	BACKSTEP_HEIGHT = config.get("backstep_height", 42.0)
 	BACKSTEP_DURATION = config.get("backstep_duration", 0.38)
 	BACKSTEP_DISTANCE = config.get("backstep_distance", 60.0)
@@ -313,6 +317,76 @@ func _apply_config() -> void:
 	_default_anim = _state_animations.get("Stay", "Stay")
 	_frames_to_load = _collect_frames_for_anim(_default_anim) if Engine.is_editor_hint() else _collect_used_frame_indices()
 	log.info("BasePC 默认动画={} 需加载帧数={} editor={}", _default_anim, _frames_to_load.size(), Engine.is_editor_hint())
+
+
+# ============================================================================
+# 属性 API（UI 唯一读取入口；数据源 = chr_attributes.initial_value）
+# ============================================================================
+
+## chr_attributes.initial_value 键 → BaseStats 字段（属性系统接入映射）
+## ★ 单一事实源（2026-09-23 定稿）：角色属性以 `chr_attributes.initial_value` 为唯一真源，
+##   stats 与 UI 均由它派生 —— 要调数值只改角色 JSON 这一处。
+##   ⚠️ chr 的 `move speed` 原为 PVF 原始值 850（DNF 内部「基础绝对移速」，非 px/s），
+##   本作已按手感改写为 320（即 px/s 基准），装备/buff 后续在此值上加减。
+## ⚠️ `attack speed` 同为 DNF 内部基准值（当前玩家侧零消费，后续按 ÷10 口径处理）。
+## ⚠️ 键名陷阱（2026-09-23 考证）：`physical attack`/`physical defense`/`magical attack`/`magical defense`
+##   在 PVF 里是 **力量/体力/智力/精神**（4 维主属性），**不是**物攻/物防/魔攻/魔防
+##   → 故 `physical attack→attack` 实为「力量」、`physical defense→armor` 实为「体力」。
+const CHR_STAT_MAP: Dictionary = {
+	"HP MAX": "hp_max",
+	"MP MAX": "mp_max",
+	"physical attack": "attack",
+	"physical defense": "armor",
+	"move speed": "move_speed",
+	"attack speed": "attack_speed",
+}
+
+## 角色基础属性字典（chr_attributes.initial_value 副本）。UI 一律经此读取，
+## 不再直挖 player.config；返回副本，调用方可安全修改。
+func get_attrs() -> Dictionary:
+	return (_chr_attributes.get("initial_value", {}) as Dictionary).duplicate()
+
+## 单个基础属性值；缺失返回 default。
+func get_attr(key: String, default: float = 0.0) -> float:
+	var init: Dictionary = _chr_attributes.get("initial_value", {})
+	return float(init.get(key, default))
+
+## 是否拥有该基础属性。
+func has_attr(key: String) -> bool:
+	var init: Dictionary = _chr_attributes.get("initial_value", {})
+	return init.has(key)
+
+## 角色 PVF 原始属性层全量（job / growtype_names / width / initial_value）。
+func get_chr_attributes() -> Dictionary:
+	return _chr_attributes.duplicate(true)
+
+## 资源池运行值（HUD 用；来源 BaseStats，已按 chr 初始化）
+func get_hp() -> float:
+	return stats.hp if stats else 0.0
+
+func get_hp_max() -> float:
+	return stats.hp_max if stats else 0.0
+
+func get_mp() -> float:
+	return stats.mp if stats else 0.0
+
+func get_mp_max() -> float:
+	return stats.mp_max if stats else 0.0
+
+## 用 chr_attributes.initial_value（PVF .chr 原始属性）覆盖 BaseStats 可映射字段，
+## 并把资源池当前值置满。仅运行时调用（编辑器 _setup 提前 return，不会写回共享 .tres）。
+func _apply_chr_stats() -> void:
+	if stats == null:
+		return
+	var init: Dictionary = _chr_attributes.get("initial_value", {})
+	if init.is_empty():
+		push_warning("BasePC: chr_attributes.initial_value 缺失，stats 保持 .tres 默认值")
+		return
+	for chr_key: String in CHR_STAT_MAP:
+		if init.has(chr_key):
+			stats.set(CHR_STAT_MAP[chr_key], float(init[chr_key]))
+	stats.hp = stats.hp_max
+	stats.mp = stats.mp_max
 
 ## Return max combo hits (2, 3, or 4).
 func _get_max_combo() -> int:
@@ -400,7 +474,13 @@ func _setup() -> void:
 		stats = load(STATS_PATH)
 		log.info("BasePC  stats loaded: {}", stats)
 	if stats:
+		# 防污染：stats 常为 tscn 共享资源（ExtResource("..._base.tres")），
+		# chr 覆盖前先复制成本实例私有副本，避免写回共享 .tres
+		stats = stats.duplicate() as BaseStats
+		_apply_chr_stats()
 		SPEED = stats.move_speed
+		log.info("BasePC  stats(chr) hp={}/{} mp={}/{} atk={} def={} spd={}",
+			stats.hp, stats.hp_max, stats.mp, stats.mp_max, stats.attack, stats.armor, stats.move_speed)
 	else:
 		push_error("BasePC  stats 加载失败!")
 	_build_sprite_frames()
@@ -779,7 +859,8 @@ func _update_attack_hitbox(anim_name: String, local_frame: int) -> void:
 	var area := _attack_box_node()
 	if area == null:
 		return
-	area.damage = stats.attack if stats else 10.0
+		# 伤害 = 力量（stats.attack 实为 PVF `[physical attack]`=力量；见 CHR_STAT_MAP 注释）
+		area.damage = stats.attack if stats else 10.0
 	area.knockback = Vector2(50.0 * _facing_sign(), -20.0)
 
 
@@ -1677,10 +1758,12 @@ func _on_damage_received(damage: float, knockback: Vector2) -> void:
 		return
 	# 扣血（受击无敌由 HurtBox.invincible_time 控制，默认 0.5s）
 	if stats:
+		# 伤害直接用原值（2026-09-23 起去掉 armor 减免公式，待后续重定公式）
+		var final_damage: float = damage
 		var old_hp := stats.hp
-		stats.hp = maxf(0.0, stats.hp - damage)
+		stats.hp = maxf(0.0, stats.hp - final_damage)
 		hp_changed.emit(old_hp, stats.hp, stats.hp_max)
-		damage_taken.emit(damage, null)
+		damage_taken.emit(final_damage, null)
 		if stats.hp <= 0.0:
 			_on_died()
 			return
@@ -1787,6 +1870,19 @@ func _return_to_main_menu() -> void:
 # Animation playback
 # ============================================================================
 
+## 攻击速度换算基准（chr `attack speed` 基准值 = 男鬼 850）。
+## ⚠️ PVF 无「攻击速度 → 动画速度」公式（在客户端侧），此为自定映射：动画倍速 = attack_speed / 基准。
+const ATTACK_SPEED_BASE: float = 850.0
+
+## 攻击速度对动画播放速度的影响（chr `attack speed` → 动画倍速）。
+## 仅攻击/技能状态生效（跳跃/后跳由 _jump_speed_scale 单独处理，避免叠加）。
+func _attack_speed_scale(state: State) -> float:
+	if stats == null or ATTACK_SPEED_BASE <= 0.0:
+		return 1.0
+	if state in _get_attack_states() or state == State.SkillActive or state == State.JumpAttack:
+		return maxf(0.1, stats.attack_speed / ATTACK_SPEED_BASE)
+	return 1.0
+
 ## 跳跃/后跳动画播放速度：剪辑 fps×count 时长 vs 对应滞空时长（JUMP_DURATION / BACKSTEP_DURATION）。
 ## 返回 1.0 表示正常速度；加速使整段剪辑在起落过程中正好播完。
 func _jump_speed_scale(anim_name: String, state: State) -> float:
@@ -1834,8 +1930,8 @@ func _play_animation(state: State) -> void:
 			animated_sprite.play(found)
 			anim_name = found
 		# 未找到则跳过播放（保持当前帧，防御空动画）
-	# 跳跃动画加速：使 Jump 剪辑时长与 JUMP_DURATION 匹配（起跳到落地正好播完）
-	animated_sprite.speed_scale = _jump_speed_scale(anim_name, state)
+	# 动画倍速 = 跳跃/后跳匹配（Jump/Backstep）× 攻击速度加成（攻击/技能状态）
+	animated_sprite.speed_scale = _jump_speed_scale(anim_name, state) * _attack_speed_scale(state)
 	var attack_states := _get_attack_states()
 	if state in attack_states:
 		# 新攻击状态开始：重置攻击帧防重（重播同动画同帧也要重新回调 hook）

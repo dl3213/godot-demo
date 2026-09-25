@@ -49,9 +49,8 @@ func _on_hurtbox_damage_received(damage: float, knockback: Vector2) -> void:
 	if stats and stats.hp <= 0:
 		return
 	_play_hit_sfx()
-	# 伤害结算：攻击力 - 防御*0.5（与 HitBox 伤害公式一致），最低 1
-	var final_dmg: float = max(1.0, damage - (stats.armor if stats else 0.0) * 0.5)
-	take_damage(final_dmg, null)
+	# 伤害直接用原值（2026-09-23 起去掉 armor 减免公式，待后续重定公式）
+	take_damage(damage, null)
 	# 命中反馈：受击闪白 + 击退
 	_flash_hurt()
 	apply_knockback(knockback)
