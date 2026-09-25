@@ -122,7 +122,7 @@ var equipped_skills: Array[SkillData] = []
 
 ## 当前转职槽索引（0=基础职业，1~N=转职；见 _get_growtype_names）
 var growtype_index: int = 0
-var _key_prev_t := false
+var _key_prev_tab := false
 
 ## DNF 指令输入（方向序列缓冲 + 终结键匹配，→→+Z / ↓↑+Z 等）。
 ## preload 而非 class_name 引用（--script/headless 全局类缓存未刷新时不可见）
@@ -1325,13 +1325,13 @@ func _editor_set_animation(anim_name: String) -> void:
 # ============================================================================
 
 func _handle_input() -> void:
-	# 转职切换（T 键循环，0=基础 → 1..N 转职）
-	var t_down := Input.is_key_pressed(KEY_T)
-	if t_down and not _key_prev_t:
+	# 转职切换（Tab 键循环，0=基础 → 1..N 转职）
+	var tab_down := Input.is_key_pressed(KEY_TAB)
+	if tab_down and not _key_prev_tab:
 		var names := _get_growtype_names()
 		if names.size() > 1:
 			set_growtype((growtype_index + 1) % names.size())
-	_key_prev_t = t_down
+	_key_prev_tab = tab_down
 
 	# 指令输入喂入（方向边沿 + 终结键）：→→+Z / ↓↑+Z 等 DNF 指令技能
 	var just_dir := _get_just_pressed_dir()

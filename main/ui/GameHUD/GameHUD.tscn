@@ -1,6 +1,8 @@
 [gd_scene format=3 uid="uid://esawuvp1lgf6"]
 
 [ext_resource type="Script" path="res://main/ui/GameHUD/GameHUD.gd" id="1"]
+[ext_resource type="Script" path="res://main/ui/GameHUD/SkillBar.gd" id="70"]
+
 [node name="GameHUD" type="CanvasLayer" unique_id=1730237893]
 script = ExtResource("1")
 
@@ -132,6 +134,7 @@ offset_bottom = 39.0
 texture = null
 
 [node name="SkillBar" type="Control" parent="."]
+script = ExtResource("70")
 layout_mode = 3
 anchors_preset = 0
 offset_left = 678.0
