@@ -155,6 +155,18 @@ custom_minimum_size = Vector2(30, 30)
 layout_mode = 2
 color = Color(1, 1, 1, 0.08)
 
+[node name="Icon" type="TextureRect" parent="SkillBar/Slots/SlotQ"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+texture = null
+expand_mode = 1
+stretch_mode = 5
+
 [node name="Key" type="Label" parent="SkillBar/Slots/SlotQ"]
 layout_mode = 1
 anchors_preset = 15
@@ -338,6 +350,18 @@ vertical_alignment = 2
 custom_minimum_size = Vector2(30, 30)
 layout_mode = 2
 color = Color(1, 1, 1, 0.08)
+
+[node name="Icon" type="TextureRect" parent="SkillBar/Slots/SlotD"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+texture = null
+expand_mode = 1
+stretch_mode = 5
 
 [node name="Key" type="Label" parent="SkillBar/Slots/SlotD"]
 layout_mode = 1
