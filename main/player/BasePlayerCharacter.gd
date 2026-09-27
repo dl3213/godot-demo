@@ -1161,6 +1161,11 @@ func _process(delta: float) -> void:
 					_apply_effect_offset(n)
 			log.info("聚光 offset_overrides = [{}, {}]", _dbg_charge_base.x, _dbg_charge_base.y)
 
+	# 带整段平移的特效每帧重算偏移（frame_changed 只在换帧时触发，帧少时会变成几步跳）
+	for n in _effect_nodes:
+		if is_instance_valid(n) and n.visible and n.has_meta("fx_translate"):
+			_apply_effect_offset(n)
+
 	# 方向输入（组合组件 Playable）：方向键边沿 + 双击检测 + 位移应用
 	_sync_playable()
 	playable.process_input(delta)
@@ -1268,6 +1273,18 @@ func _process(delta: float) -> void:
 					_key_prev_z = z_pressed
 					return
 				_skill_combo_timer = 0.0
+				# 连打增段技能（如幻影剑舞）：窗口超时不再回待机，而是直接跳到**最后一段**收招——
+				# 玩家连打几次就走几段，没连打的段被跳过（对应 PVF [explain]"连按攻击键增加斩击次数"）。
+				var last_i: int = _skill_anim_queue.size() - 1
+				var kw: Variant = _get_skills_json().get(current_skill_data.skill_id, {})
+				if kw is Dictionary and bool((kw as Dictionary).get("chain_auto_final", false)) \
+						and _skill_combo_step < last_i:
+					_skill_combo_step = last_i
+					_play_animation(State.SkillActive)
+					var fx_final := _get_skill_effect_cfg(current_skill_data.skill_id)
+					if not fx_final.is_empty():
+						_play_skill_effect(fx_final, _skill_combo_step)
+					return
 			elif in_skill_active and not current_skill_data.key_chain \
 					and _skill_anim_queue.size() > 1:
 				# 自动连播技能：段播完等 animation_finished 信号续播下一段（不抢先清理）
@@ -3214,6 +3231,11 @@ func _play_skill_effect(fx: Dictionary, seg_idx: int = 0, role: String = "") -> 
 	var rates: Array = fx.get("rates", [])            # 每 anim 绘制缩放（IMAGE RATE，默认 1.0）
 	var phases_r: Array = fx.get("phases", [])        # 每 anim 的角色标签（"charge"/"release"），配合 role 参数过滤
 	var offset_overrides: Array = fx.get("offset_overrides", [])  # 每 anim 手工覆盖显示偏移（优先于 .ani offsets；防 effect-anims 重导覆盖）
+	var frame_picks: Array = fx.get("frame_picks", [])  # 每 anim 显式帧序号列表（组内相对序号，如 upper.ani=[8,9,9,9]）；优先于 segments
+	var seg_picks: Array = fx.get("segment_frame_picks", [])  # 按【段】索引的帧序号：[seg][anim] → [帧号...]（多段技能每段特效帧不同）
+	var frame_offsets: Array = fx.get("frame_offsets", [])  # 每 anim 逐帧偏移 [[x,y],...]（.ani 每帧 IMAGE POS 不同时，如收招横向平移）
+	var translates: Array = fx.get("translates", [])  # 每 anim 整段平移 [dx,dy]（一遍播完的同时平滑位移）
+	var fx_ids: Array = fx.get("ids", [])  # 每轨道节点名（同一 IMG 想出现两个实例时用，如上下两处地火）
 	# 武器相关颜色变体：effect.sets{color:{anims,delays,offsets,frame_delays}} + weapon_colors/default_color
 	# （如拔刀斩：默认白 / 光剑蓝 / 太刀红）——按当前武器类型选一套
 	var sets_v: Variant = fx.get("sets", {})
@@ -3231,6 +3253,19 @@ func _play_skill_effect(fx: Dictionary, seg_idx: int = 0, role: String = "") -> 
 			rates = (st as Dictionary).get("rates", rates)
 			phases_r = (st as Dictionary).get("phases", phases_r)
 			offset_overrides = (st as Dictionary).get("offset_overrides", offset_overrides)
+	# 段专属特效块（多段技能每段可用不同轨道/偏移/时长/帧）：优先于上面的全局值
+	var seg_effects: Array = fx.get("segment_effects", [])
+	if seg_idx >= 0 and seg_idx < seg_effects.size() and seg_effects[seg_idx] is Dictionary:
+		var sd: Dictionary = seg_effects[seg_idx]
+		anims = sd.get("anims", anims)
+		delays = sd.get("delays", delays)
+		frame_delays = sd.get("frame_delays", frame_delays)
+		offsets = sd.get("offsets", offsets)
+		frame_picks = sd.get("frame_picks", frame_picks)
+		frame_offsets = sd.get("frame_offsets", frame_offsets)
+		translates = sd.get("translates", translates)
+		fx_ids = sd.get("ids", fx_ids)
+		offset_overrides = sd.get("offset_overrides", offset_overrides)
 	if dir.is_empty() or anims.is_empty():
 		return
 	for ai in anims.size():
@@ -3242,6 +3277,15 @@ func _play_skill_effect(fx: Dictionary, seg_idx: int = 0, role: String = "") -> 
 		var frame_range: Array = []
 		if seg_idx >= 0 and seg_idx < segments.size() and segments[seg_idx] is Array:
 			frame_range = segments[seg_idx]
+		# 段专属帧序号最优先（多段技能：第几段播 IMG 的哪几帧）
+		var applied := false
+		if seg_idx >= 0 and seg_idx < seg_picks.size() and seg_picks[seg_idx] is Array:
+			var sp: Array = seg_picks[seg_idx]
+			if ai < sp.size() and sp[ai] is Array and not (sp[ai] as Array).is_empty():
+				frame_range = sp[ai]
+				applied = true
+		if not applied and ai < frame_picks.size() and frame_picks[ai] is Array and not (frame_picks[ai] as Array).is_empty():
+			frame_range = frame_picks[ai]
 		var delay_ms := int(delays[ai]) if ai < delays.size() else 0
 		# 逐帧时长：优先 .ani 原时序，并把总时长裁到「段时长 − 起始延迟」，与身体动画同时结束。
 		# ⚠️ Godot SpriteFrames 无 set_frame_duration，只能在 add_frame 时给时长 → 先算好再加载。
@@ -3263,7 +3307,9 @@ func _play_skill_effect(fx: Dictionary, seg_idx: int = 0, role: String = "") -> 
 		var fx_frames := sf.get_frame_count(anim_name)
 		if dur_sec.is_empty() and seg_duration > 0.0 and fx_frames > 0:
 			sf.set_animation_speed(anim_name, fx_frames / seg_duration)
-		var node := _ensure_effect_node(anim_name)
+		var nid: String = str(fx_ids[ai]) if ai < fx_ids.size() and str(fx_ids[ai]) != "" else anim_name
+		var node := _ensure_effect_node(nid)
+		node.z_index = EFFECT_Z_INDEX + ai  # 同段内按轨道顺序叠（后面的在上；如地火压在新月之上）
 		node.sprite_frames = sf
 		if role == "charge":
 			sf.set_animation_loop(anim_name, true)  # 蓄力聚光循环播放（.ani [LOOP] 1），按住期间一直亮
@@ -3271,6 +3317,8 @@ func _play_skill_effect(fx: Dictionary, seg_idx: int = 0, role: String = "") -> 
 		var coords: Array = sf.get_meta("fx_coords", [])
 		# 手工覆盖优先（effect.offset_overrides[ai]）——素材作者坐标不在手部时用（防 effect-anims 重导覆盖 offsets）
 		var ov: Variant = offset_overrides[ai] if ai < offset_overrides.size() else null
+		if ov == null and ai < offsets.size() and offsets[ai] is Array and (offsets[ai] as Array).size() >= 2:
+			ov = offsets[ai]  # 段专属块/普通数据都走 offsets；override 优先
 		if not coords.is_empty() and ov is Array and (ov as Array).size() >= 2:
 			if role == "charge":
 				_dbg_charge_base = Vector2(float(ov[0]), float(ov[1]))
@@ -3278,6 +3326,15 @@ func _play_skill_effect(fx: Dictionary, seg_idx: int = 0, role: String = "") -> 
 				log.info("蓄力微调就绪：蓄力中按方向键调聚光（Shift=每次 5px），当前 offset_overrides = [{}, {}]",
 						_dbg_charge_base.x, _dbg_charge_base.y)
 			node.set_meta("fx_anchor", Vector2(float(ov[0]), float(ov[1])))
+			# 逐帧偏移（.ani 每帧 IMAGE POS 不同时用；如收招 shot-front 的横向平移）
+			var fo: Variant = frame_offsets[ai] if ai < frame_offsets.size() else null
+			if fo is Array and (fo as Array).size() > 1:
+				var arr: Array = []
+				for v: Variant in fo:
+					arr.append(Vector2(float((v as Array)[0]), float((v as Array)[1])) if v is Array and (v as Array).size() >= 2 else Vector2(float(ov[0]), float(ov[1])))
+				node.set_meta("fx_anchors", arr)
+			elif node.has_meta("fx_anchors"):
+				node.remove_meta("fx_anchors")
 			node.set_meta("fx_coords", coords)
 		elif EFFECT_USE_ANI_OFFSET and not coords.is_empty() and ai < offsets.size() and offsets[ai] is Array and (offsets[ai] as Array).size() >= 2:
 			node.set_meta("fx_anchor", Vector2(float(offsets[ai][0]), float(offsets[ai][1])))
@@ -3312,6 +3369,13 @@ func _play_skill_effect(fx: Dictionary, seg_idx: int = 0, role: String = "") -> 
 			node.visible = true
 			node.play(anim_name)
 			_apply_effect_offset(node)
+		# 整段平移：按播放进度线性位移（不建 Tween——延迟起播/隐藏时 Tween 会先跑掉）
+		var trv: Variant = translates[ai] if ai < translates.size() else null
+		if trv is Array and (trv as Array).size() >= 2:
+			node.set_meta("fx_translate", Vector2(float((trv as Array)[0]), float((trv as Array)[1])))
+		elif node.has_meta("fx_translate"):
+			node.remove_meta("fx_translate")
+		node.position = _skill_effect_offset
 
 
 ## 特效播完自动隐藏（一次性连接，每次 play 前重新绑定）
@@ -3347,11 +3411,21 @@ func _apply_effect_offset(node: AnimatedSprite2D) -> void:
 		node.scale = Vector2.ONE
 		return
 	var base: Vector2 = node.get_meta("fx_anchor", Vector2.ZERO)
+	# 逐帧偏移优先（.ani 每帧 IMAGE POS 不同时）
+	var anchors: Array = node.get_meta("fx_anchors", [])
+	if not anchors.is_empty() and node.frame >= 0 and node.frame < anchors.size() and anchors[node.frame] is Vector2:
+		base = anchors[node.frame]
 	var coords: Array = node.get_meta("fx_coords", [])
 	var c := Vector2.ZERO
 	if node.frame >= 0 and node.frame < coords.size() and coords[node.frame] is Vector2:
 		c = coords[node.frame]
 	var pos := base + c - _fx_dnf_k  # 帧左上角（本节点坐标）= (ani偏移 + 帧画布坐标) − k
+	# 整段平移：按播放进度线性叠加（frame + frame_progress → 0..1），与动画严格同步
+	var tr: Vector2 = node.get_meta("fx_translate", Vector2.ZERO)
+	if tr != Vector2.ZERO and node.sprite_frames != null:
+		var fc := node.sprite_frames.get_frame_count(node.animation)
+		if fc > 1:
+			pos += tr * clampf((float(node.frame) + node.frame_progress) / float(fc - 1), 0.0, 1.0)
 	# IMAGE RATE：整帧缩放（.ani 默认 1.0）。缩放以角色原点为基准（位置随之缩放）——
 	# 即"设计尺寸下的坐标 × rate"，故 scale 直接给节点、offset 仍填 pos（Godot 会把 offset 一起缩放）。
 	var rate: Vector2 = node.get_meta("fx_rate", Vector2.ONE)
@@ -3403,12 +3477,19 @@ func _load_effect_frames(dir: String, anim_name: String, frame_range: Array = []
 	var start: int = int(anim_range.get("start", 0))
 	var count: int = int(anim_range.get("count", 0))
 	# 帧全局索引区间（frames 平铺数组中该 anim 的帧）
-	var lo: int = start
-	var hi: int = start + count - 1
-	# segments 分段裁剪（frame_range 是该 anim 内的子区间）
-	if frame_range.size() > 1:
-		lo = start + int(frame_range[0])
-		hi = start + int(frame_range[1])
+	# 帧选取：>2 项 = 显式帧序号列表（anim 组内相对序号，可重复，如 upper.ani = [8,9,9,9]）；
+	# =2 项 = 连续区间 [start,end]；空 = 整组。
+	var pick: Array = []
+	if frame_range.size() > 2:
+		for v: Variant in frame_range:
+			pick.append(start + int(v))
+	elif frame_range.size() > 1:
+		for pi in range(start + int(frame_range[0]), start + int(frame_range[1]) + 1):
+			pick.append(pi)
+	else:
+		for pi in range(start, start + count):
+			pick.append(pi)
+	var last_dur := 0.05  # 时长用尽时的兜底：沿用上一帧（原来默认 1.0 秒/帧 → 特效拖死）
 	var manifest_frames: Array = (manifest as Dictionary).get("frames", [])
 	var atlas_files: Array = (manifest as Dictionary).get("atlas_files", [])
 	var sf := SpriteFrames.new()
@@ -3416,7 +3497,7 @@ func _load_effect_frames(dir: String, anim_name: String, frame_range: Array = []
 	sf.set_animation_speed(anim_name, 1.0 if not frame_durations.is_empty() else EFFECT_FPS)
 	sf.set_animation_loop(anim_name, false)
 	var frame_coords: Array = []  # 逐帧在 IMG 画布内的左上角坐标（供 _apply_effect_offset）
-	for i in range(lo, hi + 1):
+	for i: int in pick:
 		if i < 0 or i >= manifest_frames.size():
 			continue
 		var fr: Dictionary = manifest_frames[i]
@@ -3433,12 +3514,12 @@ func _load_effect_frames(dir: String, anim_name: String, frame_range: Array = []
 		var at := AtlasTexture.new()
 		at.atlas = atlas_tex
 		at.region = Rect2(float(fr.get("ax", 0)), float(fr.get("ay", 0)), float(w), float(h))
-		# 逐帧时长（秒）；无则默认 1.0（由 animation_speed 决定实际时长）
-		var dur := 1.0
-		if not frame_durations.is_empty():
-			var fi := sf.get_frame_count(anim_name)
-			if fi < frame_durations.size():
-				dur = maxf(0.016, float(frame_durations[fi]))
+		# 逐帧时长（秒）：取第 fi 个；超出列表则沿用上一帧时长（last_dur）
+		var fi := sf.get_frame_count(anim_name)
+		var dur := last_dur
+		if fi < frame_durations.size():
+			dur = maxf(0.016, float(frame_durations[fi]))
+			last_dur = dur
 		sf.add_frame(anim_name, at, dur)
 		frame_coords.append(Vector2(float(fr.get("x", 0)), float(fr.get("y", 0))))
 	if sf.get_frame_count(anim_name) == 0:
