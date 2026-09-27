@@ -6,9 +6,12 @@ class_name GameHUD extends CanvasLayer
 static var instance: GameHUD
 
 var _player: Node = null
+## 快捷栏映射（action 名如 "skill_q" → skill key），随玩家绑定刷新
+var _hotbar: Dictionary = {}
 
 @onready var _hp_label: Label = $HPGroup/Socket/Value
 @onready var _mp_label: Label = $MPGroup/Socket/Value
+@onready var _skill_bar: Node = $SkillBar
 
 
 func _ready() -> void:
@@ -27,6 +30,14 @@ func bind_player(player: Node) -> void:
 		_player.hp_changed.connect(_on_hp_changed)
 	if _player.has_signal("mp_changed"):
 		_player.mp_changed.connect(_on_mp_changed)
+	if _player.has_method("get_hotbar"):
+		_hotbar = _player.get_hotbar()
+	if _skill_bar != null and _skill_bar.has_signal("skill_triggered") \
+			and not _skill_bar.skill_triggered.is_connected(_on_skill_triggered):
+		_skill_bar.skill_triggered.connect(_on_skill_triggered)
+	if _skill_bar != null and _skill_bar.has_signal("skill_released") \
+			and not _skill_bar.skill_released.is_connected(_on_skill_released):
+		_skill_bar.skill_released.connect(_on_skill_released)
 	show()
 	_refresh_values()
 
@@ -42,6 +53,13 @@ static func ensure_bound(player: Node) -> void:
 
 
 func _disconnect_player() -> void:
+	if _skill_bar != null and _skill_bar.has_signal("skill_triggered") \
+			and _skill_bar.skill_triggered.is_connected(_on_skill_triggered):
+		_skill_bar.skill_triggered.disconnect(_on_skill_triggered)
+	if _skill_bar != null and _skill_bar.has_signal("skill_released") \
+			and _skill_bar.skill_released.is_connected(_on_skill_released):
+		_skill_bar.skill_released.disconnect(_on_skill_released)
+	_hotbar = {}
 	if not is_instance_valid(_player):
 		return
 	if _player.has_signal("hp_changed") and _player.hp_changed.is_connected(_on_hp_changed):
@@ -56,6 +74,26 @@ func _on_hp_changed(_old_value: float, new_value: float, max_value: float) -> vo
 
 func _on_mp_changed(_old_value: float, new_value: float, max_value: float) -> void:
 	_set_value(_mp_label, new_value, max_value)
+
+
+## 技能快捷栏按键：action → skill key → 玩家施放（含 growtype 合法性判定，见玩家 try_cast_skill_key）
+func _on_skill_triggered(action: String, _slot: Control) -> void:
+	if not is_instance_valid(_player) or not _player.has_method("try_cast_skill_key"):
+		return
+	var skill_key: String = _hotbar.get(action, "")
+	if skill_key.is_empty():
+		return
+	_player.try_cast_skill_key(skill_key)
+
+
+## 快捷栏松开：蓄力技能"松开施放"（如拔刀斩按住 F 蓄力、松开拔刀）
+func _on_skill_released(action: String, _slot: Control) -> void:
+	if not is_instance_valid(_player) or not _player.has_method("release_skill_key"):
+		return
+	var skill_key: String = _hotbar.get(action, "")
+	if skill_key.is_empty():
+		return
+	_player.release_skill_key(skill_key)
 
 
 ## 从玩家属性 API 拉取一次 HP/MP 并刷新（绑定/重绑时调用）

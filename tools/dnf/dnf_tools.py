@@ -2004,6 +2004,10 @@ class ParseAniTool:
                 y = r32()
                 delay = None
                 sound = None
+                # IMAGE RATE = 绘制缩放倍率（默认 1.0；如聚光 0.5 = 画成一半大），非锚点
+                rx = 1.0
+                ry = 1.0
+                coord = 0  # COORD 坐标系选择子（默认 0）；可能改变 IMAGE POS 的参考原点
                 prop_count = r16()
                 for _ in range(prop_count):
                     pt = r16()
@@ -2012,9 +2016,9 @@ class ParseAniTool:
                     if pt == ParseAniTool.LOOP or pt == ParseAniTool.SHADOW or pt == ParseAniTool.INTERPOLATION:
                         r8()
                     elif pt == ParseAniTool.COORD:
-                        r16()
+                        coord = r16()
                     elif pt == ParseAniTool.IMAGE_RATE:
-                        rfloat(); rfloat()
+                        rx = rfloat(); ry = rfloat()
                     elif pt == ParseAniTool.IMAGE_ROTATE:
                         r32()
                     elif pt == ParseAniTool.RGBA:
@@ -2037,7 +2041,6 @@ class ParseAniTool:
                         else:
                             sound = None
                         pos += n
-                        sounds.append(sound)
                     elif pt == ParseAniTool.SET_FLAG:
                         r32()
                     elif pt == ParseAniTool.LOOP_END:
@@ -2050,6 +2053,7 @@ class ParseAniTool:
                 frames.append({
                     'path': sprites[img_id] if 0 <= img_id < len(sprites) else '?',
                     'param': img_param, 'x': x, 'y': y, 'delay': delay, 'sound': sound,
+                    'rx': rx, 'ry': ry, 'coord': coord,
                 })
             except EOFError:
                 break  # 文件比声明略短，返回已解析帧
@@ -3531,6 +3535,123 @@ class NpkPartsTool:
 # 总入口：28 个子命令平铺注册（argparse choices 分发，argv 透传各 Tool.run）
 # ============================================================================
 
+class EffectAnimsTool:
+    """按效果时间轴 `.ani` 重导 {职业}_skills.json 的 effect.anims/delays/offsets（2026-09-26）。
+
+    背景：effect.anims 原先 = 效果素材目录的**完整列表**（把 (18)/(tn) 重复变体、obj_*/dodge 等
+    全装了进去），运行期又并行播放全部 → "多版本叠加"。本工具改为解析该技能的**效果时间轴**
+    `character/{job}/effect/animation/{dir}/*.ani`，只保留真正被引用的 IMG（= 提取目录名），并记录：
+      · delays[i]  = 该 anim 起始前"空白帧"延迟之和（ms）——还原 .ani 的前置延迟
+      · offsets[i] = 该 anim 的显示偏移 (x,y)（.ani 逐帧恒定，取首个有效帧）
+
+    用法: python tools/dnf/dnf_tools.py effect-anims [角色名...]（默认三职业全跑）
+    输出: 覆盖 main/player/{职业}/{职业}_skills.json 的 effect 字段（保持 indent=" " 不变）
+    未匹配到效果时间轴的技能**保持原样**（不破坏）。
+    """
+    JOBS = {
+        "GhostKnight_male":   ("swordman", ["{n}", "at{n}", "{n}ex", "at{n}ex", "{n}new"]),
+        "GhostKnight_female": ("swordman", ["at{n}", "at{n}new", "at{n}ex", "{n}", "{n}ex"]),
+        "Gunner_female":      ("gunner",   ["{n}", "at{n}", "{n}ex", "at{n}ex", "{n}new"]),
+    }
+    SCRIPT_ROOT = r"C:\Workspace\game\86幻境\86幻境客户端\Script_extracted"
+    PLAYER_DIR = r"C:\Workspace\4dev\godot\godot-demo\main\player"
+
+    @staticmethod
+    def _resolve_anim_dir(job, name, cands):
+        base = os.path.join(EffectAnimsTool.SCRIPT_ROOT, "character", job, "effect", "animation")
+        for c in cands:
+            d = os.path.join(base, c.format(n=name))
+            if os.path.isdir(d):
+                return d
+        return None
+
+    @staticmethod
+    def _parse_ani_track(path):
+        """→ (anim_name, start_delay_ms, (x,y), img, frame_delays, (rx,ry)) | None。
+        anim 名 = 首个有效帧 IMG 的 basename；(rx,ry) = IMAGE RATE 绘制缩放（默认 1.0）。"""
+        try:
+            data = open(path, "rb").read()
+            _sprites, frames = ParseAniTool.parse_ani(data)
+        except Exception as e:
+            print("    [解析失败]", os.path.basename(path), e)
+            return None
+        anim = None
+        img = ""
+        offset = (0, 0)
+        rate = (1.0, 1.0)
+        delay = 0
+        fd = []
+        seen = False
+        for f in frames:
+            p = f.get("path")
+            if p and p != "?":
+                if anim is None:
+                    img = p
+                    anim = os.path.basename(p)
+                    if anim.lower().endswith(".img"):
+                        anim = anim[:-4]
+                    offset = (int(f.get("x") or 0), int(f.get("y") or 0))
+                    rate = (float(f.get("rx", 1.0)), float(f.get("ry", 1.0)))
+                fd.append(int(f.get("delay") or 0))
+                seen = True
+            elif not seen:
+                delay += int(f.get("delay") or 0)
+        if anim is None:
+            return None
+        return (anim, delay, offset, img, fd, rate)
+
+    @staticmethod
+    def run(argv):
+        targets = [a for a in argv if a in EffectAnimsTool.JOBS] or list(EffectAnimsTool.JOBS.keys())
+        for ch in targets:
+            job, cands = EffectAnimsTool.JOBS[ch]
+            jpath = os.path.join(EffectAnimsTool.PLAYER_DIR, ch, ch + "_skills.json")
+            if not os.path.isfile(jpath):
+                print("跳过", ch, "：缺少", jpath)
+                continue
+            raw = open(jpath, encoding="utf-8").read()
+            data = json.loads(raw.lstrip("\ufeff"))
+            n_all = n_ok = n_anims = 0
+            for key, entry in data.items():
+                if not isinstance(entry, dict):
+                    continue
+                fx = entry.get("effect")
+                if not isinstance(fx, dict) or not fx.get("dir"):
+                    continue
+                n_all += 1
+                name = str(fx["dir"]).rstrip("/").split("/")[-1]
+                adir = EffectAnimsTool._resolve_anim_dir(job, name, cands)
+                if not adir:
+                    continue
+                anis = sorted(f for f in os.listdir(adir) if f.lower().endswith(".ani"))
+                anims, delays, offsets, rates, frame_delays = [], [], [], [], []
+                for a in anis:
+                    r = EffectAnimsTool._parse_ani_track(os.path.join(adir, a))
+                    if not r:
+                        continue
+                    # 只接受"引用了本技能效果目录 IMG"的时间轴——过滤共享目录里的无关 .ani
+                    if ("/effect/%s/" % name) not in str(r[3]).replace("\\", "/"):
+                        continue
+                    anims.append(r[0])
+                    delays.append(r[1])
+                    offsets.append([r[2][0], r[2][1]])
+                    rates.append([r[5][0], r[5][1]])
+                    frame_delays.append(r[4])
+                if not anims:
+                    continue
+                fx["anims"] = anims
+                fx["delays"] = delays
+                fx["offsets"] = offsets
+                fx["rates"] = rates
+                fx["frame_delays"] = frame_delays
+                n_ok += 1
+                n_anims += len(anims)
+            open(jpath, "w", encoding="utf-8", newline="").write(
+                json.dumps(data, ensure_ascii=False, indent=" "))
+            print("%s: effect 技能 %d → 重导 %d（共 %d anims）；%d 个未匹配效果时间轴，保持原样"
+                  % (ch, n_all, n_ok, n_anims, n_all - n_ok))
+
+
 SUBCOMMANDS = {
     # 提取类
     "chr-parser": ChrParserTool,
@@ -3551,6 +3672,7 @@ SUBCOMMANDS = {
     "gunner-config": GunnerConfigTool,
     "resolve-links": ResolveLinksTool,
     "parse-ptl": ParsePtlTool,
+    "effect-anims": EffectAnimsTool,
     "map-skill-sounds": MapSkillSoundsTool,
     # 注入类（原 inject_skills.py 三合一）
     "inject-growtype": InjectGrowtypeTool,

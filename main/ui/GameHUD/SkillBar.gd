@@ -6,6 +6,9 @@ class_name SkillBar extends Control
 ## 槽位按键触发时发出（action = 输入动作名如 "skill_q"；slot = 对应槽节点）
 signal skill_triggered(action: String, slot: Control)
 
+## 槽位按键松开时发出（蓄力技能需要"按住蓄力 / 松开施放"，如拔刀斩按 F）
+signal skill_released(action: String, slot: Control)
+
 ## 输入动作 → 槽节点名（顺序对应 6 列 × 2 行）
 const KEY_SLOTS: Dictionary = {
 	"skill_q": "SlotQ", "skill_w": "SlotW", "skill_e": "SlotE",
@@ -25,6 +28,10 @@ func _unhandled_input(event: InputEvent) -> void:
 			trigger_slot(action)
 			get_viewport().set_input_as_handled()
 			return
+		if event.is_action_released(action):
+			release_slot(action)
+			get_viewport().set_input_as_handled()
+			return
 
 
 ## 触发指定槽（输入路径与其他系统均可调用）
@@ -34,6 +41,13 @@ func trigger_slot(action: String) -> void:
 	skill_triggered.emit(action, slot)
 	if slot != null:
 		_flash(slot)
+
+
+## 松开指定槽（蓄力技能"松开施放"）：只发事件，不做高亮
+func release_slot(action: String) -> void:
+	var slot_name: String = KEY_SLOTS.get(action, "")
+	var slot := get_node_or_null("Slots/%s" % slot_name) as Control
+	skill_released.emit(action, slot)
 
 
 ## 触发反馈：槽短暂高亮

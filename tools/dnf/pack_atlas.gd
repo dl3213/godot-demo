@@ -15,6 +15,13 @@ const SOURCE_DIR := "C:/Workspace/4dev/godot/dnf-asset/"
 const PACKED_PREFIX := "res://main/player/"  # + {char}/, atlas 直接输出到角色目录，按角色动态拼接
 const MAX_ATLAS := 4096
 
+## 特效"线性减淡"选项（LINEARDODGE，2026-09-26）：DNF 光效用 additive/lineardodge 混合直出，
+## 直接按 RGBA 打包会留下不透明黑底（实测男鬼 88 个特效里 63 个有黑底，最高 85%）。
+## 开启后**仅对"背景为不透明黑"的特效帧**烘焙 alpha = max(r,g,b)（黑→透明、光斑保留，语义同
+## tools/dnf/lum_alpha.py）；已带正常 alpha 的帧不判定、不动，避免破坏常规混合特效。
+## 只作用于 effect/（equipment/growtype 不受影响）。
+const EFFECT_LINEARDODGE := true
+
 var _characters: Array[String] = ["GhostKnight_male", "GhostKnight_female", "Gunner_female"]
 var _packed_count: int = 0
 
@@ -25,8 +32,16 @@ func _initialize() -> void:
 
 func _run() -> void:
 	var t0 := Time.get_ticks_msec()
+	# 可选定向重打包（冒烟/单技能调试）：Godot ... --script tools/dnf/pack_atlas.gd -- <char> [skill]
+	# 无参数 = 全量打包（原行为）
+	var args := OS.get_cmdline_user_args()
 	for c in _characters:
-		_pack_character(c)
+		if args.size() > 0 and c != args[0]:
+			continue
+		if args.size() > 1:
+			_pack_effect_skill(c, SOURCE_DIR + c + "/effect/", args[1])
+		else:
+			_pack_character(c)
 	print("打包完成：共 ", _packed_count, " 层，耗时 ", Time.get_ticks_msec() - t0, "ms")
 	quit()
 
@@ -107,7 +122,8 @@ func _pack_effect_skill(c: String, effect_root: String, skill: String) -> void:
 			var fr: Dictionary = src_frames[i]
 			var w: int = int(fr.get("w", 0))
 			var h: int = int(fr.get("h", 0))
-			all_frames.append({"atlas": 0, "ax": 0, "ay": 0, "w": w, "h": h})
+			all_frames.append({"atlas": 0, "ax": 0, "ay": 0, "w": w, "h": h,
+					"x": int(fr.get("x", 0)), "y": int(fr.get("y", 0))})
 			if w <= 0 or h <= 0:
 				continue
 			var png := frames_dir.path_join("%04d.png" % i)
@@ -116,6 +132,9 @@ func _pack_effect_skill(c: String, effect_root: String, skill: String) -> void:
 			var img := Image.load_from_file(ProjectSettings.globalize_path(png))
 			if not img:
 				continue
+			# 线性减淡：仅当该帧背景为不透明黑时烘焙 alpha=max(r,g,b)（黑底→透明、光斑保留）
+			if EFFECT_LINEARDODGE and _has_black_bg(img):
+				_bake_lineardodge(img)
 			all_items.append({"anim": anim, "anim_idx": i, "img": img, "w": w, "h": h})
 			count += 1
 		anim_meta[anim] = {"start": start, "count": count}
@@ -324,3 +343,32 @@ func _read_json(path: String) -> Dictionary:
 		t = t.substr(1)
 	var d: Variant = JSON.parse_string(t)
 	return d if d is Dictionary else {}
+
+
+## 判定帧背景是否为"不透明黑"（四角 alpha≥128 且 RGB 近黑）：决定是否需线性减淡处理
+func _has_black_bg(img: Image) -> bool:
+	var w := img.get_width()
+	var h := img.get_height()
+	if w <= 0 or h <= 0:
+		return false
+	var corners := [Vector2i(0, 0), Vector2i(w - 1, 0), Vector2i(0, h - 1), Vector2i(w - 1, h - 1)]
+	for p: Vector2i in corners:
+		var c := img.get_pixelv(p)
+		if c.a < 0.5 or c.r > 0.06 or c.g > 0.06 or c.b > 0.06:
+			return false
+	return true
+
+
+## 线性减淡烘焙：alpha = max(r,g,b)（黑底→透明、光斑保留），RGB 不变（同 lum_alpha.py 语义）
+func _bake_lineardodge(img: Image) -> void:
+	if img.get_format() != Image.FORMAT_RGBA8:
+		img.convert(Image.FORMAT_RGBA8)
+	var w := img.get_width()
+	var h := img.get_height()
+	var data := img.get_data()
+	for i in w * h:
+		var r: int = data[i * 4]
+		var g: int = data[i * 4 + 1]
+		var b: int = data[i * 4 + 2]
+		data[i * 4 + 3] = maxi(r, maxi(g, b))
+	img.set_data(w, h, false, Image.FORMAT_RGBA8, data)

@@ -138,13 +138,38 @@ var _skill_combo_timer: float = 0.0        # 技能段间按键窗口倒计时
 
 # Skill effects (packed atlas + manifest, PACKED_PREFIX 约定)
 const EFFECT_FPS: float = 15.0
-const EFFECT_Z_INDEX: int = 500
+## 特效渲染层级：必须高过所有装备层的 z_index（= 装备数据的 layer_variation，三职业实测最大 2804），
+## 否则武器/头发等高层会盖住特效（2026-09-27 用户实测：聚光被人物盖住）。
+const EFFECT_Z_INDEX: int = 3000
+## 特效是否采用 .ani 显示偏移 (effect.offsets) + 帧在 IMG 画布内坐标（manifest frames.x/y）。
+## 模型：帧左上角 = 角色原点 + .ani(x,y) + 帧画布坐标(x,y)（随挥砍移动）；关闭则旧居中行为。
+const EFFECT_USE_ANI_OFFSET: bool = true
+## MP 回复速率单位：每秒回复 = chr_attributes 的 "MP regen speed" 值 × 本系数。
+## （默认 0.1：值 50 → 5 MP/s，约 28s 回满 140；调大加快，或直接改角色 JSON 的 mp_cost/MP MAX）
+const MP_REGEN_PER_SEC_UNIT: float = 0.1
 var _effect_root: Node2D = null          # 特效挂载点（Equipment/SkillEffects，跟随跳跃 Z 与朝向）
 var _effect_frames_cache: Dictionary = {}  # { anim_name: SpriteFrames }
 var _effect_nodes: Array = []            # 特效节点池（多子动画并行播放）
+var _effect_cast_id: int = 0             # 本次技能施放序号（延迟起播的特效据此判断是否已过时）
+var _fx_dnf_k := Vector2.ZERO            # DNF坐标→本节点坐标平移 k（= 当前动画 image_pos + _ref_center；与装备层同一锚点数学）
 var _skill_effect_offset: Vector2 = Vector2.ZERO  # 特效播放位置偏移（相对角色脚底，可调）
 var _skills_json: Dictionary = {}        # {职业}_skills.json 缓存（含 effect 字段）
 var _skills_json_loaded: bool = false
+var _hotbar_json: Dictionary = {}        # {职业}_hotbar.json 缓存（快捷栏 action 名 → skill key）
+var _hotbar_json_loaded: bool = false
+# 蓄力技能（拔刀斩）：按下技能键进入蓄力（播前段动画并停在 hold 帧，聚光循环），
+# 松开技能键后从 release_from 帧继续播（拔刀 + 刀身特效）。空 = 未蓄力。
+var _charging_skill_key: String = ""
+var _charge_hold_frame: int = -1
+var _charge_release_from: int = -1
+# 聚光覆盖值运行期微调（蓄力中按住 Ctrl + 方向键，Shift 加速 5px）；log 打印当前值，
+# 调到贴手后把数字写进 {职业}_skills.json 的 effect.offset_overrides 即可永久生效。
+var _dbg_charge_base := Vector2.ZERO
+var _dbg_charge_base_set: bool = false
+var _dbg_prev_up: bool = false
+var _dbg_prev_down: bool = false
+var _dbg_prev_left: bool = false
+var _dbg_prev_right: bool = false
 
 # Run/Dash/方向输入（组合：方向移动逻辑在 common/Playable.gd，本类持有组件）
 ## 方向移动组件脚本（preload 而非 class_name：--script/headless 全局类缓存未刷新时不可见）
@@ -867,9 +892,20 @@ func _update_attack_hitbox(anim_name: String, local_frame: int) -> void:
 	var area := _attack_box_node()
 	if area == null:
 		return
-		# 伤害 = 力量（stats.attack 实为 PVF `[physical attack]`=力量；见 CHR_STAT_MAP 注释）
-		area.damage = stats.attack if stats else 10.0
-	area.knockback = Vector2(50.0 * _facing_sign(), -20.0)
+	# 伤害 = 力量（stats.attack 实为 PVF `[physical attack]`=力量；见 CHR_STAT_MAP 注释）
+	# ⚠️ 2026-09-26 修正：原该行缩进在 `if area == null: return` 之内 → 死代码，伤害从未生效
+	area.damage = stats.attack if stats else 10.0
+	# 击退/浮空：技能若带 .atk 属性（push aside / lift up），按其取值（缩放 0.5 / 0.2），否则旧默认
+	var kb := Vector2(50.0, 20.0)
+	if current_skill_data != null:
+		var atk_v: Variant = _get_skills_json().get(current_skill_data.skill_id, {}).get("atk", {})
+		if atk_v is Dictionary and not (atk_v as Dictionary).is_empty():
+			var a1_v: Variant = (atk_v as Dictionary).values()[0]
+			if a1_v is Dictionary:
+				kb = Vector2(
+						float(str((a1_v as Dictionary).get("push aside", "100"))) * 0.5,
+						float(str((a1_v as Dictionary).get("lift up", "100"))) * 0.2)
+	area.knockback = Vector2(kb.x * _facing_sign(), -kb.y)
 
 
 ## 该动画是否**有任何**真实攻击盒数据（身体 ∪ 武器；frame < 0 = 全部帧）
@@ -1079,6 +1115,51 @@ func _process(delta: float) -> void:
 		else:
 			_editor_show_native_frames()
 		return
+
+	# MP 回复：按 chr_attributes 的 "MP regen speed"（此前该属性零消费 → 高耗蓝技能只能放一次）
+	if stats and current_state != State.Dead:
+		var mp_cap := stats.mp_max
+		if stats.mp < mp_cap:
+			var old_mp := stats.mp
+			stats.mp = minf(mp_cap, stats.mp + MP_REGEN_PER_SEC_UNIT * float(get_attr("MP regen speed", 50.0)) * delta)
+			if int(old_mp) != int(stats.mp):
+				mp_changed.emit(old_mp, stats.mp, mp_cap)
+
+	# 蓄力技能：按住期间停在 hold 帧（直接冻结 speed_scale，保持 is_playing；
+	# ⚠️ 不能用 _set_anim_speed(0)——它会把 _anim_speed_normal 也写成 0，松开后无法恢复）
+	if not _charging_skill_key.is_empty() and is_instance_valid(animated_sprite) and animated_sprite.sprite_frames != null:
+		if animated_sprite.frame >= _charge_hold_frame:
+			animated_sprite.frame = _charge_hold_frame
+			animated_sprite.speed_scale = 0.0
+			for n in _effect_nodes:
+				if is_instance_valid(n):
+					n.speed_scale = 0.0
+
+	# 聚光位置微调（蓄力中）：方向键 1px，叠加 Shift 5px；实时挪动 + log 打印覆盖值。
+	# ⚠️ 必须用原始 KEY_ 检测：project.godot 的 left/right/up/down 绑的是 Godot3 键码
+	#    (1677723x)，Godot4 匹配不上（移动/本微调都因此绕开 action）。
+	if not _charging_skill_key.is_empty() and _dbg_charge_base_set:
+		var st := 5.0 if Input.is_key_pressed(KEY_SHIFT) else 1.0
+		var nud := Vector2.ZERO
+		if Input.is_key_pressed(KEY_UP) and not _dbg_prev_up:
+			nud.y -= st
+		if Input.is_key_pressed(KEY_DOWN) and not _dbg_prev_down:
+			nud.y += st
+		if Input.is_key_pressed(KEY_LEFT) and not _dbg_prev_left:
+			nud.x -= st
+		if Input.is_key_pressed(KEY_RIGHT) and not _dbg_prev_right:
+			nud.x += st
+		_dbg_prev_up = Input.is_key_pressed(KEY_UP)
+		_dbg_prev_down = Input.is_key_pressed(KEY_DOWN)
+		_dbg_prev_left = Input.is_key_pressed(KEY_LEFT)
+		_dbg_prev_right = Input.is_key_pressed(KEY_RIGHT)
+		if nud != Vector2.ZERO:
+			_dbg_charge_base += nud
+			for n in _effect_nodes:
+				if is_instance_valid(n) and n.visible and n.has_meta("fx_anchor"):
+					n.set_meta("fx_anchor", _dbg_charge_base)
+					_apply_effect_offset(n)
+			log.info("聚光 offset_overrides = [{}, {}]", _dbg_charge_base.x, _dbg_charge_base.y)
 
 	# 方向输入（组合组件 Playable）：方向键边沿 + 双击检测 + 位移应用
 	_sync_playable()
@@ -1545,7 +1626,7 @@ func _try_use_skill(slot: int) -> void:
 
 
 ## 施放技能核心（slot 与指令两条路径共用）：
-## 按键连段推进 / 状态与 MP 冷却检查 / 进入 SkillActive / 特效 / 音效
+## 按键连段推进 / 状态与 MP 冷却检查 / 进入 SkillActive（动画存在时）/ 特效 / 音效。
 func _try_cast_skill(skill: SkillData) -> void:
 	if not skill:
 		return
@@ -1582,24 +1663,41 @@ func _try_cast_skill(skill: SkillData) -> void:
 	if SkillManager.instance:
 		SkillManager.instance.start_cooldown(skill.skill_id, skill.cooldown)
 
-	# Set skill data and enter cast state
-	current_skill_data = skill
-	# 多段技能动画队列：animation_names 非空时按序播放（按键推进，非自动衔接）
-	_skill_anim_queue.clear()
-	_skill_anim_queue.assign(skill.animation_names)
-	_skill_combo_step = 0
-	_skill_combo_timer = 0.0
-	skill_playing = true
-	_change_state(State.SkillActive)
-	skill_used.emit(skill.skill_id)
-
-	# 播放技能特效（packed atlas + manifest）
-	var fx := _get_skill_effect_cfg(skill.skill_id)
-	if not fx.is_empty():
-		_play_skill_effect(fx)
+	# 进入 SkillActive 播放技能动画（+ 特效）：仅当技能首段动画确实存在时才进入。
+	# ⚠️ 若动画缺失仍进入，_play_animation 会跳过 play()，旧动画（loop=true）的 is_playing() 恒真
+	# → _process 的 skill_playing 分支永久阻塞、角色锁死（2026-09-26 教训）。故加存在性门禁。
+	if _skill_has_body_anim(skill):
+		current_skill_data = skill
+		# 多段技能动画队列：animation_names 非空时按序播放（按键推进，非自动衔接）
+		_skill_anim_queue.clear()
+		_skill_anim_queue.assign(skill.animation_names)
+		_skill_combo_step = 0
+		_skill_combo_timer = 0.0
+		skill_playing = true
+		_change_state(State.SkillActive)
+		skill_used.emit(skill.skill_id)
+		# 播放技能特效（packed atlas + manifest）
+		var fx := _get_skill_effect_cfg(skill.skill_id)
+		if not fx.is_empty():
+			_play_skill_effect(fx)
+	else:
+		# 动画缺失（素材未就绪）：只走基本逻辑（MP/冷却已扣），不进入 SkillActive
+		skill_used.emit(skill.skill_id)
 
 	# 技能音效（sound 字段 → AudioManager.sfx 事件）
 	_play_skill_sfx(skill.skill_id)
+
+
+## 技能首段身体动画是否存在于当前 SpriteFrames（含大小写兜底）。决定能否进入 SkillActive。
+func _skill_has_body_anim(skill: SkillData) -> bool:
+	if skill == null or skill.animation_names.is_empty():
+		return false
+	if not (animated_sprite and animated_sprite.sprite_frames):
+		return false
+	var an: String = skill.animation_names[0]
+	if animated_sprite.sprite_frames.has_animation(an):
+		return true
+	return _find_animation_case_insensitive(an) != ""
 
 
 ## 技能音效：_skills.json 的 sound 字段（effect 音效 ogg），AudioManager.sfx 事件播放
@@ -1642,6 +1740,109 @@ func _get_skills_json() -> Dictionary:
 	if d is Dictionary:
 		_skills_json = d
 	return _skills_json
+
+
+## 读取 {职业}_hotbar.json（技能快捷栏映射：action 名 → skill key），带 BOM 剥离与缓存。
+## 文件不存在时返回空字典（该职业尚未配置快捷栏）。
+func get_hotbar() -> Dictionary:
+	if _hotbar_json_loaded:
+		return _hotbar_json
+	_hotbar_json_loaded = true
+	var json_path: String = get_script().resource_path.get_base_dir().path_join(
+		get_script().resource_path.get_file().get_basename() + "_hotbar.json"
+	)
+	var d: Variant = CharacterConfig.parse_json_file(json_path)
+	if d is Dictionary:
+		_hotbar_json = d
+	return _hotbar_json
+
+
+## 技能快捷栏施放入口：按 skill key 施放。含 growtype 合法性判定——不属于当前转职槽的技能
+## 直接忽略（避免快捷键在非对应转职误触发）。返回是否已尝试施放；状态/MP/冷却门禁仍由
+## _try_cast_skill 内部处理（静默失败）。
+func try_cast_skill_key(skill_key: String) -> bool:
+	if skill_key.is_empty():
+		return false
+	var entry: Variant = _get_skills_json().get(skill_key)
+	if not (entry is Dictionary):
+		return false
+	if not _skill_in_current_growtype(entry as Dictionary):
+		return false
+	var skill: SkillData = _build_skill_data(skill_key)
+	if skill == null:
+		return false
+	# 蓄力技能（有 charge 配置，如拔刀斩）：按下进入蓄力，松开由 release_skill_key 续播
+	var chg: Variant = (entry as Dictionary).get("charge", {})
+	if chg is Dictionary and (chg as Dictionary).has("hold"):
+		_start_charge_skill(skill_key, skill, chg as Dictionary)
+		return true
+	_try_cast_skill(skill)
+	return true
+
+
+## 进入蓄力：校验状态/MP/冷却并扣费，播技能首段动画（_process 会把它停在 hold 帧），
+## 同时播放 role="charge" 的特效（聚光，循环）。松开见 release_skill_key。
+func _start_charge_skill(skill_key: String, skill: SkillData, chg: Dictionary) -> bool:
+	if skill == null:
+		return false
+	if current_state not in [State.Stay, State.Move]:
+		return false
+	if stats.mp < skill.mp_cost:
+		return false
+	if SkillManager.instance and SkillManager.instance.is_on_cooldown(skill.skill_id):
+		return false
+	if not _skill_has_body_anim(skill):
+		return false
+	var old_mp := stats.mp
+	stats.mp -= skill.mp_cost
+	mp_changed.emit(old_mp, stats.mp, stats.mp_max)
+	if SkillManager.instance:
+		SkillManager.instance.start_cooldown(skill.skill_id, skill.cooldown)
+	current_skill_data = skill
+	_skill_anim_queue.clear()
+	_skill_anim_queue.assign(skill.animation_names)
+	_skill_combo_step = 0
+	_skill_combo_timer = 0.0
+	skill_playing = true
+	_charging_skill_key = skill_key
+	_charge_hold_frame = int(chg.get("hold", 0))
+	_charge_release_from = int(chg.get("release_from", _charge_hold_frame + 1))
+	_change_state(State.SkillActive)
+	skill_used.emit(skill.skill_id)
+	var fx := _get_skill_effect_cfg(skill.skill_id)
+	if not fx.is_empty():
+		_play_skill_effect(fx, 0, "charge")
+	_play_skill_sfx(skill.skill_id)
+	return true
+
+
+## 松开蓄力技能：从 release_from 帧继续播身体动画，并切到 role="release" 的特效（拔刀刀身）。
+func release_skill_key(skill_key: String) -> bool:
+	if _charging_skill_key.is_empty() or skill_key != _charging_skill_key:
+		return false
+	_charging_skill_key = ""
+	_charge_hold_frame = -1
+	var from := _charge_release_from
+	_charge_release_from = -1
+	if is_instance_valid(animated_sprite) and animated_sprite.sprite_frames != null and from >= 0:
+		animated_sprite.frame = from
+		_refresh_anim_speed()  # 解除蓄力冻结（速度归零），从 release_from 继续
+	if current_skill_data != null:
+		var fx := _get_skill_effect_cfg(current_skill_data.skill_id)
+		if not fx.is_empty():
+			_play_skill_effect(fx, _skill_combo_step, "release")
+	return true
+
+
+## 技能条目是否归属当前转职槽（growtype 含当前值或基础槽 0；规则同 _build_skill_command_table）
+func _skill_in_current_growtype(entry: Dictionary) -> bool:
+	var gv: Variant = entry.get("growtype", [])
+	if not (gv is Array):
+		return false
+	for v in gv:
+		if int(v) == growtype_index or int(v) == 0:
+			return true
+	return false
 
 
 ## 从技能 JSON 构建 SkillData。MP/冷却来自 .skl [dungeon] 段提取（inject_skill_balance.py）。
@@ -2132,6 +2333,15 @@ func _on_animated_frame_changed() -> void:
 	var _stay_pos: Variant = _anim_clips_data.get(_default_anim, {}).get("image_pos", [])
 	if _clip_pos is Array and _clip_pos.size() >= 2 and _stay_pos is Array and _stay_pos.size() >= 2:
 		_ref_center += Vector2(float(_clip_pos[0]) - float(_stay_pos[0]), float(_clip_pos[1]) - float(_stay_pos[1]))
+
+	# 特效定位基准：DNF坐标 → 本节点坐标平移 k = 当前动画 image_pos + _ref_center。
+	# 装备层与本帧渲染共用 _ref_center，故特效帧 node 坐标 = (ani偏移 + 帧画布坐标) − k（权威、无魔数）。
+	_fx_dnf_k = _ref_center
+	if _clip_pos is Array and _clip_pos.size() >= 2:
+		_fx_dnf_k += Vector2(float(_clip_pos[0]), float(_clip_pos[1]))
+	for _n in _effect_nodes:
+		if is_instance_valid(_n) and _n.visible:
+			_apply_effect_offset(_n)  # 身体换帧→特效同步（随武器挥动）
 
 	# Update equipment layers (from config.equipment.*.layers)
 	if _use_equip:
@@ -2707,14 +2917,22 @@ func _load_equipment_async() -> void:
 # 需加载帧集合（编辑器只加载默认动画帧；运行时加载所有动画用到的帧）
 # ============================================================================
 
-## 单个动画 clip 覆盖的帧集合（[start, start+count)）
+## 把一个 clip 覆盖的帧号加入集合：[start, start+count) + 显式 frames 数组。
+## ⚠️ frames 可能不连续/越出 [start,count) 区间（技能动画帧序有跳跃、重复），必须并入，
+## 否则 _preload_body_textures_packed 的 _frames_to_load 会漏帧、SpriteFrames 静默丢帧。
+func _add_clip_frames(clip: Dictionary, frames: Dictionary) -> void:
+	var start: int = clip.get("start", 0)
+	for i in range(clip.get("count", 0)):
+		frames[start + i] = true
+	for f in clip.get("frames", []):
+		frames[int(f)] = true
+
+
+## 单个动画 clip 覆盖的帧集合
 func _collect_frames_for_anim(anim_name: String) -> Dictionary:
 	var frames: Dictionary = {}
 	if _anim_clips_data.has(anim_name):
-		var clip: Dictionary = _anim_clips_data[anim_name]
-		var start: int = clip.get("start", 0)
-		for i in range(clip.get("count", 0)):
-			frames[start + i] = true
+		_add_clip_frames(_anim_clips_data[anim_name], frames)
 	return frames
 
 
@@ -2722,10 +2940,7 @@ func _collect_frames_for_anim(anim_name: String) -> Dictionary:
 func _collect_used_frame_indices() -> Dictionary:
 	var frames: Dictionary = {}
 	for anim_name: String in _anim_clips_data:
-		var clip: Dictionary = _anim_clips_data[anim_name]
-		var start: int = clip.get("start", 0)
-		for i in range(clip.get("count", 0)):
-			frames[start + i] = true
+		_add_clip_frames(_anim_clips_data[anim_name], frames)
 	return frames
 
 
@@ -2818,6 +3033,10 @@ func _build_sprite_frames_from_inline() -> void:
 		var loop: bool = clip.get("loop", false)
 		var start_frame: int = clip.get("start", 0)
 		var frame_count: int = clip.get("count", 0)
+		# 逐帧时长（ms，.ani 原样）：有则按 .ani 真实时序播（speed=1.0 + add_frame 带时长），
+		# 否则退回 fps 匀速。⚠️ 技能/攻击的起手停顿都靠这个还原（如拔刀斩第 0 帧 500ms）。
+		var delays: Array = clip.get("delay", [])
+		var use_delays: bool = not delays.is_empty()
 		anim_start_frames[anim_name] = start_frame
 
 		if frame_count <= 0:
@@ -2825,7 +3044,7 @@ func _build_sprite_frames_from_inline() -> void:
 
 		# 全量动画列表：所有动画都建条目（编辑器里只当前动画填了帧，其余为空）
 		sf.add_animation(anim_name)
-		sf.set_animation_speed(anim_name, fps)
+		sf.set_animation_speed(anim_name, 1.0 if use_delays else fps)
 		sf.set_animation_loop(anim_name, loop)
 
 		var loaded_count: int = 0
@@ -2834,15 +3053,16 @@ func _build_sprite_frames_from_inline() -> void:
 			# 精确帧号序列（技能动画帧可能不连续，如 113,114,115,116,118...）
 			anim_frame_seq[anim_name] = frame_seq
 			anim_start_frames[anim_name] = int(frame_seq[0])
-			for frame_idx: Variant in frame_seq:
-				if body_texture_cache.has(int(frame_idx)):
-					sf.add_frame(anim_name, body_texture_cache[int(frame_idx)])
+			for si in frame_seq.size():
+				var frame_idx: int = int(frame_seq[si])
+				if body_texture_cache.has(frame_idx):
+					sf.add_frame(anim_name, body_texture_cache[frame_idx], _clip_frame_dur(delays, si))
 					loaded_count += 1
 		else:
 			for i in range(frame_count):
 				var frame_idx: int = start_frame + i
 				if body_texture_cache.has(frame_idx):
-					sf.add_frame(anim_name, body_texture_cache[frame_idx])
+					sf.add_frame(anim_name, body_texture_cache[frame_idx], _clip_frame_dur(delays, i))
 					loaded_count += 1
 
 		if loaded_count == 0 and not Engine.is_editor_hint():
@@ -2856,6 +3076,13 @@ func _build_sprite_frames_from_inline() -> void:
 	animated_sprite.sprite_frames = sf
 	animated_sprite.animation = _default_anim
 	animated_sprite.play()
+
+
+## 逐帧时长（秒）：取 clip 的 delay[i]（ms）；无该帧数据则 1.0（退回由 fps 决定）。
+func _clip_frame_dur(delays: Array, i: int) -> float:
+	if i < 0 or i >= delays.size():
+		return 1.0
+	return maxf(0.016, float(delays[i]) / 1000.0)
 
 
 func _build_sprite_frames_from_file() -> void:
@@ -2952,50 +3179,139 @@ func _build_effect_root() -> void:
 		add_child(_effect_root)
 
 
-## 播放技能特效：anims 中每个子动画一个 AnimatedSprite2D 并行播放，播完停在末帧
-func _play_skill_effect(fx: Dictionary, seg_idx: int = 0) -> void:
+## 播放技能特效：anims 中每个子动画一个 AnimatedSprite2D 并行播放，播完停在末帧。
+## role 非空时只播 effects.phases 里标记为该角色的子动画（"charge" 蓄力段 / "release" 松开段）。
+func _play_skill_effect(fx: Dictionary, seg_idx: int = 0, role: String = "") -> void:
 	if not is_instance_valid(_effect_root):
 		return
+	_effect_cast_id += 1  # 本次施放序号：延迟起播的特效据此判断是否已被新施放取代
 	# 隐藏上一技能残留的特效节点
 	for n in _effect_nodes:
 		if is_instance_valid(n):
 			n.visible = false
 			n.stop()
 	# 当前段动画时长：与 _play_animation 相同的段索引逻辑（key_chain 用 _skill_combo_step 推进，自动连播 pop_front 后队首即当前段）
+	var seg_anim := ""
+	if current_skill_data and not _skill_anim_queue.is_empty():
+		seg_anim = _skill_anim_queue[clampi(_skill_combo_step, 0, _skill_anim_queue.size() - 1)]
 	var seg_duration := 0.0
-	if current_skill_data and not _skill_anim_queue.is_empty() and animated_sprite.sprite_frames:
-		var seg_anim: String = _skill_anim_queue[clampi(_skill_combo_step, 0, _skill_anim_queue.size() - 1)]
-		# 帧时长均匀（delay 未消费，每帧 duration 默认 1.0）→ 时长 = 帧数 / fps（SpriteFrames 无 get_animation_length）
+	if not seg_anim.is_empty() and animated_sprite.sprite_frames and animated_sprite.sprite_frames.has_animation(seg_anim):
 		var seg_fps := animated_sprite.sprite_frames.get_animation_speed(seg_anim)
-		if animated_sprite.sprite_frames.has_animation(seg_anim) and seg_fps > 0.0:
+		if seg_fps > 0.0:
 			seg_duration = animated_sprite.sprite_frames.get_frame_count(seg_anim) / seg_fps
+	# 身体逐帧 delay（ms，.ani 原样）：把特效的 phase（身体帧区间）换算成起始延迟/可用时长
+	var body_delays: Array = []
+	if not seg_anim.is_empty() and _anim_clips_data.has(seg_anim):
+		var bd: Variant = (_anim_clips_data[seg_anim] as Dictionary).get("delay", [])
+		if bd is Array:
+			body_delays = bd
 	var anims: Array = fx.get("anims", [])
 	var dir: String = fx.get("dir", "")
+	var segments: Array = fx.get("segments", [])
+	var delays: Array = fx.get("delays", [])          # 每 anim 起始延迟（ms，.ani 前置空白帧之和）
+	var frame_delays: Array = fx.get("frame_delays", [])  # 每 anim 逐帧时长（ms，.ani 原样）
+	var offsets: Array = fx.get("offsets", [])        # 每 anim 显示偏移 (x,y)（默认不消费，见 EFFECT_USE_ANI_OFFSET）
+	var rates: Array = fx.get("rates", [])            # 每 anim 绘制缩放（IMAGE RATE，默认 1.0）
+	var phases_r: Array = fx.get("phases", [])        # 每 anim 的角色标签（"charge"/"release"），配合 role 参数过滤
+	var offset_overrides: Array = fx.get("offset_overrides", [])  # 每 anim 手工覆盖显示偏移（优先于 .ani offsets；防 effect-anims 重导覆盖）
+	# 武器相关颜色变体：effect.sets{color:{anims,delays,offsets,frame_delays}} + weapon_colors/default_color
+	# （如拔刀斩：默认白 / 光剑蓝 / 太刀红）——按当前武器类型选一套
+	var sets_v: Variant = fx.get("sets", {})
+	if sets_v is Dictionary and not (sets_v as Dictionary).is_empty():
+		var wmap: Dictionary = fx.get("weapon_colors", {})
+		var color: String = str(wmap.get(_get_weapon_type(), fx.get("default_color", "")))
+		var st: Variant = (sets_v as Dictionary).get(color)
+		if not (st is Dictionary):
+			st = (sets_v as Dictionary).values()[0]
+		if st is Dictionary:
+			anims = (st as Dictionary).get("anims", anims)
+			delays = (st as Dictionary).get("delays", delays)
+			frame_delays = (st as Dictionary).get("frame_delays", frame_delays)
+			offsets = (st as Dictionary).get("offsets", offsets)
+			rates = (st as Dictionary).get("rates", rates)
+			phases_r = (st as Dictionary).get("phases", phases_r)
+			offset_overrides = (st as Dictionary).get("offset_overrides", offset_overrides)
 	if dir.is_empty() or anims.is_empty():
 		return
-	var segments: Array = fx.get("segments", [])
-	for anim_name in anims:
+	for ai in anims.size():
+		var anim_name: String = anims[ai]
+		# role 过滤：只播本阶段（charge 蓄力 / release 松开）对应的子动画
+		if not role.is_empty() and (ai >= phases_r.size() or str(phases_r[ai]) != role):
+			continue
 		# 按段裁剪帧范围：segments[seg_idx] = [start, end]；无 segments 配置则播全部帧
 		var frame_range: Array = []
 		if seg_idx >= 0 and seg_idx < segments.size() and segments[seg_idx] is Array:
 			frame_range = segments[seg_idx]
-		var sf := _load_effect_frames(dir, anim_name, frame_range)
+		var delay_ms := int(delays[ai]) if ai < delays.size() else 0
+		# 逐帧时长：优先 .ani 原时序，并把总时长裁到「段时长 − 起始延迟」，与身体动画同时结束。
+		# ⚠️ Godot SpriteFrames 无 set_frame_duration，只能在 add_frame 时给时长 → 先算好再加载。
+		var fds: Array = frame_delays[ai] if ai < frame_delays.size() else []
+		var dur_sec: Array = []
+		if not fds.is_empty():
+			var total_ms := 0
+			for d in fds:
+				total_ms += int(d)
+			var avail_ms := int(maxf(0.0, seg_duration - float(delay_ms) / 1000.0) * 1000.0)
+			var durs: Array = fds.duplicate()
+			if seg_duration > 0.0 and avail_ms > 0 and total_ms > avail_ms:
+				durs[durs.size() - 1] = maxi(0, int(durs[durs.size() - 1]) - (total_ms - avail_ms))
+			for d in durs:
+				dur_sec.append(maxf(0.016, int(d) / 1000.0))
+		var sf := _load_effect_frames(dir, anim_name, frame_range, dur_sec)
 		if sf == null:
 			continue
-		# 特效 fps 按段动画时长动态计算：特效总时长 = 动画段时长（帧数相同则同时结束）
 		var fx_frames := sf.get_frame_count(anim_name)
-		if seg_duration > 0.0 and fx_frames > 0:
+		if dur_sec.is_empty() and seg_duration > 0.0 and fx_frames > 0:
 			sf.set_animation_speed(anim_name, fx_frames / seg_duration)
 		var node := _ensure_effect_node(anim_name)
 		node.sprite_frames = sf
+		if role == "charge":
+			sf.set_animation_loop(anim_name, true)  # 蓄力聚光循环播放（.ani [LOOP] 1），按住期间一直亮
+		# 偏移：帧左上角 = 角色原点 + .ani 偏移 + 帧画布坐标（随挥砍移动）；无 offsets/**未重打包(无帧坐标)** 的保持居中
+		var coords: Array = sf.get_meta("fx_coords", [])
+		# 手工覆盖优先（effect.offset_overrides[ai]）——素材作者坐标不在手部时用（防 effect-anims 重导覆盖 offsets）
+		var ov: Variant = offset_overrides[ai] if ai < offset_overrides.size() else null
+		if not coords.is_empty() and ov is Array and (ov as Array).size() >= 2:
+			if role == "charge":
+				_dbg_charge_base = Vector2(float(ov[0]), float(ov[1]))
+				_dbg_charge_base_set = true
+				log.info("蓄力微调就绪：蓄力中按方向键调聚光（Shift=每次 5px），当前 offset_overrides = [{}, {}]",
+						_dbg_charge_base.x, _dbg_charge_base.y)
+			node.set_meta("fx_anchor", Vector2(float(ov[0]), float(ov[1])))
+			node.set_meta("fx_coords", coords)
+		elif EFFECT_USE_ANI_OFFSET and not coords.is_empty() and ai < offsets.size() and offsets[ai] is Array and (offsets[ai] as Array).size() >= 2:
+			node.set_meta("fx_anchor", Vector2(float(offsets[ai][0]), float(offsets[ai][1])))
+			node.set_meta("fx_coords", coords)
+		elif node.has_meta("fx_anchor"):
+			node.remove_meta("fx_anchor")
+		# IMAGE RATE：帧绘制缩放（默认 1.0；拔刀斩聚光 .ani 为 0.5）
+		var rate := Vector2.ONE
+		if ai < rates.size() and rates[ai] is Array and (rates[ai] as Array).size() >= 2:
+			rate = Vector2(float(rates[ai][0]), float(rates[ai][1]))
+		node.set_meta("fx_rate", rate)
 		node.position = _skill_effect_offset
 		node.flip_h = animated_sprite.flip_h
-		node.visible = true
-		node.play(anim_name)
 		node.speed_scale = _hitstop_scale()  # 冻结期间新起的特效也保持冻结
 		# 监听播完自动隐藏，防止特效残留在画面上
 		if not node.animation_finished.is_connected(_on_effect_finished.bind(node)):
 			node.animation_finished.connect(_on_effect_finished.bind(node))
+		if delay_ms > 0:
+			# 延迟起播（还原 .ani 前置延迟）：先隐藏停住，到期且仍是本次施放才显示播放
+			node.visible = false
+			node.stop()
+			var my_cast := _effect_cast_id
+			var an := anim_name
+			get_tree().create_timer(delay_ms / 1000.0).timeout.connect(func() -> void:
+				if my_cast == _effect_cast_id and is_instance_valid(node) and node.sprite_frames != null:
+					node.visible = true
+					node.play(an)
+					node.speed_scale = _hitstop_scale()
+					_apply_effect_offset(node)
+			, CONNECT_ONE_SHOT)
+		else:
+			node.visible = true
+			node.play(anim_name)
+			_apply_effect_offset(node)
 
 
 ## 特效播完自动隐藏（一次性连接，每次 play 前重新绑定）
@@ -3014,9 +3330,38 @@ func _ensure_effect_node(anim_name: String) -> AnimatedSprite2D:
 	n.name = anim_name
 	n.centered = true
 	n.z_index = EFFECT_Z_INDEX
+	n.frame_changed.connect(_apply_effect_offset.bind(n))
 	_effect_root.add_child(n)
 	_effect_nodes.append(n)
 	return n
+
+
+## 按 .ani 偏移 + 帧画布坐标摆放特效帧：帧左上角 = 角色原点 + (ani_x,ani_y) + (帧坐标)，
+## 随动画帧移动（对应武器挥砍）；朝向翻转时绕原点水平镜像。无 fx_anchor 则旧居中行为。
+func _apply_effect_offset(node: AnimatedSprite2D) -> void:
+	if not is_instance_valid(node) or node.sprite_frames == null:
+		return
+	if not node.has_meta("fx_anchor"):
+		node.centered = true
+		node.offset = Vector2.ZERO
+		node.scale = Vector2.ONE
+		return
+	var base: Vector2 = node.get_meta("fx_anchor", Vector2.ZERO)
+	var coords: Array = node.get_meta("fx_coords", [])
+	var c := Vector2.ZERO
+	if node.frame >= 0 and node.frame < coords.size() and coords[node.frame] is Vector2:
+		c = coords[node.frame]
+	var pos := base + c - _fx_dnf_k  # 帧左上角（本节点坐标）= (ani偏移 + 帧画布坐标) − k
+	# IMAGE RATE：整帧缩放（.ani 默认 1.0）。缩放以角色原点为基准（位置随之缩放）——
+	# 即"设计尺寸下的坐标 × rate"，故 scale 直接给节点、offset 仍填 pos（Godot 会把 offset 一起缩放）。
+	var rate: Vector2 = node.get_meta("fx_rate", Vector2.ONE)
+	if rate.x <= 0.0 or rate.y <= 0.0:
+		rate = Vector2.ONE
+	node.scale = rate
+	var tex: Texture2D = node.sprite_frames.get_frame_texture(node.animation, node.frame)
+	var w := tex.get_size().x if tex != null else 0.0
+	node.centered = false
+	node.offset = Vector2((-pos.x - w) if node.flip_h else pos.x, pos.y)
 
 
 ## 加载特效 SpriteFrames：skill 级合并 atlas + manifest（v3 格式）
@@ -3024,8 +3369,10 @@ func _ensure_effect_node(anim_name: String) -> AnimatedSprite2D:
 ##   {"atlas_files":["{skill}_atlas_0.png",...], "anims":{anim:{"start":i,"count":n}},
 ##    "frames":[{"atlas":k,"ax":..,"ay":..,"w":..,"h":..}]}（帧级图集索引，帧按 anim 顺序平铺）
 ## frame_range=[start,end] 时只取该 anim 帧中的子区间（segments 分段裁剪）
-func _load_effect_frames(dir: String, anim_name: String, frame_range: Array = []) -> SpriteFrames:
-	var cache_key := anim_name + str(frame_range)
+## frame_durations：逐帧时长（秒，与帧一一对应）；非空时用其驱动（animation_speed 设 1.0），
+##   否则退回 EFFECT_FPS 固定帧率。
+func _load_effect_frames(dir: String, anim_name: String, frame_range: Array = [], frame_durations: Array = []) -> SpriteFrames:
+	var cache_key := anim_name + str(frame_range) + str(frame_durations)
 	if _effect_frames_cache.has(cache_key):
 		return _effect_frames_cache[cache_key]
 	var frames_dir := "res://" + dir
@@ -3066,8 +3413,9 @@ func _load_effect_frames(dir: String, anim_name: String, frame_range: Array = []
 	var atlas_files: Array = (manifest as Dictionary).get("atlas_files", [])
 	var sf := SpriteFrames.new()
 	sf.add_animation(anim_name)
-	sf.set_animation_speed(anim_name, EFFECT_FPS)
+	sf.set_animation_speed(anim_name, 1.0 if not frame_durations.is_empty() else EFFECT_FPS)
 	sf.set_animation_loop(anim_name, false)
+	var frame_coords: Array = []  # 逐帧在 IMG 画布内的左上角坐标（供 _apply_effect_offset）
 	for i in range(lo, hi + 1):
 		if i < 0 or i >= manifest_frames.size():
 			continue
@@ -3085,10 +3433,18 @@ func _load_effect_frames(dir: String, anim_name: String, frame_range: Array = []
 		var at := AtlasTexture.new()
 		at.atlas = atlas_tex
 		at.region = Rect2(float(fr.get("ax", 0)), float(fr.get("ay", 0)), float(w), float(h))
-		sf.add_frame(anim_name, at)
+		# 逐帧时长（秒）；无则默认 1.0（由 animation_speed 决定实际时长）
+		var dur := 1.0
+		if not frame_durations.is_empty():
+			var fi := sf.get_frame_count(anim_name)
+			if fi < frame_durations.size():
+				dur = maxf(0.016, float(frame_durations[fi]))
+		sf.add_frame(anim_name, at, dur)
+		frame_coords.append(Vector2(float(fr.get("x", 0)), float(fr.get("y", 0))))
 	if sf.get_frame_count(anim_name) == 0:
 		push_warning("特效无有效帧: " + skill_name + "/" + anim_name)
 		return null
+	sf.set_meta("fx_coords", frame_coords)
 	_effect_frames_cache[cache_key] = sf
 	log.info("特效加载: {}/{} 帧={} range={} atlas×{}", skill_name, anim_name, sf.get_frame_count(anim_name), str(frame_range), atlas_files.size())
 	return sf
