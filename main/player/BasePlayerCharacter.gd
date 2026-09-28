@@ -157,6 +157,8 @@ var _skills_json: Dictionary = {}        # {职业}_skills.json 缓存（含 eff
 var _skills_json_loaded: bool = false
 var _hotbar_json: Dictionary = {}        # {职业}_hotbar.json 缓存（快捷栏 action 名 → skill key）
 var _hotbar_json_loaded: bool = false
+var _audio_map: Dictionary = {}          # config/dnf_audio_map.json 的 sounds（DNF audio.xml id → 本工程 ogg 文件名）
+var _audio_map_loaded: bool = false
 # 蓄力技能（拔刀斩）：按下技能键进入蓄力（播前段动画并停在 hold 帧，聚光循环），
 # 松开技能键后从 release_from 帧继续播（拔刀 + 刀身特效）。空 = 未蓄力。
 var _charging_skill_key: String = ""
@@ -1701,8 +1703,9 @@ func _try_cast_skill(skill: SkillData) -> void:
 		# 动画缺失（素材未就绪）：只走基本逻辑（MP/冷却已扣），不进入 SkillActive
 		skill_used.emit(skill.skill_id)
 
-	# 技能音效（sound 字段 → AudioManager.sfx 事件）
+	# 技能音效（sound 字段 → AudioManager.sfx 事件）+ 释放音/喊声（cast_sound / cast_voice）
 	_play_skill_sfx(skill.skill_id)
+	_play_skill_cast_sfx(skill.skill_id)
 
 
 ## 技能首段身体动画是否存在于当前 SpriteFrames（含大小写兜底）。决定能否进入 SkillActive。
@@ -1717,10 +1720,13 @@ func _skill_has_body_anim(skill: SkillData) -> bool:
 	return _find_animation_case_insensitive(an) != ""
 
 
-## 技能音效：_skills.json 的 sound 字段（effect 音效 ogg），AudioManager.sfx 事件播放
+## 技能音效：_skills.json 的 sound 字段（effect 音效 ogg），AudioManager.sfx 事件播放。
+## ⚠️ 若该技能配了 `segment_sounds`（按段音效）→ 此处**不播**，改由 `_play_segment_sfx()` 在每段开始时播。
 func _play_skill_sfx(skill_key: String) -> void:
 	var entry: Variant = _get_skills_json().get(skill_key)
 	if not (entry is Dictionary):
+		return
+	if (entry as Dictionary).has("segment_sounds"):
 		return
 	var snd: Variant = (entry as Dictionary).get("sound")
 	if not (snd is String) or snd == "":
@@ -1729,6 +1735,103 @@ func _play_skill_sfx(skill_key: String) -> void:
 	var bus: Node = get_tree().root.get_node_or_null("EventBus")
 	if bus:
 		bus.emit_signal("sfx_play", base + snd, 0.0, 0.0)
+
+
+## 技能**分段音效**：`_skills.json` 的 `segment_sounds[]`（每段一个条目，`sound/effect/` 下），
+## 由 `_play_skill_effect()` 在**每段开始**时调用（施放=段0 / 连段 / 自动连播 / 收招）；段索引越界取末段。
+## 条目可以是**字符串**（固定 ogg）或**字符串数组**（候选池，随机取一，对应 DNF audio.xml 的 `RANDOM` 组）。
+## 未配 `segment_sounds` 的技能不播（继续走单曲 `sound`，见 `_play_skill_sfx`）。
+func _play_segment_sfx(seg: int) -> void:
+	if current_skill_data == null:
+		return
+	var entry: Variant = _get_skills_json().get(current_skill_data.skill_id)
+	if not (entry is Dictionary):
+		return
+	var arr: Variant = (entry as Dictionary).get("segment_sounds")
+	if not (arr is Array) or (arr as Array).is_empty():
+		return
+	var pick: Variant = (arr as Array)[clampi(seg, 0, (arr as Array).size() - 1)]
+	var name := ""
+	if pick is Array:
+		var pool: Array = pick
+		if not pool.is_empty():
+			name = String(pool[randi() % pool.size()])
+	elif pick is String:
+		name = pick
+	if name.is_empty():
+		return
+	var bus: Node = get_tree().root.get_node_or_null("EventBus")
+	if bus:
+		bus.emit_signal("sfx_play", get_script().resource_path.get_base_dir().path_join("sound/effect/") + name, 0.0, 0.0)
+
+
+## 技能命中音：当前技能 `.atk[*].hit wav`（如 R_SQUARESWDC_HIT）→ config/dnf_audio_map.json →
+## 本职业 `sound/{weapon,effect,char}/<name>` 里实际存在的 ogg（返回候选列表，调用方随机取一）。
+## 无技能 / 技能无 atk / id 未收录 / 文件缺失 → 返回空（调用方退回本职业武器命中音）。
+func _skill_hit_sfx_paths() -> Array[String]:
+	var out: Array[String] = []
+	if current_skill_data == null:
+		return out
+	var entry: Variant = _get_skills_json().get(current_skill_data.skill_id)
+	var atk_v: Variant = (entry as Dictionary).get("atk", {}) if entry is Dictionary else {}
+	if not (atk_v is Dictionary):
+		return out
+	var smap := _get_audio_map()
+	if smap.is_empty():
+		return out
+	var base_dir: String = get_script().resource_path.get_base_dir()
+	for seg: Variant in (atk_v as Dictionary).values():
+		if not (seg is Dictionary):
+			continue
+		var wid := String((seg as Dictionary).get("hit wav", ""))
+		if wid.is_empty():
+			continue
+		for name: Variant in (smap.get(wid, []) as Array):
+			for sub: String in ["weapon", "effect", "char"]:
+				var p := base_dir.path_join("sound/%s/%s" % [sub, String(name)])
+				if FileAccess.file_exists(p) and not out.has(p):
+					out.append(p)
+	return out
+
+
+## 技能**释放音**：`_skills.json` 的 `cast_sound`（sfx 通道，`sound/effect/`）+ `cast_voice`（voice 通道，`sound/char/`；
+## 字符串或候选数组随机取一），于技能施放 / 蓄力开始时各播一次（音量 -8 与普攻喊声一致）。
+func _play_skill_cast_sfx(skill_key: String) -> void:
+	var entry: Variant = _get_skills_json().get(skill_key)
+	if not (entry is Dictionary):
+		return
+	var bus: Node = get_tree().root.get_node_or_null("EventBus")
+	if bus == null:
+		return
+	var base: String = get_script().resource_path.get_base_dir()
+	var cs: Variant = (entry as Dictionary).get("cast_sound")
+	if cs is String and cs != "":
+		bus.emit_signal("sfx_play", base.path_join("sound/effect/") + cs, 0.0, 0.0)
+	var cv: Variant = (entry as Dictionary).get("cast_voice")
+	var vname := ""
+	if cv is String:
+		vname = cv
+	elif cv is Array and not (cv as Array).is_empty():
+		vname = String((cv as Array)[randi() % (cv as Array).size()])
+	if vname != "":
+		bus.emit_signal("voice_play", base.path_join("sound/char/") + vname, -8.0, 0.0)
+
+
+## config/dnf_audio_map.json 懒加载（DNF audio.xml 的 id → 本工程 ogg 文件名）；缺失/坏文件 → 空
+func _get_audio_map() -> Dictionary:
+	if _audio_map_loaded:
+		return _audio_map
+	_audio_map_loaded = true
+	var path := "res://config/dnf_audio_map.json"
+	if not FileAccess.file_exists(path):
+		return _audio_map
+	var f := FileAccess.open(path, FileAccess.READ)
+	if f == null:
+		return _audio_map
+	var d: Variant = JSON.parse_string(f.get_as_text())
+	if d is Dictionary and (d as Dictionary).get("sounds") is Dictionary:
+		_audio_map = (d as Dictionary).get("sounds")
+	return _audio_map
 
 
 ## 按槽位触发技能：子类 _get_skill_key 决定技能，缺 SkillData 时从 {职业}_skills.json 构建
@@ -1830,6 +1933,7 @@ func _start_charge_skill(skill_key: String, skill: SkillData, chg: Dictionary) -
 	if not fx.is_empty():
 		_play_skill_effect(fx, 0, "charge")
 	_play_skill_sfx(skill.skill_id)
+	_play_skill_cast_sfx(skill.skill_id)
 	return true
 
 
@@ -2421,7 +2525,9 @@ func _attack_hitbox_enabled(_anim_name: String) -> bool:
 ## 攻击命中回调（敌人 HurtBox 命中后回发本盒 hit_landed）：播本职业的命中音效
 func _on_attack_landed(_target: Node, _damage: float) -> void:
 	apply_hitstop(HITSTOP_ATTACKER_MS)  # 攻方（玩家）hit stop
-	var paths: Array[String] = _get_attack_hit_sfx_paths()
+	var paths: Array[String] = _skill_hit_sfx_paths()   # 技能命中音优先（.atk hit wav → config/dnf_audio_map.json）
+	if paths.is_empty():
+		paths = _get_attack_hit_sfx_paths()             # 无技能命中音 → 本职业武器命中音
 	if paths.is_empty():
 		return
 	var bus := get_tree().root.get_node_or_null("EventBus")
@@ -3199,6 +3305,9 @@ func _build_effect_root() -> void:
 ## 播放技能特效：anims 中每个子动画一个 AnimatedSprite2D 并行播放，播完停在末帧。
 ## role 非空时只播 effects.phases 里标记为该角色的子动画（"charge" 蓄力段 / "release" 松开段）。
 func _play_skill_effect(fx: Dictionary, seg_idx: int = 0, role: String = "") -> void:
+	# 分段音效：本函数是"每段开始"的唯一入口 → 在此按段播音（蓄力 phase 不播，留给 release 段）
+	if role != "charge":
+		_play_segment_sfx(seg_idx)
 	if not is_instance_valid(_effect_root):
 		return
 	_effect_cast_id += 1  # 本次施放序号：延迟起播的特效据此判断是否已被新施放取代
