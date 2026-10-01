@@ -27,6 +27,36 @@ func _get_skill_key(slot: int) -> String:
 func _get_growtype_names() -> Array:
 	return ["鬼剑士", "剑魂", "鬼泣", "狂战士", "阿修罗", "剑影"]
 
+## 里·鬼剑术（weaponcombo）5 武器变体：武器类型 → 段名前缀。
+## 短剑 short / 太刀 blade / 钝器 blunt / 巨剑 heavy / 光剑 light（勿按英文直觉误配）。
+const WEAPONCOMBO_GROUPS := {
+	"ssword": "weaponcomboshort",
+	"katana": "weaponcomboblade",
+	"club": "weaponcomboblunt",
+	"hsword": "weaponcomboheavy",
+	"beamsword": "weaponcombolight",
+}
+
+## 技能动画名筛选（覆盖基类恒等钩子）：里·鬼剑术按当前装备武器取对应变体子集，
+## 其余技能保持原样（恒等）。段名是 `animation` 数组的 16 条，但按前缀分组（blunt4 位序错乱）。
+func _filter_skill_animation_names(skill: SkillData) -> Array:
+	var all: Array = skill.animation_names.duplicate() if skill else []
+	if skill and skill.skill_id.contains("weaponcombo"):
+		var prefix: String = WEAPONCOMBO_GROUPS.get(_get_weapon_type(), "weaponcomboblade")
+		var picked: Array = []
+		for a in all:
+			if String(a).begins_with(prefix):
+				picked.append(a)
+		if not picked.is_empty():
+			return picked
+	return all
+
+## 技能特效变体键（覆盖基类）：里·鬼剑术返回武器类型，对齐 effect 的 `segment_effects_by_weapon`。
+func _get_skill_effect_variant(skill: SkillData) -> String:
+	if skill and skill.skill_id.contains("weaponcombo"):
+		return _get_weapon_type()
+	return ""
+
 ## 普攻挥击音效：按当前装备武器类型分派（katana→kata 组 / ssword→minswd / club→stick / hsword→sqrswd / beamsword→beamswd）
 func _get_attack_swing_sfx_paths() -> Array[String]:
 	var base := "res://main/player/GhostKnight_male/sound/weapon/"

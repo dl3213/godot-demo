@@ -135,6 +135,7 @@ var current_skill_data: SkillData = null
 var _skill_anim_queue: Array[String] = []  # 多段技能动画序列（逐段播放，播完停在原地等按键）
 var _skill_combo_step: int = 0             # 技能当前段索引（多段按键：窗口内按技能键进下一段）
 var _skill_combo_timer: float = 0.0        # 技能段间按键窗口倒计时
+var _skill_anim_total: int = 0             # 本次施放**筛选后**的段总数（段索引计算用；勿用 animation_names.size()——那含被筛掉的其它武器段）
 
 # Skill effects (packed atlas + manifest, PACKED_PREFIX 约定)
 const EFFECT_FPS: float = 15.0
@@ -1285,7 +1286,7 @@ func _process(delta: float) -> void:
 					_play_animation(State.SkillActive)
 					var fx_final := _get_skill_effect_cfg(current_skill_data.skill_id)
 					if not fx_final.is_empty():
-						_play_skill_effect(fx_final, _skill_combo_step)
+						_play_skill_effect(fx_final, _skill_combo_step, "", _get_skill_effect_variant(current_skill_data))
 					return
 			elif in_skill_active and not current_skill_data.key_chain \
 					and _skill_anim_queue.size() > 1:
@@ -1659,7 +1660,7 @@ func _try_cast_skill(skill: SkillData) -> void:
 		# 重播当前段特效（按段裁剪帧范围）
 		var fx := _get_skill_effect_cfg(skill.skill_id)
 		if not fx.is_empty():
-			_play_skill_effect(fx, _skill_combo_step)
+			_play_skill_effect(fx, _skill_combo_step, "", _get_skill_effect_variant(skill))
 		return
 
 	if current_state not in [State.Stay, State.Move]:
@@ -1687,9 +1688,12 @@ func _try_cast_skill(skill: SkillData) -> void:
 	# → _process 的 skill_playing 分支永久阻塞、角色锁死（2026-09-26 教训）。故加存在性门禁。
 	if _skill_has_body_anim(skill):
 		current_skill_data = skill
-		# 多段技能动画队列：animation_names 非空时按序播放（按键推进，非自动衔接）
+		# 多段技能动画队列：animation_names 非空时按序播放（按键推进，非自动衔接）。
+		# 经 `_filter_skill_animation_names()` 过滤——默认恒等（其它职业/技能零影响）；
+		# 子类可覆盖做"按当前装备武器筛选变体"（如男鬼里·鬼剑术 5 武器 16 段）。
 		_skill_anim_queue.clear()
-		_skill_anim_queue.assign(skill.animation_names)
+		_skill_anim_queue.assign(_filter_skill_animation_names(skill))
+		_skill_anim_total = _skill_anim_queue.size()
 		_skill_combo_step = 0
 		_skill_combo_timer = 0.0
 		skill_playing = true
@@ -1698,7 +1702,7 @@ func _try_cast_skill(skill: SkillData) -> void:
 		# 播放技能特效（packed atlas + manifest）
 		var fx := _get_skill_effect_cfg(skill.skill_id)
 		if not fx.is_empty():
-			_play_skill_effect(fx)
+			_play_skill_effect(fx, 0, "", _get_skill_effect_variant(skill))
 	else:
 		# 动画缺失（素材未就绪）：只走基本逻辑（MP/冷却已扣），不进入 SkillActive
 		skill_used.emit(skill.skill_id)
@@ -1718,6 +1722,22 @@ func _skill_has_body_anim(skill: SkillData) -> bool:
 	if animated_sprite.sprite_frames.has_animation(an):
 		return true
 	return _find_animation_case_insensitive(an) != ""
+
+
+## 技能动画名筛选钩子（**默认恒等**）：返回本次施放实际要播放的动画名序列。
+## 基类恒等 → 其它职业/技能零影响。子类可覆盖做"按当前装备武器筛选变体"
+## （如男鬼里·鬼剑术：16 条 clip 分 5 武器，按 `_get_weapon_type()` 取对应子集）。
+func _filter_skill_animation_names(skill: SkillData) -> Array:
+	if skill == null:
+		return []
+	return skill.animation_names.duplicate()
+
+
+## 技能特效变体键钩子（**默认空串**）：用于"同一技能按变体（如武器类型）选不同特效分组"。
+## 基类返回 "" → `_play_skill_effect` 走原有 `segment_effects`。子类可覆盖返回变体键，
+## 对齐 effect 的 `segment_effects_by_weapon`（如男鬼里·鬼剑术按 `_get_weapon_type()`）。
+func _get_skill_effect_variant(_skill: SkillData) -> String:
+	return ""
 
 
 ## 技能音效：_skills.json 的 sound 字段（effect 音效 ogg），AudioManager.sfx 事件播放。
@@ -1921,6 +1941,7 @@ func _start_charge_skill(skill_key: String, skill: SkillData, chg: Dictionary) -
 	current_skill_data = skill
 	_skill_anim_queue.clear()
 	_skill_anim_queue.assign(skill.animation_names)
+	_skill_anim_total = _skill_anim_queue.size()
 	_skill_combo_step = 0
 	_skill_combo_timer = 0.0
 	skill_playing = true
@@ -1951,7 +1972,7 @@ func release_skill_key(skill_key: String) -> bool:
 	if current_skill_data != null:
 		var fx := _get_skill_effect_cfg(current_skill_data.skill_id)
 		if not fx.is_empty():
-			_play_skill_effect(fx, _skill_combo_step, "release")
+			_play_skill_effect(fx, _skill_combo_step, "release", _get_skill_effect_variant(current_skill_data))
 	return true
 
 
@@ -2388,8 +2409,8 @@ func _on_anim_finished(_state: State) -> void:
 					if current_skill_data:
 						var fx := _get_skill_effect_cfg(current_skill_data.skill_id)
 						if not fx.is_empty():
-							var cur_seg: int = current_skill_data.animation_names.size() - _skill_anim_queue.size()
-							_play_skill_effect(fx, cur_seg)
+							var cur_seg: int = _skill_anim_total - _skill_anim_queue.size()
+							_play_skill_effect(fx, cur_seg, "", _get_skill_effect_variant(current_skill_data))
 					return
 		skill_playing = false
 		current_skill_data = null
@@ -2525,6 +2546,9 @@ func _attack_hitbox_enabled(_anim_name: String) -> bool:
 ## 攻击命中回调（敌人 HurtBox 命中后回发本盒 hit_landed）：播本职业的命中音效
 func _on_attack_landed(_target: Node, _damage: float) -> void:
 	apply_hitstop(HITSTOP_ATTACKER_MS)  # 攻方（玩家）hit stop
+	# 技能显式禁用音效（如里·鬼剑术暂不配音效）：命中音整体跳过
+	if current_skill_data != null and _skill_sfx_disabled(current_skill_data.skill_id):
+		return
 	var paths: Array[String] = _skill_hit_sfx_paths()   # 技能命中音优先（.atk hit wav → config/dnf_audio_map.json）
 	if paths.is_empty():
 		paths = _get_attack_hit_sfx_paths()             # 无技能命中音 → 本职业武器命中音
@@ -2534,6 +2558,15 @@ func _on_attack_landed(_target: Node, _damage: float) -> void:
 	if bus == null:
 		return
 	bus.emit_signal("sfx_play", paths[randi() % paths.size()], 0.0, 0.0)
+
+
+## 技能是否显式禁用音效：`_skills.json` 条目 `"sfx_disabled": true`。
+## 当前用于里·鬼剑术（只保留动画，特效/音效暂缺）。
+func _skill_sfx_disabled(skill_key: String) -> bool:
+	var entry: Variant = _get_skills_json().get(skill_key)
+	if entry is Dictionary:
+		return bool((entry as Dictionary).get("sfx_disabled", false))
+	return false
 
 
 ## 当前动画 image_pos 相对 Stay 的差值（渲染锚点 _ref_center 按此平移）
@@ -3304,7 +3337,7 @@ func _build_effect_root() -> void:
 
 ## 播放技能特效：anims 中每个子动画一个 AnimatedSprite2D 并行播放，播完停在末帧。
 ## role 非空时只播 effects.phases 里标记为该角色的子动画（"charge" 蓄力段 / "release" 松开段）。
-func _play_skill_effect(fx: Dictionary, seg_idx: int = 0, role: String = "") -> void:
+func _play_skill_effect(fx: Dictionary, seg_idx: int = 0, role: String = "", variant: String = "") -> void:
 	# 分段音效：本函数是"每段开始"的唯一入口 → 在此按段播音（蓄力 phase 不播，留给 release 段）
 	if role != "charge":
 		_play_segment_sfx(seg_idx)
@@ -3364,17 +3397,36 @@ func _play_skill_effect(fx: Dictionary, seg_idx: int = 0, role: String = "") -> 
 			offset_overrides = (st as Dictionary).get("offset_overrides", offset_overrides)
 	# 段专属特效块（多段技能每段可用不同轨道/偏移/时长/帧）：优先于上面的全局值
 	var seg_effects: Array = fx.get("segment_effects", [])
+	# 按变体分组的段特效（如里·鬼剑术 5 武器）：fx.segment_effects_by_weapon[variant] 覆盖 segment_effects
+	if not variant.is_empty():
+		var sv: Variant = fx.get("segment_effects_by_weapon", {})
+		if sv is Dictionary and (sv as Dictionary).has(variant):
+			var vv: Variant = (sv as Dictionary).get(variant)
+			if vv is Array:
+				seg_effects = vv
 	if seg_idx >= 0 and seg_idx < seg_effects.size() and seg_effects[seg_idx] is Dictionary:
 		var sd: Dictionary = seg_effects[seg_idx]
-		anims = sd.get("anims", anims)
-		delays = sd.get("delays", delays)
-		frame_delays = sd.get("frame_delays", frame_delays)
-		offsets = sd.get("offsets", offsets)
-		frame_picks = sd.get("frame_picks", frame_picks)
-		frame_offsets = sd.get("frame_offsets", frame_offsets)
-		translates = sd.get("translates", translates)
-		fx_ids = sd.get("ids", fx_ids)
-		offset_overrides = sd.get("offset_overrides", offset_overrides)
+		# ⚠️ 段块命中时**严格自包含**：缺的键一律取空，绝不回退顶层扁平数组（跨武器污染 2026-10-01 教训）。
+		if variant.is_empty():
+			anims = sd.get("anims", anims)
+			delays = sd.get("delays", delays)
+			frame_delays = sd.get("frame_delays", frame_delays)
+			offsets = sd.get("offsets", offsets)
+			frame_picks = sd.get("frame_picks", frame_picks)
+			frame_offsets = sd.get("frame_offsets", frame_offsets)
+			translates = sd.get("translates", translates)
+			fx_ids = sd.get("ids", fx_ids)
+			offset_overrides = sd.get("offset_overrides", offset_overrides)
+		else:
+			anims = sd.get("anims", [])
+			delays = sd.get("delays", [])
+			frame_delays = sd.get("frame_delays", [])
+			offsets = sd.get("offsets", [])
+			frame_picks = sd.get("frame_picks", [])
+			frame_offsets = sd.get("frame_offsets", [])
+			translates = sd.get("translates", [])
+			fx_ids = sd.get("ids", [])
+			offset_overrides = sd.get("offset_overrides", [])
 	if dir.is_empty() or anims.is_empty():
 		return
 	for ai in anims.size():
@@ -3410,6 +3462,10 @@ func _play_skill_effect(fx: Dictionary, seg_idx: int = 0, role: String = "") -> 
 				durs[durs.size() - 1] = maxi(0, int(durs[durs.size() - 1]) - (total_ms - avail_ms))
 			for d in durs:
 				dur_sec.append(maxf(0.016, int(d) / 1000.0))
+		# 显式帧序号（段专属/变体块）：任意长度，避开 frame_range 的 2 项歧义（含占位帧跳过）
+		var ex_frames: Array = []
+		if ai < frame_picks.size() and frame_picks[ai] is Array:
+			ex_frames = frame_picks[ai]
 		var sf := _load_effect_frames(dir, anim_name, frame_range, dur_sec)
 		if sf == null:
 			continue
