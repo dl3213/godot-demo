@@ -11,6 +11,9 @@ signal bgm_stop(fade_out: float)
 signal sfx_play(path: String, volume_db: float, pan: float)
 ## 人物喊声（一次性，独立通道）
 signal voice_play(path: String, volume_db: float, pan: float)
+## 一次性音效/喊声——内存流版：运行时直读 SoundPacks NPK 解出的 AudioStream（不落 res:// 文件）
+signal sfx_play_stream(stream: AudioStream, volume_db: float, pan: float)
+signal voice_play_stream(stream: AudioStream, volume_db: float, pan: float)
 ## 循环音效（移动脚步/冲刺；AudioManager 维护单路循环槽，新循环替换旧循环）
 signal sfx_loop_start(path: String, volume_db: float, pan: float)
 signal sfx_loop_stop()

@@ -61,6 +61,10 @@ main/player/*/icon/
 main/player/*/equipment/
 main/player/*/sound/
 
+# 运行时直读用的客户端 NPK 副本（二进制，本地保留；规则同 assets/）
+main/player/*/npk/*.npk
+main/player/*/npk/*.NPK
+
 # GDExtension build temp copies (Windows write-lock artifacts)
 addons/lua-gdextension/build/~*
 
@@ -71,4 +75,3 @@ main/scene/SeriasRoom/assets/
 
 # 运行时 BGM 轮播断点（本地产物，不入库；保留项目根读写，不写项目外）
 serias_bgm.cfg
-

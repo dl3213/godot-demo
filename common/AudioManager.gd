@@ -10,6 +10,8 @@ extends Node
 ##   bgm_play / bgm_stop                    —— BGM 播放/停止（含淡入淡出）
 ##   sfx_play(path, vol_db, pan)            —— 一次性音效
 ##   voice_play(path, vol_db, pan)          —— 人物喊声
+##   sfx_play_stream(stream, vol_db, pan)   —— 一次性音效（内存流：运行时直读 SoundPacks NPK）
+##   voice_play_stream(stream, vol_db, pan) —— 人物喊声（同上）
 ##   sfx_loop_start(path, vol_db, pan)      —— 循环音效（新循环替换旧循环）
 ##   sfx_loop_stop()                        —— 停止循环音效
 ##   audio_bus_volume(bus, vol_db)          —— 通道音量（"bgm"/"sfx"/"voice"）
@@ -72,6 +74,8 @@ func _ready() -> void:
 	EventBus.bgm_stop.connect(_on_bgm_stop)
 	EventBus.sfx_play.connect(_on_sfx_play)
 	EventBus.voice_play.connect(_on_voice_play)
+	EventBus.sfx_play_stream.connect(_on_sfx_play_stream)
+	EventBus.voice_play_stream.connect(_on_voice_play_stream)
 	EventBus.sfx_loop_start.connect(_on_sfx_loop_start)
 	EventBus.sfx_loop_stop.connect(_on_sfx_loop_stop)
 	EventBus.audio_bus_volume.connect(_on_bus_volume)
@@ -115,6 +119,17 @@ func _on_sfx_play(path: String, volume_db: float = 0.0, pan: float = 0.0) -> voi
 
 func _on_voice_play(path: String, volume_db: float = 0.0, pan: float = 0.0) -> void:
 	var stream := _load_audio(path)
+	if stream:
+		_play_poly(_voice_poly, stream, volume_db, clampf(voice_pan + pan, -1.0, 1.0))
+
+
+## 内存流音效（运行时直读 SoundPacks NPK 解出的 AudioStream，不经 res:// 文件）
+func _on_sfx_play_stream(stream: AudioStream, volume_db: float = 0.0, pan: float = 0.0) -> void:
+	if stream:
+		_play_poly(_sfx_poly, stream, volume_db, clampf(sfx_pan + pan, -1.0, 1.0))
+
+
+func _on_voice_play_stream(stream: AudioStream, volume_db: float = 0.0, pan: float = 0.0) -> void:
 	if stream:
 		_play_poly(_voice_poly, stream, volume_db, clampf(voice_pan + pan, -1.0, 1.0))
 

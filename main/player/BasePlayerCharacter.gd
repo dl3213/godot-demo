@@ -150,6 +150,7 @@ const EFFECT_USE_ANI_OFFSET: bool = true
 const MP_REGEN_PER_SEC_UNIT: float = 0.1
 var _effect_root: Node2D = null          # 特效挂载点（Equipment/SkillEffects，跟随跳跃 Z 与朝向）
 var _effect_frames_cache: Dictionary = {}  # { anim_name: SpriteFrames }
+var _runtime_effect_cache: Dictionary = {}  # runtime 直读产出的 SpriteFrames（键含动画+帧选，与 baked 缓存隔离）
 var _effect_nodes: Array = []            # 特效节点池（多子动画并行播放）
 var _effect_cast_id: int = 0             # 本次技能施放序号（延迟起播的特效据此判断是否已过时）
 var _fx_dnf_k := Vector2.ZERO            # DNF坐标→本节点坐标平移 k（= 当前动画 image_pos + _ref_center；与装备层同一锚点数学）
@@ -186,6 +187,7 @@ var _key_prev_space := false
 var _key_prev_i := false
 var _key_prev_m := false
 var _key_prev_k := false
+var _key_prev_f9 := false   # F9：技能素材来源开关（baked ↔ runtime）调试键边沿
 
 # Hit
 var hit_timer: float = 0.0
@@ -1434,6 +1436,12 @@ func _handle_input() -> void:
 			set_growtype((growtype_index + 1) % names.size())
 	_key_prev_tab = tab_down
 
+	# F9：技能素材来源开关（baked ↔ runtime），仅对 config/skill_asset_source.json 里列出的技能生效
+	var f9_down := Input.is_key_pressed(KEY_F9)
+	if f9_down and not _key_prev_f9:
+		log.info("技能素材来源强制切换 → {}（仅作用于已配置技能）", DnfRuntimeAssets.toggle_force())
+	_key_prev_f9 = f9_down
+
 	# 指令输入喂入（方向边沿 + 终结键）：→→+Z / ↓↑+Z 等 DNF 指令技能
 	var just_dir := _get_just_pressed_dir()
 	var z_down := Input.is_key_pressed(KEY_Z)
@@ -1752,9 +1760,7 @@ func _play_skill_sfx(skill_key: String) -> void:
 	if not (snd is String) or snd == "":
 		return
 	var base: String = get_script().resource_path.get_base_dir().path_join("sound/effect/")
-	var bus: Node = get_tree().root.get_node_or_null("EventBus")
-	if bus:
-		bus.emit_signal("sfx_play", base + snd, 0.0, 0.0)
+	_emit_skill_audio(base + snd)
 
 
 ## 技能**分段音效**：`_skills.json` 的 `segment_sounds[]`（每段一个条目，`sound/effect/` 下），
@@ -1780,9 +1786,7 @@ func _play_segment_sfx(seg: int) -> void:
 		name = pick
 	if name.is_empty():
 		return
-	var bus: Node = get_tree().root.get_node_or_null("EventBus")
-	if bus:
-		bus.emit_signal("sfx_play", get_script().resource_path.get_base_dir().path_join("sound/effect/") + name, 0.0, 0.0)
+	_emit_skill_audio(get_script().resource_path.get_base_dir().path_join("sound/effect/") + name)
 
 
 ## 技能命中音：当前技能 `.atk[*].hit wav`（如 R_SQUARESWDC_HIT）→ config/dnf_audio_map.json →
@@ -1820,13 +1824,10 @@ func _play_skill_cast_sfx(skill_key: String) -> void:
 	var entry: Variant = _get_skills_json().get(skill_key)
 	if not (entry is Dictionary):
 		return
-	var bus: Node = get_tree().root.get_node_or_null("EventBus")
-	if bus == null:
-		return
 	var base: String = get_script().resource_path.get_base_dir()
 	var cs: Variant = (entry as Dictionary).get("cast_sound")
 	if cs is String and cs != "":
-		bus.emit_signal("sfx_play", base.path_join("sound/effect/") + cs, 0.0, 0.0)
+		_emit_skill_audio(base.path_join("sound/effect/") + cs, 0.0, false)
 	var cv: Variant = (entry as Dictionary).get("cast_voice")
 	var vname := ""
 	if cv is String:
@@ -1834,7 +1835,7 @@ func _play_skill_cast_sfx(skill_key: String) -> void:
 	elif cv is Array and not (cv as Array).is_empty():
 		vname = String((cv as Array)[randi() % (cv as Array).size()])
 	if vname != "":
-		bus.emit_signal("voice_play", base.path_join("sound/char/") + vname, -8.0, 0.0)
+		_emit_skill_audio(base.path_join("sound/char/") + vname, -8.0, true)
 
 
 ## config/dnf_audio_map.json 懒加载（DNF audio.xml 的 id → 本工程 ogg 文件名）；缺失/坏文件 → 空
@@ -2554,10 +2555,7 @@ func _on_attack_landed(_target: Node, _damage: float) -> void:
 		paths = _get_attack_hit_sfx_paths()             # 无技能命中音 → 本职业武器命中音
 	if paths.is_empty():
 		return
-	var bus := get_tree().root.get_node_or_null("EventBus")
-	if bus == null:
-		return
-	bus.emit_signal("sfx_play", paths[randi() % paths.size()], 0.0, 0.0)
+	_emit_skill_audio(paths[randi() % paths.size()], 0.0, false)
 
 
 ## 技能是否显式禁用音效：`_skills.json` 条目 `"sfx_disabled": true`。
@@ -3611,6 +3609,12 @@ func _apply_effect_offset(node: AnimatedSprite2D) -> void:
 ## frame_durations：逐帧时长（秒，与帧一一对应）；非空时用其驱动（animation_speed 设 1.0），
 ##   否则退回 EFFECT_FPS 固定帧率。
 func _load_effect_frames(dir: String, anim_name: String, frame_range: Array = [], frame_durations: Array = []) -> SpriteFrames:
+	# 素材来源开关：runtime = 运行时直读客户端 NPK+IMG（只对 config 里列出的技能生效）；
+	# 解码失败自动回落 baked atlas，保证任何时候都不会空手。
+	if current_skill_data != null and _skill_asset_mode(current_skill_data.skill_id) == "runtime":
+		var rt := _load_effect_frames_runtime(anim_name, frame_range, frame_durations)
+		if rt != null:
+			return rt
 	var cache_key := anim_name + str(frame_range) + str(frame_durations)
 	if _effect_frames_cache.has(cache_key):
 		return _effect_frames_cache[cache_key]
@@ -3694,6 +3698,107 @@ func _load_effect_frames(dir: String, anim_name: String, frame_range: Array = []
 	_effect_frames_cache[cache_key] = sf
 	log.info("特效加载: {}/{} 帧={} range={} atlas×{}", skill_name, anim_name, sf.get_frame_count(anim_name), str(frame_range), atlas_files.size())
 	return sf
+
+
+## 当前技能的素材来源：先查 F9 强制覆盖，再查 config/skill_asset_source.json（未列出的技能=baked）。
+func _skill_asset_mode(skill_key: String) -> String:
+	return DnfRuntimeAssets.mode_for(skill_key, _skill_slug(skill_key))
+
+
+## skill key → slug（"skill/swordman/gorecross.skl" → "gorecross"）；空 key 返回 ""。
+func _skill_slug(skill_key: String) -> String:
+	if skill_key.is_empty():
+		return ""
+	return skill_key.get_file().get_basename()
+
+
+## skill key → PVF 角色代码（"skill/swordman/gorecross.skl" → "swordman"）；解析不出时按角色目录兜底。
+func _pvf_char_code() -> String:
+	if current_skill_data != null:
+		var parts := current_skill_data.skill_id.split("/")
+		if parts.size() >= 2 and not parts[1].is_empty():
+			return parts[1]
+	match _char_name:
+		"GhostKnight_male", "GhostKnight_female":
+			return "swordman"
+		"Gunner_female":
+			return "gunner"
+	return ""
+
+
+## 运行时直读版特效帧：客户端 NPK → IMG → ImageTexture，按与 baked 完全相同的帧选规则
+## 与逐帧时长组装 SpriteFrames，并写 fx_coords（帧画布坐标）。
+## 失败（NPK 缺失 / 格式未支持 / 无有效帧）返回 null，由调用方回落 baked。
+func _load_effect_frames_runtime(anim_name: String, frame_range: Array, frame_durations: Array) -> SpriteFrames:
+	var slug := _skill_slug(current_skill_data.skill_id) if current_skill_data != null else ""
+	var code := _pvf_char_code()
+	if slug.is_empty() or code.is_empty():
+		return null
+	var key := "%s|%s|%s|%s|%s" % [_char_name, code, slug, anim_name, str(frame_range) + str(frame_durations)]
+	if _runtime_effect_cache.has(key):
+		return _runtime_effect_cache[key]
+	var frames := DnfRuntimeAssets.img_frames(code, slug, anim_name, _char_name)
+	if frames.is_empty():
+		return null
+	# 帧选取与 baked 同规则：>2 项=显式帧序号；=2 项=区间；空=全帧（IMG 内相对序号）
+	var pick: Array = []
+	if frame_range.size() > 2:
+		for v: Variant in frame_range:
+			pick.append(int(v))
+	elif frame_range.size() > 1:
+		for i in range(int(frame_range[0]), int(frame_range[1]) + 1):
+			pick.append(i)
+	else:
+		for i in frames.size():
+			pick.append(i)
+	var sf := SpriteFrames.new()
+	sf.add_animation(anim_name)
+	sf.set_animation_speed(anim_name, 1.0 if not frame_durations.is_empty() else EFFECT_FPS)
+	sf.set_animation_loop(anim_name, false)
+	var frame_coords: Array = []
+	var last_dur := 0.05
+	for i: int in pick:
+		if i < 0 or i >= frames.size():
+			continue
+		var fr: Dictionary = frames[i]
+		var w := int(fr.get("width", 0))
+		var h := int(fr.get("height", 0))
+		if w <= 1 or h <= 1:
+			continue  # 1×1 占位帧跳过（与 baked 一致）
+		var tex := DnfRuntimeAssets.frame_texture(code, slug, anim_name, i, _char_name)
+		if tex == null:
+			continue
+		var fi := sf.get_frame_count(anim_name)
+		var dur := last_dur
+		if fi < frame_durations.size():
+			dur = maxf(0.016, float(frame_durations[fi]))
+			last_dur = dur
+		sf.add_frame(anim_name, tex, dur)
+		frame_coords.append(Vector2(float(fr.get("x", 0)), float(fr.get("y", 0))))
+	if sf.get_frame_count(anim_name) == 0:
+		return null
+	sf.set_meta("fx_coords", frame_coords)
+	_runtime_effect_cache[key] = sf
+	log.info("特效运行时直读: {} / {} 帧={}", slug, anim_name, sf.get_frame_count(anim_name))
+	return sf
+
+
+## 技能音频统一出口：runtime 模式直读 SoundPacks NPK 解成 AudioStream（不经 res:// 文件）；
+## 未开运行时或直读失败 → 走原有 res:// 路径。is_voice=true 走 voice 通道，否则 sfx。
+## res_path 形如 res://main/player/{char}/sound/{char|effect|weapon}/{file}.ogg
+func _emit_skill_audio(res_path: String, volume_db: float = 0.0, is_voice: bool = false) -> void:
+	var bus := get_tree().root.get_node_or_null("EventBus")
+	if bus == null or res_path.is_empty():
+		return
+	if current_skill_data != null and _skill_asset_mode(current_skill_data.skill_id) == "runtime":
+		var category := res_path.get_base_dir().get_file()   # char / effect / weapon
+		var code := _pvf_char_code()
+		if not code.is_empty():
+			var stream := DnfRuntimeAssets.sound_stream(code, category, res_path.get_file(), _char_name)
+			if stream != null:
+				bus.emit_signal("voice_play_stream" if is_voice else "sfx_play_stream", stream, volume_db, 0.0)
+				return
+	bus.emit_signal("voice_play" if is_voice else "sfx_play", res_path, volume_db, 0.0)
 
 
 ## 加载特效图集纹理（带缓存，同一 atlas 文件复用 Texture2D）
