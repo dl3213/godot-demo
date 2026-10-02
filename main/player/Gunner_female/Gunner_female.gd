@@ -355,9 +355,48 @@ func _on_bullet_hit(_target: Node, _dmg: float) -> void:
 func _bullet_frames(anim: String) -> SpriteFrames:
 	if _bullet_frames_cache.has(anim):
 		return _bullet_frames_cache[anim]
-	var sf := _load_effect_frames(BULLET_DIR, anim)
+	# 素材来源（单一事实源，2026-10-03）：categories.bullet_atlas=runtime → 直读客户端 NPK；
+	# 否则读烘焙 atlas（**注意烘焙产物已随其它素材一起移出项目**，见归档 README）。
+	var sf: SpriteFrames = null
+	if DnfRuntimeAssets.category_mode("bullet_atlas", _char_name) == "runtime":
+		sf = _bullet_frames_runtime(anim)
+	else:
+		sf = _load_effect_frames(BULLET_DIR, anim)
 	if sf:
 		_bullet_frames_cache[anim] = sf
+	return sf
+
+
+## 子弹/弹壳 runtime 直读：客户端 `sprite/character/gunner/effect/bullet/{anim}.img`
+## （帧组装口径与 `_load_effect_frames` 一致：全帧、EFFECT_FPS、不循环、跳过 ≤1px 占位帧）。
+func _bullet_frames_runtime(anim: String) -> SpriteFrames:
+	# 子弹动画分散在三个子目录（2026-10-03 实测）：bullet/（pistol·bowgun·musket·1_tan_normal）、
+	# shooteffect/（handcannon001）、effect/ 根（automaticshell）。
+	var img := ""
+	var frames: Array = []
+	for cand: String in ["bullet", "shooteffect", ""]:
+		img = "sprite/character/gunner/effect/%s%s.img" % ["%s/" % cand if not cand.is_empty() else "", anim]
+		frames = DnfRuntimeAssets.img_frames_by_path(img, _char_name)
+		if not frames.is_empty():
+			break
+	if frames.is_empty():
+		push_warning("Gunner_female：子弹 runtime 直读失败（%s，已试 bullet/shooteffect/effect 三处）" % anim)
+		return null
+	var sf := SpriteFrames.new()
+	if sf.has_animation("default"):
+		sf.remove_animation("default")
+	sf.add_animation(anim)
+	sf.set_animation_speed(anim, EFFECT_FPS)
+	sf.set_animation_loop(anim, false)
+	for i in frames.size():
+		var fr: Dictionary = frames[i]
+		if int(fr.get("width", 0)) <= 1 or int(fr.get("height", 0)) <= 1:
+			continue
+		var tex: Texture2D = DnfRuntimeAssets.img_frame_texture(img, i, _char_name)
+		if tex != null:
+			sf.add_frame(anim, tex)
+	if sf.get_frame_count(anim) == 0:
+		return null
 	return sf
 
 
@@ -369,16 +408,15 @@ var _bullet_boxes_cache: Dictionary = {}
 func _bullet_boxes(anim: String) -> Array:
 	if _bullet_boxes_cache.has(anim):
 		return _bullet_boxes_cache[anim]
-	var manifest_path := "res://main/player/Gunner_female/effect/bullet/bullet_atlas.json"
+	# 盒数据是**元数据**（非素材），随 2026-10-03 素材移出而改为项目内独立 JSON（内容 = 原 manifest 的 boxes 字段）
+	var manifest_path := "res://main/player/Gunner_female/bullet_boxes.json"
 	var f := FileAccess.open(manifest_path, FileAccess.READ)
 	var boxes: Array = []
 	if f:
 		var data: Variant = JSON.parse_string(f.get_as_text())
 		f.close()
-		if data is Dictionary and (data as Dictionary).has("boxes"):
-			var all_boxes: Dictionary = (data as Dictionary)["boxes"]
-			if all_boxes.has(anim) and all_boxes[anim] is Array:
-				boxes = all_boxes[anim]
+		if data is Dictionary and (data as Dictionary).has(anim) and (data as Dictionary)[anim] is Array:
+			boxes = (data as Dictionary)[anim]
 	_bullet_boxes_cache[anim] = boxes
 	return boxes
 
