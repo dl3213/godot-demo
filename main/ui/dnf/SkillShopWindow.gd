@@ -160,10 +160,17 @@ func _create_skill_button(skill: Dictionary) -> Button:
 	btn.add_child(bg_rect)
 
 	var icon_path: String = skill.get("icon_path", "")
-	var resolved: String = _resolve_icon_path(icon_path)
 	var tex: Texture2D = null
-	if ResourceLoader.exists(resolved):
-		tex = load(resolved)
+	# 素材来源（单一事实源，2026-10-03）：categories.skill_icon=runtime → 客户端 NPK 直读（icon_img + icon_index）；
+	# 否则读离线烘焙 png（icon_path）。**runtime 读不到不回落**（就是没图标，DnfRuntimeAssets 已 push_warning）。
+	var icd := _icon_char_dir(skill)
+	if DnfRuntimeAssets.category_mode("skill_icon", icd) == "runtime":
+		tex = DnfRuntimeAssets.img_frame_texture(
+			str(skill.get("icon_img", "")), int(skill.get("icon_index", -1)), icd)
+	else:
+		var resolved: String = _resolve_icon_path(icon_path)
+		if ResourceLoader.exists(resolved):
+			tex = load(resolved)
 
 	var icon_rect := TextureRect.new()
 	icon_rect.anchor_right = 1.0
@@ -207,6 +214,19 @@ func _resolve_icon_path(icon_path: String) -> String:
 	if icon_path.begins_with("assets/"):
 		return "res://" + icon_path
 	return "res://assets/dnf/" + icon_path
+
+
+## 角色目录名（res://main/player/<char>/npk/ 的 <char>）：优先从 icon_path（assets/dnf/<char>/icon/…）取，
+## 其次问玩家 character_id。供 runtime 直读定位项目内 NPK 副本。
+func _icon_char_dir(skill: Dictionary) -> String:
+	var parts: PackedStringArray = str(skill.get("icon_path", "")).split("/")
+	if parts.size() >= 3 and parts[0] == "assets" and parts[1] == "dnf":
+		return parts[2]
+	if _player != null:
+		var cid: Variant = _player.get("character_id")
+		if cid != null and str(cid) != "":
+			return str(cid)
+	return ""
 
 
 func _on_skill_button_pressed(btn: Button) -> void:

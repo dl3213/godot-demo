@@ -3630,7 +3630,7 @@ func _load_effect_frames(dir: String, anim_name: String, frame_range: Array = []
 
 ## 当前技能的素材来源：先查 F9 强制覆盖，再查 config/skill_asset_source.json（未列出的技能=baked）。
 func _skill_asset_mode(skill_key: String) -> String:
-	return DnfRuntimeAssets.mode_for(skill_key, _skill_slug(skill_key))
+	return DnfRuntimeAssets.mode_for(skill_key, _skill_slug(skill_key), _char_name)
 
 
 ## skill key → slug（"skill/swordman/gorecross.skl" → "gorecross"）；空 key 返回 ""。

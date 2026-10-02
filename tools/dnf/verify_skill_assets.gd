@@ -49,7 +49,7 @@ func _run() -> void:
 	if args.size() >= 2:
 		targets.append([String(args[0]), String(args[1])])
 	elif args.size() == 1:
-		for slug: String in _runtime_slugs():
+		for slug: String in _runtime_slugs_for(String(args[0])):
 			targets.append([String(args[0]), slug])
 	else:
 		for cd: String in CHAR_CODES.keys():
@@ -58,7 +58,7 @@ func _run() -> void:
 					ProjectSettings.globalize_path("%s%s/npk" % [PLAYER_ROOT, cd])):
 				print("跳过 %s：无 npk/ 副本目录（runtime 不可用）" % cd)
 				continue
-			for slug: String in _runtime_slugs():
+			for slug: String in _runtime_slugs_for(cd):
 				targets.append([cd, slug])
 
 	print("=== 技能素材对拍 baked vs runtime ===")
@@ -69,6 +69,7 @@ func _run() -> void:
 	print("\n--- 汇总 ---")
 	print("动画 %d（不一致 %d）｜帧 %d｜像素差异合计 %d｜坐标差异帧 %d" % [
 		_anim_total, _anim_fail, _frame_total, _px_diff_total, _coord_diff_total])
+	_verify_icons()
 	if _anim_fail > 0 or _px_diff_total > 0:
 		print("结果：FAIL")
 		quit(1)
@@ -77,15 +78,21 @@ func _run() -> void:
 		quit(0)
 
 
-## config `skills` 里 source=runtime 的 slug 列表（= effect 目录名。
-func _runtime_slugs() -> Array:
+## config `skills` 里对**该角色** source=runtime 的 slug 列表（= effect 目录名）。条目声明 `chars` 时需命中。
+func _runtime_slugs_for(char_dir: String) -> Array:
 	var cfg := _read_json(CONFIG_PATH)
 	var listed: Variant = cfg.get("skills", {})
 	var out: Array = []
 	if listed is Dictionary:
 		for k: String in (listed as Dictionary).keys():
-			if _entry_source((listed as Dictionary)[k]) == "runtime":
-				out.append(k)
+			var v: Variant = (listed as Dictionary)[k]
+			if _entry_source(v) != "runtime":
+				continue
+			if v is Dictionary and (v as Dictionary).has("chars"):
+				var cs: Variant = (v as Dictionary)["chars"]
+				if cs is Array and not (cs as Array).has(char_dir):
+					continue
+			out.append(k)
 	return out
 
 
@@ -218,12 +225,17 @@ func _compare(a: Image, b: Image) -> Dictionary:
 	var n := 0
 	var a255_baked := 0
 	var a255_runtime := 0
+	var max_delta := 0
 	for i in range(0, mini(da.size(), db.size()), 4):
 		n += 1
 		if da[i + 3] == 255:
 			a255_baked += 1
 		if db[i + 3] == 255:
 			a255_runtime += 1
+		for c in 3:
+			var d := absi(int(da[i + c]) - int(db[i + c]))
+			if d > max_delta:
+				max_delta = d
 		var px_changed := false
 		if da[i] != db[i] or da[i + 1] != db[i + 1] or da[i + 2] != db[i + 2]:
 			rgb_diff += 1
@@ -234,7 +246,60 @@ func _compare(a: Image, b: Image) -> Dictionary:
 		if px_changed:
 			diff += 1
 	return {"ok": diff == 0, "diff": diff, "rgb": rgb_diff, "a": a_diff, "n": n,
-		"a255_baked": a255_baked, "a255_runtime": a255_runtime, "reason": ""}
+		"a255_baked": a255_baked, "a255_runtime": a255_runtime, "max_delta": max_delta, "reason": ""}
+
+
+## 技能图标对拍：categories.skill_icon=runtime 时，逐技能比「runtime IMG 帧」与「烘焙 png（icon_path）」。
+## 图标是整帧小图（28×28），能直接逐像素比；runtime 缺帧计入失败（单一事实源：不回落）。
+func _verify_icons() -> void:
+	print("\n=== 技能图标对拍 baked png ↔ runtime IMG ===")
+	for ch: String in CHAR_CODES.keys():
+		if DnfRuntimeAssets.category_mode("skill_icon", ch) != "runtime":
+			print("  %-18s （skill_icon 非 runtime，跳过）" % ch)
+			continue
+		var d := _read_json("%s%s/%s_skills.json" % [PLAYER_ROOT, ch, ch])
+		if d.is_empty():
+			continue
+		var n := 0
+		var ok := 0
+		var miss := 0
+		var bad := 0
+		for k: String in d.keys():
+			var v: Variant = d[k]
+			if not (v is Dictionary):
+				continue
+			var sk: Dictionary = v
+			var img_path := str(sk.get("icon_img", ""))
+			if img_path.is_empty():
+				continue
+			n += 1
+			var idx := int(sk.get("icon_index", -1))
+			var rt: Texture2D = DnfRuntimeAssets.img_frame_texture(img_path, idx, ch)
+			if rt == null:
+				miss += 1
+				continue
+			var cp := str(sk.get("icon_path", ""))
+			if cp.is_empty():
+				ok += 1   # 无烘焙 png（只有 icon_img+index）→ runtime 是唯一来源，不算差异
+				continue
+			var bp := "res://" + cp
+			var baked: Image = Image.load_from_file(ProjectSettings.globalize_path(bp)) if FileAccess.file_exists(bp) else null
+			if baked == null:
+				ok += 1   # 烘焙 png 未抽取（文件不存在）→ runtime 是唯一来源，不算差异
+				continue
+			var cmp := _compare(baked, rt.get_image())
+			if bool(cmp.get("ok", false)):
+				ok += 1
+			else:
+				bad += 1
+				var why := str(cmp.get("reason", ""))
+				if why.is_empty():
+					why = "差%d(RGB%d/A%d) maxΔ=%d" % [int(cmp.get("diff", 0)), int(cmp.get("rgb", 0)), int(cmp.get("a", 0)), int(cmp.get("max_delta", 0))]
+				print("  WARN %s %s icon#%d img=%s 与旧烘焙 png 有别：%s" % [ch, k, idx, img_path, why])
+		print("  %-18s 图标 %d（一致 %d｜与旧 png 有别 %d｜runtime 缺 %d）" % [ch, n, ok, bad, miss])
+		# 语义：runtime 缺帧＝真缺陷（计失败）；与**旧**烘焙 png 有别＝仅提示（旧 png 已不作为来源）
+		if miss > 0:
+			_anim_fail += 1
 
 
 func _read_json(path: String) -> Dictionary:

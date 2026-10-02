@@ -69,9 +69,16 @@ static func _entry_source(v: Variant) -> String:
 
 
 ## 该技能用哪种素材来源。未在配置 `skills` 里列出 → 一律 default（不参与 F9 切换）。
-static func mode_for(skill_key: String, slug: String = "") -> String:
+## char_dir 非空且条目声明了 `chars` 时：不在名单里的角色**不算已列出** → 走 default（baked）。
+## 用于「同一 slug 只有某个角色才有该技能的 runtime NPK」的情形（如男鬼 7 技能 vs 女鬼/女枪同名 slug）。
+static func mode_for(skill_key: String, slug: String = "", char_dir: String = "") -> String:
 	var cfg := config()
-	var m := _entry_source(_listed_entry(cfg.get("skills", {}), skill_key, slug))
+	var entry: Variant = _listed_entry(cfg.get("skills", {}), skill_key, slug)
+	if entry is Dictionary and (entry as Dictionary).has("chars"):
+		var cs: Variant = (entry as Dictionary)["chars"]
+		if cs is Array and not (cs as Array).has(char_dir):
+			return str(cfg.get("default", "baked"))
+	var m := _entry_source(entry)
 	if m.is_empty():
 		return str(cfg.get("default", "baked"))
 	if not _force_mode.is_empty():
@@ -191,6 +198,113 @@ static func frame_texture(char_code: String, slug: String, anim_name: String, fr
 
 
 # ============================================================================
+# 通用 IMG 直读（任意 IMG 逻辑路径 → NPK → 帧纹理）
+# ============================================================================
+
+const IMAGE_PACKS_DIR := "ImagePacks2"
+
+static var _dir_lower_cache: Dictionary = {}   # 目录(res:// 或绝对路径) -> {小写文件名: 实际文件名}
+
+
+## IMG 逻辑路径 → 所在 NPK 文件名。DNF 规则：NPK 名 = "sprite_" + IMG 目录（'/'→'_'）+ ".NPK"。
+## 实测：sprite/character/swordman/effect/skillicon.img → sprite_character_swordman_effect.NPK；
+## sprite/character/latentabilityicon.img → sprite_character.NPK。
+static func npk_name_for_img(img_path: String) -> String:
+	var p := img_path.replace("\\", "/").strip_edges()
+	while p.begins_with("/"):
+		p = p.substr(1)
+	var dir := p.get_base_dir()
+	if dir.is_empty():
+		return ""
+	return "sprite_" + dir.replace("/", "_") + ".NPK"
+
+
+## 目录内容的小写索引（大小写不敏感查找用；.NPK/.npk 在客户端里混用）。
+static func _dir_lower(dir: String) -> Dictionary:
+	if _dir_lower_cache.has(dir):
+		return _dir_lower_cache[dir]
+	var m: Dictionary = {}
+	var d := DirAccess.open(dir)
+	if d != null:
+		d.list_dir_begin()
+		var n := d.get_next()
+		while n != "":
+			if not d.current_is_dir():
+				m[n.to_lower()] = n
+			n = d.get_next()
+		d.list_dir_end()
+	_dir_lower_cache[dir] = m
+	return m
+
+
+## IMG 逻辑路径 → 所在 NPK 的实际路径（找不到返回 ""；按 npk_source 单一来源，不跨源回退）。
+static func img_npk_path(img_path: String, char_dir: String = "") -> String:
+	var npk_name := npk_name_for_img(img_path)
+	if npk_name.is_empty():
+		return ""
+	if npk_source() == "client":
+		var dir_abs := "%s/%s" % [client_root(), IMAGE_PACKS_DIR]
+		var hit := str(_dir_lower(dir_abs).get(npk_name.to_lower(), ""))
+		return "%s/%s" % [dir_abs, hit] if not hit.is_empty() else ""
+	if char_dir.is_empty():
+		return ""
+	var proj := "res://main/player/%s/npk" % char_dir
+	var hit2 := str(_dir_lower(proj).get(npk_name.to_lower(), ""))
+	return "%s/%s" % [proj, hit2] if not hit2.is_empty() else ""
+
+
+## 任意 IMG 逻辑路径的某帧纹理（runtime 直读的通用入口；缓存）。char_dir 供 npk_source=project 定位副本。
+static func img_frame_texture(img_path: String, frame_index: int, char_dir: String = "") -> Texture2D:
+	var key := "img|%s|%d|%s|%s" % [img_path, frame_index, char_dir, npk_source()]
+	if _tex_cache.has(key):
+		return _tex_cache[key]
+	var tex: Texture2D = null
+	var npk_path := img_npk_path(img_path, char_dir)
+	if not npk_path.is_empty():
+		var reader := npk(npk_path)
+		if reader != null:
+			var name := img_path.replace("\\", "/")
+			while name.begins_with("/"):
+				name = name.substr(1)
+			# IMG 级帧缓存：同一张 IMG 的多帧（如图标 atlas 取多个 index）只解码一次
+			var fkey := "imgf|%s|%s" % [npk_path, name]
+			var frames: Array
+			if _frames_cache.has(fkey):
+				frames = _frames_cache[fkey]
+			else:
+				var bytes := reader.read_bytes(name)
+				if bytes.is_empty():
+					var alt := reader.find_by_suffix("/" + name.get_file())
+					if not alt.is_empty():
+						bytes = reader.read_bytes(alt)
+				frames = DnfImgDecoder.decode(bytes).get("frames", []) if not bytes.is_empty() else []
+				_frames_cache[fkey] = frames
+			if frame_index >= 0 and frame_index < frames.size():
+				var im: Variant = (frames[frame_index] as Dictionary).get("image")
+				if im is Image:
+					tex = ImageTexture.create_from_image(im)
+	if tex == null:
+		push_warning("通用 IMG 直读失败：%s #%d（npk=%s）" % [img_path, frame_index, npk_path])
+	_tex_cache[key] = tex
+	return tex
+
+
+## 类别级来源开关（config 的 `categories`；未列出的类别走 default_mode）。与 `skills` 逐技能开关并列。
+## 条目可写字符串（全局，如 `"skill_icon": "runtime"`）或对象（按角色，如
+## `"skill_icon": {"GhostKnight_male": "runtime"}`；未列出的角色走 default_mode）。
+static func category_mode(name: String, char_dir: String = "", default_mode: String = "baked") -> String:
+	var cats: Variant = config().get("categories", {})
+	if cats is Dictionary and (cats as Dictionary).has(name):
+		var v: Variant = (cats as Dictionary)[name]
+		if v is Dictionary:
+			if not char_dir.is_empty() and (v as Dictionary).has(char_dir):
+				return str((v as Dictionary)[char_dir])
+			return default_mode
+		return str(v)
+	return default_mode
+
+
+# ============================================================================
 # SoundPacks
 # ============================================================================
 
@@ -238,3 +352,4 @@ static func clear_cache() -> void:
 	_frames_cache.clear()
 	_tex_cache.clear()
 	_stream_cache.clear()
+	_dir_lower_cache.clear()
