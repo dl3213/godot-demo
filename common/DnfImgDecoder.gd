@@ -11,6 +11,9 @@ extends RefCounted
 ##
 ## 返回的 frame.x / frame.y 即「该帧在画布内的摆放坐标」，与离线 dump_img_coords 口径一致。
 ## 尚未支持：DXT1/3/5（0x12-0x14）——遇到返回 null 图并记录 error。
+##
+## ⚠️ alpha 口径见 decode() 注释：16 位格式一律亮度；32 位「源 alpha 全不透明」才用亮度。
+##    2026-10-02 用男鬼 7 个已落地技能对拍旧烘焙 atlas 逐像素反推，6/7 完全一致（0 像素差）。
 
 const MAGIC := "Neople Img File"
 
@@ -33,6 +36,12 @@ const MODE_DEFLATE := 1
 
 ## 解码 IMG。返回 {"version": int, "frames": Array[Dictionary], "error": String}
 ## frame = {"type","link","width","height","x","y","canvas_w","canvas_h","image": Image|null}
+##
+## ⚠️ **alpha 口径（2026-10-02 对拍旧烘焙 atlas 逐像素反推，男鬼 7 技能验证）**：
+##   · 16 位格式（0x0E/0x0F）的 alpha 位在特效图里是无效的 → **一律 alpha = max(R,G,B)**
+##   · 32 位（0x10）→ 若该 IMG 所有帧的源 alpha **恒为 255**（等于没有 alpha，黑底特效）
+##     也取 **max(R,G,B)**；否则用源 alpha（真实的软边）
+##   混用是历史事实：同一技能的不同动画可能一个走源 alpha、一个走亮度。
 static func decode(data: PackedByteArray) -> Dictionary:
 	if data.size() < 32 or data.slice(0, 15).get_string_from_utf8() != MAGIC:
 		return {"version": 0, "frames": [], "error": "非 IMG 或数据过短"}
@@ -40,10 +49,9 @@ static func decode(data: PackedByteArray) -> Dictionary:
 	var frame_count := data.decode_u32(28)
 	# indexLength 是 int64；IMG 索引不可能超过 4GB，取低 32 位即可。
 	var index_length := data.decode_u32(16)
-	var data_off := 32 + index_length
-	var frames: Array = []
+	var metas: Array = []
 	var pos := 32
-	var dpos := data_off
+	var dpos := 32 + index_length
 	for i in frame_count:
 		if pos + 8 > data.size():
 			break
@@ -54,30 +62,46 @@ static func decode(data: PackedByteArray) -> Dictionary:
 			var link := comp
 			if link > 0x7FFFFFFF:
 				link = -1
-			frames.append({
-				"type": ftype, "link": link,
-				"width": 0, "height": 0, "x": 0, "y": 0,
-				"canvas_w": 0, "canvas_h": 0, "image": null,
-			})
+			metas.append({"type": ftype, "link": link, "width": 0, "height": 0,
+				"x": 0, "y": 0, "canvas_w": 0, "canvas_h": 0, "px": PackedByteArray()})
 			pos += 8
 			continue
 		if pos + 36 > data.size():
 			break
-		var w := data.decode_u32(pos + 8)
-		var h := data.decode_u32(pos + 12)
 		var length := data.decode_u32(pos + 16)
-		var fx := data.decode_s32(pos + 20)
-		var fy := data.decode_s32(pos + 24)
-		var cw := data.decode_u32(pos + 28)
-		var ch := data.decode_u32(pos + 32)
 		var raw := data.slice(dpos, mini(dpos + length, data.size()))
 		dpos += length
-		pos += 36
-		frames.append({
+		metas.append({
 			"type": ftype, "link": -1,
-			"width": w, "height": h, "x": fx, "y": fy,
-			"canvas_w": cw, "canvas_h": ch,
-			"image": _decode_pixels(raw, ftype, comp, w, h, data, index_length),
+			"width": data.decode_u32(pos + 8), "height": data.decode_u32(pos + 12),
+			"x": data.decode_s32(pos + 20), "y": data.decode_s32(pos + 24),
+			"canvas_w": data.decode_u32(pos + 28), "canvas_h": data.decode_u32(pos + 32),
+			"px": _inflate(raw, ftype, comp, data.decode_u32(pos + 8), data.decode_u32(pos + 12)),
+		})
+		pos += 36
+	# 源 alpha 是否恒为不透明（整张 IMG 一起判定；只由 0x10 帧决定）
+	var uniform_opaque := true
+	for m: Dictionary in metas:
+		if int(m["type"]) == T_ARGB_8888:
+			var p: PackedByteArray = m["px"]
+			var k := 3
+			while k < p.size():
+				if p[k] != 255:
+					uniform_opaque = false
+					break
+				k += 4
+			if not uniform_opaque:
+				break
+	var frames: Array = []
+	for m: Dictionary in metas:
+		var img: Image = null
+		if int(m["type"]) != T_LINK:
+			img = _to_image(m["px"], int(m["type"]), int(m["width"]), int(m["height"]),
+				data, index_length, uniform_opaque)
+		frames.append({
+			"type": m["type"], "link": m["link"],
+			"width": m["width"], "height": m["height"], "x": m["x"], "y": m["y"],
+			"canvas_w": m["canvas_w"], "canvas_h": m["canvas_h"], "image": img,
 		})
 	# LINK 解析：复制被引用帧的图与坐标
 	for i in frames.size():
@@ -107,20 +131,24 @@ static func _bytes_per_pixel(ftype: int) -> int:
 	return 0
 
 
-static func _decode_pixels(raw: PackedByteArray, ftype: int, comp: int, w: int, h: int,
-		full: PackedByteArray, index_length: int) -> Image:
+## 只做压缩解码（裸/zlib），返回原始像素字节；失败返回空。
+static func _inflate(raw: PackedByteArray, ftype: int, comp: int, w: int, h: int) -> PackedByteArray:
 	if w <= 0 or h <= 0 or raw.is_empty():
-		return null
-	var bytes := raw
+		return PackedByteArray()
+	if comp == C_NONE:
+		return raw
 	if comp == C_ZLIB or comp == C_DDS_ZLIB:
 		var bpp := _bytes_per_pixel(ftype)
 		if bpp <= 0:
-			return null
-		var expect := w * h * bpp
-		bytes = raw.decompress(expect, MODE_DEFLATE)
-		if bytes.is_empty():
-			return null
-	elif comp != C_NONE:
+			return PackedByteArray()
+		return raw.decompress(w * h * bpp, MODE_DEFLATE)
+	return PackedByteArray()
+
+
+## 原始像素 → Image（BGRA8888 / 1555 / 4444 / 调色板），按上面的 alpha 口径处理。
+static func _to_image(bytes: PackedByteArray, ftype: int, w: int, h: int,
+		full: PackedByteArray, index_length: int, uniform_opaque: bool) -> Image:
+	if bytes.is_empty() or w <= 0 or h <= 0:
 		return null
 	var out := PackedByteArray()
 	out.resize(w * h * 4)
@@ -130,32 +158,37 @@ static func _decode_pixels(raw: PackedByteArray, ftype: int, comp: int, w: int, 
 				return null
 			for i in w * h:
 				var s := i * 4
-				out[s] = bytes[s + 2]
-				out[s + 1] = bytes[s + 1]
-				out[s + 2] = bytes[s]
-				out[s + 3] = bytes[s + 3]
+				var r := bytes[s + 2]
+				var g := bytes[s + 1]
+				var b := bytes[s]
+				out[s] = r
+				out[s + 1] = g
+				out[s + 2] = b
+				out[s + 3] = maxi(r, maxi(g, b)) if uniform_opaque else bytes[s + 3]
 		T_ARGB_1555:
-			# ⚠️ 本项目既有烘焙管线对该格式（0x0E）的既有口径是「R5G5B5 + alpha = 红通道」：
-			#    这批素材 bit15 恒为 1，若按标准 1bit alpha 解 → 整帧全不透明 = 一个大黑框（实测）。
-			#    为保持 runtime 与 baked 外观一致，此处照既有管线处理（A = R）。
 			if bytes.size() < w * h * 2:
 				return null
 			for i in w * h:
 				var v := bytes.decode_u16(i * 2)
 				var r := ((v >> 10) & 0x1F) * 8
+				var g := ((v >> 5) & 0x1F) * 8
+				var b := (v & 0x1F) * 8
 				out[i * 4] = r
-				out[i * 4 + 1] = ((v >> 5) & 0x1F) * 8
-				out[i * 4 + 2] = (v & 0x1F) * 8
-				out[i * 4 + 3] = r
+				out[i * 4 + 1] = g
+				out[i * 4 + 2] = b
+				out[i * 4 + 3] = maxi(r, maxi(g, b))
 		T_ARGB_4444:
 			if bytes.size() < w * h * 2:
 				return null
 			for i in w * h:
 				var v := bytes.decode_u16(i * 2)
-				out[i * 4] = ((v >> 8) & 0x0F) * 17
-				out[i * 4 + 1] = ((v >> 4) & 0x0F) * 17
-				out[i * 4 + 2] = (v & 0x0F) * 17
-				out[i * 4 + 3] = ((v >> 12) & 0x0F) * 17
+				var r := ((v >> 8) & 0x0F) * 17
+				var g := ((v >> 4) & 0x0F) * 17
+				var b := (v & 0x0F) * 17
+				out[i * 4] = r
+				out[i * 4 + 1] = g
+				out[i * 4 + 2] = b
+				out[i * 4 + 3] = maxi(r, maxi(g, b))
 		T_PALETTED:
 			var pal_count := index_length / 4
 			if bytes.size() < w * h or pal_count <= 0:
