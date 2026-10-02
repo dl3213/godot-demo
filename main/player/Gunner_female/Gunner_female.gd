@@ -19,6 +19,11 @@ static func _initialize(parent: Node) -> void:
 		log.info("Gunner_female 单例初始化完成")
 
 ## 总击数 = n + 1（n = a1s 连射次数，见 _attack_states_of_hit；一轮射击 = n 次 a1s + 1 次 a2s）
+## 装备栏 UI 节点名（单一事实源，见基类）：女枪尚未接入新装备栏窗口 DnfInventory，沿用旧 EquipPanel
+func _equip_ui_node_name() -> String:
+	return "EquipPanel"
+
+
 func _get_max_combo() -> int:
 	match _get_weapon_type():
 		"revolver":
@@ -303,10 +308,21 @@ func _eject_origin(facing_sign: float) -> Vector2:
 
 ## 从枪口发射当前武器子弹（带散步：PVF 无散布数据（客户端硬编码），
 ## 按 DNF 武器特性设定——枪类准、手炮散步大）
+## 当前武器的子弹配置。**单一事实源（2026-10-02）**：`BULLET_CFG` 是唯一来源；
+## 未知武器**不冒充左轮**，报出 warning 并返回空（调用方跳过本次开火）。
+func _bullet_cfg() -> Dictionary:
+	var wt := _get_weapon_type()
+	if BULLET_CFG.has(wt):
+		return BULLET_CFG[wt]
+	push_warning("Gunner_female：未知武器类型 '%s'（不在 BULLET_CFG）→ 本次不开火" % wt)
+	return {}
+
+
 func _spawn_bullet() -> void:
 	var facing_sign: float = 1.0 if not animated_sprite.flip_h else -1.0
-	var wtype := _get_weapon_type()
-	var cfg: Dictionary = BULLET_CFG.get(wtype, BULLET_CFG["revolver"])
+	var cfg := _bullet_cfg()
+	if cfg.is_empty():
+		return   # 未知武器：报过 warning 了，不冒充左轮参数
 	var frames := _bullet_frames(cfg["anim"])
 	if frames == null:
 		log.error("子弹发射失败：{} 帧加载失败（检查 bullet atlas 是否打包）", cfg["anim"])
@@ -379,7 +395,9 @@ func _draw() -> void:
 		return
 	# 枪口水平检测线：从枪口到射程末端，显示子弹飞行路径高度 + 散布扇形
 	var facing: float = 1.0 if not animated_sprite.flip_h else -1.0
-	var cfg: Dictionary = BULLET_CFG.get(_get_weapon_type(), BULLET_CFG["revolver"])
+	var cfg := _bullet_cfg()
+	if cfg.is_empty():
+		return
 	var muzzle := Vector2(MUZZLE_OFFSET.x * facing, MUZZLE_OFFSET.y)
 	var end := Vector2(muzzle.x + float(cfg["range"]) * facing, muzzle.y)
 	draw_line(muzzle, end, Color(1, 1, 0, 0.6), 1.0)

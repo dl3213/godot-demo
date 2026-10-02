@@ -84,8 +84,8 @@ weapon_dirs = PackedStringArray()
 script = ExtResource("10_boxgroup")
 
 [node name="HitArea" type="Area2D" parent="BoxPainter/AttackBoxes" unique_id=1931990840]
-collision_layer = 4
-collision_mask = 64
+collision_layer = 0
+collision_mask = 0
 script = ExtResource("6_hitbox")
 damage = 75.0
 
@@ -100,8 +100,8 @@ script = ExtResource("10_boxgroup")
 script = ExtResource("10_boxgroup")
 
 [node name="HurtArea" type="Area2D" parent="BoxPainter/DamageBoxes" unique_id=2060938862]
-collision_layer = 32
-collision_mask = 8
+collision_layer = 0
+collision_mask = 0
 script = ExtResource("7_hurtbox")
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="BoxPainter/DamageBoxes/HurtArea" unique_id=650576837]

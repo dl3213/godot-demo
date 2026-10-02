@@ -11,8 +11,9 @@ extends RefCounted
 ## 只做解码 + 缓存，不做任何渲染决策；SpriteFrames 组装仍在 BasePlayerCharacter 内，
 ## 保证 runtime 与 baked 两条路产出的对象契约完全一致（fx_coords / 逐帧时长）。
 ##
-## NPK 查找顺序：① 项目内副本 `res://main/player/{char_dir}/npk/{file}`（自包含，随包分发）
-##               ② 客户端原目录 `{client_root}/ImagePacks2|SoundPacks/{file}`（本地兜底）
+## NPK 位置**由配置 `npk_source` 显式决定（单一事实源，2026-10-02 用户要求）**，两处不再互查：
+##   · "project"（默认）= 只读本工程副本 `res://main/player/{char_dir}/npk/{file}`（自包含；缺失就是缺失）
+##   · "client"           = 只读客户端原目录 `{client_root}/ImagePacks2|SoundPacks/{file}`
 
 const CONFIG_PATH := "res://config/skill_asset_source.json"
 const DEFAULT_CLIENT_ROOT := "C:/Workspace/game/86幻境/86幻境客户端"
@@ -113,13 +114,18 @@ static func npk(path: String) -> DnfNpkReader:
 	return r
 
 
-## 解析 NPK 实际路径：优先项目内副本，其次客户端原目录。
+## NPK 位置：由配置 `npk_source` 唯一决定（见文件头）。返回的路径**不保证存在**——
+## 交给 `npk()` 去开，开不到就是 null（调用方按"该素材缺失"处理，不做跨源回退）。
+static func npk_source() -> String:
+	return "client" if str(config().get("npk_source", "project")) == "client" else "project"
+
+
 static func _resolve_npk(char_dir: String, file_name: String, client_subdir: String) -> String:
-	if not char_dir.is_empty():
-		var local := "res://main/player/%s/npk/%s" % [char_dir, file_name]
-		if FileAccess.file_exists(local):
-			return local
-	return "%s/%s/%s" % [client_root(), client_subdir, file_name]
+	if npk_source() == "client":
+		return "%s/%s/%s" % [client_root(), client_subdir, file_name]
+	if char_dir.is_empty():
+		return ""
+	return "res://main/player/%s/npk/%s" % [char_dir, file_name]
 
 
 ## 技能特效某条动画（= 一个 IMG）的帧表。缺失/解码失败返回空数组。
@@ -190,7 +196,9 @@ static func frame_texture(char_code: String, slug: String, anim_name: String, fr
 
 ## category: "char"（喊声）/ "effect"（技能音）/ "weapon"（武器命中）。
 ## 内部名形如 `sounds/char/swordman/effect/gorecross_atk3.ogg`，按文件名后缀查找。
-static func sound_stream(char_code: String, category: String, file_name: String, char_dir: String = "") -> AudioStream:
+## quiet=true 时不打 warning（供 sound_stream_any 逐包试探用）。
+static func sound_stream(char_code: String, category: String, file_name: String, char_dir: String = "",
+		quiet: bool = false) -> AudioStream:
 	var suffix := "_%s.npk" % category if category != "char" else ".npk"
 	var npk_file := "sounds_char_%s%s" % [char_code, suffix]
 	var npk_path := _resolve_npk(char_dir, npk_file, "SoundPacks")
@@ -207,10 +215,21 @@ static func sound_stream(char_code: String, category: String, file_name: String,
 			var bytes := reader.read_bytes(name)
 			if not bytes.is_empty():
 				stream = AudioStreamOggVorbis.load_from_buffer(bytes)
-	if stream == null:
+	if stream == null and not quiet:
 		push_warning("运行时音效直读失败：%s / %s" % [npk_path.get_file(), file_name])
 	_stream_cache[key] = stream
 	return stream
+
+
+## 只知道 ogg 文件名、不确定归属哪个包时用：按 weapon → effect → char 依次找。
+## ⚠️ 这是**查找顺序**不是回退链——只有全部包都没有才算失败（单一事实源：音效只认 SoundPacks NPK）。
+static func sound_stream_any(char_code: String, file_name: String, char_dir: String = "") -> AudioStream:
+	var cats: Array = ["weapon", "effect", "char"]
+	for i in cats.size():
+		var s := sound_stream(char_code, str(cats[i]), file_name, char_dir, i < cats.size() - 1)
+		if s != null:
+			return s
+	return null
 
 
 ## 清空全部缓存（调试/换角色时用）。

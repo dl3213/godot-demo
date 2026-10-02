@@ -43,7 +43,7 @@ func setup(p_shooter: Node2D, p_direction: Vector2, p_speed: float, p_range: flo
 func _ready() -> void:
 	super()  # HitBox: body_entered -> _on_body_entered（伤害判定）
 	collision_layer = CombatLayers.PLAYER_ATTACK   # 玩家攻击层（与 AttackHitBox 一致）
-	collision_mask = 64   # 敌人受击层
+	collision_mask = CombatLayers.ENEMY_HURT   # 敌人受击层
 	monitoring = true
 	# 敌人伤害由 HurtBox.area_entered 侧结算（damage_received），子弹侧监听 area_entered
 	# 感知命中（敌人 HurtBox layer=64 与子弹 mask=64 匹配）→ 通知发射方 + 销毁

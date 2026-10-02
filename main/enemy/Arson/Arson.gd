@@ -21,7 +21,7 @@ func _ready() -> void:
 	hurt_box.owner_stats = stats
 
 	# Set collision layer
-	collision_layer = 2
+	collision_layer = CombatLayers.ENEMY_BODY
 
 	# Build 2-frame SpriteFrames (0.5s/frame = 2fps)
 	_setup_breathing_animation()

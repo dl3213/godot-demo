@@ -42,13 +42,19 @@ const WEAPONCOMBO_GROUPS := {
 func _filter_skill_animation_names(skill: SkillData) -> Array:
 	var all: Array = skill.animation_names.duplicate() if skill else []
 	if skill and skill.skill_id.contains("weaponcombo"):
-		var prefix: String = WEAPONCOMBO_GROUPS.get(_get_weapon_type(), "weaponcomboblade")
+		var wt := _get_weapon_type()
+		# 单一事实源（2026-10-02）：WEAPONCOMBO_GROUPS 是唯一映射；未知武器**不猜分组**，报出后不筛选
+		if not WEAPONCOMBO_GROUPS.has(wt):
+			push_warning("里·鬼剑术：未知武器类型 '%s'（不在 WEAPONCOMBO_GROUPS）→ 不做武器筛选" % wt)
+			return all
+		var prefix: String = WEAPONCOMBO_GROUPS[wt]
 		var picked: Array = []
 		for a in all:
 			if String(a).begins_with(prefix):
 				picked.append(a)
 		if not picked.is_empty():
 			return picked
+		push_warning("里·鬼剑术：武器分组 '%s' 在动画列表里没有匹配段（数据不一致）" % prefix)
 	return all
 
 ## 技能特效变体键（覆盖基类）：里·鬼剑术返回武器类型，对齐 effect 的 `segment_effects_by_weapon`。
@@ -79,12 +85,15 @@ func _get_attack_swing_sfx_paths() -> Array[String]:
 				base + "beamswda_01.ogg", base + "beamswda_02.ogg", base + "beamswda_03.ogg",
 				base + "beamswdb.ogg",
 			]
-		# katana / 默认 → 太刀 kata 组
-		_:
+		"katana":
 			return [
 				base + "kata_01.ogg", base + "kata_02.ogg", base + "kata_03.ogg",
 				base + "katb.ogg",
 			]
+		# 单一事实源：未知武器不冒充太刀音，报出并不出声
+		_:
+			push_warning("男鬼挥击音：未知武器类型 '%s'（不在武器分组表）→ 无声" % _get_weapon_type())
+			return []
 
 ## 攻击喊声（sounds_char_swordman.npk 的 sm_atk 组）：按连段精确匹配——
 ## 第 1/2/3 击分别用 sm_atk_01/02/03（DNF 原版每段固定喊声），跳攻用 sm_jumpatk 随机
@@ -123,8 +132,11 @@ func _get_attack_hit_sfx_paths() -> Array[String]:
 				base + "beamswda_hit_01.ogg", base + "beamswda_hit_02.ogg",
 				base + "beamswdb_hit.ogg",
 			]
-		# katana / 默认 → 太刀 kata_hit 组
-		_:
+		"katana":
 			return [
 				base + "kata_hit_01.ogg", base + "kata_hit_02.ogg", base + "katb_hit.ogg",
 			]
+		# 单一事实源：未知武器不冒充太刀音，报出并不出声
+		_:
+			push_warning("男鬼命中音：未知武器类型 '%s'（不在武器分组表）→ 无声" % _get_weapon_type())
+			return []

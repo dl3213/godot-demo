@@ -113,6 +113,10 @@ func _ready() -> void:
 	_style_label(get_node_or_null("Badge/OrderLabel") as Label, 13, 6)
 	_style_label(get_node_or_null("Badge/TypeLabel") as Label, 13, 3)
 	_refresh()
+	# 碰撞层唯一来源 = CombatLayers。⚠️ 门扇 Trigger 是本门面的**兄弟**节点，
+	# 故从父节点（门面场景根）整棵子树施加；幂等，多个门重复调用无副作用。
+	if not Engine.is_editor_hint():
+		CombatLayers.apply(get_parent(), "door")
 	if not Engine.is_editor_hint() and get_door_trigger() == null:
 		push_warning("LorienDoor: 未找到 Trigger 触发区——请确认摆的是门面场景（LorienDoorLeft/Right/Up/Down）而非基件")
 

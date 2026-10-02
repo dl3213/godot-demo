@@ -35,6 +35,8 @@ var _hitstop_timer: Timer = null
 
 func _ready() -> void:
 	add_to_group("enemy")
+	# 碰撞层唯一来源 = CombatLayers（场景文件不再写裸数字）
+	CombatLayers.apply(self, "enemy")
 
 	if hurt_box:
 		hurt_box.damage_received.connect(_on_hurtbox_damage_received)

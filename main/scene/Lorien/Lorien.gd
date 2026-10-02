@@ -254,22 +254,15 @@ func _teleport_to(cell_key: Vector2i, entry_door: String) -> void:
 		return
 	var room: Dictionary = _data["rooms"][str(_cell_rooms[cell_key])]
 	var w: float = float(room.get("width", 1600.0))
-	var gates: Dictionary = room.get("gates", {})
 	var doors: Dictionary = _cells[cell_key].get("doors", {})
 	var door := _find_door(_room_gates(cell_key), entry_door)
 	var pos: Vector2
 	if door != null and _trigger_reachable(door, w):
 		pos = door.get_landing_point()
 	else:
-		# 目标拱不可用 → 旧 gates 公式兜底（按 entry_door 反向内侧）
-		if entry_door == "left":
-			pos = Vector2(float(gates["right"][0]) - 70.0, 347.0) if bool(doors.get("right", false)) else Vector2(90.0, 347.0)
-		elif entry_door == "right":
-			pos = Vector2(float(gates["left"][0]) + 70.0, 347.0) if bool(doors.get("left", false)) else Vector2(90.0, 347.0)
-		elif entry_door == "up":
-			pos = Vector2(float(gates["down"][0]), 440.0)
-		else:
-			pos = Vector2(float(gates["up"][0]), 350.0)
+		# 单一事实源（2026-10-02）：旧 gates 公式已删；门不可用只告警 + 落到房间中心
+		push_warning("Lorien：目标格 %s 的 %s 门不可用 → 落到房间中心" % [str(cell_key), entry_door])
+		pos = Vector2(w * 0.5, 347.0)
 	_switch_to(cell_key, pos)
 
 
@@ -401,8 +394,8 @@ func _on_door_zone_entered(body: Node2D, dir: Vector2i, source_cell: Vector2i, s
 	_goto_cell(dir)
 
 
-## 走门换格：目标格必须有静态房才传送；落位=对面门组件 get_landing_point()（门口朝向前区域，框外防弹回），
-## 无组件/门扇框不可达 → 旧 gates 公式兜底（落位安全带外）
+## 走门换格：目标格必须有静态房才传送；落位一律走 `_landing_for()`（= 对面门组件的
+## get_landing_point()，门口朝向前区域、框外防弹回）；门缺失/不可达只告警 + 落房间中心。
 func _goto_cell(dir: Vector2i) -> void:
 	var next := _cur + dir
 	if not _cells.has(next):
@@ -420,7 +413,9 @@ func _goto_cell(dir: Vector2i) -> void:
 	_transitioning = false
 
 
-## 进入落位：目标格对面方向门组件 get_landing_point()（门口朝向前区域）；兜底=旧 gates 公式
+## 进入落位：**落点唯一来源 = 目标格对面方向门组件的 get_landing_point()**（门口朝向前区域）。
+## 单一事实源（2026-10-02 用户要求）：旧"gates 公式"兜底已删——门缺失/不可达属拓扑或数据错误，
+## 只 push_warning 并落到房间中心（明显的故障位置），不再用第二套算法假装知道门口在哪。
 func _landing_for(cell_key: Vector2i, dir: Vector2i) -> Vector2:
 	var opp_key := ""
 	for k: String in DOOR_DELTA:
@@ -429,18 +424,15 @@ func _landing_for(cell_key: Vector2i, dir: Vector2i) -> Vector2:
 			break
 	var room: Dictionary = _data["rooms"][str(_cell_rooms[cell_key])]
 	var w: float = float(room.get("width", 1600.0))
-	var gates: Dictionary = room.get("gates", {})
 	var doors: Dictionary = _cells[cell_key].get("doors", {})
 	var door := _find_door(_room_gates(cell_key), opp_key)
-	if door != null and bool(doors.get(opp_key, false)) and _trigger_reachable(door, w):
-		return door.get_landing_point()
-	if dir.x > 0:
-		return Vector2(float(gates["left"][0]) + 70.0, 347.0) if bool(doors.get("left", false)) else Vector2(90.0, 347.0)
-	if dir.x < 0:
-		return Vector2(float(gates["right"][0]) - 70.0, 347.0) if bool(doors.get("right", false)) else Vector2(90.0, 347.0)
-	if dir.y > 0:
-		return Vector2(float(gates["up"][0]), 350.0)
-	return Vector2(float(gates["down"][0]), 440.0)
+	if door == null or not bool(doors.get(opp_key, false)):
+		push_warning("Lorien：目标格 %s 缺 %s 门 → 落到房间中心（拓扑/数据错误）" % [str(cell_key), opp_key])
+		return Vector2(w * 0.5, 347.0)
+	if not _trigger_reachable(door, w):
+		push_warning("Lorien：目标格 %s 的 %s 门不可达（Trigger 缺失/越界）→ 落到房间中心" % [str(cell_key), opp_key])
+		return Vector2(w * 0.5, 347.0)
+	return door.get_landing_point()
 
 
 func _build_cell(cell_key: Vector2i) -> void:

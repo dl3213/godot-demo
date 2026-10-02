@@ -20,8 +20,8 @@ func _ready() -> void:
 	stats.attack_speed = 1.0
 	stats.hit_stun_duration = 0.5
 
-	collision_layer = 2
-	detection_area.collision_mask = 1
+	collision_layer = CombatLayers.ENEMY_BODY
+	detection_area.collision_mask = CombatLayers.PLAYER_BODY
 
 	ai_state_machine.add_state(AIStateMachine.StateType.IDLE,   State_Idle.new())
 	ai_state_machine.add_state(AIStateMachine.StateType.PATROL, State_Patrol.new())

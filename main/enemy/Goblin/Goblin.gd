@@ -27,7 +27,7 @@ func _ready() -> void:
 	super._ready()
 
 	hurt_box.owner_stats = stats
-	collision_layer = 2
+	collision_layer = CombatLayers.ENEMY_BODY
 	_setup_frames(FRAME_DIR)
 
 	ai_state_machine.add_state(AIStateMachine.StateType.IDLE, State_Idle.new())

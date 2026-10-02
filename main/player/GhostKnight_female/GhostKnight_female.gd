@@ -19,6 +19,11 @@ func _ready() -> void:
 
 ## 普攻挥击音效：按当前装备武器类型分派（katana→swda / ssword→swdb / hsword→swdc / club→blunt / beamsword→beamswd）
 ## 对应 audio.xml 女剑士（swordman_f）标签：R_SWDA / R_SWDB / R_SWDC / R_BLUNT / R_BEAMSWD
+## 装备栏 UI 节点名（单一事实源，见基类）：女鬼尚未接入新装备栏窗口 DnfInventory，沿用旧 EquipPanel
+func _equip_ui_node_name() -> String:
+	return "EquipPanel"
+
+
 func _get_attack_swing_sfx_paths() -> Array[String]:
 	var base := "res://main/player/GhostKnight_female/sound/weapon/"
 	match _get_weapon_type():

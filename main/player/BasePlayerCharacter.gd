@@ -66,8 +66,6 @@ var RUN_STOP_DELAY: float = 0.1
 var ASSET_DIR: String = ""
 var ANIM_DIR: String = ""
 var DATA_DIR: String = ""
-var ANIM_CLIPS_PATH: String = ""
-var ATTACK_FRAME_CONFIG_PATH: String = ""
 var STATS_PATH: String = ""
 # Node references
 var animated_sprite: AnimatedSprite2D
@@ -324,8 +322,6 @@ func _apply_config() -> void:
 	# 平铺字段（来自 _get_class_config() 或 CharacterConfig.to_flat()）
 	ASSET_DIR = config.get("asset_dir", "")
 	ANIM_DIR = config.get("anim_dir", ASSET_DIR + "animation/")
-	ANIM_CLIPS_PATH = config.get("anim_clips_path", ASSET_DIR + "anim_clips.json")
-	ATTACK_FRAME_CONFIG_PATH = config.get("attack_frame_config_path", "")
 	STATS_PATH = config.get("stats_path", "")
 	SPEED = config.get("speed", 340.0)
 	DASH_SPEED = config.get("dash_speed", 620.0)
@@ -498,13 +494,15 @@ func _setup() -> void:
 		return
 
 	log.info("BasePC._setup() IN  name={} class={}", name, get_class())
+	# 碰撞层唯一来源 = CombatLayers（场景文件不再写裸数字；本类身体层 + BoxPainter 的 HitArea/HurtArea）
+	CombatLayers.apply(self, "player")
 	_apply_config()
 	_resolve_equipment_ids()
 	_find_equip_ui()  # 装备配置注入后绑定 UI，setup 即能显示当前穿戴
 	_find_userinfo_ui()  # 个人信息窗口绑定玩家
 	_find_skillshop_ui()  # 技能栏窗口绑定玩家（K 键呼出）
 	_skill_input = DnfSkillInputScript.new()
-	log.info("BasePC  ANIM_DIR={}  ANIM_CLIPS={}  STATS={}  ATK_CFG={}", ANIM_DIR, ANIM_CLIPS_PATH, STATS_PATH, ATTACK_FRAME_CONFIG_PATH)
+	log.info("BasePC  ANIM_DIR={}  STATS={}  （动画/攻击帧均来自主 JSON 内联节）", ANIM_DIR, STATS_PATH)
 	_build_nodes()
 	_build_effect_root()
 	_create_debug_node()
@@ -604,7 +602,14 @@ func _update_move_sfx(state: State) -> void:
 				if bus:
 					bus.emit_signal("sfx_loop_stop")
 
-## 查找场景中的装备栏 UI（EquipmentUI/EquipPanel），无则 I 键无效果
+## 装备栏 UI 的**节点名**（EquipmentUI 下）。**单一事实源（2026-10-02 用户要求）**：
+## 由角色类显式声明，不再"先找新窗口、找不到再退旧面板"的静默回退。
+## 男鬼 = DnfInventory（新窗口）；女鬼/女枪尚未接入新窗口 → 各自覆盖为 EquipPanel（见子类）。
+func _equip_ui_node_name() -> String:
+	return "DnfInventory"
+
+
+## 绑定装备栏 UI（EquipmentUI/<_equip_ui_node_name()>），节点缺失则 I 键无效果并告警
 func _find_equip_ui() -> void:
 	if Engine.is_editor_hint():
 		return
@@ -612,15 +617,13 @@ func _find_equip_ui() -> void:
 	if canvas == null:
 		_equip_ui = null
 		return
-	# 优先用 DnfInventoryWindow（新装备栏窗口，装扮页显示当前穿戴）；
-	# 旧 EquipPanel（EquipmentPanel）保留作 fallback，兼容未接入新窗口的 tscn。
-	_equip_ui = canvas.get_node_or_null("DnfInventory") as Control
+	_equip_ui = canvas.get_node_or_null(_equip_ui_node_name()) as Control
 	if _equip_ui == null:
-		_equip_ui = canvas.get_node_or_null("EquipPanel") as Control
-	if _equip_ui:
-		_equip_ui.visible = false
-		if _equip_ui.has_method("setup"):
-			_equip_ui.setup(self)  # 构建槽位（不刷新：此时 _apply_config 尚未注入装备配置）
+		push_warning("%s：EquipmentUI 下找不到装备栏节点 '%s' → I 键无效" % [character_id, _equip_ui_node_name()])
+		return
+	_equip_ui.visible = false
+	if _equip_ui.has_method("setup"):
+		_equip_ui.setup(self)  # 构建槽位（不刷新：此时 _apply_config 尚未注入装备配置）
 
 
 ## 查找挂在 EquipmentUI 下的个人信息窗口（UserInfo），绑定后调 setup。
@@ -639,8 +642,9 @@ func _find_userinfo_ui() -> void:
 			_userinfo_ui.setup(self)  # 绑定玩家 + 填充属性面板
 
 
-## 查找/创建技能栏窗口（SkillShopWindow），绑定玩家后 K 键可呼出。
-## 优先复用场景中静态摆放的 SkillShop 节点；无则动态实例化并挂到 EquipmentUI。
+## 创建技能栏窗口（SkillShopWindow），绑定玩家后 K 键可呼出。
+## **单一事实源（2026-10-02）**：窗口只有一个来源 = `res://main/ui/dnf/SkillShopWindow.tscn`
+## （全项目没有任何场景静态摆放 SkillShop 节点）；不再"先找节点、找不到再实例化"。
 ## 技能数据由 setup(self) 从玩家 _get_skills_json() 读取，按当前转职 growtype_index 过滤。
 func _find_skillshop_ui() -> void:
 	if Engine.is_editor_hint():
@@ -649,17 +653,14 @@ func _find_skillshop_ui() -> void:
 	if canvas == null:
 		_skillshop_ui = null
 		return
-	# 优先复用场景中已有的 SkillShop 节点
-	_skillshop_ui = canvas.get_node_or_null("SkillShop") as Control
-	if _skillshop_ui == null:
-		# 动态创建：实例化 SkillShopWindow.tscn 并挂到 EquipmentUI
-		var packed: PackedScene = load("res://main/ui/dnf/SkillShopWindow.tscn")
-		if packed == null:
-			log.info("SkillShopWindow.tscn 加载失败，技能栏不可用")
-			return
-		_skillshop_ui = packed.instantiate()
-		_skillshop_ui.name = "SkillShop"
-		canvas.add_child(_skillshop_ui)
+	var packed: PackedScene = load("res://main/ui/dnf/SkillShopWindow.tscn")
+	if packed == null:
+		push_warning("SkillShopWindow.tscn 加载失败 → K 键技能栏不可用")
+		_skillshop_ui = null
+		return
+	_skillshop_ui = packed.instantiate()
+	_skillshop_ui.name = "SkillShop"
+	canvas.add_child(_skillshop_ui)
 	# 初始化：默认隐藏，setup 注入玩家引用并加载当前职业技能树
 	_skillshop_ui.visible = false
 	if _skillshop_ui.has_method("setup"):
@@ -1789,9 +1790,11 @@ func _play_segment_sfx(seg: int) -> void:
 	_emit_skill_audio(get_script().resource_path.get_base_dir().path_join("sound/effect/") + name)
 
 
-## 技能命中音：当前技能 `.atk[*].hit wav`（如 R_SQUARESWDC_HIT）→ config/dnf_audio_map.json →
-## 本职业 `sound/{weapon,effect,char}/<name>` 里实际存在的 ogg（返回候选列表，调用方随机取一）。
-## 无技能 / 技能无 atk / id 未收录 / 文件缺失 → 返回空（调用方退回本职业武器命中音）。
+## 技能命中音：当前技能 `.atk[*].hit wav`（如 R_SQUARESWDC_HIT）→ config/dnf_audio_map.json → ogg 文件名。
+## ⚠️ 单一事实源（2026-10-02）：runtime 模式下**不按 res:// 文件是否存在筛候选**（音频数据只认 SoundPacks NPK），
+##    返回的路径仅作"文件名载体"，由 `_emit_skill_audio` 经 `sound_stream_any` 遍历三个音效包；
+##    baked 模式仍按本职业 `sound/{weapon,effect,char}/` 下实际存在的 ogg 收候选。
+## 无技能 / 技能无 atk / id 未收录 → 返回空（调用方退回本职业武器命中音）。
 func _skill_hit_sfx_paths() -> Array[String]:
 	var out: Array[String] = []
 	if current_skill_data == null:
@@ -1804,6 +1807,7 @@ func _skill_hit_sfx_paths() -> Array[String]:
 	if smap.is_empty():
 		return out
 	var base_dir: String = get_script().resource_path.get_base_dir()
+	var runtime := _skill_asset_mode(current_skill_data.skill_id) == "runtime"
 	for seg: Variant in (atk_v as Dictionary).values():
 		if not (seg is Dictionary):
 			continue
@@ -1811,8 +1815,14 @@ func _skill_hit_sfx_paths() -> Array[String]:
 		if wid.is_empty():
 			continue
 		for name: Variant in (smap.get(wid, []) as Array):
+			var fn := String(name)
+			if runtime:
+				var pr := base_dir.path_join("sound/effect/" + fn)   # 载体路径（目录不参与解析）
+				if not out.has(pr):
+					out.append(pr)
+				continue
 			for sub: String in ["weapon", "effect", "char"]:
-				var p := base_dir.path_join("sound/%s/%s" % [sub, String(name)])
+				var p := base_dir.path_join("sound/%s/%s" % [sub, fn])
 				if FileAccess.file_exists(p) and not out.has(p):
 					out.append(p)
 	return out
@@ -2623,20 +2633,11 @@ func _get_just_pressed_dir() -> Vector2:
 # ============================================================================
 
 func _load_attack_frame_config() -> void:
-	if not _attack_frames_data.is_empty():
-		attack_frame_config = _attack_frames_data
-		return
-	# fallback: 从文件读取
-	var file := FileAccess.open(ATTACK_FRAME_CONFIG_PATH, FileAccess.READ)
-	if not file:
-		push_error("无法读取攻击帧配置: " + ATTACK_FRAME_CONFIG_PATH)
-		return
-	var json := JSON.new()
-	var err := json.parse(file.get_as_text())
-	if err == OK:
-		attack_frame_config = json.data
-	else:
-		push_error("解析攻击帧配置失败: ", json.get_error_message())
+	# 单一事实源（2026-10-02）：攻击帧窗口只来自角色主 JSON 的内联 `attack_frames` 节。
+	# 旧"读文件"分支及其路径常量已删（三个 DNF 角色都走内联；MUGEN 角色不继承本类）。
+	attack_frame_config = _attack_frames_data
+	if attack_frame_config.is_empty():
+		push_warning("攻击帧窗口为空：%s 的主 JSON 缺 attack_frames 节（将只能靠真实 ATTACK_BOX）" % character_id)
 
 
 # ============================================================================
@@ -3165,13 +3166,13 @@ func _preload_body_textures_packed() -> bool:
 
 
 func _build_sprite_frames() -> void:
-	# 优先使用内联动画数据（GhostKnight_male 等新系统）
-	if not _anim_clips_data.is_empty():
-		_build_sprite_frames_from_inline()
+	# 单一事实源（2026-10-02）：动画帧只来自角色主 JSON 的内联 `anim_clips` 节。
+	# 旧"从 ANIM_CLIPS_PATH 读文件"分支及 `_build_sprite_frames_from_file()` 已删
+	# （三个 DNF 角色都走内联；MUGEN 角色不继承本类）。
+	if _anim_clips_data.is_empty():
+		push_error("动画数据为空：%s 的主 JSON 缺 anim_clips 节（角色将无动画）" % character_id)
 		return
-
-	# fallback: 从 ANIM_CLIPS_PATH 读取文件（旧系统，各子类兼容）
-	_build_sprite_frames_from_file()
+	_build_sprite_frames_from_inline()
 
 
 func _build_sprite_frames_from_inline() -> void:
@@ -3237,79 +3238,6 @@ func _clip_frame_dur(delays: Array, i: int) -> float:
 	if i < 0 or i >= delays.size():
 		return 1.0
 	return maxf(0.016, float(delays[i]) / 1000.0)
-
-
-func _build_sprite_frames_from_file() -> void:
-	log.info("_build_sprite_frames_from_file  path={}", ANIM_CLIPS_PATH)
-	var file := FileAccess.open(ANIM_CLIPS_PATH, FileAccess.READ)
-	if not file:
-		push_error("无法读取动画配置: " + ANIM_CLIPS_PATH)
-		return
-
-	var json_text := file.get_as_text()
-	var json := JSON.new()
-	var parse_err := json.parse(json_text)
-	if parse_err != OK:
-		push_error("解析 anim_clips.json 失败: " + json.get_error_message())
-		return
-
-	var clips: Dictionary = json.data
-	log.info("_build_sprite_frames_from_file  clips keys count={}", clips.size())
-	var sf := SpriteFrames.new()
-
-	for anim_name: String in clips.keys():
-		var clip: Dictionary = clips[anim_name]
-		var dir_path: String = ANIM_DIR + clip["dir"]
-		var fps: float = clip.get("fps", 8.0)
-		var loop: bool = clip.get("loop", false)
-		var start_frame: int = clip.get("start", 0)
-		var frame_count: int = clip.get("count", 0)
-
-		anim_start_frames[anim_name] = start_frame
-
-		var dir := DirAccess.open(dir_path)
-		if not dir:
-			push_warning("动画目录不存在: " + dir_path)
-			continue
-
-		var png_files: Array[String] = []
-		dir.list_dir_begin()
-		var f_name := dir.get_next()
-		while f_name != "":
-			if f_name.ends_with(".png"):
-				png_files.append(f_name)
-			f_name = dir.get_next()
-		dir.list_dir_end()
-		png_files.sort()
-
-		if png_files.is_empty():
-			push_warning("目录无PNG文件: " + dir_path)
-			continue
-
-		var loaded_count: int = 0
-		for png_name in png_files:
-			var frame_num := int(png_name.get_basename())
-			if frame_num >= start_frame and frame_num < start_frame + frame_count:
-				var tex_path: String = dir_path.path_join(png_name)
-				var tex: Texture2D = load(tex_path) as Texture2D
-				if tex:
-					if loaded_count == 0:
-						sf.add_animation(anim_name)
-						sf.set_animation_speed(anim_name, fps)
-						sf.set_animation_loop(anim_name, loop)
-					sf.add_frame(anim_name, tex)
-					body_texture_cache[frame_num] = tex
-					loaded_count += 1
-
-		if loaded_count == 0:
-			push_warning("动画 %s: 未加载到任何帧 (start=%d, count=%d)" % [anim_name, start_frame, frame_count])
-
-	log.info("_build_sprite_frames_from_file DONE  anim_count={}  frame_total={}", sf.get_animation_names().size(), sf.get_frame_count("Stay") if sf.has_animation("Stay") else 0)
-	if Engine.is_editor_hint():
-		return  # 同 _build_sprite_frames_from_inline：编辑器不覆盖场景帧表资源
-	animated_sprite.sprite_frames = sf
-	animated_sprite.animation = "Stay"
-	animated_sprite.play()
 
 
 # ============================================================================
@@ -3788,22 +3716,25 @@ func _load_effect_frames_runtime(dir: String, anim_name: String, frame_range: Ar
 	return sf
 
 
-## 技能音频统一出口：runtime 模式直读 SoundPacks NPK 解成 AudioStream（不经 res:// 文件）；
-## 未开运行时或直读失败 → 走原有 res:// 路径。is_voice=true 走 voice 通道，否则 sfx。
-## res_path 形如 res://main/player/{char}/sound/{char|effect|weapon}/{file}.ogg
+## 技能音频统一出口。**单一事实源（2026-10-02 用户要求）**：每个技能的音频来源只由其素材模式决定——
+##   · runtime → 只读 SoundPacks NPK（`sound_stream_any` 按 weapon→effect→char 找），**不回落 res:// 文件**
+##   · baked  → 只读已解包的 res:// ogg
+## 两条路互不回退；读不到就是没声音（解码层 push_warning）。is_voice=true 走 voice 通道，否则 sfx。
+## res_path 形如 res://main/player/{char}/sound/{char|effect|weapon}/{file}.ogg（runtime 下仅作"文件名载体"）
 func _emit_skill_audio(res_path: String, volume_db: float = 0.0, is_voice: bool = false) -> void:
 	var bus := get_tree().root.get_node_or_null("EventBus")
 	if bus == null or res_path.is_empty():
 		return
-	if current_skill_data != null and _skill_asset_mode(current_skill_data.skill_id) == "runtime":
-		var category := res_path.get_base_dir().get_file()   # char / effect / weapon
-		var code := _pvf_char_code()
-		if not code.is_empty():
-			var stream := DnfRuntimeAssets.sound_stream(code, category, res_path.get_file(), _char_name)
-			if stream != null:
-				bus.emit_signal("voice_play_stream" if is_voice else "sfx_play_stream", stream, volume_db, 0.0)
-				return
-	bus.emit_signal("voice_play" if is_voice else "sfx_play", res_path, volume_db, 0.0)
+	var runtime := current_skill_data != null and _skill_asset_mode(current_skill_data.skill_id) == "runtime"
+	if not runtime:
+		bus.emit_signal("voice_play" if is_voice else "sfx_play", res_path, volume_db, 0.0)
+		return
+	var code := _pvf_char_code()
+	if code.is_empty():
+		return
+	var stream := DnfRuntimeAssets.sound_stream_any(code, res_path.get_file(), _char_name)
+	if stream != null:
+		bus.emit_signal("voice_play_stream" if is_voice else "sfx_play_stream", stream, volume_db, 0.0)
 
 
 ## 加载特效图集纹理（带缓存，同一 atlas 文件复用 Texture2D）
