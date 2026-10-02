@@ -77,6 +77,7 @@ func _ready() -> void:
 	EventBus.sfx_play_stream.connect(_on_sfx_play_stream)
 	EventBus.voice_play_stream.connect(_on_voice_play_stream)
 	EventBus.sfx_loop_start.connect(_on_sfx_loop_start)
+	EventBus.sfx_loop_start_stream.connect(_on_sfx_loop_start_stream)
 	EventBus.sfx_loop_stop.connect(_on_sfx_loop_stop)
 	EventBus.audio_bus_volume.connect(_on_bus_volume)
 	EventBus.audio_bus_pan.connect(_on_bus_pan)
@@ -144,6 +145,14 @@ func _on_sfx_loop_start(path: String, volume_db: float = 0.0, pan: float = 0.0) 
 
 func _on_sfx_loop_stop() -> void:
 	_stop_loop_sfx()
+
+
+## 循环音效——内存流版（运行时直读 SoundPacks NPK）
+func _on_sfx_loop_start_stream(stream: AudioStream, volume_db: float = 0.0, pan: float = 0.0) -> void:
+	_stop_loop_sfx()
+	if stream:
+		stream.loop = true
+		_loop_sfx_id = _play_poly(_sfx_poly, stream, volume_db, clampf(sfx_pan + pan, -1.0, 1.0))
 
 
 func _on_bus_volume(bus: String, volume_db: float) -> void:

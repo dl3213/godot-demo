@@ -582,8 +582,29 @@ func is_facing_right() -> bool:
 ## 移动音效（Move 走路声 / Dash 跑步声）：事件驱动 → AudioManager.sfx 循环槽
 func _play_move_sfx(path: String) -> void:
 	var bus := _audio_bus()
-	if bus:
-		bus.emit_signal("sfx_loop_start", path, -8.0, 0.0)
+	if bus == null:
+		return
+	if _player_audio_runtime():
+		var st := _runtime_sfx_stream(path)
+		if st != null:
+			bus.emit_signal("sfx_loop_start_stream", st, -8.0, 0.0)
+		return
+	bus.emit_signal("sfx_loop_start", path, -8.0, 0.0)
+
+
+## 玩家非技能音效是否走运行时直读（`categories.player_audio`，逐角色）。
+func _player_audio_runtime() -> bool:
+	return DnfRuntimeAssets.category_mode("player_audio", _char_name) == "runtime"
+
+
+## res:// 音效路径 → 运行时 AudioStream：先角色包（weapon→effect→char），未命中再通用包 `sounds_effect.npk`。
+## 读不到返回 null（**不回落 res://**，单一事实源）。
+func _runtime_sfx_stream(path: String) -> AudioStream:
+	var fn := path.get_file()
+	var st := DnfRuntimeAssets.sound_stream_any(_pvf_char_code(), fn, _char_name)
+	if st == null:
+		st = DnfRuntimeAssets.common_sound_stream(fn, _char_name)
+	return st
 
 ## 移动状态进入/退出时控制音效（Move=走路声 / Dash=跑步声）
 func _update_move_sfx(state: State) -> void:
@@ -670,8 +691,14 @@ func _find_skillshop_ui() -> void:
 ## 一次性音效（跳跃/攻击/命中，事件驱动 → AudioManager.sfx 多声部）
 func _play_action_sfx(path: String) -> void:
 	var bus := _audio_bus()
-	if bus:
-		bus.emit_signal("sfx_play", path, -6.0, 0.0)
+	if bus == null:
+		return
+	if _player_audio_runtime():
+		var st := _runtime_sfx_stream(path)
+		if st != null:
+			bus.emit_signal("sfx_play_stream", st, -6.0, 0.0)
+		return
+	bus.emit_signal("sfx_play", path, -6.0, 0.0)
 
 
 ## 事件总线（运行时解析：--script/headless 编译期 autoload 名不可见）
@@ -706,7 +733,13 @@ func _play_attack_swing_sfx() -> void:
 	if not voices.is_empty():
 		var bus := _audio_bus()
 		if bus:
-			bus.emit_signal("voice_play", voices[randi() % voices.size()], -8.0, 0.0)
+			var vp: String = voices[randi() % voices.size()]
+			if _player_audio_runtime():
+				var st := DnfRuntimeAssets.sound_stream(_pvf_char_code(), "char", vp.get_file(), _char_name)
+				if st != null:
+					bus.emit_signal("voice_play_stream", st, -8.0, 0.0)
+			else:
+				bus.emit_signal("voice_play", vp, -8.0, 0.0)
 
 ## 攻击喊声音效（职业子类覆盖返回角色人声列表，随机选一；空则无喊声）
 func _get_attack_voice_paths() -> Array[String]:
@@ -3126,6 +3159,10 @@ func _preload_body_textures_packed() -> bool:
 	var skin_part: Variant = _equipment_config.get("skin")
 	if not (skin_part is Dictionary):
 		return false
+	# 素材来源（单一事实源，2026-10-03）：body_frame=runtime → 直读客户端 NPK 的 sm_body 图；
+	# 读不到**不回落 baked**（就是没有身体贴图 → 返回 false 由调用方报错）。
+	if DnfRuntimeAssets.category_mode("body_frame", _char_name) == "runtime":
+		return _load_body_frames_runtime(skin_part as Dictionary)
 	var layer_cfg: Variant = (skin_part as Dictionary).get("layers", {}).get("body", {})
 	if not (layer_cfg is Dictionary):
 		return false
@@ -3162,6 +3199,38 @@ func _preload_body_textures_packed() -> bool:
 	# body 坐标与贴图同源：manifest frames 即源 body_coords 的拷贝（x/y/w/h 一致）
 	body_coords.assign(manifest_frames)
 	log.info("_preload_body_textures ATLAS {} 帧 (atlas={}x{})", body_texture_cache.size(), atlas_tex.get_width(), atlas_tex.get_height())
+	return true
+
+
+## 身体帧 runtime 直读：默认皮肤 body 层的 IMG = `sm_body0000.img`（一图 242 帧；
+## 2026-10-03 与旧烘焙 body_atlas 逐像素对拍确认一致）。非默认皮肤（预设皮肤）暂不支持。
+func _load_body_frames_runtime(skin_part: Dictionary) -> bool:
+	const BODY_IMG_DEFAULT := "sm_body0000"
+	var sid: String = str(skin_part.get("id", "body"))
+	if sid != "body":
+		push_warning("%s：body_frame=runtime 目前只覆盖默认皮肤（当前 id=%s）→ 无身体贴图" % [character_id, sid])
+		return false
+	var img_path := "character/%s/equipment/avatar/skin/%s.img" % [_pvf_char_code(), BODY_IMG_DEFAULT]
+	var frames: Array = DnfRuntimeAssets.img_frames_by_path(img_path, _char_name)
+	if frames.is_empty():
+		push_warning("%s：身体帧 runtime 直读失败（%s）" % [character_id, img_path])
+		return false
+	body_texture_cache.clear()
+	var coords: Array[Dictionary] = []
+	for i in frames.size():
+		var fr: Dictionary = frames[i]
+		var w := int(fr.get("width", 0))
+		var h := int(fr.get("height", 0))
+		coords.append({"x": int(fr.get("x", 0)), "y": int(fr.get("y", 0)), "w": w, "h": h})
+		if not (_frames_to_load.is_empty() or _frames_to_load.has(i)):
+			continue
+		if w <= 1 or h <= 1:
+			continue
+		var im: Variant = fr.get("image")
+		if im is Image:
+			body_texture_cache[i] = ImageTexture.create_from_image(im)
+	body_coords.assign(coords)
+	log.info("_preload_body_textures RUNTIME {} 帧（{}）", body_texture_cache.size(), img_path)
 	return true
 
 

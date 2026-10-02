@@ -16,6 +16,8 @@ signal sfx_play_stream(stream: AudioStream, volume_db: float, pan: float)
 signal voice_play_stream(stream: AudioStream, volume_db: float, pan: float)
 ## 循环音效（移动脚步/冲刺；AudioManager 维护单路循环槽，新循环替换旧循环）
 signal sfx_loop_start(path: String, volume_db: float, pan: float)
+## 循环音效——内存流版（运行时直读 SoundPacks NPK 解出的 AudioStream）
+signal sfx_loop_start_stream(stream: AudioStream, volume_db: float, pan: float)
 signal sfx_loop_stop()
 
 ## 三通道音量（dB）与左右声道（-1 左 ~ 1 右）调整

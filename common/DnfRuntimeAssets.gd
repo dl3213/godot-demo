@@ -259,34 +259,40 @@ static func img_frame_texture(img_path: String, frame_index: int, char_dir: Stri
 	if _tex_cache.has(key):
 		return _tex_cache[key]
 	var tex: Texture2D = null
-	var npk_path := img_npk_path(img_path, char_dir)
-	if not npk_path.is_empty():
-		var reader := npk(npk_path)
-		if reader != null:
-			var name := img_path.replace("\\", "/")
-			while name.begins_with("/"):
-				name = name.substr(1)
-			# IMG 级帧缓存：同一张 IMG 的多帧（如图标 atlas 取多个 index）只解码一次
-			var fkey := "imgf|%s|%s" % [npk_path, name]
-			var frames: Array
-			if _frames_cache.has(fkey):
-				frames = _frames_cache[fkey]
-			else:
-				var bytes := reader.read_bytes(name)
-				if bytes.is_empty():
-					var alt := reader.find_by_suffix("/" + name.get_file())
-					if not alt.is_empty():
-						bytes = reader.read_bytes(alt)
-				frames = DnfImgDecoder.decode(bytes).get("frames", []) if not bytes.is_empty() else []
-				_frames_cache[fkey] = frames
-			if frame_index >= 0 and frame_index < frames.size():
-				var im: Variant = (frames[frame_index] as Dictionary).get("image")
-				if im is Image:
-					tex = ImageTexture.create_from_image(im)
+	var frames := img_frames_by_path(img_path, char_dir)
+	if frame_index >= 0 and frame_index < frames.size():
+		var im: Variant = (frames[frame_index] as Dictionary).get("image")
+		if im is Image:
+			tex = ImageTexture.create_from_image(im)
 	if tex == null:
-		push_warning("通用 IMG 直读失败：%s #%d（npk=%s）" % [img_path, frame_index, npk_path])
+		push_warning("通用 IMG 直读失败：%s #%d（npk=%s）" % [img_path, frame_index, img_npk_path(img_path, char_dir)])
 	_tex_cache[key] = tex
 	return tex
+
+
+## 任意 IMG 逻辑路径 → 解码帧表（与 `img_frames` 同构；按 npk|路径 缓存，整张只解一次）。
+static func img_frames_by_path(img_path: String, char_dir: String = "") -> Array:
+	var npk_path := img_npk_path(img_path, char_dir)
+	if npk_path.is_empty():
+		return []
+	var name := img_path.replace("\\", "/")
+	while name.begins_with("/"):
+		name = name.substr(1)
+	var fkey := "imgf|%s|%s" % [npk_path, name]
+	if _frames_cache.has(fkey):
+		return _frames_cache[fkey]
+	var frames: Array = []
+	var reader := npk(npk_path)
+	if reader != null:
+		var bytes := reader.read_bytes(name)
+		if bytes.is_empty():
+			var alt := reader.find_by_suffix("/" + name.get_file())
+			if not alt.is_empty():
+				bytes = reader.read_bytes(alt)
+		if not bytes.is_empty():
+			frames = DnfImgDecoder.decode(bytes).get("frames", [])
+	_frames_cache[fkey] = frames
+	return frames
 
 
 ## 类别级来源开关（config 的 `categories`；未列出的类别走 default_mode）。与 `skills` 逐技能开关并列。
@@ -344,6 +350,28 @@ static func sound_stream_any(char_code: String, file_name: String, char_dir: Str
 		if s != null:
 			return s
 	return null
+
+
+## 通用音效包 `sounds_effect.npk`（走路/跑步/跳跃/落地等**共用音**，非角色专属）。char_dir 供 project 源定位副本。
+static func common_sound_stream(file_name: String, char_dir: String = "", quiet: bool = false) -> AudioStream:
+	var npk_path := _resolve_npk(char_dir, "sounds_effect.npk", "SoundPacks")
+	var key := npk_path + "|" + file_name
+	if _stream_cache.has(key):
+		return _stream_cache[key]
+	var stream: AudioStream = null
+	var reader := npk(npk_path)
+	if reader != null:
+		var name := reader.find_by_suffix("/" + file_name)
+		if name.is_empty():
+			name = reader.find_by_suffix(file_name)
+		if not name.is_empty():
+			var bytes := reader.read_bytes(name)
+			if not bytes.is_empty():
+				stream = AudioStreamOggVorbis.load_from_buffer(bytes)
+	if stream == null and not quiet:
+		push_warning("通用音效直读失败：%s / %s" % [npk_path.get_file(), file_name])
+	_stream_cache[key] = stream
+	return stream
 
 
 ## 清空全部缓存（调试/换角色时用）。

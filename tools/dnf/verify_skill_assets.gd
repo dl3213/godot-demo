@@ -70,6 +70,8 @@ func _run() -> void:
 	print("动画 %d（不一致 %d）｜帧 %d｜像素差异合计 %d｜坐标差异帧 %d" % [
 		_anim_total, _anim_fail, _frame_total, _px_diff_total, _coord_diff_total])
 	_verify_icons()
+	_verify_body()
+	_verify_audio()
 	if _anim_fail > 0 or _px_diff_total > 0:
 		print("结果：FAIL")
 		quit(1)
@@ -247,6 +249,79 @@ func _compare(a: Image, b: Image) -> Dictionary:
 			diff += 1
 	return {"ok": diff == 0, "diff": diff, "rgb": rgb_diff, "a": a_diff, "n": n,
 		"a255_baked": a255_baked, "a255_runtime": a255_runtime, "max_delta": max_delta, "reason": ""}
+
+
+## 音效对拍：categories.player_audio=runtime 时，逐文件看烘焙 ogg 能否在 SoundPacks 里找到（同名 .ogg）。
+func _verify_audio() -> void:
+	print("\n=== 音效对拍 烘焙 ogg ↔ runtime SoundPacks ===")
+	for ch: String in CHAR_CODES.keys():
+		if DnfRuntimeAssets.category_mode("player_audio", ch) != "runtime":
+			print("  %-18s （player_audio 非 runtime，跳过）" % ch)
+			continue
+		var code := str(CHAR_CODES[ch])
+		var n := 0
+		var miss := 0
+		for sub: String in ["char", "effect", "weapon"]:
+			var d := DirAccess.open("%s%s/sound/%s" % [PLAYER_ROOT, ch, sub])
+			if d == null:
+				continue
+			d.list_dir_begin()
+			var fn := d.get_next()
+			while fn != "":
+				if not d.current_is_dir() and fn.ends_with(".ogg"):
+					n += 1
+					if DnfRuntimeAssets.sound_stream(code, sub, fn, ch, true) == null:
+						miss += 1
+				fn = d.get_next()
+			d.list_dir_end()
+		# 通用音（走路/跑步/跳跃/落地）走 sounds_effect.npk
+		for cfn: String in ["stonewalk_01.ogg", "pub_run_01.ogg", "pub_landing_01.ogg", "pub_landing_02.ogg"]:
+			n += 1
+			if DnfRuntimeAssets.common_sound_stream(cfn, ch, true) == null:
+				miss += 1
+		print("  %-18s 音效 %d（找到 %d｜缺 %d）" % [ch, n, n - miss, miss])
+		if miss > 0:
+			_anim_fail += 1
+
+
+## 身体帧对拍：categories.body_frame=runtime 时，逐帧比「runtime sm_body IMG 帧」与「旧烘焙 body_atlas 切片」。
+func _verify_body() -> void:
+	print("\n=== 身体帧对拍 baked body_atlas ↔ runtime sm_body IMG ===")
+	for ch: String in CHAR_CODES.keys():
+		if DnfRuntimeAssets.category_mode("body_frame", ch) != "runtime":
+			print("  %-18s （body_frame 非 runtime，跳过）" % ch)
+			continue
+		var man := _read_json("%s%s/equipment/skin/body_atlas.json" % [PLAYER_ROOT, ch])
+		var frames: Array = man.get("frames", [])
+		if frames.is_empty():
+			print("  %-18s 无 body_atlas.json" % ch)
+			continue
+		var img_path := "character/%s/equipment/avatar/skin/sm_body0000.img" % str(CHAR_CODES.get(ch, ""))
+		var rt: Array = DnfRuntimeAssets.img_frames_by_path(img_path, ch)
+		if rt.is_empty():
+			print("  %-18s runtime 无帧（%s）" % [ch, img_path])
+			_anim_fail += 1
+			continue
+		var atlas: Image = Image.load_from_file(ProjectSettings.globalize_path(
+			"%s%s/equipment/skin/body_atlas.png" % [PLAYER_ROOT, ch]))
+		var ok := 0
+		var bad := 0
+		for i in mini(frames.size(), rt.size()):
+			var bf: Dictionary = frames[i]
+			var w := int(bf.get("w", 0))
+			var h := int(bf.get("h", 0))
+			var rim: Variant = (rt[i] as Dictionary).get("image")
+			if w <= 1 or h <= 1 or not (rim is Image):
+				continue
+			var bimg: Image = atlas.get_region(Rect2i(int(bf.get("ax", 0)), int(bf.get("ay", 0)), w, h)) if atlas != null else null
+			var cmp := _compare(bimg, rim as Image)
+			if bool(cmp.get("ok", false)):
+				ok += 1
+			else:
+				bad += 1
+		print("  %-18s 帧 %d/%d 一致=%d 差异=%d" % [ch, rt.size(), frames.size(), ok, bad])
+		if bad > 0:
+			_anim_fail += 1
 
 
 ## 技能图标对拍：categories.skill_icon=runtime 时，逐技能比「runtime IMG 帧」与「烘焙 png（icon_path）」。
