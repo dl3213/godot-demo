@@ -3609,12 +3609,12 @@ func _apply_effect_offset(node: AnimatedSprite2D) -> void:
 ## frame_durations：逐帧时长（秒，与帧一一对应）；非空时用其驱动（animation_speed 设 1.0），
 ##   否则退回 EFFECT_FPS 固定帧率。
 func _load_effect_frames(dir: String, anim_name: String, frame_range: Array = [], frame_durations: Array = []) -> SpriteFrames:
-	# 素材来源开关：runtime = 运行时直读客户端 NPK+IMG（只对 config 里列出的技能生效）；
-	# 解码失败自动回落 baked atlas，保证任何时候都不会空手。
+	# 素材来源开关：runtime = 运行时直读客户端 NPK+IMG（只对 config 里列出的技能生效）。
+	# ⚠️ 单一事实源（2026-10-02 用户要求）：runtime 模式下**不回落 baked** —— 两条路的像素口径不同
+	# （baked 的 alpha 被旧管线改过），静默回落会让"画面上到底是哪一份素材"不可判定。
+	# 读不到就是这条轨道没特效（解码层已 push_warning）。
 	if current_skill_data != null and _skill_asset_mode(current_skill_data.skill_id) == "runtime":
-		var rt := _load_effect_frames_runtime(dir, anim_name, frame_range, frame_durations)
-		if rt != null:
-			return rt
+		return _load_effect_frames_runtime(dir, anim_name, frame_range, frame_durations)
 	var cache_key := anim_name + str(frame_range) + str(frame_durations)
 	if _effect_frames_cache.has(cache_key):
 		return _effect_frames_cache[cache_key]
@@ -3728,7 +3728,7 @@ func _pvf_char_code() -> String:
 
 ## 运行时直读版特效帧：客户端 NPK → IMG → ImageTexture，按与 baked 完全相同的帧选规则
 ## 与逐帧时长组装 SpriteFrames，并写 fx_coords（帧画布坐标）。
-## 失败（NPK 缺失 / 格式未支持 / 无有效帧）返回 null，由调用方回落 baked。
+## 失败（NPK 缺失 / 格式未支持 / 无有效帧）返回 null —— 按单一事实源原则**不回落 baked**。
 func _load_effect_frames_runtime(dir: String, anim_name: String, frame_range: Array, frame_durations: Array) -> SpriteFrames:
 	# slug 取 effect.dir 末段（素材目录名才是 NPK/IMG 里的目录名，比技能名更准）
 	var slug := dir.trim_suffix("/").get_file()

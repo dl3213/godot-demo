@@ -37,11 +37,12 @@ const MODE_DEFLATE := 1
 ## 解码 IMG。返回 {"version": int, "frames": Array[Dictionary], "error": String}
 ## frame = {"type","link","width","height","x","y","canvas_w","canvas_h","image": Image|null}
 ##
-## ⚠️ **alpha 口径（2026-10-02 对拍旧烘焙 atlas 逐像素反推，男鬼 7 技能验证）**：
-##   · 16 位格式（0x0E/0x0F）的 alpha 位在特效图里是无效的 → **一律 alpha = max(R,G,B)**
-##   · 32 位（0x10）→ 若该 IMG 所有帧的源 alpha **恒为 255**（等于没有 alpha，黑底特效）
-##     也取 **max(R,G,B)**；否则用源 alpha（真实的软边）
-##   混用是历史事实：同一技能的不同动画可能一个走源 alpha、一个走亮度。
+## ⚠️ **alpha 口径（2026-10-02 对拍旧烘焙 atlas 逐像素反推，男鬼 8 技能全验证 0 差异）**：
+##   · **源 alpha 有意义（会变化）→ 用它**：0x10 = 出现非 255 的 alpha；0x0E = 出现 bit15=0；
+##     0x0F = 出现非 0xF 的 alpha
+##   · **源 alpha 恒定（无意义，如加法式黑底特效）→ alpha = max(R,G,B)**
+##   判定是**整张 IMG** 级的：同一技能的不同动画可能一张有真 alpha、一张没有（必须按 IMG 判，不能按技能一刀切）。
+##   ⚠️ 0x0E 若 bit15 恒为 1，按标准 1bit alpha 解会整帧不透明（一个大黑框）——这是第一版切过来时"看起来不一样"的原因。
 static func decode(data: PackedByteArray) -> Dictionary:
 	if data.size() < 32 or data.slice(0, 15).get_string_from_utf8() != MAGIC:
 		return {"version": 0, "frames": [], "error": "非 IMG 或数据过短"}
@@ -79,25 +80,38 @@ static func decode(data: PackedByteArray) -> Dictionary:
 			"px": _inflate(raw, ftype, comp, data.decode_u32(pos + 8), data.decode_u32(pos + 12)),
 		})
 		pos += 36
-	# 源 alpha 是否恒为不透明（整张 IMG 一起判定；只由 0x10 帧决定）
-	var uniform_opaque := true
+	# 源 alpha 是否有意义（整张 IMG 一起判定，见函数头 alpha 口径说明）
+	var alpha_meaningful := false
 	for m: Dictionary in metas:
-		if int(m["type"]) == T_ARGB_8888:
-			var p: PackedByteArray = m["px"]
+		var p: PackedByteArray = m["px"]
+		if p.is_empty():
+			continue
+		var t := int(m["type"])
+		if t == T_ARGB_8888:
 			var k := 3
 			while k < p.size():
 				if p[k] != 255:
-					uniform_opaque = false
+					alpha_meaningful = true
 					break
 				k += 4
-			if not uniform_opaque:
-				break
+		elif t == T_ARGB_1555 or t == T_ARGB_4444:
+			for i in int(m["width"]) * int(m["height"]):
+				var v := p.decode_u16(i * 2)
+				if t == T_ARGB_1555:
+					if (v & 0x8000) == 0:
+						alpha_meaningful = true
+						break
+				elif ((v >> 12) & 0x0F) != 0x0F:
+					alpha_meaningful = true
+					break
+		if alpha_meaningful:
+			break
 	var frames: Array = []
 	for m: Dictionary in metas:
 		var img: Image = null
 		if int(m["type"]) != T_LINK:
 			img = _to_image(m["px"], int(m["type"]), int(m["width"]), int(m["height"]),
-				data, index_length, uniform_opaque)
+				data, index_length, alpha_meaningful)
 		frames.append({
 			"type": m["type"], "link": m["link"],
 			"width": m["width"], "height": m["height"], "x": m["x"], "y": m["y"],
@@ -147,7 +161,7 @@ static func _inflate(raw: PackedByteArray, ftype: int, comp: int, w: int, h: int
 
 ## 原始像素 → Image（BGRA8888 / 1555 / 4444 / 调色板），按上面的 alpha 口径处理。
 static func _to_image(bytes: PackedByteArray, ftype: int, w: int, h: int,
-		full: PackedByteArray, index_length: int, uniform_opaque: bool) -> Image:
+		full: PackedByteArray, index_length: int, alpha_meaningful: bool) -> Image:
 	if bytes.is_empty() or w <= 0 or h <= 0:
 		return null
 	var out := PackedByteArray()
@@ -164,7 +178,7 @@ static func _to_image(bytes: PackedByteArray, ftype: int, w: int, h: int,
 				out[s] = r
 				out[s + 1] = g
 				out[s + 2] = b
-				out[s + 3] = maxi(r, maxi(g, b)) if uniform_opaque else bytes[s + 3]
+				out[s + 3] = bytes[s + 3] if alpha_meaningful else maxi(r, maxi(g, b))
 		T_ARGB_1555:
 			if bytes.size() < w * h * 2:
 				return null
@@ -176,7 +190,7 @@ static func _to_image(bytes: PackedByteArray, ftype: int, w: int, h: int,
 				out[i * 4] = r
 				out[i * 4 + 1] = g
 				out[i * 4 + 2] = b
-				out[i * 4 + 3] = maxi(r, maxi(g, b))
+				out[i * 4 + 3] = (255 if (v & 0x8000) != 0 else 0) if alpha_meaningful else maxi(r, maxi(g, b))
 		T_ARGB_4444:
 			if bytes.size() < w * h * 2:
 				return null
@@ -188,7 +202,7 @@ static func _to_image(bytes: PackedByteArray, ftype: int, w: int, h: int,
 				out[i * 4] = r
 				out[i * 4 + 1] = g
 				out[i * 4 + 2] = b
-				out[i * 4 + 3] = maxi(r, maxi(g, b))
+				out[i * 4 + 3] = ((v >> 12) & 0x0F) * 17 if alpha_meaningful else maxi(r, maxi(g, b))
 		T_PALETTED:
 			var pal_count := index_length / 4
 			if bytes.size() < w * h or pal_count <= 0:
