@@ -3668,6 +3668,13 @@ class EquipImgPathsTool:
     PROJ = r"C:\Workspace\4dev\godot\godot-demo"
     JOBS = ["GhostKnight_male", "GhostKnight_female", "Gunner_female"]
     JOB_CODE = {"GhostKnight_male": "swordman", "GhostKnight_female": "atswordman", "Gunner_female": "atgunner"}
+    # `.equ` 的 [animation job] 块名（≠ PVF 码）：女鬼=[creator mage]、女枪=[at gunner]（2026-10-03 实测）
+    JOB_BLOCK = {"GhostKnight_male": "swordman", "GhostKnight_female": "creator mage", "Gunner_female": "at gunner"}
+    # 精灵目录前缀：女鬼/女枪的装备 .equ 在 `at_avatar` 树 → 精灵目录 `atequipment/`；基础职业码用 job
+    BASE_JOB = {"GhostKnight_male": "swordman", "GhostKnight_female": "swordman", "Gunner_female": "gunner"}
+    SPRITE_PREFIX = {"GhostKnight_male": "equipment", "GhostKnight_female": "atequipment", "Gunner_female": "atequipment"}
+    # 武器精灵的文件名前缀（女鬼 `sg_` / 女枪 `gg_`；男鬼无前缀。2026-10-03 实测 gg_rev5300c.img）
+    WEAPON_IMG_PREFIX = {"GhostKnight_male": "", "GhostKnight_female": "sg_", "Gunner_female": "gg_"}
 
     @staticmethod
     def _equ_icon(path):
@@ -3749,7 +3756,8 @@ class EquipImgPathsTool:
                         # growtype：IMG basename = 层 key（**不需要 .equ**；如 berserker_eye→berserker_eye.img）
                         for lk, lv in (item.get("layers") or {}).items():
                             if isinstance(lv, dict):
-                                lv["img"] = "sprite/character/%s/equipment/growtype/%s.img" % (job, lk)
+                                lv["img"] = "sprite/character/%s/%s/growtype/%s.img" % (
+                                    EquipImgPathsTool.BASE_JOB[ch], EquipImgPathsTool.SPRITE_PREFIX[ch], lk)
                                 written += 1
                     equ_rel = str(item.get("equ_path", ""))
                     if not equ_rel:
@@ -3766,7 +3774,7 @@ class EquipImgPathsTool:
                         icons += 1
                     if part != "weapon":
                         continue
-                    var, layers = EquipImgPathsTool._equ_job_block(local, job)
+                    var, layers = EquipImgPathsTool._equ_job_block(local, EquipImgPathsTool.JOB_BLOCK[ch])
                     if not layers:
                         missing += 1
                         continue
@@ -3779,9 +3787,14 @@ class EquipImgPathsTool:
                                 break
                         if nm is None or var is None:
                             continue
-                        pref = nm[:-1]
-                        lv["img"] = "sprite/character/%s/equipment/weapon/%s/%s%02d%02d%s.img" % (
-                            job, pref, pref, var[0], var[1], lk)
+                        pref = nm
+                        if pref.lower().endswith(str(lk).lower()):
+                            pref = pref[:-len(str(lk))]
+                        if pref.startswith("at_"):
+                            pref = pref[3:]   # 女鬼/女枪的武器层名是 at_sswd*，精灵目录去掉 at_
+                        lv["img"] = "sprite/character/%s/%s/weapon/%s/%s%s%02d%02d%s.img" % (
+                            EquipImgPathsTool.BASE_JOB[ch], EquipImgPathsTool.SPRITE_PREFIX[ch], pref,
+                            EquipImgPathsTool.WEAPON_IMG_PREFIX[ch], pref, var[0], var[1], lk)
                         written += 1
             # ⚠️ equipment.json 是**混合缩进**（外层空格/内层 tab），json.dump 重写会把整文件重排
             # （1000+ 行噪声）→ 改为**只插入 `img` 行**、保留原文本格式。

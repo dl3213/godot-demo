@@ -600,9 +600,22 @@ func _player_audio_runtime() -> bool:
 
 ## res:// 音效路径 → 运行时 AudioStream：先角色包（weapon→effect→char），未命中再通用包 `sounds_effect.npk`。
 ## 读不到返回 null（**不回落 res://**，单一事实源）。
+## ⚠️ 音效包的**角色码与 PVF 码不同**（2026-10-03）：女鬼是 `swordman_f`、女枪是 `gunner_f`（PVF 码分别是
+## atswordman/atgunner）；客户端没有 `sounds_char_atswordman*.npk`。
+func _sound_char_code() -> String:
+	match _char_name:
+		"GhostKnight_male":
+			return "swordman"
+		"GhostKnight_female":
+			return "swordman_f"
+		"Gunner_female":
+			return "gunner_f"
+	return _pvf_char_code()
+
+
 func _runtime_sfx_stream(path: String) -> AudioStream:
 	var fn := path.get_file()
-	var st := DnfRuntimeAssets.sound_stream_any(_pvf_char_code(), fn, _char_name)
+	var st := DnfRuntimeAssets.sound_stream_any(_sound_char_code(), fn, _char_name)
 	if st == null:
 		st = DnfRuntimeAssets.common_sound_stream(fn, _char_name)
 	return st
@@ -736,7 +749,7 @@ func _play_attack_swing_sfx() -> void:
 		if bus:
 			var vp: String = voices[randi() % voices.size()]
 			if _player_audio_runtime():
-				var st := DnfRuntimeAssets.sound_stream(_pvf_char_code(), "char", vp.get_file(), _char_name)
+				var st := DnfRuntimeAssets.sound_stream(_sound_char_code(), "char", vp.get_file(), _char_name)
 				if st != null:
 					bus.emit_signal("voice_play_stream", st, -8.0, 0.0)
 			else:
@@ -3102,7 +3115,12 @@ func _equip_layer_img_path(part_name: String, equ_path: String, id: String, laye
 	if segs.size() < 4:
 		return ""
 	var rest := "/".join(segs.slice(2, segs.size() - 1))
-	return "sprite/%s/%s/equipment/%s/%s%s.img" % [segs[0], segs[1], rest, id, layer]
+	# 女鬼/女枪的装备走 `at_avatar` 树，但精灵目录是 `atequipment/avatar`（2026-10-03 实测）
+	var type_dir := "equipment"
+	if rest.begins_with("at_avatar"):
+		type_dir = "atequipment"
+		rest = rest.substr(3)   # 去掉 "at_" → avatar/...
+	return "sprite/%s/%s/%s/%s/%s%s.img" % [segs[0], segs[1], type_dir, rest, id, layer]
 
 
 ## 装备层 runtime 直读：解码 `{id}{层}.img`（一图 242 帧）→ 逐帧纹理 + 坐标。
@@ -3276,12 +3294,20 @@ func _preload_body_textures_packed() -> bool:
 ## 身体帧 runtime 直读：默认皮肤 body 层的 IMG = `sm_body0000.img`（一图 242 帧；
 ## 2026-10-03 与旧烘焙 body_atlas 逐像素对拍确认一致）。非默认皮肤（预设皮肤）暂不支持。
 func _load_body_frames_runtime(skin_part: Dictionary) -> bool:
-	const BODY_IMG_DEFAULT := "sm_body0000"
+	## 各职业默认皮肤 body 层的 IMG 逻辑路径（2026-10-03 实测确认；sm_=男鬼 / sg_=女鬼 / gg_=女枪）。
+	const BODY_IMG := {
+		"GhostKnight_male": "character/swordman/equipment/avatar/skin/sm_body0000.img",
+		"GhostKnight_female": "character/swordman/atequipment/avatar/skin/sg_body0000.img",
+		"Gunner_female": "character/gunner/atequipment/avatar/skin/gg_body0000.img",
+	}
 	var sid: String = str(skin_part.get("id", "body"))
 	if sid != "body":
 		push_warning("%s：body_frame=runtime 目前只覆盖默认皮肤（当前 id=%s）→ 无身体贴图" % [character_id, sid])
 		return false
-	var img_path := "character/%s/equipment/avatar/skin/%s.img" % [_pvf_char_code(), BODY_IMG_DEFAULT]
+	var img_path: String = str(BODY_IMG.get(_char_name, ""))
+	if img_path.is_empty():
+		push_warning("%s：body_frame=runtime 未登记该角色的身体 IMG" % character_id)
+		return false
 	var frames: Array = DnfRuntimeAssets.img_frames_by_path(img_path, _char_name)
 	if frames.is_empty():
 		push_warning("%s：身体帧 runtime 直读失败（%s）" % [character_id, img_path])
