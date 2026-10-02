@@ -343,7 +343,7 @@ func _spawn_bullet() -> void:
 		bullet.hit_landed.connect(_on_bullet_hit)
 	get_parent().add_child(bullet)
 	log.info("子弹发射: anim={} weapon={} speed={} range={} pos={}",
-		cfg["anim"], wtype, cfg["speed"], cfg["range"], bullet.global_position)
+		cfg["anim"], _get_weapon_type(), cfg["speed"], cfg["range"], bullet.global_position)
 
 
 ## 子弹命中：播放武器命中音效（视觉命中特效后续可加）
