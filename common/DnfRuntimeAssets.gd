@@ -49,20 +49,45 @@ static func client_root() -> String:
 	return r if not r.is_empty() else DEFAULT_CLIENT_ROOT
 
 
+## 配置 `skills` 条目：可以是字符串（"baked"/"runtime"），也可以是对象
+## `{"source":"runtime","npk":["额外包.NPK",…]}`（跨包复用素材时用）。
+static func _listed_entry(listed: Dictionary, skill_key: String, slug: String) -> Variant:
+	if listed.has(skill_key):
+		return listed[skill_key]
+	if not slug.is_empty() and listed.has(slug):
+		return listed[slug]
+	return null
+
+
+static func _entry_source(v: Variant) -> String:
+	if v is Dictionary:
+		return str((v as Dictionary).get("source", ""))
+	if v == null:
+		return ""
+	return str(v)
+
+
 ## 该技能用哪种素材来源。未在配置 `skills` 里列出 → 一律 default（不参与 F9 切换）。
 static func mode_for(skill_key: String, slug: String = "") -> String:
 	var cfg := config()
-	var listed: Dictionary = cfg.get("skills", {})
-	var m := ""
-	if listed.has(skill_key):
-		m = str(listed[skill_key])
-	elif not slug.is_empty() and listed.has(slug):
-		m = str(listed[slug])
+	var m := _entry_source(_listed_entry(cfg.get("skills", {}), skill_key, slug))
 	if m.is_empty():
 		return str(cfg.get("default", "baked"))
 	if not _force_mode.is_empty():
 		return _force_mode
 	return m
+
+
+## 该技能声明的**额外 NPK 包**（文件名列表）：用于素材跨包复用的情形
+## （如拔刀斩的 chargedodge1 在 momentaryslashex.NPK、里·鬼剑术的
+## do_jumpchainattack_* 在 jumpattackmulti.NPK）。
+static func extra_npk(skill_key: String, slug: String = "") -> Array:
+	var v: Variant = _listed_entry(config().get("skills", {}), skill_key, slug)
+	if v is Dictionary:
+		var a: Variant = (v as Dictionary).get("npk", [])
+		if a is Array:
+			return a
+	return []
 
 
 ## F9 循环：按配置 → runtime → baked → 按配置。返回当前状态的可读描述。
@@ -98,32 +123,58 @@ static func _resolve_npk(char_dir: String, file_name: String, client_subdir: Str
 
 
 ## 技能特效某条动画（= 一个 IMG）的帧表。缺失/解码失败返回空数组。
-static func img_frames(char_code: String, slug: String, anim_name: String, char_dir: String = "") -> Array:
-	var npk_file := "sprite_character_%s_effect_%s.NPK" % [char_code, slug]
-	var npk_path := _resolve_npk(char_dir, npk_file, "ImagePacks2")
-	var img_name := "sprite/character/%s/effect/%s/%s.img" % [char_code, slug, anim_name]
-	var key := npk_path + "|" + img_name
+## 查找顺序：① 同名包 `{slug}.NPK` ② 同名前缀变体（_finish/_light/ex）
+## ③ 技能声明的额外包 extra_npks（跨包复用）④ 通用包 `sprite_character_{code}_effect.NPK`
+## IMG 名：先精确 `effect/{slug}/{anim}.img`，再扁平 `effect/{anim}.img`，最后按 `/{anim}.img` 后缀兜底。
+static func img_frames(char_code: String, slug: String, anim_name: String, char_dir: String = "",
+		extra_npks: Array = []) -> Array:
+	var key := "%s|%s|%s|%s" % [char_code, slug, anim_name, str(extra_npks)]
 	if _frames_cache.has(key):
 		return _frames_cache[key]
-	var reader := npk(npk_path)
+	var files: Array = [
+		"sprite_character_%s_effect_%s.NPK" % [char_code, slug],
+		"sprite_character_%s_effect_%s_finish.NPK" % [char_code, slug],
+		"sprite_character_%s_effect_%s_light.NPK" % [char_code, slug],
+		"sprite_character_%s_effect_%sex.NPK" % [char_code, slug],
+	]
+	for e: Variant in extra_npks:
+		files.append(str(e))
+	files.append("sprite_character_%s_effect.NPK" % char_code)
+	var names: Array = [
+		"sprite/character/%s/effect/%s/%s.img" % [char_code, slug, anim_name],
+		"sprite/character/%s/effect/%s.img" % [char_code, anim_name],
+	]
 	var out: Array = []
-	if reader != null:
-		var name := img_name if reader.has(img_name) else reader.find_by_suffix("/" + anim_name + ".img")
-		if not name.is_empty():
-			var data := reader.read_bytes(name)
-			if not data.is_empty():
-				out = DnfImgDecoder.decode(data).get("frames", [])
+	for fn: String in files:
+		var reader := npk(_resolve_npk(char_dir, fn, "ImagePacks2"))
+		if reader == null:
+			continue
+		var hit := ""
+		for nm: String in names:
+			if reader.has(nm):
+				hit = nm
+				break
+		if hit.is_empty():
+			hit = reader.find_by_suffix("/" + anim_name + ".img")
+		if hit.is_empty():
+			continue
+		var data := reader.read_bytes(hit)
+		if not data.is_empty():
+			out = DnfImgDecoder.decode(data).get("frames", [])
+		if not out.is_empty():
+			break
 	if out.is_empty():
-		push_warning("运行时直读失败：%s / %s" % [npk_path.get_file(), img_name])
+		push_warning("运行时直读失败：%s / %s（已试 %d 个包）" % [slug, anim_name, files.size()])
 	_frames_cache[key] = out
 	return out
 
 
-static func frame_texture(char_code: String, slug: String, anim_name: String, frame_index: int, char_dir: String = "") -> Texture2D:
-	var key := "%s|%s|%s|%s|%d" % [char_dir, char_code, slug, anim_name, frame_index]
+static func frame_texture(char_code: String, slug: String, anim_name: String, frame_index: int,
+		char_dir: String = "", extra_npks: Array = []) -> Texture2D:
+	var key := "%s|%s|%s|%s|%d|%s" % [char_dir, char_code, slug, anim_name, frame_index, str(extra_npks)]
 	if _tex_cache.has(key):
 		return _tex_cache[key]
-	var frames := img_frames(char_code, slug, anim_name, char_dir)
+	var frames := img_frames(char_code, slug, anim_name, char_dir, extra_npks)
 	var tex: Texture2D = null
 	if frame_index >= 0 and frame_index < frames.size():
 		var img: Variant = (frames[frame_index] as Dictionary).get("image")

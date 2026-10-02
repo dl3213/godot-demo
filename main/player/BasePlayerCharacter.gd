@@ -3612,7 +3612,7 @@ func _load_effect_frames(dir: String, anim_name: String, frame_range: Array = []
 	# 素材来源开关：runtime = 运行时直读客户端 NPK+IMG（只对 config 里列出的技能生效）；
 	# 解码失败自动回落 baked atlas，保证任何时候都不会空手。
 	if current_skill_data != null and _skill_asset_mode(current_skill_data.skill_id) == "runtime":
-		var rt := _load_effect_frames_runtime(anim_name, frame_range, frame_durations)
+		var rt := _load_effect_frames_runtime(dir, anim_name, frame_range, frame_durations)
 		if rt != null:
 			return rt
 	var cache_key := anim_name + str(frame_range) + str(frame_durations)
@@ -3729,15 +3729,20 @@ func _pvf_char_code() -> String:
 ## 运行时直读版特效帧：客户端 NPK → IMG → ImageTexture，按与 baked 完全相同的帧选规则
 ## 与逐帧时长组装 SpriteFrames，并写 fx_coords（帧画布坐标）。
 ## 失败（NPK 缺失 / 格式未支持 / 无有效帧）返回 null，由调用方回落 baked。
-func _load_effect_frames_runtime(anim_name: String, frame_range: Array, frame_durations: Array) -> SpriteFrames:
-	var slug := _skill_slug(current_skill_data.skill_id) if current_skill_data != null else ""
+func _load_effect_frames_runtime(dir: String, anim_name: String, frame_range: Array, frame_durations: Array) -> SpriteFrames:
+	# slug 取 effect.dir 末段（素材目录名才是 NPK/IMG 里的目录名，比技能名更准）
+	var slug := dir.trim_suffix("/").get_file()
 	var code := _pvf_char_code()
 	if slug.is_empty() or code.is_empty():
 		return null
-	var key := "%s|%s|%s|%s|%s" % [_char_name, code, slug, anim_name, str(frame_range) + str(frame_durations)]
+	# 技能声明的额外包（素材跨包复用，如拔刀斩 chargedodge1 在 momentaryslashex 包）
+	var extras: Array = []
+	if current_skill_data != null:
+		extras = DnfRuntimeAssets.extra_npk(current_skill_data.skill_id, slug)
+	var key := "%s|%s|%s|%s|%s" % [_char_name, code, slug, anim_name, str(frame_range) + str(frame_durations) + str(extras)]
 	if _runtime_effect_cache.has(key):
 		return _runtime_effect_cache[key]
-	var frames := DnfRuntimeAssets.img_frames(code, slug, anim_name, _char_name)
+	var frames := DnfRuntimeAssets.img_frames(code, slug, anim_name, _char_name, extras)
 	if frames.is_empty():
 		return null
 	# 帧选取与 baked 同规则：>2 项=显式帧序号；=2 项=区间；空=全帧（IMG 内相对序号）
@@ -3765,7 +3770,7 @@ func _load_effect_frames_runtime(anim_name: String, frame_range: Array, frame_du
 		var h := int(fr.get("height", 0))
 		if w <= 1 or h <= 1:
 			continue  # 1×1 占位帧跳过（与 baked 一致）
-		var tex := DnfRuntimeAssets.frame_texture(code, slug, anim_name, i, _char_name)
+		var tex := DnfRuntimeAssets.frame_texture(code, slug, anim_name, i, _char_name, extras)
 		if tex == null:
 			continue
 		var fi := sf.get_frame_count(anim_name)
