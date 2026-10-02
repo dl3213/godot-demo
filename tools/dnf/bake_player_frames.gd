@@ -8,13 +8,18 @@ extends SceneTree
 ## 因此把完整帧表烘焙成独立 .tres，由角色 tscn 的 AnimatedSprite2D.sprite_frames 外链引用；
 ## BasePlayerCharacter 在编辑器下不再覆盖它（运行期照旧重建，二者互不干扰）。
 ##
+## **数据源（2026-10-03）**：随 `config/skill_asset_source.json` 走——`categories.body_frame` 为
+## runtime 时读客户端 NPK（`sm_body0000.img`，见 `_load_body_frames_runtime`），否则读烘焙
+## `body_atlas.png`。产物**自包含**：帧以 `PortableCompressedTexture2D`（无损 + keep_compressed_buffer）
+## 内嵌进 .tres，**不再引用 `assets/` 下的 PNG**（13.5MB → ~0.5MB；裸 ImageTexture 序列化会把
+## 每个像素写成十进制文本，故必须压缩内嵌）。
+##
 ## 用法（cwd=项目根）：
 ##   Godot --headless --path . --script tools/dnf/bake_player_frames.gd
 ##
 ## ⚠️ 必须补 `_resolve_equipment_ids()`：`_preload_body_textures_packed()` 依赖已解析的
 ##    equip/skin.layers.body.frames_dir，否则 body atlas 加载失败 → 所有动画帧为空。
-## ⚠️ 素材（body_atlas.png / body_atlas.json）属 assets 体系，不在版本控制内；换机或重解包后
-##    必须重跑本脚本，否则 .tres 里的图集路径/区域会指向旧数据。
+## ⚠️ runtime 数据源需要 `main/player/{char}/npk/` 里有 skin NPK（`sprite_character_*_equipment_avatar_skin.NPK`）。
 
 const CHARS := ["GhostKnight_male", "GhostKnight_female", "Gunner_female"]
 
@@ -48,10 +53,35 @@ func _initialize() -> void:
 			if fc == 0:
 				empty += 1
 		var out_path := "res://main/player/%s/%s_frames.tres" % [char_name, char_name]
-		var err := ResourceSaver.save(sf, out_path)
+		var err := ResourceSaver.save(_to_self_contained(sf), out_path)
 		print("%s: 动画 %d 个, 总帧 %d, 空动画 %d, 保存=%d(0=OK) -> %s" % [char_name, names.size(), total, empty, err, out_path])
 		if total == 0:
 			fail += 1
 		n.free()
 	print("DONE fail=%d" % fail)
 	quit(0 if fail == 0 else 1)
+
+
+## 帧表 → 自包含版：每帧纹理换成 `PortableCompressedTexture2D`（无损，保留压缩缓冲以便序列化）。
+## 直接存 ImageTexture 会把像素以十进制文本写进 .tres（13.5MB）；无损压缩后 ~0.5MB，像素不变。
+func _to_self_contained(sf: SpriteFrames) -> SpriteFrames:
+	var out := SpriteFrames.new()
+	if out.has_animation("default"):
+		out.remove_animation("default")   # SpriteFrames.new() 自带空 default，去掉（与运行期现建的一致）
+	for a: String in sf.get_animation_names():
+		out.add_animation(a)
+		out.set_animation_speed(a, sf.get_animation_speed(a))
+		out.set_animation_loop(a, sf.get_animation_loop(a))
+		for fi in sf.get_frame_count(a):
+			var t: Texture2D = sf.get_frame_texture(a, fi)
+			var im: Image = t.get_image() if t != null else null
+			if im == null:
+				continue
+			var pct := PortableCompressedTexture2D.new()
+			pct.keep_compressed_buffer = true
+			pct.create_from_image(im, PortableCompressedTexture2D.COMPRESSION_MODE_LOSSLESS, 1.0)
+			out.add_frame(a, pct, sf.get_frame_duration(a, fi))
+	if out.get_animation_names().is_empty() and sf.get_animation_names().size() > 0:
+		push_error("自包含转换失败（无可用帧）")
+		return sf
+	return out
