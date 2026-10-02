@@ -163,7 +163,9 @@ func _verify_anim(char_dir: String, code: String, slug: String, anim: String, ra
 			_px_diff_total += dpx
 			anim_bad = true
 			if str(cmp.get("reason", "")).is_empty():
-				notes.append("帧%d 差%d(RGB%d/A%d)" % [i, dpx, int(cmp.get("rgb", 0)), int(cmp.get("a", 0))])
+				notes.append("帧%d 差%d(RGB%d/A%d) α255 baked=%d runtime=%d" % [i, dpx,
+					int(cmp.get("rgb", 0)), int(cmp.get("a", 0)),
+					int(cmp.get("a255_baked", 0)), int(cmp.get("a255_runtime", 0))])
 			else:
 				notes.append("帧%d %s" % [i, str(cmp.get("reason", ""))])
 	var flag := "OK" if not anim_bad else "FAIL"
@@ -213,7 +215,15 @@ func _compare(a: Image, b: Image) -> Dictionary:
 	var diff := 0
 	var rgb_diff := 0
 	var a_diff := 0
+	var n := 0
+	var a255_baked := 0
+	var a255_runtime := 0
 	for i in range(0, mini(da.size(), db.size()), 4):
+		n += 1
+		if da[i + 3] == 255:
+			a255_baked += 1
+		if db[i + 3] == 255:
+			a255_runtime += 1
 		var px_changed := false
 		if da[i] != db[i] or da[i + 1] != db[i + 1] or da[i + 2] != db[i + 2]:
 			rgb_diff += 1
@@ -223,7 +233,8 @@ func _compare(a: Image, b: Image) -> Dictionary:
 			px_changed = true
 		if px_changed:
 			diff += 1
-	return {"ok": diff == 0, "diff": diff, "rgb": rgb_diff, "a": a_diff, "reason": ""}
+	return {"ok": diff == 0, "diff": diff, "rgb": rgb_diff, "a": a_diff, "n": n,
+		"a255_baked": a255_baked, "a255_runtime": a255_runtime, "reason": ""}
 
 
 func _read_json(path: String) -> Dictionary:

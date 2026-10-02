@@ -80,38 +80,16 @@ static func decode(data: PackedByteArray) -> Dictionary:
 			"px": _inflate(raw, ftype, comp, data.decode_u32(pos + 8), data.decode_u32(pos + 12)),
 		})
 		pos += 36
-	# 源 alpha 是否有意义（整张 IMG 一起判定，见函数头 alpha 口径说明）
-	var alpha_meaningful := false
-	for m: Dictionary in metas:
-		var p: PackedByteArray = m["px"]
-		if p.is_empty():
-			continue
-		var t := int(m["type"])
-		if t == T_ARGB_8888:
-			var k := 3
-			while k < p.size():
-				if p[k] != 255:
-					alpha_meaningful = true
-					break
-				k += 4
-		elif t == T_ARGB_1555 or t == T_ARGB_4444:
-			for i in int(m["width"]) * int(m["height"]):
-				var v := p.decode_u16(i * 2)
-				if t == T_ARGB_1555:
-					if (v & 0x8000) == 0:
-						alpha_meaningful = true
-						break
-				elif ((v >> 12) & 0x0F) != 0x0F:
-					alpha_meaningful = true
-					break
-		if alpha_meaningful:
-			break
+	# 源 alpha 是否有意义：**逐帧判定**（2026-10-02 修正）。原先整张 IMG 级判定有个坑：
+	# 一张 IMG 里只要**少数杂散**非满 alpha 像素，就会把其余「纯加法黑底帧」也判成"有真 alpha"，
+	# runtime 于是保留源 alpha（黑底全不透明）→ 渲染成黑框。逐帧判定后与 baked（pack_atlas 每帧
+	# 各判 black-bg）口径一致。见函数头 alpha 口径说明。
 	var frames: Array = []
 	for m: Dictionary in metas:
 		var img: Image = null
 		if int(m["type"]) != T_LINK:
 			img = _to_image(m["px"], int(m["type"]), int(m["width"]), int(m["height"]),
-				data, index_length, alpha_meaningful)
+				data, index_length, _alpha_meaningful(m))
 		frames.append({
 			"type": m["type"], "link": m["link"],
 			"width": m["width"], "height": m["height"], "x": m["x"], "y": m["y"],
@@ -132,6 +110,29 @@ static func decode(data: PackedByteArray) -> Dictionary:
 				fr["canvas_w"] = src["canvas_w"]
 				fr["canvas_h"] = src["canvas_h"]
 	return {"version": version, "frames": frames, "error": ""}
+
+
+## 该帧源 alpha 是否有意义（存在非满 alpha 像素）。逐帧判定，见 decode() 注释。
+static func _alpha_meaningful(m: Dictionary) -> bool:
+	var p: PackedByteArray = m["px"]
+	if p.is_empty():
+		return false
+	var t := int(m["type"])
+	if t == T_ARGB_8888:
+		var k := 3
+		while k < p.size():
+			if p[k] != 255:
+				return true
+			k += 4
+	elif t == T_ARGB_1555 or t == T_ARGB_4444:
+		for i in int(m["width"]) * int(m["height"]):
+			var v := p.decode_u16(i * 2)
+			if t == T_ARGB_1555:
+				if (v & 0x8000) == 0:
+					return true
+			elif ((v >> 12) & 0x0F) != 0x0F:
+				return true
+	return false
 
 
 static func _bytes_per_pixel(ftype: int) -> int:
