@@ -186,6 +186,7 @@ var _key_prev_i := false
 var _key_prev_m := false
 var _key_prev_k := false
 var _key_prev_f9 := false   # F9：技能素材来源开关（baked ↔ runtime）调试键边沿
+var _key_prev_f10 := false  # F10：打印素材缓存占用（NPK 读取器/解码帧/纹理/音频流）
 
 # Hit
 var hit_timer: float = 0.0
@@ -1475,6 +1476,11 @@ func _handle_input() -> void:
 	if f9_down and not _key_prev_f9:
 		log.info("技能素材来源强制切换 → {}（仅作用于已配置技能）", DnfRuntimeAssets.toggle_force())
 	_key_prev_f9 = f9_down
+	# F10：打印素材缓存占用（评估 NPK 直读的内存代价）
+	var f10_down := Input.is_key_pressed(KEY_F10)
+	if f10_down and not _key_prev_f10:
+		log.info(DnfRuntimeAssets.cache_stats_text())
+	_key_prev_f10 = f10_down
 
 	# 指令输入喂入（方向边沿 + 终结键）：→→+Z / ↓↑+Z 等 DNF 指令技能
 	var just_dir := _get_just_pressed_dir()
@@ -2997,7 +3003,7 @@ func _load_equipment_data() -> void:
 		var cfg: Dictionary = _equipment_config[part_name] as Dictionary
 		for layer_id: String in cfg.get("layers", {}):
 			var layer_cfg: Dictionary = cfg.get("layers", {}).get(layer_id, {}) as Dictionary
-			_load_equip_layer(part_name, layer_id, layer_cfg)
+			_load_equip_layer(part_name, layer_id, layer_cfg, cfg)
 
 
 func _load_equip_skin() -> void:
@@ -3020,16 +3026,21 @@ func _load_equip_skin() -> void:
 	_equip_layer_textures["skin"] = { "body": body_texture_cache.duplicate() }
 
 
-func _load_equip_layer(part_name: String, layer_id: String, layer_cfg: Dictionary) -> void:
+func _load_equip_layer(part_name: String, layer_id: String, layer_cfg: Dictionary, item: Dictionary = {}) -> void:
 	if layer_cfg.is_empty():
 		return
 	var frames_dir: String = layer_cfg.get("frames_dir", "")
 	# 直接按打包产物加载（不再回退散图）
-	_load_equip_layer_packed(part_name, layer_id, frames_dir)
+	_load_equip_layer_packed(part_name, layer_id, frames_dir, item)
 
 
-func _load_equip_layer_packed(part_name: String, layer_id: String, frames_dir: String) -> bool:
+func _load_equip_layer_packed(part_name: String, layer_id: String, frames_dir: String, item: Dictionary = {}) -> bool:
 	## 直接按打包目录加载 atlas + manifest：frames_dir = res://main/player/{char}/equipment/.../set/，atlas 在该目录下
+	# 素材来源（单一事实源，2026-10-03）：equip_layer=runtime 且是 **avatar 部位** → 直读客户端 NPK
+	# 的 `{id}{层}.img`（武器/转职的 IMG 名不是 item id，见 _equip_layer_img_path 注释，暂仍走 baked）。
+	if not item.is_empty() and part_name in RUNTIME_EQUIP_PARTS \
+			and DnfRuntimeAssets.category_mode("equip_layer", _char_name) == "runtime":
+		return _load_equip_layer_runtime(part_name, layer_id, item)
 	if frames_dir.is_empty():
 		return false
 	var atlas_path := frames_dir + layer_id + "_atlas.png"
@@ -3069,6 +3080,59 @@ func _load_equip_layer_packed(part_name: String, layer_id: String, frames_dir: S
 	return true
 
 
+## equip_layer=runtime 覆盖的部位（avatar 类）。武器/转职的 IMG 名不等于 item id（实测
+## weapon `101000027b`、growtype `asuraasura` 都不存在于客户端）→ 需先在数据里补 IMG 名，暂仍走 baked。
+const RUNTIME_EQUIP_PARTS := ["belt", "cap", "coat", "face", "hair", "neck", "pants", "shoes", "skin"]
+
+
+## equ_path → 该层 IMG 的逻辑路径：`equipment/character/{job}/{sub...}/x.equ`
+## → `sprite/character/{job}/equipment/{sub...}/{id}{layer}.img`（2026-10-03 对拍确认，avatar 部位成立）。
+func _equip_layer_img_path(equ_path: String, id: String, layer: String) -> String:
+	var p := equ_path.replace("\\", "/")
+	var ci := p.find("character/")
+	if ci < 0 or id.is_empty():
+		return ""
+	var segs := p.substr(ci).split("/")   # character / {job} / {sub...} / x.equ
+	if segs.size() < 4:
+		return ""
+	var rest := "/".join(segs.slice(2, segs.size() - 1))
+	return "sprite/%s/%s/equipment/%s/%s%s.img" % [segs[0], segs[1], rest, id, layer]
+
+
+## 装备层 runtime 直读：解码 `{id}{层}.img`（一图 242 帧）→ 逐帧纹理 + 坐标。
+## ⚠️ `use_cache=false`：装备有十几层，整张 242 帧常驻内存太贵（建完纹理即可丢）。
+func _load_equip_layer_runtime(part_name: String, layer_id: String, item: Dictionary) -> bool:
+	var img := _equip_layer_img_path(str(item.get("equ_path", "")), str(item.get("id", "")), layer_id)
+	if img.is_empty():
+		return false
+	var frames: Array = DnfRuntimeAssets.img_frames_by_path(img, _char_name, false)
+	if frames.is_empty():
+		push_warning("%s：装备层 %s/%s runtime 直读失败（%s）" % [character_id, part_name, layer_id, img])
+		return false
+	var coords: Array[Dictionary] = []
+	var textures: Dictionary = {}
+	for i in frames.size():
+		var fr: Dictionary = frames[i]
+		var w := int(fr.get("width", 0))
+		var h := int(fr.get("height", 0))
+		coords.append({"x": int(fr.get("x", 0)), "y": int(fr.get("y", 0)), "w": w, "h": h})
+		if not (_frames_to_load.is_empty() or _frames_to_load.has(i)):
+			continue
+		if w <= 1 or h <= 1:
+			continue
+		var im: Variant = fr.get("image")
+		if im is Image:
+			textures[i] = ImageTexture.create_from_image(im)
+	if not _equip_layer_coords.has(part_name):
+		_equip_layer_coords[part_name] = {}
+	_equip_layer_coords[part_name][layer_id] = coords
+	if not _equip_layer_textures.has(part_name):
+		_equip_layer_textures[part_name] = {}
+	_equip_layer_textures[part_name][layer_id] = textures
+	log.info("装备层 {}/{} RUNTIME {} 帧（{}）", part_name, layer_id, textures.size(), img)
+	return true
+
+
 func _start_equip_async_load() -> void:
 	if _equip_loading:
 		return
@@ -3094,7 +3158,7 @@ func _load_equipment_async() -> void:
 			if not _equip_loading:
 				return
 			var layer_cfg: Dictionary = cfg.get("layers", {}).get(layer_id, {}) as Dictionary
-			_load_equip_layer(part_name, layer_id, layer_cfg)
+			_load_equip_layer(part_name, layer_id, layer_cfg, cfg)
 			_on_animated_frame_changed()
 	_equip_loading = false
 	log.info("装备异步加载完成 耗时{}ms", Time.get_ticks_msec() - t0)

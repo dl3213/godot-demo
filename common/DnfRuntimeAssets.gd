@@ -213,6 +213,10 @@ static func npk_name_for_img(img_path: String) -> String:
 	var p := img_path.replace("\\", "/").strip_edges()
 	while p.begins_with("/"):
 		p = p.substr(1)
+	# NPK 内部名带 `sprite/` 前缀（如 sprite/character/...），NPK 文件名本身已含 "sprite_"，
+	# 故先剥掉逻辑前缀，避免拼成 sprite_sprite_...（2026-10-03 修）
+	if p.begins_with("sprite/"):
+		p = p.substr(7)
 	var dir := p.get_base_dir()
 	if dir.is_empty():
 		return ""
@@ -271,7 +275,8 @@ static func img_frame_texture(img_path: String, frame_index: int, char_dir: Stri
 
 
 ## 任意 IMG 逻辑路径 → 解码帧表（与 `img_frames` 同构；按 npk|路径 缓存，整张只解一次）。
-static func img_frames_by_path(img_path: String, char_dir: String = "") -> Array:
+## use_cache=false：不写缓存（大 IMG / 用完即弃场景，如装备层——避免几十层 242 帧常驻内存）。
+static func img_frames_by_path(img_path: String, char_dir: String = "", use_cache: bool = true) -> Array:
 	var npk_path := img_npk_path(img_path, char_dir)
 	if npk_path.is_empty():
 		return []
@@ -279,7 +284,7 @@ static func img_frames_by_path(img_path: String, char_dir: String = "") -> Array
 	while name.begins_with("/"):
 		name = name.substr(1)
 	var fkey := "imgf|%s|%s" % [npk_path, name]
-	if _frames_cache.has(fkey):
+	if use_cache and _frames_cache.has(fkey):
 		return _frames_cache[fkey]
 	var frames: Array = []
 	var reader := npk(npk_path)
@@ -291,7 +296,8 @@ static func img_frames_by_path(img_path: String, char_dir: String = "") -> Array
 				bytes = reader.read_bytes(alt)
 		if not bytes.is_empty():
 			frames = DnfImgDecoder.decode(bytes).get("frames", [])
-	_frames_cache[fkey] = frames
+	if use_cache:
+		_frames_cache[fkey] = frames
 	return frames
 
 
@@ -381,3 +387,38 @@ static func clear_cache() -> void:
 	_tex_cache.clear()
 	_stream_cache.clear()
 	_dir_lower_cache.clear()
+
+
+## 缓存占用报告（调试用；字节数为估算：解码帧按 RGBA8 W×H×4 累加，不含引擎对象开销）。
+static func cache_stats() -> Dictionary:
+	var npk_entries := 0
+	for r: Variant in _npk_cache.values():
+		if r is DnfNpkReader:
+			npk_entries += (r as DnfNpkReader).count
+	var frames_n := 0
+	var frames_bytes := 0
+	for arr: Variant in _frames_cache.values():
+		if not (arr is Array):
+			continue
+		frames_n += (arr as Array).size()
+		for fr: Variant in (arr as Array):
+			var im: Variant = (fr as Dictionary).get("image") if fr is Dictionary else null
+			if im is Image:
+				frames_bytes += (im as Image).get_width() * (im as Image).get_height() * 4
+	return {
+		"npk_readers": _npk_cache.size(),
+		"npk_entries": npk_entries,
+		"frames_cache": _frames_cache.size(),
+		"frames": frames_n,
+		"frames_mb": snappedf(frames_bytes / 1048576.0, 0.1),
+		"tex_cache": _tex_cache.size(),
+		"streams": _stream_cache.size(),
+	}
+
+
+## 缓存占用报告的可读字符串（游戏内 F10 打印）。
+static func cache_stats_text() -> String:
+	var s := cache_stats()
+	return "DnfRuntimeAssets 缓存：NPK读取器 %d（条目 %d）｜解码帧缓存 %d 组/%d 帧 ≈ %s MB｜纹理 %d｜音频流 %d" % [
+		int(s["npk_readers"]), int(s["npk_entries"]), int(s["frames_cache"]), int(s["frames"]),
+		str(s["frames_mb"]), int(s["tex_cache"]), int(s["streams"])]
