@@ -3030,17 +3030,19 @@ func _load_equip_layer(part_name: String, layer_id: String, layer_cfg: Dictionar
 	if layer_cfg.is_empty():
 		return
 	var frames_dir: String = layer_cfg.get("frames_dir", "")
-	# 直接按打包产物加载（不再回退散图）
-	_load_equip_layer_packed(part_name, layer_id, frames_dir, item)
+	# 直接按打包产物加载（不再回退散图）；`img` 是补数据工具写的 IMG 逻辑路径（有则优先）
+	_load_equip_layer_packed(part_name, layer_id, frames_dir, item, str(layer_cfg.get("img", "")))
 
 
-func _load_equip_layer_packed(part_name: String, layer_id: String, frames_dir: String, item: Dictionary = {}) -> bool:
+func _load_equip_layer_packed(part_name: String, layer_id: String, frames_dir: String, item: Dictionary = {},
+		img_hint: String = "") -> bool:
 	## 直接按打包目录加载 atlas + manifest：frames_dir = res://main/player/{char}/equipment/.../set/，atlas 在该目录下
-	# 素材来源（单一事实源，2026-10-03）：equip_layer=runtime 且是 **avatar 部位** → 直读客户端 NPK
-	# 的 `{id}{层}.img`（武器/转职的 IMG 名不是 item id，见 _equip_layer_img_path 注释，暂仍走 baked）。
-	if not item.is_empty() and part_name in RUNTIME_EQUIP_PARTS \
-			and DnfRuntimeAssets.category_mode("equip_layer", _char_name) == "runtime":
-		return _load_equip_layer_runtime(part_name, layer_id, item)
+	# 素材来源（单一事实源，2026-10-03）：equip_layer=runtime 且**能确定 IMG**时直读客户端 NPK——
+	# IMG 优先级：① 配置里的 `img`（补数据工具写的，武器/转职靠它）② 按部位推导（avatar/growtype）。
+	# 都推不出（如没跑补数据工具时的武器）→ 仍走 baked。
+	if not item.is_empty() and DnfRuntimeAssets.category_mode("equip_layer", _char_name) == "runtime" \
+			and (not img_hint.is_empty() or part_name in RUNTIME_EQUIP_PARTS or part_name == "growtype"):
+		return _load_equip_layer_runtime(part_name, layer_id, item, img_hint)
 	if frames_dir.is_empty():
 		return false
 	var atlas_path := frames_dir + layer_id + "_atlas.png"
@@ -3087,7 +3089,11 @@ const RUNTIME_EQUIP_PARTS := ["belt", "cap", "coat", "face", "hair", "neck", "pa
 
 ## equ_path → 该层 IMG 的逻辑路径：`equipment/character/{job}/{sub...}/x.equ`
 ## → `sprite/character/{job}/equipment/{sub...}/{id}{layer}.img`（2026-10-03 对拍确认，avatar 部位成立）。
-func _equip_layer_img_path(equ_path: String, id: String, layer: String) -> String:
+## 转职：`.equ` 的 `[layer variation] <v> <name>` 名 = IMG basename，而 equipment.json 的 layer key 就是该名
+## → `sprite/character/{job}/equipment/growtype/{layer}.img`（实测 `asura` ✓）。
+func _equip_layer_img_path(part_name: String, equ_path: String, id: String, layer: String) -> String:
+	if part_name == "growtype":
+		return "sprite/character/%s/equipment/growtype/%s.img" % [_pvf_char_code(), layer]
 	var p := equ_path.replace("\\", "/")
 	var ci := p.find("character/")
 	if ci < 0 or id.is_empty():
@@ -3101,8 +3107,9 @@ func _equip_layer_img_path(equ_path: String, id: String, layer: String) -> Strin
 
 ## 装备层 runtime 直读：解码 `{id}{层}.img`（一图 242 帧）→ 逐帧纹理 + 坐标。
 ## ⚠️ `use_cache=false`：装备有十几层，整张 242 帧常驻内存太贵（建完纹理即可丢）。
-func _load_equip_layer_runtime(part_name: String, layer_id: String, item: Dictionary) -> bool:
-	var img := _equip_layer_img_path(str(item.get("equ_path", "")), str(item.get("id", "")), layer_id)
+func _load_equip_layer_runtime(part_name: String, layer_id: String, item: Dictionary, img_hint: String = "") -> bool:
+	var img := img_hint if not img_hint.is_empty() else _equip_layer_img_path(
+		part_name, str(item.get("equ_path", "")), str(item.get("id", "")), layer_id)
 	if img.is_empty():
 		return false
 	var frames: Array = DnfRuntimeAssets.img_frames_by_path(img, _char_name, false)

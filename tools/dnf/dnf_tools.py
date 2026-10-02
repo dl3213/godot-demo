@@ -3652,6 +3652,176 @@ class EffectAnimsTool:
                   % (ch, n_all, n_ok, n_anims, n_all - n_ok))
 
 
+class EquipImgPathsTool:
+    """把每个装备条目的各层 **IMG 逻辑路径**写进 equipment.json 的 `layers[<层>]["img"]`（**元数据，不产素材**）。
+
+    背景：runtime 直读需要 IMG 名，规则统一为 `{前缀}%02d%02d{层}.img`，两个数来自 .equ 的 `[variation] a b`：
+      · avatar（8 部位）：前缀 `sm_{部位}`，`%02d%02d` 恰好等于工程 item id → 运行期可直接推（已在用，不写）
+      · weapon：前缀 = `.equ` `[layer variation] <v> <名>` 的「名去掉尾字母」（如 sswdb→sswd），**目录也用它**
+                 → 必须从 .equ 取 `[variation]`，故由本工具补 `img`
+      · growtype：`.equ` `[layer variation] <v> <名>` 的「名」即 IMG basename（如 asura，无数字/无字母后缀）
+
+    用法: python tools/dnf/dnf_tools.py equip-img-paths [角色名...]
+    ⚠️ 需客户端 Script_extracted 下有对应 .equ（本机已有）。
+    """
+    SCRIPT_ROOT = r"C:\Workspace\game\86幻境\86幻境客户端\Script_extracted"
+    PROJ = r"C:\Workspace\4dev\godot\godot-demo"
+    JOBS = ["GhostKnight_male", "GhostKnight_female", "Gunner_female"]
+    JOB_CODE = {"GhostKnight_male": "swordman", "GhostKnight_female": "atswordman", "Gunner_female": "atgunner"}
+
+    @staticmethod
+    def _equ_job_block(path, job):
+        """→ ((a,b)|None, {层名: variation})，取该职业那组 [animation job]。"""
+        tk = CharAttackBoxesTool._tokens(path)
+        for i, t in enumerate(tk):
+            if t[0] != "s" or t[1].strip().lower() != "[animation job]":
+                continue
+            if i + 1 >= len(tk) or tk[i + 1][0] != "s" or tk[i + 1][1].strip().lower() != "[%s]" % job:
+                continue
+            var = None
+            layers = {}
+            k = i + 2
+            while k < len(tk):
+                if tk[k][0] == "s":
+                    s = tk[k][1].strip().lower()
+                    if s == "[animation job]":
+                        break
+                    if s == "[variation]":
+                        nums = [tk[m][1] for m in range(k + 1, min(k + 4, len(tk))) if tk[m][0] == "i"]
+                        if len(nums) >= 2:
+                            var = (nums[0], nums[1])
+                    elif s == "[layer variation]":
+                        v = None
+                        nm = None
+                        for m in range(k + 1, min(k + 6, len(tk))):
+                            if tk[m][0] == "i" and v is None:
+                                v = tk[m][1]
+                            elif tk[m][0] == "s":
+                                cand = tk[m][1].strip()
+                                if cand and not cand.startswith("[") and "/" not in cand:
+                                    nm = cand
+                                    break
+                        if nm:
+                            layers[nm] = v
+                k += 1
+            return var, layers
+        return None, {}
+
+    @staticmethod
+    def run(argv):
+        targets = [a for a in argv if a in EquipImgPathsTool.JOBS] or list(EquipImgPathsTool.JOBS)
+        for ch in targets:
+            job = EquipImgPathsTool.JOB_CODE[ch]
+            eq_path = os.path.join(EquipImgPathsTool.PROJ, "main", "player", ch, "equipment.json")
+            cfg = json.load(open(eq_path, encoding="utf-8"))
+            written = 0
+            missing = 0
+            for part, items in cfg.items():
+                if not isinstance(items, dict) or part not in ("weapon", "growtype"):
+                    continue
+                for _key, item in items.items():
+                    if not isinstance(item, dict):
+                        continue
+                    if part == "growtype":
+                        # growtype：IMG basename = 层 key（**不需要 .equ**；如 berserker_eye→berserker_eye.img）
+                        for lk, lv in (item.get("layers") or {}).items():
+                            if isinstance(lv, dict):
+                                lv["img"] = "sprite/character/%s/equipment/growtype/%s.img" % (job, lk)
+                                written += 1
+                        continue
+                    equ_rel = str(item.get("equ_path", ""))
+                    if not equ_rel:
+                        continue
+                    local = os.path.join(EquipImgPathsTool.SCRIPT_ROOT, equ_rel.replace("/", os.sep))
+                    if not os.path.isfile(local):
+                        missing += 1
+                        continue
+                    var, layers = EquipImgPathsTool._equ_job_block(local, job)
+                    if not layers:
+                        missing += 1
+                        continue
+                    names = list(layers.keys())
+                    for lk, lv in (item.get("layers") or {}).items():
+                        nm = None
+                        for name in names:
+                            if len(name) > len(str(lk)) and name.lower().endswith(str(lk).lower()):
+                                nm = name
+                                break
+                        if nm is None or var is None:
+                            continue
+                        pref = nm[:-1]
+                        lv["img"] = "sprite/character/%s/equipment/weapon/%s/%s%02d%02d%s.img" % (
+                            job, pref, pref, var[0], var[1], lk)
+                        written += 1
+            # ⚠️ equipment.json 是**混合缩进**（外层空格/内层 tab），json.dump 重写会把整文件重排
+            # （1000+ 行噪声）→ 改为**只插入 `img` 行**、保留原文本格式。
+            imgs = {}
+            for part, items in cfg.items():
+                if not isinstance(items, dict) or part not in ("weapon", "growtype"):
+                    continue
+                for _key, item in items.items():
+                    if not isinstance(item, dict):
+                        continue
+                    iid = str(item.get("id", ""))
+                    for lk, lv in (item.get("layers") or {}).items():
+                        if isinstance(lv, dict) and lv.get("img"):
+                            imgs[(iid, str(lk))] = lv["img"]
+            json_done = EquipImgPathsTool._insert_img_lines(eq_path, imgs)
+            print(ch, ": 写入 img", written, "条（文本插入", json_done, "；.equ 缺/无层", missing, "）->", eq_path)
+
+    @staticmethod
+    def _insert_img_lines(eq_path, imgs):
+        """在 `"layer_variation": N` 行后插入 `"img": "…"`（沿用该行缩进），只动需要的行。"""
+        with open(eq_path, encoding="utf-8") as f:
+            text = f.read()
+        lines = text.split("\n")
+        out = []
+        cur_id = ""
+        cur_layer = ""
+        depth = 0            # layers 对象内深度：1=刚进 layers / 2=在某层对象里
+        pending = ""         # 当前层若有 img 待写，记层名（在层块收尾前插入，兼容无 layer_variation 的层）
+        inserted = 0
+        import re as _re
+        for ln in lines:
+            s = ln.strip()
+            m_id = _re.match(r'^"id":\s*"([^"]+)"', s)
+            if m_id:
+                cur_id = m_id.group(1)
+            if _re.match(r'^"layers":\s*\{$', s):
+                depth = 1
+                out.append(ln)
+                continue
+            if depth >= 1:
+                m_lay = _re.match(r'^"([A-Za-z0-9_]+)":\s*\{$', s)
+                if m_lay and depth == 1:
+                    cur_layer = m_lay.group(1)
+                    depth = 2
+                    pending = cur_layer if (cur_id, cur_layer) in imgs else ""
+                    out.append(ln)
+                    continue
+                if s in ("},", "}") and depth == 2:
+                    if pending:
+                        ind = out[-1][:len(out[-1]) - len(out[-1].lstrip())] if out else "\t "
+                        if out and not out[-1].rstrip().endswith((",", "{")):
+                            out[-1] = out[-1] + ","
+                        out.append(ind + '"img": "%s"' % imgs[(cur_id, pending)])
+                        inserted += 1
+                    depth = 1
+                    cur_layer = ""
+                    pending = ""
+                    out.append(ln)
+                    continue
+                if s in ("},", "}") and depth == 1:
+                    depth = 0
+                    out.append(ln)
+                    continue
+            out.append(ln)
+        if inserted:
+            with open(eq_path, "w", encoding="utf-8", newline="\n") as f:
+                f.write("\n".join(out))
+        return inserted
+
+
 SUBCOMMANDS = {
     # 提取类
     "chr-parser": ChrParserTool,
@@ -3660,6 +3830,7 @@ SUBCOMMANDS = {
     "bullet-boxes": BulletBoxesTool,
     "char-attack-boxes": CharAttackBoxesTool,
     "item-icons-extract": ItemIconsExtractTool,
+    "equip-img-paths": EquipImgPathsTool,
     # 构建类
     "equip-merge": EquipMergeTool,
     "item-icons-pack": ItemIconsPackTool,

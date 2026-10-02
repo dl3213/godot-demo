@@ -32,7 +32,7 @@ func _run() -> void:
 	n._build_sprite_frames()
 	n._load_equipment_data()
 	var texs: Dictionary = n._equip_layer_textures
-	var parts: Array = n.RUNTIME_EQUIP_PARTS
+	var parts: Array = n.RUNTIME_EQUIP_PARTS + ["weapon", "growtype"]
 	var ok := 0
 	var bad := 0
 	var layers := 0
