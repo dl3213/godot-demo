@@ -3670,6 +3670,28 @@ class EquipImgPathsTool:
     JOB_CODE = {"GhostKnight_male": "swordman", "GhostKnight_female": "atswordman", "Gunner_female": "atgunner"}
 
     @staticmethod
+    def _equ_icon(path):
+        """`.equ` 的 `[icon] <img 路径> <帧号>` → (路径, 帧号)；无则 ("", None)。
+        例：`item/new_equipment/01_weapon/swordman/sswd/sswd.img` 98（装备图标 runtime 的权威来源）。"""
+        tk = CharAttackBoxesTool._tokens(path)
+        for i, t in enumerate(tk):
+            if t[0] != "s" or t[1].strip().lower() != "[icon]":
+                continue
+            img = ""
+            idx = None
+            for m in range(i + 1, min(i + 6, len(tk))):
+                if tk[m][0] == "s":
+                    cand = tk[m][1].strip()
+                    if cand and not cand.startswith("[") and cand.lower().endswith(".img"):
+                        img = cand
+                elif tk[m][0] == "i" and idx is None:
+                    idx = tk[m][1]
+                if img and idx is not None:
+                    break
+            return img, idx
+        return "", None
+
+    @staticmethod
     def _equ_job_block(path, job):
         """→ ((a,b)|None, {层名: variation})，取该职业那组 [animation job]。"""
         tk = CharAttackBoxesTool._tokens(path)
@@ -3716,8 +3738,9 @@ class EquipImgPathsTool:
             cfg = json.load(open(eq_path, encoding="utf-8"))
             written = 0
             missing = 0
+            icons = 0
             for part, items in cfg.items():
-                if not isinstance(items, dict) or part not in ("weapon", "growtype"):
+                if not isinstance(items, dict):
                     continue
                 for _key, item in items.items():
                     if not isinstance(item, dict):
@@ -3728,13 +3751,20 @@ class EquipImgPathsTool:
                             if isinstance(lv, dict):
                                 lv["img"] = "sprite/character/%s/equipment/growtype/%s.img" % (job, lk)
                                 written += 1
-                        continue
                     equ_rel = str(item.get("equ_path", ""))
                     if not equ_rel:
                         continue
                     local = os.path.join(EquipImgPathsTool.SCRIPT_ROOT, equ_rel.replace("/", os.sep))
                     if not os.path.isfile(local):
                         missing += 1
+                        continue
+                    # 装备图标（**所有部位**，含 avatar）：`.equ [icon]` → icon_img + icon_index
+                    icon_img, icon_idx = EquipImgPathsTool._equ_icon(local)
+                    if icon_img and icon_idx is not None:
+                        item["icon_img"] = icon_img
+                        item["icon_index"] = icon_idx
+                        icons += 1
+                    if part != "weapon":
                         continue
                     var, layers = EquipImgPathsTool._equ_job_block(local, job)
                     if not layers:
@@ -3756,8 +3786,9 @@ class EquipImgPathsTool:
             # ⚠️ equipment.json 是**混合缩进**（外层空格/内层 tab），json.dump 重写会把整文件重排
             # （1000+ 行噪声）→ 改为**只插入 `img` 行**、保留原文本格式。
             imgs = {}
+            icons_map = {}
             for part, items in cfg.items():
-                if not isinstance(items, dict) or part not in ("weapon", "growtype"):
+                if not isinstance(items, dict):
                     continue
                 for _key, item in items.items():
                     if not isinstance(item, dict):
@@ -3766,12 +3797,15 @@ class EquipImgPathsTool:
                     for lk, lv in (item.get("layers") or {}).items():
                         if isinstance(lv, dict) and lv.get("img"):
                             imgs[(iid, str(lk))] = lv["img"]
-            json_done = EquipImgPathsTool._insert_img_lines(eq_path, imgs)
-            print(ch, ": 写入 img", written, "条（文本插入", json_done, "；.equ 缺/无层", missing, "）->", eq_path)
+                    if item.get("icon_img"):
+                        icons_map[iid] = (item["icon_img"], item.get("icon_index"))
+            json_done = EquipImgPathsTool._insert_img_lines(eq_path, imgs, icons_map)
+            print(ch, ": 写入 img", written, "条 / 图标", icons, "条（文本插入", json_done, "；.equ 缺/无层", missing, "）->", eq_path)
 
     @staticmethod
-    def _insert_img_lines(eq_path, imgs):
+    def _insert_img_lines(eq_path, imgs, icons=None):
         """在 `"layer_variation": N` 行后插入 `"img": "…"`（沿用该行缩进），只动需要的行。"""
+        icons = icons or {}
         with open(eq_path, encoding="utf-8") as f:
             text = f.read()
         lines = text.split("\n")
@@ -3782,7 +3816,7 @@ class EquipImgPathsTool:
         pending = ""         # 当前层若有 img 待写，记层名（在层块收尾前插入，兼容无 layer_variation 的层）
         inserted = 0
         import re as _re
-        for ln in lines:
+        for idx, ln in enumerate(lines):
             s = ln.strip()
             m_id = _re.match(r'^"id":\s*"([^"]+)"', s)
             if m_id:
@@ -3814,6 +3848,22 @@ class EquipImgPathsTool:
                 if s in ("},", "}") and depth == 1:
                     depth = 0
                     out.append(ln)
+                    continue
+            if depth == 0 and _re.match(r'^"icon_frame":\s*\d+,?$', s):
+                got = icons.get(cur_id)
+                if got:
+                    out.append(ln.rstrip().rstrip(",") + ",")
+                    ind = ln[:len(ln) - len(ln.lstrip())]
+                    nxt = ""
+                    j = idx + 1
+                    while j < len(lines):
+                        if lines[j].strip():
+                            nxt = lines[j].strip()
+                            break
+                        j += 1
+                    out.append(ind + '"icon_img": "%s",' % got[0])
+                    out.append(ind + '"icon_index": %d%s' % (int(got[1]), "" if nxt.startswith("}") else ","))
+                    inserted += 1
                     continue
             out.append(ln)
         if inserted:

@@ -187,6 +187,8 @@ func _collect_unworn_items() -> Array:
 				"part": part, "eid": eid,
 				"name": e.get("name", eid),
 				"icon_frame": e.get("icon_frame"),
+				"icon_img": e.get("icon_img"),
+				"icon_index": e.get("icon_index"),
 				"order": int(e.get("order", BAG_ORDER_MISSING)),
 				"entry": e,  # 完整装备条目（tooltip 显示字段用）
 			})
@@ -220,7 +222,7 @@ func _fill_bag_page() -> void:
 		var idx := start + i
 		if idx < _bag_items.size():
 			var item: Dictionary = _bag_items[idx]
-			var tex: AtlasTexture = EquipIconLoader.make_icon(base_dir, item.get("icon_frame"))
+			var tex: Texture2D = EquipIconLoader.make_icon_auto(base_dir, item)
 			slot.set_icon(tex)
 			slot.set_item_data(item)
 		else:
@@ -355,7 +357,7 @@ func refresh() -> void:
 		var item: Variant = (equip_cfg as Dictionary).get(part_name)
 		if item is Dictionary:
 			var icon_frame: Variant = item.get("icon_frame")
-			var tex: AtlasTexture = _set_slot_icon(slot, part_name, item.get("icon_atlas"), icon_frame)
+			var tex: Texture2D = _set_slot_icon(slot, part_name, item)
 			log.info("[装扮栏]   {}: id={} name={} icon_atlas={} icon_frame={} -> {}",
 				part_name, item.get("id", "?"), item.get("name", "?"),
 				item.get("icon_atlas", "(无)"), icon_frame,
@@ -367,16 +369,16 @@ func refresh() -> void:
 	_rebuild_bag()  # 背包：重算未装备物品 + 填充当前页
 
 
-## 槽位图标：icon_atlas 可用 → EquipIconLoader.make_icon；否则空槽占位。
-## 返回裁出的 AtlasTexture（null = 未显示图标，供日志/调用方判断）。
-func _set_slot_icon(slot: TextureRect, part_name: String, atlas_name: Variant, icon_frame: Variant) -> AtlasTexture:
+## 槽位图标：按 `categories.equip_icon` 选来源（runtime 直读 NPK / baked 裁图集）；拿不到 → 空槽占位。
+## 返回纹理（null = 未显示图标，供日志/调用方判断）。
+func _set_slot_icon(slot: TextureRect, part_name: String, item: Dictionary) -> Texture2D:
 	if _player == null:
 		return null
 	var base_dir: Variant = _player.get("_packed_prefix")
 	if not (base_dir is String) or (base_dir as String).is_empty():
 		_set_slot_empty(slot, part_name)
 		return null
-	var tex: AtlasTexture = EquipIconLoader.make_icon(base_dir as String, icon_frame)
+	var tex: Texture2D = EquipIconLoader.make_icon_auto(base_dir as String, item)
 	if tex == null:
 		_set_slot_empty(slot, part_name)  # 缺 icon_frame 的装备 → 空槽占位
 		return null

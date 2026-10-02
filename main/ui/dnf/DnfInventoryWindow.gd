@@ -275,7 +275,7 @@ func refresh_fashion() -> void:
 		var item: Variant = (equip_cfg as Dictionary).get(part) if equip_cfg is Dictionary else null
 		if item is Dictionary:
 			var icon_frame: Variant = (item as Dictionary).get("icon_frame")
-			var tex: AtlasTexture = EquipIconLoader.make_icon(base_dir as String, icon_frame)
+			var tex: Texture2D = EquipIconLoader.make_icon_auto(base_dir as String, item as Dictionary)
 			slot.texture = tex
 		else:
 			slot.texture = null  # 未穿戴 → 空槽
@@ -289,7 +289,7 @@ func _refresh_weapon(equip_cfg: Variant, base_dir: String) -> void:
 	var item: Variant = (equip_cfg as Dictionary).get("weapon") if equip_cfg is Dictionary else null
 	if item is Dictionary:
 		var icon_frame: Variant = (item as Dictionary).get("icon_frame")
-		_weapon_slot.texture = EquipIconLoader.make_icon(base_dir, icon_frame)
+		_weapon_slot.texture = EquipIconLoader.make_icon_auto(base_dir, item as Dictionary)
 	else:
 		_weapon_slot.texture = null  # 未装备武器 → 空槽
 

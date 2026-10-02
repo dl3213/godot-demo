@@ -73,5 +73,54 @@ func _run() -> void:
 						print("  帧不同 %s/%s[%d]" % [part, layer, i])
 	print("装备层对拍：runtime 层 %d｜一致 %d 帧｜不同 %d｜非 runtime 部位跳过 %d" % [layers, ok, bad, skipped])
 	print(DnfRuntimeAssets.cache_stats_text())
+	_verify_icons()
 	n.free()
 	quit(0 if bad == 0 and layers > 0 else 1)
+
+
+## 装备图标对拍：`categories.equip_icon=runtime` 时，逐条目比「runtime IMG 帧」与「烘焙 icon_atlas 切片」。
+## 语义同技能图标：runtime 缺帧＝失败；与**旧**烘焙图集有别仅提示（旧图集已不作为来源）。
+func _verify_icons() -> void:
+	print("\n=== 装备图标对拍 baked icon_atlas ↔ runtime IMG ===")
+	if DnfRuntimeAssets.category_mode("equip_icon", CHAR) != "runtime":
+		print("  （equip_icon 非 runtime，跳过）")
+		return
+	var cfg: Variant = JSON.parse_string(FileAccess.get_file_as_string(CHAR_DIR + "equipment.json"))
+	var man: Variant = JSON.parse_string(FileAccess.get_file_as_string(CHAR_DIR + "icon_atlas.json"))
+	if not (cfg is Dictionary) or not (man is Dictionary):
+		print("  equipment.json / icon_atlas.json 读取失败")
+		return
+	var frames: Array = (man as Dictionary).get("frames", [])
+	var atlas: Image = Image.load_from_file(ProjectSettings.globalize_path(CHAR_DIR + "icon_atlas.png"))
+	var ok := 0
+	var bad := 0
+	var miss := 0
+	for part: String in (cfg as Dictionary).keys():
+		var items: Variant = (cfg as Dictionary)[part]
+		if not (items is Dictionary):
+			continue
+		for k: String in (items as Dictionary).keys():
+			var item: Dictionary = (items as Dictionary)[k]
+			var img := str(item.get("icon_img", ""))
+			if img.is_empty():
+				continue
+			var idx := int(item.get("icon_index", -1))
+			var tex: Texture2D = DnfRuntimeAssets.img_frame_texture(img, idx, CHAR)
+			if tex == null:
+				miss += 1
+				if miss <= 5:
+					print("  runtime 缺 %s/%s %s#%d" % [part, item.get("id", k), img, idx])
+				continue
+			var fi := int(item.get("icon_frame", -1))
+			if fi < 0 or fi >= frames.size():
+				continue
+			var b: Dictionary = frames[fi]
+			var crop := atlas.get_region(Rect2i(int(b.get("ax", 0)), int(b.get("ay", 0)), int(b.get("w", 28)), int(b.get("h", 28))))
+			var rt: Image = tex.get_image()
+			if crop.get_size() == rt.get_size() and crop.get_data() == rt.get_data():
+				ok += 1
+			else:
+				bad += 1
+				if bad <= 5:
+					print("  图标与旧图集有别 %s/%s" % [part, item.get("id", k)])
+	print("  装备图标：一致 %d｜与旧图集有别 %d｜runtime 缺 %d" % [ok, bad, miss])

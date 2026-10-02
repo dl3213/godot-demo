@@ -52,3 +52,25 @@ static func make_icon(base_dir: String, icon_frame: Variant) -> AtlasTexture:
 	tex.atlas = atlas
 	tex.region = Rect2(fr.get("ax", 0), fr.get("ay", 0), fr.get("w", 28), fr.get("h", 28))
 	return tex
+
+
+## base_dir（res://main/player/{char}/）→ 角色目录名（供 runtime 定位项目内 NPK / 配置查表）。
+static func char_dir_of(base_dir: String) -> String:
+	return base_dir.trim_suffix("/").get_file()
+
+
+## runtime 版：用条目里的 `icon_img` + `icon_index` 直读客户端 NPK（2026-10-03，来源 = `.equ` 的 `[icon]`）。
+## 读不到返回 null —— **不回落 baked**（单一事实源）。
+static func make_icon_runtime(char_dir: String, item: Dictionary) -> Texture2D:
+	var img := str(item.get("icon_img", ""))
+	if img.is_empty():
+		return null
+	return DnfRuntimeAssets.img_frame_texture(img, int(item.get("icon_index", -1)), char_dir)
+
+
+## 按配置选来源（单一事实源）：`categories.equip_icon` = runtime → 直读 NPK；否则裁烘焙图集。
+static func make_icon_auto(base_dir: String, item: Dictionary) -> Texture2D:
+	var cdir := char_dir_of(base_dir)
+	if DnfRuntimeAssets.category_mode("equip_icon", cdir) == "runtime":
+		return make_icon_runtime(cdir, item)
+	return make_icon(base_dir, item.get("icon_frame"))
