@@ -2242,38 +2242,12 @@ func _on_death_timer_end() -> void:
 		death_overlay.queue_free()
 		death_overlay = null
 
-	if SaveManager.instance and SaveManager.instance.has_save():
-		_respawn_from_save()
-	else:
-		_return_to_main_menu()
+	# 死亡一律返回城镇（Elvengard）；存档恢复的 respawn 路径已取消（2026-10-03）
+	_return_to_town()
 
 
-func _respawn_from_save() -> void:
-	var data: SaveData = SaveManager.instance.load_save()
-	if data:
-		var old_hp := stats.hp
-		var old_mp := stats.mp
-		stats.hp = data.hp
-		stats.mp = data.mp
-		hp_changed.emit(old_hp, stats.hp, stats.hp_max)
-		mp_changed.emit(old_mp, stats.mp, stats.mp_max)
-
-	global_position = Vector2(960, 500)
-	velocity = Vector2.ZERO
-
-	is_jumping = false
-	jump_z = 0.0
-	# 重置跳跃残留位移（可能死在半空中）
-	animated_sprite.position.y = 0.0
-	if is_instance_valid(visual_root):
-		visual_root.position.y = 0.0
-
-	animated_sprite.modulate = Color.WHITE
-	_change_state(State.Stay)
-
-
-func _return_to_main_menu() -> void:
-	get_tree().change_scene_to_file("res://main/scene/main.tscn")
+func _return_to_town() -> void:
+	get_tree().change_scene_to_file("res://main/scene/Elvengard/Elvengard.tscn")
 
 
 # ============================================================================
