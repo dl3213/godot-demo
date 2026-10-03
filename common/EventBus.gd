@@ -2,8 +2,6 @@ extends Node
 
 ## 事件总线：音频事件（bgm/sfx/voice 三通道，AudioManager 订阅）
 
-static var instance: EventBus = null
-
 signal bgm_play(path: String, fade_in: float)
 signal bgm_stop(fade_out: float)
 
@@ -23,9 +21,3 @@ signal sfx_loop_stop()
 ## 三通道音量（dB）与左右声道（-1 左 ~ 1 右）调整
 signal audio_bus_volume(bus: String, volume_db: float)
 signal audio_bus_pan(bus: String, pan: float)
-
-
-static func _initialize() -> void:
-	if instance == null:
-		instance = new()
-	log.info("EventBus 初始化完成")

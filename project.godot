@@ -28,7 +28,6 @@ EventBus="*res://common/EventBus.gd"
 AudioManager="*res://common/AudioManager.gd"
 SceneManager="*res://common/SceneManager.gd"
 GameWindow="*res://common/GameWindow.gd"
-UI="*res://common/UI.gd"
 
 [debug]
 
