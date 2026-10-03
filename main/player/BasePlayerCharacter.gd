@@ -541,12 +541,7 @@ func _setup() -> void:
 	# Death handling
 	died.connect(_on_died)
 
-	# Init skill system
-	if not SkillManager.instance:
-		SkillManager._initialize()
-	# Init save system (lazy, matches SkillManager pattern)
-	if not SaveManager.instance:
-		SaveManager._initialize()
+	# 技能/存档系统为 autoload（2026-10-03 收口）——启动即存在，此处无需惰性初始化
 	equipped_skills.resize(6)
 
 	level_up.connect(_on_level_up)
@@ -1706,7 +1701,7 @@ func _try_cast_skill(skill: SkillData) -> void:
 		return
 
 	# Cooldown check
-	if SkillManager.instance and SkillManager.instance.is_on_cooldown(skill.skill_id):
+	if SkillManager.is_on_cooldown(skill.skill_id):
 		return
 
 	# Consume MP
@@ -1715,8 +1710,7 @@ func _try_cast_skill(skill: SkillData) -> void:
 	mp_changed.emit(old_mp, stats.mp, stats.mp_max)
 
 	# Start cooldown
-	if SkillManager.instance:
-		SkillManager.instance.start_cooldown(skill.skill_id, skill.cooldown)
+	SkillManager.start_cooldown(skill.skill_id, skill.cooldown)
 
 	# 进入 SkillActive 播放技能动画（+ 特效）：仅当技能首段动画确实存在时才进入。
 	# ⚠️ 若动画缺失仍进入，_play_animation 会跳过 play()，旧动画（loop=true）的 is_playing() 恒真
@@ -1949,15 +1943,14 @@ func _start_charge_skill(skill_key: String, skill: SkillData, chg: Dictionary) -
 		return false
 	if stats.mp < skill.mp_cost:
 		return false
-	if SkillManager.instance and SkillManager.instance.is_on_cooldown(skill.skill_id):
+	if SkillManager.is_on_cooldown(skill.skill_id):
 		return false
 	if not _skill_has_body_anim(skill):
 		return false
 	var old_mp := stats.mp
 	stats.mp -= skill.mp_cost
 	mp_changed.emit(old_mp, stats.mp, stats.mp_max)
-	if SkillManager.instance:
-		SkillManager.instance.start_cooldown(skill.skill_id, skill.cooldown)
+	SkillManager.start_cooldown(skill.skill_id, skill.cooldown)
 	current_skill_data = skill
 	_skill_anim_queue.clear()
 	_skill_anim_queue.assign(skill.animation_names)
@@ -2432,7 +2425,7 @@ func _on_level_up(new_level: int) -> void:
 	data.hp = int(stats.hp)
 	data.mp = int(stats.mp)
 
-	SaveManager.instance.save(data)
+	SaveManager.save(data)
 
 	var scene: Node = Engine.get_main_loop().current_scene if Engine.get_main_loop() else null
 	if scene:

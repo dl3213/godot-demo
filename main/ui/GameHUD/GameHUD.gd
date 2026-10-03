@@ -1,9 +1,10 @@
-class_name GameHUD extends CanvasLayer
-## 底部战斗 HUD（70 版样式：HP球+物品栏+菜单+技能栏+MP 球）
+extends CanvasLayer
+## 底部战斗 HUD（70 版样式：HP球+物品栏+菜单+技能栏+MP 球）—— **autoload（2026-10-03 收口）**。
 ## 节点全静态（GameHUD.tscn），本脚本负责玩家绑定、显隐管理，以及 HP/MP 数值显示。
 ## 数值经玩家属性 API 读取（get_hp/get_hp_max/get_mp/get_mp_max），并订阅 hp_changed/mp_changed 实时刷新。
-
-static var instance: GameHUD
+##
+## 旧实现：`main.gd` 手动 instantiate 挂 tree.root + `static var instance` 当单例（第 4 种单例机制）；
+## 现改为 autoload scene（`project.godot` 指向 GameHUD.tscn）：引擎启动即常驻，各场景直接 `GameHUD.ensure_bound(player)`。
 
 var _player: Node = null
 ## 快捷栏映射（action 名如 "skill_q" → skill key），随玩家绑定刷新
@@ -15,7 +16,6 @@ var _hotbar: Dictionary = {}
 
 
 func _ready() -> void:
-	instance = self
 	# 保持可见（F6 单独运行 GameHUD.tscn 直接显示）；绑定后由玩家生命周期控制显示/隐藏
 	_refresh_values()
 
@@ -42,14 +42,10 @@ func bind_player(player: Node) -> void:
 	_refresh_values()
 
 
-## 静态入口：取/建单例并绑定玩家（收敛各场景 _bind_hud 重复逻辑，2026-09-02）
-static func ensure_bound(player: Node) -> void:
-	var hud = instance if is_instance_valid(instance) else null
-	if hud == null:
-		hud = preload("res://main/ui/GameHUD/GameHUD.tscn").instantiate()
-		player.get_tree().root.add_child(hud)
+## 场景入口（唯一）：绑定玩家。收口为 autoload 后本节点即常驻 HUD，不再需要"取/建单例"分支。
+func ensure_bound(player: Node) -> void:
 	if player and is_instance_valid(player):
-		hud.bind_player(player)
+		bind_player(player)
 
 
 func _disconnect_player() -> void:

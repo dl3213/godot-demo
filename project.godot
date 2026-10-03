@@ -28,6 +28,9 @@ EventBus="*res://common/EventBus.gd"
 AudioManager="*res://common/AudioManager.gd"
 SceneManager="*res://common/SceneManager.gd"
 GameWindow="*res://common/GameWindow.gd"
+SaveManager="*res://main/manager/SaveManager.gd"
+SkillManager="*res://main/manager/SkillManager.gd"
+GameHUD="*res://main/ui/GameHUD/GameHUD.tscn"
 
 [debug]
 

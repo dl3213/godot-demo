@@ -1,13 +1,11 @@
-﻿class_name SaveManager
+extends Node
+## 存档读写单例 —— **autoload（2026-10-03 收口）**。
+##
+## 旧实现是 `class_name SaveManager` + `static var instance` + `static func _initialize()`，
+## 由调用方（`BasePlayerCharacter._setup`）"谁用谁懒初始化" → 没人先调用它 `instance` 就是 null，
+## 每个使用点都得写 `if instance:` 兜底。现改为标准 autoload：引擎启动即存在，直接用 `SaveManager.xxx()`。
 
 const SAVE_PATH: String = "user://savedata.tres"
-
-static var instance: SaveManager = null
-
-
-static func _initialize() -> void:
-	log.info("SaveManager 初始化完成")
-	instance = SaveManager.new()
 
 
 func save(data: SaveData) -> void:

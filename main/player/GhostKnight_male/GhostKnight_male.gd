@@ -4,16 +4,6 @@ class_name GhostKnight_male extends BasePlayerCharacter
 ## 来源标记：本角色出自哪条素材链（DNF 原版 = "dnf"；MUGEN 侧角色为 "mugen"）
 @export var from: String = "dnf"
 
-static var instance: GhostKnight_male
-
-static func _initialize(parent: Node) -> void:
-	if instance == null:
-		instance = GhostKnight_male.new()
-		instance.name = "GhostKnight_male"
-		instance.visible = false
-		parent.add_child(instance)
-		log.info("GhostKnight_male 单例初始化完成")
-
 func _ready() -> void:
 	_setup()
 

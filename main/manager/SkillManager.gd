@@ -1,17 +1,11 @@
-﻿class_name SkillManager
-
-static var instance: SkillManager = null
+extends Node
+## 技能冷却 / 解锁单例 —— **autoload（2026-10-03 收口）**（旧实现同 SaveManager：static instance + 懒初始化，见其头注）。
 
 ## 冷却到期时间戳（毫秒，Time.get_ticks_msec()）：skill_id → 到期 ms。
 ## 时间戳到期模型替代逐帧递减——帧率无关、无需外部 _update 每帧驱动（2026-09-02 R4）。
 var _cooldowns: Dictionary = {}
 
 signal skill_unlocked(skill_id: String)
-
-
-static func _initialize() -> void:
-	log.info("SkillManager 初始化完成")
-	instance = SkillManager.new()
 
 
 func is_on_cooldown(skill_id: String) -> bool:
@@ -34,18 +28,15 @@ func start_cooldown(skill_id: String, duration: float) -> void:
 func unlock_skill(skill_id: String) -> void:
 	skill_unlocked.emit(skill_id)
 
-	if not SaveManager.instance:
-		SaveManager._initialize()
-
 	var data := SaveData.new()
-	var existing := SaveManager.instance.load_save()
+	var existing := SaveManager.load_save()
 	if existing:
 		data = existing
 
 	if not data.unlocked_skills.has(skill_id):
 		data.unlocked_skills.append(skill_id)
 
-	SaveManager.instance.save(data)
+	SaveManager.save(data)
 
 	var scene: Node = Engine.get_main_loop().current_scene if Engine.get_main_loop() else null
 	if scene:

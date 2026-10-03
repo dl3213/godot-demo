@@ -20,11 +20,7 @@ func _ready() -> void:
 		Global.configSave({"start_time": r.now()})
 		log.info("config.json 首次初始化")
 
-	# 创建持久 GameHUD（挂 tree.root，跨场景存活）
-	if not GameHUD.instance:
-		var hud = preload("res://main/ui/GameHUD/GameHUD.tscn").instantiate()
-		get_tree().root.add_child(hud)
-
+	# GameHUD 现为 autoload scene（project.godot 指向 GameHUD.tscn）：启动即常驻，此处不再手动实例化
 	call_deferred("_start_intro")
 
 func _start_intro() -> void:

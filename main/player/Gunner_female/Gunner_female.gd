@@ -8,16 +8,6 @@ class_name Gunner_female extends BasePlayerCharacter
 const BulletScript := preload("res://main/combat/Bullet.gd")
 const ShellScript := preload("res://main/combat/ShellCasing.gd")
 
-static var instance: Gunner_female
-
-static func _initialize(parent: Node) -> void:
-	if instance == null:
-		instance = Gunner_female.new()
-		instance.name = "Gunner_female"
-		instance.visible = false
-		parent.add_child(instance)
-		log.info("Gunner_female 单例初始化完成")
-
 ## 总击数 = n + 1（n = a1s 连射次数，见 _attack_states_of_hit；一轮射击 = n 次 a1s + 1 次 a2s）
 ## 装备栏 UI 节点名（单一事实源，见基类）：女枪尚未接入新装备栏窗口 DnfInventory，沿用旧 EquipPanel
 func _equip_ui_node_name() -> String:
