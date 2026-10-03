@@ -27,6 +27,25 @@ static var _frames_cache: Dictionary = {}  # npk|img名 -> Array（DnfImgDecoder
 static var _tex_cache: Dictionary = {}     # npk|img名|帧号 -> Texture2D
 static var _stream_cache: Dictionary = {}  # npk|ogg名 -> AudioStream
 
+# --- 缓存上界（LRU，2026-10-04 加）-------------------------------------------------
+# 起因：这些 static 缓存原本只增不减（只有 clear_cache() 全清）。实测"三角色全量加载"
+# （全部技能特效 + 全部装备图标 + 子弹 + 敌人帧）工作集 = 1192 组 / 22399 帧 ≈ 144.6 MB，
+# 长会话（连逛副本/换角色/开技能栏）会继续线性涨。现全部按 LRU 加上界：
+#   · 解码帧按**字节**封顶（帧大小差异大：角色身体 200×200、图标 28×28，只限条目数挡不住内存）
+#   · 其余按条目数。上界取"实测单角色工作集 × ~1.5"，换角色时旧角色的冷条目自然淘汰、
+#     回到该角色按需重解码（解码 1 组 = 一次 IMG decode，代价可控）。
+# 现场核对：游戏内 F10（cache_stats_text）打印 组/帧/MB/淘汰次数。
+const MAX_NPK_READERS := 256          # NPK 读取器（含"路径不存在"的负缓存条目；淘汰=关文件句柄）
+const MAX_FRAMES_ENTRIES := 1200      # 解码帧组数（兜底，防大量小 IMG 撑爆 bookkeeping）
+const MAX_FRAMES_BYTES := 128 << 20   # 解码帧总字节上界（138 万像素级估算：W×H×4）
+const MAX_TEX_ENTRIES := 4000         # 帧纹理（GPU+CPU）
+const MAX_STREAM_ENTRIES := 256       # 音频流（SoundPacks 解出的 AudioStream）
+const MAX_CANVAS_ENTRIES := 64        # 敌人画布帧/合成帧组
+
+static var _frames_total := 0          # _frames_cache 当前帧总数（增量维护）
+static var _frames_bytes := 0          # _frames_cache 当前估算字节（增量维护）
+static var _evictions: Dictionary = {}  # 分类 -> 累计淘汰次数（诊断；F10 打印）
+
 # --- 素材溯源（默认关；开启后记录每次**命中**的 NPK 实际路径，供"要复制哪些包"这类工具用）---
 static var track_sources: bool = false
 static var _source_hits: Dictionary = {}   # "{char_dir}|{npk路径}" -> true
@@ -98,11 +117,68 @@ static func extra_npk(skill_key: String, slug: String = "") -> Array:
 # NPK / IMG
 # ============================================================================
 
+# --- 缓存 LRU 基建（Dictionary 保序：命中/写入 = 移到末尾；超限从最旧淘汰）-------------
+
+## 命中：把键移到末尾（"最近使用"）。**仅在 has() 为真时调用**——值可能是 null（负缓存）。
+static func _cache_touch(cache: Dictionary, key: String) -> void:
+	if cache.size() <= 1:
+		return   # 单条目无需调整顺序（省掉热路径上的 erase+插入）
+	var v: Variant = cache[key]
+	cache.erase(key)
+	cache[key] = v
+
+
+## 写入 + 超限淘汰（保留最新一条，避免"单条超上限 → 每次访问都淘汰自己"的抖动）。
+static func _cache_put(cache: Dictionary, key: String, value: Variant, cap: int, kind: String) -> void:
+	cache[key] = value
+	while cache.size() > 1 and cache.size() > cap:
+		var oldest: Variant = cache.keys()[0]
+		cache.erase(oldest)
+		_bump_evict(kind)
+
+
+static func _bump_evict(kind: String) -> void:
+	_evictions[kind] = int(_evictions.get(kind, 0)) + 1
+
+
+## 一组解码帧的估算字节（RGBA8 W×H×4；与 cache_stats 同口径）。
+static func _frames_entry_bytes(arr: Variant) -> int:
+	if not (arr is Array):
+		return 0
+	var b := 0
+	for fr: Variant in (arr as Array):
+		var im: Variant = (fr as Dictionary).get("image") if fr is Dictionary else null
+		if im is Image:
+			b += (im as Image).get_width() * (im as Image).get_height() * 4
+	return b
+
+
+## 解码帧写入 + 双限淘汰（组数 + 字节），并同步清理溯源表 `_frames_hit`。
+static func _frames_put(key: String, frames: Array) -> void:
+	if _frames_cache.has(key):
+		var old: Variant = _frames_cache[key]
+		_frames_total -= (old as Array).size() if old is Array else 0
+		_frames_bytes -= _frames_entry_bytes(old)
+	_frames_cache[key] = frames
+	_frames_total += frames.size()
+	_frames_bytes += _frames_entry_bytes(frames)
+	while _frames_cache.size() > 1 and (_frames_cache.size() > MAX_FRAMES_ENTRIES \
+			or _frames_bytes > MAX_FRAMES_BYTES):
+		var oldest: Variant = _frames_cache.keys()[0]
+		var v: Variant = _frames_cache[oldest]
+		_frames_total -= (v as Array).size() if v is Array else 0
+		_frames_bytes -= _frames_entry_bytes(v)
+		_frames_cache.erase(oldest)
+		_frames_hit.erase(oldest)
+		_bump_evict("frames")
+
+
 static func npk(path: String) -> DnfNpkReader:
 	if _npk_cache.has(path):
+		_cache_touch(_npk_cache, path)
 		return _npk_cache[path] as DnfNpkReader
 	var r := DnfNpkReader.open(path)
-	_npk_cache[path] = r
+	_cache_put(_npk_cache, path, r, MAX_NPK_READERS, "npk")
 	return r
 
 
@@ -158,6 +234,7 @@ static func img_frames(char_code: String, slug: String, anim_name: String, char_
 	var eff_slug := slug if prefix.is_empty() or slug.begins_with(prefix) else prefix + slug
 	var key := "%s|%s|%s|%s|%s" % [char_dir, code, eff_slug, anim_name, str(extra_npks)]
 	if _frames_cache.has(key):
+		_cache_touch(_frames_cache, key)
 		return _frames_cache[key]
 	var files: Array = [
 		"sprite_character_%s_effect_%s.NPK" % [code, eff_slug],
@@ -194,7 +271,7 @@ static func img_frames(char_code: String, slug: String, anim_name: String, char_
 			break
 	if out.is_empty():
 		push_warning("运行时直读失败：%s / %s（code=%s 已试 %d 个包）" % [slug, anim_name, code, files.size()])
-	_frames_cache[key] = out
+	_frames_put(key, out)
 	return out
 
 
@@ -202,6 +279,7 @@ static func frame_texture(char_code: String, slug: String, anim_name: String, fr
 		char_dir: String = "", extra_npks: Array = []) -> Texture2D:
 	var key := "%s|%s|%s|%s|%d|%s" % [char_dir, char_code, slug, anim_name, frame_index, str(extra_npks)]
 	if _tex_cache.has(key):
+		_cache_touch(_tex_cache, key)
 		return _tex_cache[key]
 	var frames := img_frames(char_code, slug, anim_name, char_dir, extra_npks)
 	var tex: Texture2D = null
@@ -209,7 +287,7 @@ static func frame_texture(char_code: String, slug: String, anim_name: String, fr
 		var img: Variant = (frames[frame_index] as Dictionary).get("image")
 		if img is Image:
 			tex = ImageTexture.create_from_image(img)
-	_tex_cache[key] = tex
+	_cache_put(_tex_cache, key, tex, MAX_TEX_ENTRIES, "tex")
 	return tex
 
 
@@ -344,6 +422,7 @@ static func img_npk_path(img_path: String, char_dir: String = "") -> String:
 static func img_frame_texture(img_path: String, frame_index: int, char_dir: String = "") -> Texture2D:
 	var key := "img|%s|%d|%s|%s" % [img_path, frame_index, char_dir, npk_source()]
 	if _tex_cache.has(key):
+		_cache_touch(_tex_cache, key)
 		img_frames_by_path(img_path, char_dir)   # 走一次帧查询以记录溯源（结果走缓存，开销可忽略）
 		return _tex_cache[key]
 	var tex: Texture2D = null
@@ -355,7 +434,7 @@ static func img_frame_texture(img_path: String, frame_index: int, char_dir: Stri
 	if tex == null:
 		push_warning("通用 IMG 直读失败：%s #%d（规范包=%s｜追加包 %d 个）" % [
 			img_path, frame_index, img_npk_path(img_path, char_dir), img_packs(char_dir).size()])
-	_tex_cache[key] = tex
+	_cache_put(_tex_cache, key, tex, MAX_TEX_ENTRIES, "tex")
 	return tex
 
 
@@ -423,6 +502,7 @@ static var _canvas_cache: Dictionary = {}   # key -> Array[Texture2D]
 static func img_canvas_textures(img_path: String, key: String = "", use_cache: bool = true) -> Array:
 	var ckey := "canvas|%s|%s|%s" % [img_path, key, npk_source()]
 	if use_cache and _canvas_cache.has(ckey):
+		_cache_touch(_canvas_cache, ckey)
 		return _canvas_cache[ckey]
 	var out: Array = []
 	for fr: Variant in img_frames_by_path(img_path, key, use_cache):
@@ -430,7 +510,7 @@ static func img_canvas_textures(img_path: String, key: String = "", use_cache: b
 		if t != null:
 			out.append(t)
 	if use_cache:
-		_canvas_cache[ckey] = out
+		_cache_put(_canvas_cache, ckey, out, MAX_CANVAS_ENTRIES, "canvas")
 	return out
 
 
@@ -441,6 +521,7 @@ static func compose_canvas_textures(body_img: String, part_imgs: Array, key: Str
 		use_cache: bool = true) -> Array:
 	var ckey := "compose|%s|%s|%s|%s" % [body_img, str(part_imgs), key, npk_source()]
 	if use_cache and _canvas_cache.has(ckey):
+		_cache_touch(_canvas_cache, ckey)
 		return _canvas_cache[ckey]
 	var body: Array = img_frames_by_path(body_img, key, use_cache)
 	var parts: Array = []
@@ -460,7 +541,7 @@ static func compose_canvas_textures(body_img: String, part_imgs: Array, key: Str
 			canvas.blend_rect(part, Rect2i(0, 0, part.get_width(), part.get_height()), Vector2i.ZERO)
 		out.append(ImageTexture.create_from_image(canvas))
 	if use_cache:
-		_canvas_cache[ckey] = out
+		_cache_put(_canvas_cache, ckey, out, MAX_CANVAS_ENTRIES, "canvas")
 	return out
 
 
@@ -517,6 +598,7 @@ static func img_frames_by_path(img_path: String, char_dir: String = "", use_cach
 		return []
 	var fkey := "imgf|%s|%s" % [str(candidates), name]
 	if use_cache and _frames_cache.has(fkey):
+		_cache_touch(_frames_cache, fkey)
 		_note_source(char_dir, str(_frames_hit.get(fkey, "")))
 		return _frames_cache[fkey]
 	var frames: Array = []
@@ -527,7 +609,7 @@ static func img_frames_by_path(img_path: String, char_dir: String = "", use_cach
 			_note_source(char_dir, cand)
 			break
 	if use_cache:
-		_frames_cache[fkey] = frames
+		_frames_put(fkey, frames)
 	return frames
 
 
@@ -569,6 +651,7 @@ static func sound_stream(char_code: String, category: String, file_name: String,
 			codes.append(base)
 	var key := "%s|%s|%s|%s" % [char_code, category, file_name, char_dir]
 	if _stream_cache.has(key):
+		_cache_touch(_stream_cache, key)
 		_note_source(char_dir, str(_stream_hit.get(key, "")))
 		return _stream_cache[key]
 	var stream: AudioStream = null
@@ -592,7 +675,7 @@ static func sound_stream(char_code: String, category: String, file_name: String,
 			break
 	if stream == null and not quiet:
 		push_warning("运行时音效直读失败：sounds_char_%s%s / %s" % [char_code, suffix, file_name])
-	_stream_cache[key] = stream
+	_cache_put(_stream_cache, key, stream, MAX_STREAM_ENTRIES, "stream")
 	return stream
 
 
@@ -612,6 +695,7 @@ static func common_sound_stream(file_name: String, char_dir: String = "", quiet:
 	var npk_path := _resolve_npk(char_dir, "sounds_effect.npk", "SoundPacks")
 	var key := npk_path + "|" + file_name
 	if _stream_cache.has(key):
+		_cache_touch(_stream_cache, key)
 		_note_source(char_dir, str(_stream_hit.get(key, "")))
 		return _stream_cache[key]
 	var stream: AudioStream = null
@@ -629,7 +713,7 @@ static func common_sound_stream(file_name: String, char_dir: String = "", quiet:
 					_note_source(char_dir, npk_path)
 	if stream == null and not quiet:
 		push_warning("通用音效直读失败：%s / %s" % [npk_path.get_file(), file_name])
-	_stream_cache[key] = stream
+	_cache_put(_stream_cache, key, stream, MAX_STREAM_ENTRIES, "stream")
 	return stream
 
 
@@ -643,38 +727,46 @@ static func clear_cache() -> void:
 	_frames_hit.clear()
 	_stream_hit.clear()
 	_canvas_cache.clear()
+	_frames_total = 0
+	_frames_bytes = 0
+	_evictions.clear()
 
 
 ## 缓存占用报告（调试用；字节数为估算：解码帧按 RGBA8 W×H×4 累加，不含引擎对象开销）。
+## 含各缓存上界与累计淘汰次数（LRU 生效情况一眼可见）。
 static func cache_stats() -> Dictionary:
 	var npk_entries := 0
 	for r: Variant in _npk_cache.values():
 		if r is DnfNpkReader:
 			npk_entries += (r as DnfNpkReader).count
-	var frames_n := 0
-	var frames_bytes := 0
-	for arr: Variant in _frames_cache.values():
-		if not (arr is Array):
-			continue
-		frames_n += (arr as Array).size()
-		for fr: Variant in (arr as Array):
-			var im: Variant = (fr as Dictionary).get("image") if fr is Dictionary else null
-			if im is Image:
-				frames_bytes += (im as Image).get_width() * (im as Image).get_height() * 4
 	return {
 		"npk_readers": _npk_cache.size(),
 		"npk_entries": npk_entries,
 		"frames_cache": _frames_cache.size(),
-		"frames": frames_n,
-		"frames_mb": snappedf(frames_bytes / 1048576.0, 0.1),
+		"frames": _frames_total,
+		"frames_mb": snappedf(_frames_bytes / 1048576.0, 0.1),
 		"tex_cache": _tex_cache.size(),
 		"streams": _stream_cache.size(),
+		"canvas": _canvas_cache.size(),
+		"caps": {
+			"npk": MAX_NPK_READERS, "frames_entries": MAX_FRAMES_ENTRIES,
+			"frames_mb": MAX_FRAMES_BYTES / 1048576, "tex": MAX_TEX_ENTRIES,
+			"streams": MAX_STREAM_ENTRIES, "canvas": MAX_CANVAS_ENTRIES,
+		},
+		"evictions": _evictions.duplicate(),
 	}
 
 
 ## 缓存占用报告的可读字符串（游戏内 F10 打印）。
 static func cache_stats_text() -> String:
 	var s := cache_stats()
-	return "DnfRuntimeAssets 缓存：NPK读取器 %d（条目 %d）｜解码帧缓存 %d 组/%d 帧 ≈ %s MB｜纹理 %d｜音频流 %d" % [
-		int(s["npk_readers"]), int(s["npk_entries"]), int(s["frames_cache"]), int(s["frames"]),
-		str(s["frames_mb"]), int(s["tex_cache"]), int(s["streams"])]
+	var caps: Dictionary = s["caps"]
+	var ev: Dictionary = s["evictions"]
+	var ev_txt := "—" if ev.is_empty() else str(ev)
+	return "DnfRuntimeAssets 缓存：NPK读取器 %d/%d（条目 %d）｜解码帧 %d/%d 组 %d 帧 ≈ %s/%s MB｜纹理 %d/%d｜音频流 %d/%d｜画布 %d/%d｜淘汰 %s" % [
+		int(s["npk_readers"]), int(caps["npk"]), int(s["npk_entries"]),
+		int(s["frames_cache"]), int(caps["frames_entries"]), int(s["frames"]),
+		str(s["frames_mb"]), str(snappedf(float(caps["frames_mb"]), 0.1)),
+		int(s["tex_cache"]), int(caps["tex"]),
+		int(s["streams"]), int(caps["streams"]),
+		int(s["canvas"]), int(caps["canvas"]), ev_txt]
