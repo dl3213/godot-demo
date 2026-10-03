@@ -32,8 +32,6 @@ var dash_speed: float = 620.0         # 冲刺速度
 var double_tap_window: float = 0.25   # 双击判定窗口(秒)
 var air_control_multiplier: float = 0.65  # 空中水平速度倍率
 var run_stop_delay: float = 0.1       # 松开方向后奔跑自动停止延迟(秒)
-## 用物理键扫描码(is_physical_key_pressed)而非虚拟键(默认 false;KOF 预览角色用)
-var use_physical_keys: bool = false
 ## 反向输入时立即退出奔跑(默认 false;KOF 双击奔跑语义:按住同向保持,反向/松开退出)
 var run_stop_on_reverse: bool = false
 
@@ -58,10 +56,6 @@ var _key_just_left := false
 var _key_just_right := false
 var _key_just_up := false
 var _key_just_down := false
-var _key_prev_left := false
-var _key_prev_right := false
-var _key_prev_up := false
-var _key_prev_down := false
 
 
 func _init(p_host: Node2D) -> void:
@@ -79,29 +73,22 @@ func setup(cfg: Dictionary = {}) -> void:
 	run_stop_delay = cfg.get("run_stop_delay", run_stop_delay)
 	use_physics = cfg.get("use_physics", use_physics)
 	viewport_clamp = cfg.get("viewport_clamp", viewport_clamp)
-	use_physical_keys = cfg.get("use_physical_keys", use_physical_keys)
 	run_stop_on_reverse = cfg.get("run_stop_on_reverse", run_stop_on_reverse)
 
 
-## 每帧更新:方向键边沿 + 当前方向输入(宿主在允许移动的状态调用)
+## 每帧更新:方向键边沿 + 当前方向输入(宿主在允许移动的状态调用)。
+## **输入源 = InputMap 动作** left/right/up/down（2026-10-04 统一：原来直接轮询 `KEY_*`，
+## 与 attack/jump/skill_* 的 action 读取并存两套口径，且物理/虚拟键由 `use_physical_keys` 开关决定；
+## 现全项目输入一律走 InputMap → 可重绑定、语义一致，物理键语义由动作绑定本身决定）。
 func process_input(_delta: float) -> void:
-	_key_just_left = _is_pressed(KEY_LEFT) and not _key_prev_left
-	_key_just_right = _is_pressed(KEY_RIGHT) and not _key_prev_right
-	_key_just_up = _is_pressed(KEY_UP) and not _key_prev_up
-	_key_just_down = _is_pressed(KEY_DOWN) and not _key_prev_down
-	_key_prev_left = _is_pressed(KEY_LEFT)
-	_key_prev_right = _is_pressed(KEY_RIGHT)
-	_key_prev_up = _is_pressed(KEY_UP)
-	_key_prev_down = _is_pressed(KEY_DOWN)
+	_key_just_left = Input.is_action_just_pressed("left")
+	_key_just_right = Input.is_action_just_pressed("right")
+	_key_just_up = Input.is_action_just_pressed("up")
+	_key_just_down = Input.is_action_just_pressed("down")
 	move_dir = Vector2(
-		(1.0 if _is_pressed(KEY_RIGHT) else 0.0) - (1.0 if _is_pressed(KEY_LEFT) else 0.0),
-		(1.0 if _is_pressed(KEY_DOWN) else 0.0) - (1.0 if _is_pressed(KEY_UP) else 0.0)
+		Input.get_axis("left", "right"),
+		Input.get_axis("up", "down")
 	)
-
-
-## 方向键按下检测(use_physical_keys=true 用扫描码,否则用虚拟键)
-func _is_pressed(k: Key) -> bool:
-	return Input.is_physical_key_pressed(k) if use_physical_keys else Input.is_key_pressed(k)
 
 
 ## 本帧按下的方向边沿(无则 ZERO)。供宿主喂 DNF 指令输入等使用。
@@ -156,7 +143,7 @@ func move_dash(_delta: float) -> bool:
 	if not is_dash_dir_held():
 		return false
 	var body := host as CharacterBody2D
-	var vy := (1.0 if _is_pressed(KEY_DOWN) else 0.0) - (1.0 if _is_pressed(KEY_UP) else 0.0)
+	var vy := Input.get_axis("up", "down")
 	body.velocity = Vector2(dash_speed * (1.0 if facing_right else -1.0), vy * speed)
 	body.move_and_slide()
 	_apply_viewport_clamp()
@@ -189,9 +176,9 @@ func move_backstep(dir_x: float, step: float) -> void:
 ## 冲刺方向是否仍按住(松开退出冲刺)
 func is_dash_dir_held() -> bool:
 	if dash_arm_dir.x < 0.0:
-		return _is_pressed(KEY_LEFT)
+		return Input.is_action_pressed("left")
 	elif dash_arm_dir.x > 0.0:
-		return _is_pressed(KEY_RIGHT)
+		return Input.is_action_pressed("right")
 	return false
 
 

@@ -120,7 +120,6 @@ var equipped_skills: Array[SkillData] = []
 
 ## 当前转职槽索引（0=基础职业，1~N=转职；见 _get_growtype_names）
 var growtype_index: int = 0
-var _key_prev_tab := false
 
 ## DNF 指令输入（方向序列缓冲 + 终结键匹配，→→+Z / ↓↑+Z 等）。
 ## preload 而非 class_name 引用（--script/headless 全局类缓存未刷新时不可见）
@@ -167,23 +166,14 @@ var _charge_release_from: int = -1
 # 调到贴手后把数字写进 {职业}_skills.json 的 effect.offset_overrides 即可永久生效。
 var _dbg_charge_base := Vector2.ZERO
 var _dbg_charge_base_set: bool = false
-var _dbg_prev_up: bool = false
-var _dbg_prev_down: bool = false
-var _dbg_prev_left: bool = false
-var _dbg_prev_right: bool = false
 
 # Run/Dash/方向输入（组合：方向移动逻辑在 common/Playable.gd，本类持有组件）
 ## 方向移动组件脚本（preload 而非 class_name：--script/headless 全局类缓存未刷新时不可见）
 const PlayableScript := preload("res://common/Playable.gd")
 var playable = null  # Playable 组件实例（_setup 中创建，见 _sync_playable）
 
-# 键边沿检测（技能/窗口用；方向边沿已进 Playable）
-var _key_prev_z := false
-var _key_prev_x := false
-var _key_prev_space := false
-var _key_prev_i := false
-var _key_prev_m := false
-var _key_prev_k := false
+# 键边沿检测：**仅剩调试键 F10**（技能/窗口/方向键已全部改走 InputMap 动作 +
+# `Input.is_action_just_pressed`，不再需要手工维护 prev 状态，2026-10-04 统一）
 var _key_prev_f10 := false  # F10：打印素材缓存占用（NPK 读取器/解码帧/纹理/音频流）
 
 # Hit
@@ -1163,23 +1153,20 @@ func _process(delta: float) -> void:
 					n.speed_scale = 0.0
 
 	# 聚光位置微调（蓄力中）：方向键 1px，叠加 Shift 5px；实时挪动 + log 打印覆盖值。
-	# ⚠️ 必须用原始 KEY_ 检测：project.godot 的 left/right/up/down 绑的是 Godot3 键码
-	#    (1677723x)，Godot4 匹配不上（移动/本微调都因此绕开 action）。
+	# 方向走 InputMap 动作（2026-10-04 统一）。⚠️ 旧注释称「project.godot 绑的是 Godot3 键码 1677723x
+	# Godot4 匹配不上」早已过期——现绑 Godot4 物理键码（left=4194319），移动本身也已改走 action。
+	# Shift 是修饰键（无重绑定需求）→ 仍读原始键。
 	if not _charging_skill_key.is_empty() and _dbg_charge_base_set:
 		var st := 5.0 if Input.is_key_pressed(KEY_SHIFT) else 1.0
 		var nud := Vector2.ZERO
-		if Input.is_key_pressed(KEY_UP) and not _dbg_prev_up:
+		if Input.is_action_just_pressed("up"):
 			nud.y -= st
-		if Input.is_key_pressed(KEY_DOWN) and not _dbg_prev_down:
+		if Input.is_action_just_pressed("down"):
 			nud.y += st
-		if Input.is_key_pressed(KEY_LEFT) and not _dbg_prev_left:
+		if Input.is_action_just_pressed("left"):
 			nud.x -= st
-		if Input.is_key_pressed(KEY_RIGHT) and not _dbg_prev_right:
+		if Input.is_action_just_pressed("right"):
 			nud.x += st
-		_dbg_prev_up = Input.is_key_pressed(KEY_UP)
-		_dbg_prev_down = Input.is_key_pressed(KEY_DOWN)
-		_dbg_prev_left = Input.is_key_pressed(KEY_LEFT)
-		_dbg_prev_right = Input.is_key_pressed(KEY_RIGHT)
 		if nud != Vector2.ZERO:
 			_dbg_charge_base += nud
 			for n in _effect_nodes:
@@ -1197,32 +1184,26 @@ func _process(delta: float) -> void:
 	_sync_playable()
 	playable.process_input(delta)
 
-	# I 键边沿检测：切换装备栏 UI 显示/隐藏
-	var i_pressed := Input.is_key_pressed(KEY_I)
-	if i_pressed and not _key_prev_i:
+	# I 键：切换装备栏 UI 显示/隐藏（InputMap 动作 ui_inventory）
+	if Input.is_action_just_pressed("ui_inventory"):
 		if _equip_ui:
 			_equip_ui.visible = not _equip_ui.visible
 			if _equip_ui.visible and _equip_ui.has_method("refresh"):
 				_equip_ui.refresh()  # 打开时刷新当前穿戴图标
-	_key_prev_i = i_pressed
 
-	# M 键边沿检测：切换个人信息窗口显示/隐藏
-	var m_pressed := Input.is_key_pressed(KEY_M)
-	if m_pressed and not _key_prev_m:
+	# M 键：切换个人信息窗口显示/隐藏（InputMap 动作 ui_userinfo）
+	if Input.is_action_just_pressed("ui_userinfo"):
 		if _userinfo_ui:
 			_userinfo_ui.visible = not _userinfo_ui.visible
 			if _userinfo_ui.visible and _userinfo_ui.has_method("refresh"):
 				_userinfo_ui.refresh()  # 打开时刷新属性面板
-	_key_prev_m = m_pressed
 
-	# K 键边沿检测：切换技能栏窗口显示/隐藏（打开时刷新转职+技能网格）
-	var k_pressed := Input.is_key_pressed(KEY_K)
-	if k_pressed and not _key_prev_k:
+	# K 键：切换技能栏窗口显示/隐藏（InputMap 动作 ui_skillshop；打开时刷新转职+技能网格）
+	if Input.is_action_just_pressed("ui_skillshop"):
 		if _skillshop_ui:
 			_skillshop_ui.visible = not _skillshop_ui.visible
 			if _skillshop_ui.visible and _skillshop_ui.has_method("open"):
 				_skillshop_ui.open()  # 打开时重新读取玩家转职并重建技能网格
-	_key_prev_k = k_pressed
 
 	# 奔跑自动停止（Playable 内部计时：松开方向 RUN_STOP_DELAY 后退出）
 	if playable.update_running(delta):
@@ -1294,10 +1275,8 @@ func _process(delta: float) -> void:
 					_skill_combo_timer = SKILL_COMBO_WINDOW
 				_skill_combo_timer -= delta
 				if _skill_combo_timer > 0.0:
-					var z_pressed := Input.is_key_pressed(KEY_Z)
-					if z_pressed and not _key_prev_z:
+					if Input.is_action_just_pressed("skill_z"):
 						_try_use_skill(0)
-					_key_prev_z = z_pressed
 					return
 				_skill_combo_timer = 0.0
 				# 连打增段技能（如幻影剑舞）：窗口超时不再回待机，而是直接跳到**最后一段**收招——
@@ -1450,41 +1429,37 @@ func _editor_set_animation(anim_name: String) -> void:
 # ============================================================================
 
 func _handle_input() -> void:
-	# 转职切换（Tab 键循环，0=基础 → 1..N 转职）
-	var tab_down := Input.is_key_pressed(KEY_TAB)
-	if tab_down and not _key_prev_tab:
+	# 转职切换（InputMap 动作 growtype_next = Tab，循环 0=基础 → 1..N 转职）
+	if Input.is_action_just_pressed("growtype_next"):
 		var names := _get_growtype_names()
 		if names.size() > 1:
 			set_growtype((growtype_index + 1) % names.size())
-	_key_prev_tab = tab_down
 
-	# F10：打印素材缓存占用（评估 NPK 直读的内存代价）
+	# F10：打印素材缓存占用（调试键，不进 InputMap —— 无重绑定需求）
 	var f10_down := Input.is_key_pressed(KEY_F10)
 	if f10_down and not _key_prev_f10:
 		log.info(DnfRuntimeAssets.cache_stats_text())
 	_key_prev_f10 = f10_down
 
-	# 指令输入喂入（方向边沿 + 终结键）：→→+Z / ↓↑+Z 等 DNF 指令技能
+	# 指令输入喂入（方向边沿 + 终结键）：→→+Z / ↓↑+Z 等 DNF 指令技能。
+	# 终结键走 InputMap：skill_z(Z) / attack(X) / skill_space(Space) —— X 既是普攻键也是指令终结键，
+	# 与 DNF 原版语义一致（终结键就是攻击键），故直接复用 attack 动作。
 	var just_dir := _get_just_pressed_dir()
-	var z_down := Input.is_key_pressed(KEY_Z)
-	var x_down := Input.is_key_pressed(KEY_X)
-	var space_down := Input.is_key_pressed(KEY_SPACE)
+	var z_just := Input.is_action_just_pressed("skill_z")
+	var x_just := Input.is_action_just_pressed("attack")
+	var space_just := Input.is_action_just_pressed("skill_space")
 	if _skill_input:
-		_skill_input.feed(just_dir, z_down and not _key_prev_z, x_down and not _key_prev_x,
-			space_down and not _key_prev_space, false)
+		_skill_input.feed(just_dir, z_just, x_just, space_just, false)
 	# 终结键按下 → 先查指令表（命中则施放技能并返回；未命中走原逻辑）
-	if (z_down and not _key_prev_z) or (x_down and not _key_prev_x) or (space_down and not _key_prev_space):
+	if z_just or x_just or space_just:
 		var key := ""
-		if z_down and not _key_prev_z:
+		if z_just:
 			key = "Z"
-		elif x_down and not _key_prev_x:
+		elif x_just:
 			key = "X"
-		elif space_down and not _key_prev_space:
+		elif space_just:
 			key = "Space"
 		if key != "" and _try_cast_by_command(key):
-			_key_prev_z = z_down
-			_key_prev_x = x_down
-			_key_prev_space = space_down
 			return
 
 	# Attack combo (X)：进入"击"（hit）的起始状态
@@ -1512,12 +1487,9 @@ func _handle_input() -> void:
 			return
 
 	# Skill1 (Z)：主动技能（无指令匹配时的兜底 = slot 0；攻击中 _try_use_skill 会拒绝）
-	if z_down and not _key_prev_z:
+	if z_just:
 		_trigger_skill(0)
-	_key_prev_z = z_down
-	_key_prev_x = x_down
-	_key_prev_space = space_down
-	if z_down:
+	if Input.is_action_pressed("skill_z"):
 		return
 
 	# Jump (C) / 后跳 (↓+C)：攻击中不可跳跃打断（攻击锁定，仅 X 可追加连段）

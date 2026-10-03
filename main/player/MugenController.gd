@@ -113,7 +113,6 @@ func setup_runtime() -> void:
 	# 方向移动组合组件（直接位移模式，无物理/边界；KOF 双击奔跑语义）
 	playable = PlayableScript.new(host)
 	playable.use_physics = false
-	playable.use_physical_keys = true
 	playable.speed = MOVE_SPEED
 	playable.run_speed = RUN_SPEED
 	playable.double_tap_window = DBL_PRESS_WINDOW
