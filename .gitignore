@@ -77,3 +77,7 @@ main/scene/SeriasRoom/assets/
 
 # 运行时 BGM 轮播断点（本地产物，不入库；保留项目根读写，不写项目外）
 serias_bgm.cfg
+
+# Elvengard 调试截图（不入库）
+main/scene/Elvengard/_dbg_*
+main/scene/Elvengard/屏幕截图*
