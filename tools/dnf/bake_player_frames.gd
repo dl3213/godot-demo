@@ -17,8 +17,8 @@ extends SceneTree
 ## 用法（cwd=项目根）：
 ##   Godot --headless --path . --script tools/dnf/bake_player_frames.gd
 ##
-## ⚠️ 必须补 `_resolve_equipment_ids()`：`_preload_body_textures_packed()` 依赖已解析的
-##    equip/skin.layers.body.frames_dir，否则 body atlas 加载失败 → 所有动画帧为空。
+## ⚠️ 必须补 `_resolve_equipment_ids()`：`_preload_body_textures()` 依赖已解析的
+##    equip/skin 配置（body 帧经 NPK 直读），否则身体帧加载失败 → 所有动画帧为空。
 ## ⚠️ runtime 数据源需要 `main/player/{char}/npk/` 里有 skin NPK（`sprite_character_*_equipment_avatar_skin.NPK`）。
 
 const CHARS := ["GhostKnight_male", "GhostKnight_female", "Gunner_female"]

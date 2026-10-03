@@ -174,9 +174,6 @@ const BULLET_CFG := {
 	"musket":    {"anim": "musket",        "speed": 820.0, "range": 1000.0, "scale": 1.0, "radius": 12.0, "spread": 1.0},
 }
 
-## 子弹素材加载目录（_load_effect_frames 前缀推导 → main/player/Gunner_female/effect/bullet/）
-const BULLET_DIR := "assets/dnf/Gunner_female/effect/bullet/"
-
 ## 枪口位置（相对角色脚底；facing 翻转时 x 取反）。
 ## y 取 -16 贴近敌人 HurtBox（24×24 中心在脚底）命中带，视觉在腰部高度
 const MUZZLE_OFFSET := Vector2(46, -16)
@@ -351,17 +348,11 @@ func _on_bullet_hit(_target: Node, _dmg: float) -> void:
 	_play_attack_hit_sfx()
 
 
-## 懒加载子弹 SpriteFrames（缓存，复用基类特效 manifest 加载）
+## 懒加载子弹 SpriteFrames（缓存）。单一事实源（2026-10-03）：只走 NPK 直读，无 baked 回落。
 func _bullet_frames(anim: String) -> SpriteFrames:
 	if _bullet_frames_cache.has(anim):
 		return _bullet_frames_cache[anim]
-	# 素材来源（单一事实源，2026-10-03）：categories.bullet_atlas=runtime → 直读客户端 NPK；
-	# 否则读烘焙 atlas（**注意烘焙产物已随其它素材一起移出项目**，见归档 README）。
-	var sf: SpriteFrames = null
-	if DnfRuntimeAssets.category_mode("bullet_atlas", _char_name) == "runtime":
-		sf = _bullet_frames_runtime(anim)
-	else:
-		sf = _load_effect_frames(BULLET_DIR, anim)
+	var sf := _bullet_frames_runtime(anim)
 	if sf:
 		_bullet_frames_cache[anim] = sf
 	return sf

@@ -159,18 +159,11 @@ func _create_skill_button(skill: Dictionary) -> Button:
 	bg_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	btn.add_child(bg_rect)
 
-	var icon_path: String = skill.get("icon_path", "")
-	var tex: Texture2D = null
-	# 素材来源（单一事实源，2026-10-03）：categories.skill_icon=runtime → 客户端 NPK 直读（icon_img + icon_index）；
-	# 否则读离线烘焙 png（icon_path）。**runtime 读不到不回落**（就是没图标，DnfRuntimeAssets 已 push_warning）。
+	# 素材来源（单一事实源，2026-10-03 收口）：技能图标只走 NPK 直读（icon_img + icon_index）。
+	# 读不到就是没图标（DnfRuntimeAssets 已 push_warning），不再回落离线烘焙 png（icon_path）。
 	var icd := _icon_char_dir(skill)
-	if DnfRuntimeAssets.category_mode("skill_icon", icd) == "runtime":
-		tex = DnfRuntimeAssets.img_frame_texture(
-			str(skill.get("icon_img", "")), int(skill.get("icon_index", -1)), icd)
-	else:
-		var resolved: String = _resolve_icon_path(icon_path)
-		if ResourceLoader.exists(resolved):
-			tex = load(resolved)
+	var tex: Texture2D = DnfRuntimeAssets.img_frame_texture(
+		str(skill.get("icon_img", "")), int(skill.get("icon_index", -1)), icd)
 
 	var icon_rect := TextureRect.new()
 	icon_rect.anchor_right = 1.0
@@ -206,18 +199,8 @@ func _create_skill_button(skill: Dictionary) -> Button:
 	return btn
 
 
-func _resolve_icon_path(icon_path: String) -> String:
-	if icon_path.is_empty():
-		return ""
-	if icon_path.begins_with("res://"):
-		return icon_path
-	if icon_path.begins_with("assets/"):
-		return "res://" + icon_path
-	return "res://assets/dnf/" + icon_path
-
-
 ## 角色目录名（res://main/player/<char>/npk/ 的 <char>）：优先从 icon_path（assets/dnf/<char>/icon/…）取，
-## 其次问玩家 character_id。供 runtime 直读定位项目内 NPK 副本。
+## 其次问玩家 character_id。供 NPK 直读定位项目内 `npk/` 副本（icon_path 仅作角色目录载体）。
 func _icon_char_dir(skill: Dictionary) -> String:
 	var parts: PackedStringArray = str(skill.get("icon_path", "")).split("/")
 	if parts.size() >= 3 and parts[0] == "assets" and parts[1] == "dnf":

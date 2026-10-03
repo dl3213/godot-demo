@@ -147,8 +147,7 @@ const EFFECT_USE_ANI_OFFSET: bool = true
 ## （默认 0.1：值 50 → 5 MP/s，约 28s 回满 140；调大加快，或直接改角色 JSON 的 mp_cost/MP MAX）
 const MP_REGEN_PER_SEC_UNIT: float = 0.1
 var _effect_root: Node2D = null          # 特效挂载点（Equipment/SkillEffects，跟随跳跃 Z 与朝向）
-var _effect_frames_cache: Dictionary = {}  # { anim_name: SpriteFrames }
-var _runtime_effect_cache: Dictionary = {}  # runtime 直读产出的 SpriteFrames（键含动画+帧选，与 baked 缓存隔离）
+var _runtime_effect_cache: Dictionary = {}  # 特效 SpriteFrames 缓存（键含角色/包/slug/动画/帧选）
 var _effect_nodes: Array = []            # 特效节点池（多子动画并行播放）
 var _effect_cast_id: int = 0             # 本次技能施放序号（延迟起播的特效据此判断是否已过时）
 var _fx_dnf_k := Vector2.ZERO            # DNF坐标→本节点坐标平移 k（= 当前动画 image_pos + _ref_center；与装备层同一锚点数学）
@@ -185,7 +184,6 @@ var _key_prev_space := false
 var _key_prev_i := false
 var _key_prev_m := false
 var _key_prev_k := false
-var _key_prev_f9 := false   # F9：技能素材来源开关（baked ↔ runtime）调试键边沿
 var _key_prev_f10 := false  # F10：打印素材缓存占用（NPK 读取器/解码帧/纹理/音频流）
 
 # Hit
@@ -287,10 +285,8 @@ var _move_sfx_blocked_until_ms: int = 0    # 落地音效播放期间抑制移�
 var _default_anim: String = "Stay"
 var _frames_to_load: Dictionary = {}
 
-# 打包 atlas 路径约定：源散图 assets/dnf/ -> 打包产物 main/player/{char}/（角色目录根）
-const SOURCE_PREFIX := "res://assets/dnf/"
 var _char_name: String = ""        # 角色目录名（GhostKnight_male 等），运行时由脚本路径推导
-var _packed_prefix: String = ""    # res://main/player/{char}/，atlas 直接放角色目录
+var _packed_prefix: String = ""    # res://main/player/{char}/（角色目录；UI 侧取它定位 NPK/配置表）
 
 # 是否启用视口边界 clamp（SeriasRoom 等场景可禁用，用物理墙壁替代）
 var _use_viewport_clamp: bool = true
@@ -585,17 +581,10 @@ func _play_move_sfx(path: String) -> void:
 	var bus := _audio_bus()
 	if bus == null:
 		return
-	if _player_audio_runtime():
-		var st := _runtime_sfx_stream(path)
-		if st != null:
-			bus.emit_signal("sfx_loop_start_stream", st, -8.0, 0.0)
-		return
-	bus.emit_signal("sfx_loop_start", path, -8.0, 0.0)
-
-
-## 玩家非技能音效是否走运行时直读（`categories.player_audio`，逐角色）。
-func _player_audio_runtime() -> bool:
-	return DnfRuntimeAssets.category_mode("player_audio", _char_name) == "runtime"
+	# 单一事实源（2026-10-03）：非技能音效只认 SoundPacks，读不到就是没声音（不回落 res:// ogg）
+	var st := _runtime_sfx_stream(path)
+	if st != null:
+		bus.emit_signal("sfx_loop_start_stream", st, -8.0, 0.0)
 
 
 ## res:// 音效路径 → 运行时 AudioStream：先角色包（weapon→effect→char），未命中再通用包 `sounds_effect.npk`。
@@ -702,12 +691,10 @@ func _play_action_sfx(path: String) -> void:
 	var bus := _audio_bus()
 	if bus == null:
 		return
-	if _player_audio_runtime():
-		var st := _runtime_sfx_stream(path)
-		if st != null:
-			bus.emit_signal("sfx_play_stream", st, -6.0, 0.0)
-		return
-	bus.emit_signal("sfx_play", path, -6.0, 0.0)
+	# 单一事实源（2026-10-03）：一次性音效只认 SoundPacks（不回落 res:// ogg）
+	var st := _runtime_sfx_stream(path)
+	if st != null:
+		bus.emit_signal("sfx_play_stream", st, -6.0, 0.0)
 
 
 ## 事件总线（运行时解析：--script/headless 编译期 autoload 名不可见）
@@ -743,12 +730,9 @@ func _play_attack_swing_sfx() -> void:
 		var bus := _audio_bus()
 		if bus:
 			var vp: String = voices[randi() % voices.size()]
-			if _player_audio_runtime():
-				var st := DnfRuntimeAssets.sound_stream(_sound_char_code(), "char", vp.get_file(), _char_name)
-				if st != null:
-					bus.emit_signal("voice_play_stream", st, -8.0, 0.0)
-			else:
-				bus.emit_signal("voice_play", vp, -8.0, 0.0)
+			var st := DnfRuntimeAssets.sound_stream(_sound_char_code(), "char", vp.get_file(), _char_name)
+			if st != null:
+				bus.emit_signal("voice_play_stream", st, -8.0, 0.0)
 
 ## 攻击喊声音效（职业子类覆盖返回角色人声列表，随机选一；空则无喊声）
 func _get_attack_voice_paths() -> Array[String]:
@@ -1479,11 +1463,6 @@ func _handle_input() -> void:
 			set_growtype((growtype_index + 1) % names.size())
 	_key_prev_tab = tab_down
 
-	# F9：技能素材来源开关（baked ↔ runtime），仅对 config/skill_asset_source.json 里列出的技能生效
-	var f9_down := Input.is_key_pressed(KEY_F9)
-	if f9_down and not _key_prev_f9:
-		log.info("技能素材来源强制切换 → {}（仅作用于已配置技能）", DnfRuntimeAssets.toggle_force())
-	_key_prev_f9 = f9_down
 	# F10：打印素材缓存占用（评估 NPK 直读的内存代价）
 	var f10_down := Input.is_key_pressed(KEY_F10)
 	if f10_down and not _key_prev_f10:
@@ -1838,9 +1817,9 @@ func _play_segment_sfx(seg: int) -> void:
 
 
 ## 技能命中音：当前技能 `.atk[*].hit wav`（如 R_SQUARESWDC_HIT）→ config/dnf_audio_map.json → ogg 文件名。
-## ⚠️ 单一事实源（2026-10-02）：runtime 模式下**不按 res:// 文件是否存在筛候选**（音频数据只认 SoundPacks NPK），
-##    返回的路径仅作"文件名载体"，由 `_emit_skill_audio` 经 `sound_stream_any` 遍历三个音效包；
-##    baked 模式仍按本职业 `sound/{weapon,effect,char}/` 下实际存在的 ogg 收候选。
+## ⚠️ 单一事实源（2026-10-02 起，2026-10-03 收口为唯一路径）：**不按 res:// 文件是否存在筛候选**
+##    （音频数据只认 SoundPacks NPK），返回的路径仅作"文件名载体"，
+##    由 `_emit_skill_audio` 经 `sound_stream_any` 遍历三个音效包。
 ## 无技能 / 技能无 atk / id 未收录 → 返回空（调用方退回本职业武器命中音）。
 func _skill_hit_sfx_paths() -> Array[String]:
 	var out: Array[String] = []
@@ -1854,7 +1833,6 @@ func _skill_hit_sfx_paths() -> Array[String]:
 	if smap.is_empty():
 		return out
 	var base_dir: String = get_script().resource_path.get_base_dir()
-	var runtime := _skill_asset_mode(current_skill_data.skill_id) == "runtime"
 	for seg: Variant in (atk_v as Dictionary).values():
 		if not (seg is Dictionary):
 			continue
@@ -1863,15 +1841,9 @@ func _skill_hit_sfx_paths() -> Array[String]:
 			continue
 		for name: Variant in (smap.get(wid, []) as Array):
 			var fn := String(name)
-			if runtime:
-				var pr := base_dir.path_join("sound/effect/" + fn)   # 载体路径（目录不参与解析）
-				if not out.has(pr):
-					out.append(pr)
-				continue
-			for sub: String in ["weapon", "effect", "char"]:
-				var p := base_dir.path_join("sound/%s/%s" % [sub, fn])
-				if FileAccess.file_exists(p) and not out.has(p):
-					out.append(p)
+			var pr := base_dir.path_join("sound/effect/" + fn)   # 载体路径（目录不参与解析）
+			if not out.has(pr):
+				out.append(pr)
 	return out
 
 
@@ -2998,9 +2970,6 @@ func _load_equip_skin() -> void:
 		if _skin_id != "body":
 			var _layer_cfg: Dictionary = (_skin_part as Dictionary).get("layers", {}).get("body", {}) as Dictionary
 			if not _layer_cfg.is_empty():
-				var _frames_dir: String = _layer_cfg.get("frames_dir", "")
-				if _load_equip_layer_packed("skin", "body", _frames_dir):
-					return
 				_load_equip_layer("skin", "body", _layer_cfg)
 				return
 	if body_coords.is_empty():
@@ -3012,58 +2981,9 @@ func _load_equip_skin() -> void:
 func _load_equip_layer(part_name: String, layer_id: String, layer_cfg: Dictionary, item: Dictionary = {}) -> void:
 	if layer_cfg.is_empty():
 		return
-	var frames_dir: String = layer_cfg.get("frames_dir", "")
-	# 直接按打包产物加载（不再回退散图）；`img` 是补数据工具写的 IMG 逻辑路径（有则优先）
-	_load_equip_layer_packed(part_name, layer_id, frames_dir, item, str(layer_cfg.get("img", "")))
-
-
-func _load_equip_layer_packed(part_name: String, layer_id: String, frames_dir: String, item: Dictionary = {},
-		img_hint: String = "") -> bool:
-	## 直接按打包目录加载 atlas + manifest：frames_dir = res://main/player/{char}/equipment/.../set/，atlas 在该目录下
-	# 素材来源（单一事实源，2026-10-03）：equip_layer=runtime 且**能确定 IMG**时直读客户端 NPK——
+	# 单一事实源（2026-10-03）：装备层只走 NPK 直读，baked atlas 分支已删。
 	# IMG 优先级：① 配置里的 `img`（补数据工具写的，武器/转职靠它）② 按部位推导（avatar/growtype）。
-	# 都推不出（如没跑补数据工具时的武器）→ 仍走 baked。
-	if not item.is_empty() and DnfRuntimeAssets.category_mode("equip_layer", _char_name) == "runtime" \
-			and (not img_hint.is_empty() or part_name in DnfRuntimeAssets.RUNTIME_EQUIP_PARTS
-				or part_name == "growtype"):
-		return _load_equip_layer_runtime(part_name, layer_id, item, img_hint)
-	if frames_dir.is_empty():
-		return false
-	var atlas_path := frames_dir + layer_id + "_atlas.png"
-	var manifest_path := frames_dir + layer_id + "_atlas.json"
-	if not FileAccess.file_exists(atlas_path) or not FileAccess.file_exists(manifest_path):
-		return false
-	var atlas_tex: Texture2D = load(atlas_path) as Texture2D
-	if not atlas_tex:
-		return false
-	var f := FileAccess.open(manifest_path, FileAccess.READ)
-	if not f:
-		return false
-	var manifest: Variant = JSON.parse_string(f.get_as_text())
-	if not (manifest is Dictionary):
-		return false
-	var manifest_frames: Array = (manifest as Dictionary).get("frames", [])
-	var textures: Dictionary = {}
-	for i in manifest_frames.size():
-		var fr: Dictionary = manifest_frames[i]
-		var w: int = int(fr.get("w", 0))
-		var h: int = int(fr.get("h", 0))
-		if w <= 1 or h <= 1:
-			continue
-		if not (_frames_to_load.is_empty() or _frames_to_load.has(i)):
-			continue
-		var at := AtlasTexture.new()
-		at.atlas = atlas_tex
-		at.region = Rect2(float(fr.get("ax", 0)), float(fr.get("ay", 0)), float(w), float(h))
-		textures[i] = at
-	if not _equip_layer_coords.has(part_name):
-		_equip_layer_coords[part_name] = {}
-	_equip_layer_coords[part_name][layer_id] = manifest_frames
-	if not _equip_layer_textures.has(part_name):
-		_equip_layer_textures[part_name] = {}
-	_equip_layer_textures[part_name][layer_id] = textures
-	log.info("装备层 {}/{} ATLAS {}张 (atlas={}x{})", part_name, layer_id, textures.size(), atlas_tex.get_width(), atlas_tex.get_height())
-	return true
+	_load_equip_layer_runtime(part_name, layer_id, item, str(layer_cfg.get("img", "")))
 
 
 ## equ_path → 该层 IMG 的逻辑路径。规则本体在 `DnfRuntimeAssets.equip_layer_img`（单一来源：
@@ -3145,7 +3065,7 @@ func _load_equipment_async() -> void:
 
 ## 把一个 clip 覆盖的帧号加入集合：[start, start+count) + 显式 frames 数组。
 ## ⚠️ frames 可能不连续/越出 [start,count) 区间（技能动画帧序有跳跃、重复），必须并入，
-## 否则 _preload_body_textures_packed 的 _frames_to_load 会漏帧、SpriteFrames 静默丢帧。
+## 否则 _preload_body_textures 的 _frames_to_load 会漏帧、SpriteFrames 静默丢帧。
 func _add_clip_frames(clip: Dictionary, frames: Dictionary) -> void:
 	var start: int = clip.get("start", 0)
 	for i in range(clip.get("count", 0)):
@@ -3186,61 +3106,13 @@ func _build_anim_start_frames() -> void:
 # ============================================================================
 
 func _preload_body_textures() -> void:
-	# 身体贴图由 equipment.skin 统一管理（body atlas + manifest）
-	if not _preload_body_textures_packed():
-		push_error("body atlas 加载失败（检查 equip/skin.json 的 body 层配置）")
-
-
-func _preload_body_textures_packed() -> bool:
-	## 从 equipment.skin 的 body 层配置取打包目录，加载 body atlas + manifest。
-	## frames_dir = res://main/player/{char}/equipment/skin/，body_atlas 在该目录下
+	# 单一事实源（2026-10-03）：身体帧只走 NPK 直读，baked body_atlas 分支已删。
 	var skin_part: Variant = _equipment_config.get("skin")
-	if not (skin_part is Dictionary):
-		return false
-	# 素材来源（单一事实源，2026-10-03）：body_frame=runtime → 直读客户端 NPK 的 sm_body 图；
-	# 读不到**不回落 baked**（就是没有身体贴图 → 返回 false 由调用方报错）。
-	if DnfRuntimeAssets.category_mode("body_frame", _char_name) == "runtime":
-		return _load_body_frames_runtime(skin_part as Dictionary)
-	var layer_cfg: Variant = (skin_part as Dictionary).get("layers", {}).get("body", {})
-	if not (layer_cfg is Dictionary):
-		return false
-	var frames_dir: String = (layer_cfg as Dictionary).get("frames_dir", "")
-	if frames_dir.is_empty():
-		return false
-	var atlas_path := frames_dir + "body_atlas.png"
-	var manifest_path := frames_dir + "body_atlas.json"
-	if not FileAccess.file_exists(atlas_path) or not FileAccess.file_exists(manifest_path):
-		return false
-	var atlas_tex: Texture2D = load(atlas_path) as Texture2D
-	if not atlas_tex:
-		return false
-	var f := FileAccess.open(manifest_path, FileAccess.READ)
-	if not f:
-		return false
-	var manifest: Variant = JSON.parse_string(f.get_as_text())
-	if not (manifest is Dictionary):
-		return false
-	var manifest_frames: Array = (manifest as Dictionary).get("frames", [])
-	body_texture_cache.clear()
-	for i in manifest_frames.size():
-		if not (_frames_to_load.is_empty() or _frames_to_load.has(i)):
-			continue
-		var fr: Dictionary = manifest_frames[i]
-		var w: int = int(fr.get("w", 0))
-		var h: int = int(fr.get("h", 0))
-		if w <= 1 or h <= 1:
-			continue
-		var at := AtlasTexture.new()
-		at.atlas = atlas_tex
-		at.region = Rect2(float(fr.get("ax", 0)), float(fr.get("ay", 0)), float(w), float(h))
-		body_texture_cache[i] = at
-	# body 坐标与贴图同源：manifest frames 即源 body_coords 的拷贝（x/y/w/h 一致）
-	body_coords.assign(manifest_frames)
-	log.info("_preload_body_textures ATLAS {} 帧 (atlas={}x{})", body_texture_cache.size(), atlas_tex.get_width(), atlas_tex.get_height())
-	return true
+	if not (skin_part is Dictionary) or not _load_body_frames_runtime(skin_part as Dictionary):
+		push_error("身体帧加载失败（body_frame=runtime：检查角色 npk/ 与 equip/skin.json 的 skin 配置）")
 
 
-## 身体帧 runtime 直读：默认皮肤 body 层的 IMG = `sm_body0000.img`（一图 242 帧；
+## 身体帧直读：默认皮肤 body 层的 IMG = `sm_body0000.img`（一图 242 帧；
 ## 2026-10-03 与旧烘焙 body_atlas 逐像素对拍确认一致）。非默认皮肤（预设皮肤）暂不支持。
 func _load_body_frames_runtime(skin_part: Dictionary) -> bool:
 	## 默认皮肤 body IMG 路径表在 `DnfRuntimeAssets.BODY_IMG`（单一来源：冒烟门禁共用）。
@@ -3639,117 +3511,6 @@ func _apply_effect_offset(node: AnimatedSprite2D) -> void:
 	node.offset = Vector2((-pos.x - w) if node.flip_h else pos.x, pos.y)
 
 
-## 加载特效 SpriteFrames：skill 级合并 atlas + manifest（v3 格式）
-## dir 形如 "assets/dnf/{char}/effect/{skill}/"，manifest 为 {skill}_atlas.json：
-##   {"atlas_files":["{skill}_atlas_0.png",...], "anims":{anim:{"start":i,"count":n}},
-##    "frames":[{"atlas":k,"ax":..,"ay":..,"w":..,"h":..}]}（帧级图集索引，帧按 anim 顺序平铺）
-## frame_range=[start,end] 时只取该 anim 帧中的子区间（segments 分段裁剪）
-## frame_durations：逐帧时长（秒，与帧一一对应）；非空时用其驱动（animation_speed 设 1.0），
-##   否则退回 EFFECT_FPS 固定帧率。
-func _load_effect_frames(dir: String, anim_name: String, frame_range: Array = [], frame_durations: Array = []) -> SpriteFrames:
-	# 素材来源开关：runtime = 运行时直读客户端 NPK+IMG（只对 config 里列出的技能生效）。
-	# ⚠️ 单一事实源（2026-10-02 用户要求）：runtime 模式下**不回落 baked** —— 两条路的像素口径不同
-	# （baked 的 alpha 被旧管线改过），静默回落会让"画面上到底是哪一份素材"不可判定。
-	# 读不到就是这条轨道没特效（解码层已 push_warning）。
-	if current_skill_data != null and _skill_asset_mode(current_skill_data.skill_id) == "runtime":
-		return _load_effect_frames_runtime(dir, anim_name, frame_range, frame_durations)
-	var cache_key := anim_name + str(frame_range) + str(frame_durations)
-	if _effect_frames_cache.has(cache_key):
-		return _effect_frames_cache[cache_key]
-	var frames_dir := "res://" + dir
-	if not frames_dir.begins_with(SOURCE_PREFIX):
-		return null
-	# dir 已含角色前缀 {char}/effect/{skill}/，去掉 {char}/ 段映射到角色目录
-	var rel: String = frames_dir.trim_prefix(SOURCE_PREFIX)
-	if rel.begins_with(_char_name + "/"):
-		rel = rel.trim_prefix(_char_name + "/")
-	# rel 形如 effect/{skill}/ → skill 名 = 去掉末尾斜杠后的最后一段
-	var rel_trimmed: String = rel.trim_suffix("/")
-	var skill_name: String = rel_trimmed.get_slice("/", rel_trimmed.get_slice_count("/") - 1) if rel_trimmed.contains("/") else rel_trimmed
-	var manifest_path := _packed_prefix + rel + skill_name + "_atlas.json"
-	if not FileAccess.file_exists(manifest_path):
-		push_warning("特效未打包: " + skill_name + "（运行 tools/dnf/pack_atlas.gd）")
-		return null
-	var f := FileAccess.open(manifest_path, FileAccess.READ)
-	if not f:
-		return null
-	var manifest: Variant = JSON.parse_string(f.get_as_text())
-	if not (manifest is Dictionary):
-		return null
-	var anims: Dictionary = (manifest as Dictionary).get("anims", {})
-	if not anims.has(anim_name):
-		push_warning("特效动画不存在: " + skill_name + "/" + anim_name)
-		return null
-	var anim_range: Dictionary = anims[anim_name]
-	var start: int = int(anim_range.get("start", 0))
-	var count: int = int(anim_range.get("count", 0))
-	# 帧全局索引区间（frames 平铺数组中该 anim 的帧）
-	# 帧选取：>2 项 = 显式帧序号列表（anim 组内相对序号，可重复，如 upper.ani = [8,9,9,9]）；
-	# =2 项 = 连续区间 [start,end]；空 = 整组。
-	var pick: Array = []
-	if frame_range.size() > 2:
-		for v: Variant in frame_range:
-			pick.append(start + int(v))
-	elif frame_range.size() > 1:
-		for pi in range(start + int(frame_range[0]), start + int(frame_range[1]) + 1):
-			pick.append(pi)
-	else:
-		for pi in range(start, start + count):
-			pick.append(pi)
-	var last_dur := 0.05  # 时长用尽时的兜底：沿用上一帧（原来默认 1.0 秒/帧 → 特效拖死）
-	var manifest_frames: Array = (manifest as Dictionary).get("frames", [])
-	var atlas_files: Array = (manifest as Dictionary).get("atlas_files", [])
-	var sf := SpriteFrames.new()
-	sf.add_animation(anim_name)
-	sf.set_animation_speed(anim_name, 1.0 if not frame_durations.is_empty() else EFFECT_FPS)
-	sf.set_animation_loop(anim_name, false)
-	var frame_coords: Array = []  # 逐帧在 IMG 画布内的左上角坐标（供 _apply_effect_offset）
-	for i: int in pick:
-		if i < 0 or i >= manifest_frames.size():
-			continue
-		var fr: Dictionary = manifest_frames[i]
-		var w: int = int(fr.get("w", 0))
-		var h: int = int(fr.get("h", 0))
-		if w <= 1 or h <= 1:
-			continue  # 1×1 占位帧跳过
-		var atlas_idx: int = int(fr.get("atlas", 0))
-		if atlas_idx < 0 or atlas_idx >= atlas_files.size():
-			continue
-		var atlas_tex: Texture2D = _load_effect_atlas_tex(_packed_prefix + rel, atlas_files[atlas_idx])
-		if not atlas_tex:
-			continue
-		var at := AtlasTexture.new()
-		at.atlas = atlas_tex
-		at.region = Rect2(float(fr.get("ax", 0)), float(fr.get("ay", 0)), float(w), float(h))
-		# 逐帧时长（秒）：取第 fi 个；超出列表则沿用上一帧时长（last_dur）
-		var fi := sf.get_frame_count(anim_name)
-		var dur := last_dur
-		if fi < frame_durations.size():
-			dur = maxf(0.016, float(frame_durations[fi]))
-			last_dur = dur
-		sf.add_frame(anim_name, at, dur)
-		frame_coords.append(Vector2(float(fr.get("x", 0)), float(fr.get("y", 0))))
-	if sf.get_frame_count(anim_name) == 0:
-		push_warning("特效无有效帧: " + skill_name + "/" + anim_name)
-		return null
-	sf.set_meta("fx_coords", frame_coords)
-	_effect_frames_cache[cache_key] = sf
-	log.info("特效加载: {}/{} 帧={} range={} atlas×{}", skill_name, anim_name, sf.get_frame_count(anim_name), str(frame_range), atlas_files.size())
-	return sf
-
-
-## 当前技能的素材来源：先查 F9 强制覆盖，再查 config/skill_asset_source.json（未列出的技能=baked）。
-func _skill_asset_mode(skill_key: String) -> String:
-	return DnfRuntimeAssets.mode_for(skill_key, _skill_slug(skill_key), _char_name)
-
-
-## skill key → slug（"skill/swordman/gorecross.skl" → "gorecross"）；空 key 返回 ""。
-func _skill_slug(skill_key: String) -> String:
-	if skill_key.is_empty():
-		return ""
-	return skill_key.get_file().get_basename()
-
-
 ## skill key → PVF 角色代码（"skill/swordman/gorecross.skl" → "swordman"）；解析不出时按角色目录兜底。
 func _pvf_char_code() -> String:
 	if current_skill_data != null:
@@ -3764,10 +3525,14 @@ func _pvf_char_code() -> String:
 	return ""
 
 
-## 运行时直读版特效帧：客户端 NPK → IMG → ImageTexture，按与 baked 完全相同的帧选规则
-## 与逐帧时长组装 SpriteFrames，并写 fx_coords（帧画布坐标）。
-## 失败（NPK 缺失 / 格式未支持 / 无有效帧）返回 null —— 按单一事实源原则**不回落 baked**。
-func _load_effect_frames_runtime(dir: String, anim_name: String, frame_range: Array, frame_durations: Array) -> SpriteFrames:
+## 加载特效 SpriteFrames（唯一路径，2026-10-03 起）：NPK → IMG → ImageTexture，
+## 按帧选规则与逐帧时长组装 SpriteFrames，并写 fx_coords（帧画布坐标）。
+## dir 形如 "assets/dnf/{char}/effect/{skill}/"（末段 = NPK/IMG 里的目录名，即 slug）。
+## frame_range：>2 项 = 显式帧序号；2 项 = 区间 [start,end]；空 = 整组。
+## frame_durations：逐帧时长（秒，与帧一一对应）；非空时用其驱动（animation_speed 设 1.0），
+##   否则退回 EFFECT_FPS 固定帧率。
+## 失败（NPK 缺失 / 格式未支持 / 无有效帧）返回 null —— 按单一事实源原则**无任何回落**。
+func _load_effect_frames(dir: String, anim_name: String, frame_range: Array = [], frame_durations: Array = []) -> SpriteFrames:
 	# slug 取 effect.dir 末段（素材目录名才是 NPK/IMG 里的目录名，比技能名更准）
 	var slug := dir.trim_suffix("/").get_file()
 	var code := _pvf_char_code()
@@ -3783,7 +3548,7 @@ func _load_effect_frames_runtime(dir: String, anim_name: String, frame_range: Ar
 	var frames := DnfRuntimeAssets.img_frames(code, slug, anim_name, _char_name, extras)
 	if frames.is_empty():
 		return null
-	# 帧选取与 baked 同规则：>2 项=显式帧序号；=2 项=区间；空=全帧（IMG 内相对序号）
+	# 帧选取：>2 项=显式帧序号；=2 项=区间；空=全帧（IMG 内相对序号）
 	var pick: Array = []
 	if frame_range.size() > 2:
 		for v: Variant in frame_range:
@@ -3807,7 +3572,7 @@ func _load_effect_frames_runtime(dir: String, anim_name: String, frame_range: Ar
 		var w := int(fr.get("width", 0))
 		var h := int(fr.get("height", 0))
 		if w <= 1 or h <= 1:
-			continue  # 1×1 占位帧跳过（与 baked 一致）
+			continue  # 1×1 占位帧跳过
 		var tex := DnfRuntimeAssets.frame_texture(code, slug, anim_name, i, _char_name, extras)
 		if tex == null:
 			continue
@@ -3826,18 +3591,13 @@ func _load_effect_frames_runtime(dir: String, anim_name: String, frame_range: Ar
 	return sf
 
 
-## 技能音频统一出口。**单一事实源（2026-10-02 用户要求）**：每个技能的音频来源只由其素材模式决定——
-##   · runtime → 只读 SoundPacks NPK（`sound_stream_any` 按 weapon→effect→char 找），**不回落 res:// 文件**
-##   · baked  → 只读已解包的 res:// ogg
-## 两条路互不回退；读不到就是没声音（解码层 push_warning）。is_voice=true 走 voice 通道，否则 sfx。
-## res_path 形如 res://main/player/{char}/sound/{char|effect|weapon}/{file}.ogg（runtime 下仅作"文件名载体"）
+## 技能音频统一出口。**单一事实源（2026-10-02 起，2026-10-03 收口为唯一路径）**：
+## 只读 SoundPacks NPK（`sound_stream_any` 按 weapon→effect→char 找），**不回落 res:// ogg**——
+## 读不到就是没声音（解码层 push_warning）。is_voice=true 走 voice 通道，否则 sfx。
+## res_path 形如 res://main/player/{char}/sound/{char|effect|weapon}/{file}.ogg（仅作"文件名载体"）
 func _emit_skill_audio(res_path: String, volume_db: float = 0.0, is_voice: bool = false) -> void:
 	var bus := get_tree().root.get_node_or_null("EventBus")
 	if bus == null or res_path.is_empty():
-		return
-	var runtime := current_skill_data != null and _skill_asset_mode(current_skill_data.skill_id) == "runtime"
-	if not runtime:
-		bus.emit_signal("voice_play" if is_voice else "sfx_play", res_path, volume_db, 0.0)
 		return
 	var code := _pvf_char_code()
 	if code.is_empty():
@@ -3845,18 +3605,3 @@ func _emit_skill_audio(res_path: String, volume_db: float = 0.0, is_voice: bool 
 	var stream := DnfRuntimeAssets.sound_stream_any(code, res_path.get_file(), _char_name)
 	if stream != null:
 		bus.emit_signal("voice_play_stream" if is_voice else "sfx_play_stream", stream, volume_db, 0.0)
-
-
-## 加载特效图集纹理（带缓存，同一 atlas 文件复用 Texture2D）
-var _effect_atlas_tex_cache: Dictionary = {}
-
-func _load_effect_atlas_tex(packed_dir: String, atlas_file: String) -> Texture2D:
-	if _effect_atlas_tex_cache.has(atlas_file):
-		return _effect_atlas_tex_cache[atlas_file]
-	var path := packed_dir + atlas_file
-	if not FileAccess.file_exists(path):
-		return null
-	var tex: Texture2D = load(path) as Texture2D
-	if tex:
-		_effect_atlas_tex_cache[atlas_file] = tex
-	return tex

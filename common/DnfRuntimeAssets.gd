@@ -1,15 +1,16 @@
 class_name DnfRuntimeAssets
 extends RefCounted
 
-## 技能素材「运行时直读」门面：把幻境客户端的 NPK/IMG/SoundPacks 直接解成 Godot 资源。
+## 素材「运行时直读」门面：把 NPK/IMG/SoundPacks 直接解成 Godot 资源。
 ##
-## 开关配置：`config/skill_asset_source.json`
-##   { "client_root": "...", "default": "baked",
-##     "skills": { "gorecross": "runtime" } }   # 未列出的技能一律走 baked（离线 atlas）
-## 游戏内 F9 可临时强制覆盖（只对列出的技能生效，方便 A/B 对照）。
+## 配置：`config/skill_asset_source.json`
+##   { "client_root": "...", "npk_source": "project",
+##     "default": "runtime", "skills": { "gorecross": { "npk": ["额外包.NPK"] } } }
+## **2026-10-03 起 runtime 是唯一素材路**：baked 离线 atlas 分支与 F9 强制开关均已删除，
+## `skills` 条目只剩「额外包 npk」与「限定角色 chars」两层声明含义。
 ##
 ## 只做解码 + 缓存，不做任何渲染决策；SpriteFrames 组装仍在 BasePlayerCharacter 内，
-## 保证 runtime 与 baked 两条路产出的对象契约完全一致（fx_coords / 逐帧时长）。
+## 保证产出的对象契约稳定（fx_coords / 逐帧时长）。
 ##
 ## NPK 位置**由配置 `npk_source` 显式决定（单一事实源，2026-10-02 用户要求）**，两处不再互查：
 ##   · "project"（默认）= 只读本工程副本 `res://main/player/{char_dir}/npk/{file}`（自包含；缺失就是缺失）
@@ -20,7 +21,6 @@ const DEFAULT_CLIENT_ROOT := "C:/Workspace/game/86幻境/86幻境客户端"
 
 static var _cfg: Dictionary = {}
 static var _cfg_loaded: bool = false
-static var _force_mode: String = ""       # ""=按配置；"runtime"/"baked"=强制覆盖已列出的技能
 
 static var _npk_cache: Dictionary = {}     # npk 绝对路径 -> DnfNpkReader
 static var _frames_cache: Dictionary = {}  # npk|img名 -> Array（DnfImgDecoder 帧表）
@@ -74,40 +74,16 @@ static func client_root() -> String:
 	return r if not r.is_empty() else DEFAULT_CLIENT_ROOT
 
 
-## 配置 `skills` 条目：可以是字符串（"baked"/"runtime"），也可以是对象
-## `{"source":"runtime","npk":["额外包.NPK",…]}`（跨包复用素材时用）。
+## 配置 `skills` 条目：用于声明**额外包**（跨包复用素材）与角色限定。
+## 对象形式 `{"source":"runtime","chars":[…],"npk":["额外包.NPK",…]}`；字符串形式（如 `"runtime"`）只作留档。
+## ⚠️ 2026-10-03 起 `source` 不再参与分流（素材只有 runtime 一条路）：运行期只消费 `npk`（额外包），
+## `chars` 仅剩门禁用途（tools/dnf/smoke_runtime_assets.gd、verify_skill_assets.gd 判定该 slug 属于哪些角色）。
 static func _listed_entry(listed: Dictionary, skill_key: String, slug: String) -> Variant:
 	if listed.has(skill_key):
 		return listed[skill_key]
 	if not slug.is_empty() and listed.has(slug):
 		return listed[slug]
 	return null
-
-
-static func _entry_source(v: Variant) -> String:
-	if v is Dictionary:
-		return str((v as Dictionary).get("source", ""))
-	if v == null:
-		return ""
-	return str(v)
-
-
-## 该技能用哪种素材来源。未在配置 `skills` 里列出 → 一律 default（不参与 F9 切换）。
-## char_dir 非空且条目声明了 `chars` 时：不在名单里的角色**不算已列出** → 走 default（baked）。
-## 用于「同一 slug 只有某个角色才有该技能的 runtime NPK」的情形（如男鬼 7 技能 vs 女鬼/女枪同名 slug）。
-static func mode_for(skill_key: String, slug: String = "", char_dir: String = "") -> String:
-	var cfg := config()
-	var entry: Variant = _listed_entry(cfg.get("skills", {}), skill_key, slug)
-	if entry is Dictionary and (entry as Dictionary).has("chars"):
-		var cs: Variant = (entry as Dictionary)["chars"]
-		if cs is Array and not (cs as Array).has(char_dir):
-			return str(cfg.get("default", "baked"))
-	var m := _entry_source(entry)
-	if m.is_empty():
-		return str(cfg.get("default", "baked"))
-	if not _force_mode.is_empty():
-		return _force_mode
-	return m
 
 
 ## 该技能声明的**额外 NPK 包**（文件名列表）：用于素材跨包复用的情形
@@ -120,17 +96,6 @@ static func extra_npk(skill_key: String, slug: String = "") -> Array:
 		if a is Array:
 			return a
 	return []
-
-
-## F9 循环：按配置 → runtime → baked → 按配置。返回当前状态的可读描述。
-static func toggle_force() -> String:
-	var order := ["", "runtime", "baked"]
-	_force_mode = order[(order.find(_force_mode) + 1) % order.size()]
-	return _force_mode if not _force_mode.is_empty() else "(按配置)"
-
-
-static func force_mode() -> String:
-	return _force_mode
 
 
 # ============================================================================
@@ -570,19 +535,21 @@ static func img_frames_by_path(img_path: String, char_dir: String = "", use_cach
 	return frames
 
 
-## 类别级来源开关（config 的 `categories`；未列出的类别走 default_mode）。与 `skills` 逐技能开关并列。
-## 条目可写字符串（全局，如 `"skill_icon": "runtime"`）或对象（按角色，如
-## `"skill_icon": {"GhostKnight_male": "runtime"}`；未列出的角色走 default_mode）。
-static func category_mode(name: String, char_dir: String = "", default_mode: String = "baked") -> String:
+## 类别级来源声明（config 的 `categories`）：返回该「类别 / 角色」声明使用的素材来源。
+## 条目可写字符串（全局启用，如 `"skill_icon": "runtime"`）或对象（**按角色启用名单**，如
+## `"skill_icon": {"GhostKnight_male": "runtime"}`）。
+## ⚠️ **未声明的角色 / 类别返回 ""（= 该轨道未启用）**，不是"回落 baked"——baked 分支已删（2026-10-03）。
+## 消费方（tools/dnf/smoke_runtime_assets.gd 门禁、图标加载器）按 `== "runtime"` 判定启用。
+static func category_mode(name: String, char_dir: String = "") -> String:
 	var cats: Variant = config().get("categories", {})
 	if cats is Dictionary and (cats as Dictionary).has(name):
 		var v: Variant = (cats as Dictionary)[name]
 		if v is Dictionary:
 			if not char_dir.is_empty() and (v as Dictionary).has(char_dir):
 				return str((v as Dictionary)[char_dir])
-			return default_mode
+			return ""
 		return str(v)
-	return default_mode
+	return ""
 
 
 # ============================================================================

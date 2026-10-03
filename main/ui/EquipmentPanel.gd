@@ -1,6 +1,6 @@
 class_name EquipmentPanel extends TextureRect
 ## 装扮栏面板：对齐 0011.png 底图上的 12 个格子（4×3），显示玩家当前穿戴的
-## 装扮图标（icon_atlas 图集），随换装/打开面板刷新。槽位 mouse_filter=IGNORE，
+## 装扮图标（NPK 直读 `icon_img`/`icon_index`，2026-10-03 起无图集分支），随换装/打开面板刷新。槽位 mouse_filter=IGNORE，
 ## 拖拽逻辑与 DraggablePanel 一致（按面板空白处拖动，不拦截子控件事件）。
 ## 面板下方延伸背包区：显示所有未装备物品（装备库 - 当前穿戴），8 列 × 4 行分页
 ## （32 格/页 + 上页/下页），图标可拖拽交换排序（order 属性写回 equipment.json），
@@ -369,7 +369,7 @@ func refresh() -> void:
 	_rebuild_bag()  # 背包：重算未装备物品 + 填充当前页
 
 
-## 槽位图标：按 `categories.equip_icon` 选来源（runtime 直读 NPK / baked 裁图集）；拿不到 → 空槽占位。
+## 槽位图标：NPK 直读 `icon_img`+`icon_index`（EquipIconLoader 单一入口）；拿不到 → 空槽占位。
 ## 返回纹理（null = 未显示图标，供日志/调用方判断）。
 func _set_slot_icon(slot: TextureRect, part_name: String, item: Dictionary) -> Texture2D:
 	if _player == null:
