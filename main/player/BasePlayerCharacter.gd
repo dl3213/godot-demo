@@ -2315,7 +2315,8 @@ func _jump_speed_scale(anim_name: String, state: State) -> float:
 
 ## 冻结本方（攻方/受方）动画时钟 ms 毫秒；多次命中取较晚到期（max 续期）。
 ## 到期用 Timer 唤醒（墙钟判定，不受节点冻结影响）：不用 _process——子类覆写
-## _process 未必调 super（如 DarkSlayer），基类 _process 不可依赖；与 BaseEnemy 同一套机制。
+## _process 未必调 super（历史上的 DarkSlayer 就是这样，该敌人 2026-10-03 已删），基类 _process 不可依赖；
+## 与 BaseEnemy 同一套机制。
 func apply_hitstop(ms: float) -> void:
 	if ms <= 0.0:
 		return

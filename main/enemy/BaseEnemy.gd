@@ -102,7 +102,7 @@ func _on_hit_landed(_target: Node, _damage: float) -> void:
 
 ## 冻结自身动画时钟 ms 毫秒；多次命中取较晚到期（max 续期）。
 ## 到期用 Timer 唤醒（墙钟判定，不受节点冻结影响）：不用 _process——部分子类覆写
-## _process 未调 super（如 DarkSlayer），基类 _process 不保证执行。
+## _process 却不调 super（历史上 DarkSlayer 即如此，该敌人 2026-10-03 已删），基类 _process 不保证执行。
 func apply_hitstop(ms: float) -> void:
 	if ms <= 0.0:
 		return
