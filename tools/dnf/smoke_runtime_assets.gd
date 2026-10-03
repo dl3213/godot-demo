@@ -17,6 +17,8 @@ extends SceneTree
 ## 用法（cwd=项目根）：
 ##   Godot --headless --path . --script tools/dnf/smoke_runtime_assets.gd            # 三角色全扫
 ##   Godot --headless --path . --script tools/dnf/smoke_runtime_assets.gd -- Gunner_female
+##   Godot --headless --path . --script tools/dnf/smoke_runtime_assets.gd -- --sources  # 额外列出**命中的 NPK 包**
+##     （= 该角色 runtime 真正读到的包清单；用于把包复制进 `main/player/{char}/npk/` 切 `npk_source=project`）
 ## 退出码：0=全部命中；1=有缺项（缺帧/缺图标/缺音/缺包）。
 
 const PLAYER_ROOT := "res://main/player/"
@@ -47,7 +49,17 @@ func _initialize() -> void:
 
 func _run() -> void:
 	var args := OS.get_cmdline_user_args()
-	var chars: Array = [String(args[0])] if args.size() >= 1 else CHARS
+	var sources_mode := false
+	var char_args: Array = []
+	for a: Variant in args:
+		var s := String(a)
+		if s == "--sources":
+			sources_mode = true
+		else:
+			char_args.append(s)
+	var chars: Array = char_args if not char_args.is_empty() else CHARS
+	if sources_mode:
+		DnfRuntimeAssets.sources_begin()
 	print("=== 运行时素材冒烟门禁（不依赖归档）| npk_source=%s ===" % DnfRuntimeAssets.npk_source())
 	if DnfRuntimeAssets.npk_source() == "client":
 		print("client_root=%s（存在=%s）" % [
@@ -63,8 +75,35 @@ func _run() -> void:
 		_smoke_audio(ch)
 	print("\n--- 汇总 ---")
 	print("缺项 %d｜已知例外 %d" % [_fail, _warn])
+	if sources_mode:
+		_print_sources(chars)
 	print("结果：%s" % ("PASS（全部命中）" if _fail == 0 else "FAIL"))
 	quit(1 if _fail > 0 else 0)
+
+
+## 打印本次运行**命中的 NPK 实际路径**（按角色分组）→ 复制这些包进 `main/player/{char}/npk/` 即可切 `project`。
+func _print_sources(chars: Array) -> void:
+	var by_char: Dictionary = {}
+	for e: String in DnfRuntimeAssets.sources_list():
+		var parts := e.split("|", true, 1)
+		if parts.size() != 2:
+			continue
+		if not by_char.has(parts[0]):
+			by_char[parts[0]] = []
+		(by_char[parts[0]] as Array).append(parts[1])
+	print("\n=== 命中来源（%s）===" % DnfRuntimeAssets.npk_source())
+	for ch: String in chars:
+		var list: Array = by_char.get(ch, [])
+		var total := 0
+		print("[%s] %d 个包：" % [ch, list.size()])
+		for p: String in list:
+			var f := FileAccess.open(p, FileAccess.READ)
+			var size := f.get_length() if f != null else 0
+			if f != null:
+				f.close()
+			total += size
+			print("  %s  (%d B)" % [p, size])
+		print("  合计 ≈ %.1f MB" % (total / 1048576.0))
 
 
 # ============================================================================

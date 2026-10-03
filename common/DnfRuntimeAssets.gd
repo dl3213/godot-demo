@@ -27,6 +27,30 @@ static var _frames_cache: Dictionary = {}  # npk|img名 -> Array（DnfImgDecoder
 static var _tex_cache: Dictionary = {}     # npk|img名|帧号 -> Texture2D
 static var _stream_cache: Dictionary = {}  # npk|ogg名 -> AudioStream
 
+# --- 素材溯源（默认关；开启后记录每次**命中**的 NPK 实际路径，供"要复制哪些包"这类工具用）---
+static var track_sources: bool = false
+static var _source_hits: Dictionary = {}   # "{char_dir}|{npk路径}" -> true
+static var _frames_hit: Dictionary = {}    # frames 缓存键 -> 实际命中的 NPK 路径（缓存命中时也要能溯源）
+static var _stream_hit: Dictionary = {}    # 音频缓存键 -> 实际命中的 NPK 路径
+
+
+## 开始记录命中来源（会清空上次记录）。
+static func sources_begin() -> void:
+	track_sources = true
+	_source_hits.clear()
+
+
+## 命中来源列表（`"{char_dir}|{npk路径}"`，已排序去重）。
+static func sources_list() -> Array:
+	var out: Array = _source_hits.keys()
+	out.sort()
+	return out
+
+
+static func _note_source(char_dir: String, npk_path: String) -> void:
+	if track_sources and not npk_path.is_empty():
+		_source_hits["%s|%s" % [char_dir, npk_path]] = true
+
 
 # ============================================================================
 # 配置 / 开关
@@ -195,6 +219,7 @@ static func img_frames(char_code: String, slug: String, anim_name: String, char_
 		if not data.is_empty():
 			out = DnfImgDecoder.decode(data).get("frames", [])
 		if not out.is_empty():
+			_note_source(char_dir, _resolve_npk(char_dir, fn, "ImagePacks2"))
 			break
 	if out.is_empty():
 		push_warning("运行时直读失败：%s / %s（code=%s 已试 %d 个包）" % [slug, anim_name, code, files.size()])
@@ -348,6 +373,7 @@ static func img_npk_path(img_path: String, char_dir: String = "") -> String:
 static func img_frame_texture(img_path: String, frame_index: int, char_dir: String = "") -> Texture2D:
 	var key := "img|%s|%d|%s|%s" % [img_path, frame_index, char_dir, npk_source()]
 	if _tex_cache.has(key):
+		img_frames_by_path(img_path, char_dir)   # 走一次帧查询以记录溯源（结果走缓存，开销可忽略）
 		return _tex_cache[key]
 	var tex: Texture2D = null
 	var frames := img_frames_by_path(img_path, char_dir)
@@ -432,11 +458,14 @@ static func img_frames_by_path(img_path: String, char_dir: String = "", use_cach
 		return []
 	var fkey := "imgf|%s|%s" % [str(candidates), name]
 	if use_cache and _frames_cache.has(fkey):
+		_note_source(char_dir, str(_frames_hit.get(fkey, "")))
 		return _frames_cache[fkey]
 	var frames: Array = []
 	for cand: String in candidates:
 		frames = _decode_img_at(cand, name)
 		if not frames.is_empty():
+			_frames_hit[fkey] = cand
+			_note_source(char_dir, cand)
 			break
 	if use_cache:
 		_frames_cache[fkey] = frames
@@ -479,6 +508,7 @@ static func sound_stream(char_code: String, category: String, file_name: String,
 			codes.append(base)
 	var key := "%s|%s|%s|%s" % [char_code, category, file_name, char_dir]
 	if _stream_cache.has(key):
+		_note_source(char_dir, str(_stream_hit.get(key, "")))
 		return _stream_cache[key]
 	var stream: AudioStream = null
 	for code: String in codes:
@@ -496,6 +526,8 @@ static func sound_stream(char_code: String, category: String, file_name: String,
 			continue
 		stream = AudioStreamOggVorbis.load_from_buffer(bytes)
 		if stream != null:
+			_stream_hit[key] = npk_path
+			_note_source(char_dir, npk_path)
 			break
 	if stream == null and not quiet:
 		push_warning("运行时音效直读失败：sounds_char_%s%s / %s" % [char_code, suffix, file_name])
@@ -519,6 +551,7 @@ static func common_sound_stream(file_name: String, char_dir: String = "", quiet:
 	var npk_path := _resolve_npk(char_dir, "sounds_effect.npk", "SoundPacks")
 	var key := npk_path + "|" + file_name
 	if _stream_cache.has(key):
+		_note_source(char_dir, str(_stream_hit.get(key, "")))
 		return _stream_cache[key]
 	var stream: AudioStream = null
 	var reader := npk(npk_path)
@@ -530,6 +563,9 @@ static func common_sound_stream(file_name: String, char_dir: String = "", quiet:
 			var bytes := reader.read_bytes(name)
 			if not bytes.is_empty():
 				stream = AudioStreamOggVorbis.load_from_buffer(bytes)
+				if stream != null:
+					_stream_hit[key] = npk_path
+					_note_source(char_dir, npk_path)
 	if stream == null and not quiet:
 		push_warning("通用音效直读失败：%s / %s" % [npk_path.get_file(), file_name])
 	_stream_cache[key] = stream
@@ -543,6 +579,8 @@ static func clear_cache() -> void:
 	_tex_cache.clear()
 	_stream_cache.clear()
 	_dir_lower_cache.clear()
+	_frames_hit.clear()
+	_stream_hit.clear()
 
 
 ## 缓存占用报告（调试用；字节数为估算：解码帧按 RGBA8 W×H×4 累加，不含引擎对象开销）。
