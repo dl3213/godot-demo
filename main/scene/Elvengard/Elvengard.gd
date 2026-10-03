@@ -56,6 +56,9 @@ func _ready() -> void:
 	# 赛利亚房间入口（延迟 0.15 秒连接，避免从赛利亚房返回时原地触发）
 	get_tree().create_timer(0.15).timeout.connect(_connect_entrance, CONNECT_ONE_SHOT)
 
+	# 副本门触发区（Area2D body_entered/body_exited，与赛利亚房 EntranceArea 同范式）
+	_setup_dungeon_gate_area()
+
 
 func _connect_entrance() -> void:
 	if _entrance_area and is_instance_valid(_entrance_area):
@@ -73,6 +76,37 @@ func _play_animations() -> void:
 		child.play("idle")
 
 
+func _setup_dungeon_gate_area() -> void:
+	var area := Area2D.new()
+	area.name = "DungeonGateArea"
+	area.collision_layer = 0
+	area.collision_mask = CombatLayers.PLAYER_BODY
+	var col := CollisionShape2D.new()
+	var rect := RectangleShape2D.new()
+	rect.size = DUNGEON_GATE_ZONE.size
+	col.shape = rect
+	col.position = DUNGEON_GATE_ZONE.get_center()
+	area.add_child(col)
+	area.body_entered.connect(_on_dungeon_gate_body_entered)
+	area.body_exited.connect(_on_dungeon_gate_body_exited)
+	add_child(area)
+
+
+func _on_dungeon_gate_body_entered(body: Node) -> void:
+	if body != _player_instance:
+		return
+	_dungeon_gate_inside = true
+	_open_dungeon_select()
+
+
+func _on_dungeon_gate_body_exited(body: Node) -> void:
+	if body != _player_instance:
+		return
+	_dungeon_gate_inside = false
+	if _dungeon_select_window != null and _dungeon_select_window.visible:
+		_dungeon_select_window.close()
+
+
 func _process(_delta: float) -> void:
 	if is_instance_valid(_player_instance):
 		# 场景级边界：X 全场景范围（左右到边界），Y 行走带不变
@@ -80,14 +114,6 @@ func _process(_delta: float) -> void:
 			Vector2(SCENE_LEFT, WALK_BOUNDARY_Y),
 			Vector2(SCENE_RIGHT, WALK_BOUNDARY_Y_BOTTOM)
 		)
-		# 副本门触发区（位置轮询：进入弹窗/离开自动关闭）
-		var inside := DUNGEON_GATE_ZONE.has_point(_player_instance.position)
-		if inside != _dungeon_gate_inside:
-			_dungeon_gate_inside = inside
-			if inside:
-				_open_dungeon_select()
-			elif _dungeon_select_window != null and _dungeon_select_window.visible:
-				_dungeon_select_window.close()
 		# 摄像机水平跟随玩家（垂直固定）
 		_camera.position.x = _player_instance.position.x
 
@@ -99,8 +125,8 @@ func _on_before_exit() -> void:
 # ═══════════════════════════════════════════════════════════════
 # 副本门（D_Elvengard 流程：走入触发区 → 副本选择窗口 → 进入占位副本）
 # PVF 语义：D_Elvengard.map 右侧 [town movable area] -1 -1 = 触发副本选择
-# 注意：玩家 CharacterBody2D 无碰撞形状，Area2D body_entered 永不触发，
-# 故用 _process 位置轮询（与场景级边界管理同风格）
+# 注意：2026-10-03 起改走 Area2D body_entered/body_exited（玩家已有 BodyShape 物理形状，
+# 与赛利亚房 EntranceArea 同范式），原 _process 位置轮询已删
 # ═══════════════════════════════════════════════════════════════
 
 func _open_dungeon_select() -> void:
