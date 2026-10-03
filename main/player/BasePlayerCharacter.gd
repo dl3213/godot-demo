@@ -691,6 +691,19 @@ func _audio_bus() -> Node:
 func _audio_manager() -> Node:
 	return get_tree().root.get_node_or_null("AudioManager")
 
+
+## 技能/存档管理器（autoload，**运行时解析**）。
+## ⚠️ 不能直接写 `SkillManager.xxx()`：`--script`/headless 上下文里脚本会在 autoload 注册**之前**编译，
+##    直接引用 autoload 名会让 BasePlayerCharacter 整个脚本编译失败（`Identifier not found: SkillManager`），
+##    连 `bake_player_frames.gd` 这类要实例化玩家的工具都会连带挂掉（2026-10-04 实测修复方案）。
+##    缺失时返回 null → 调用点照旧 `if m and ...` 兜底（行为与旧的 `if SkillManager.instance` 一致）。
+func _skill_manager() -> Node:
+	return get_tree().root.get_node_or_null("SkillManager")
+
+
+func _save_manager() -> Node:
+	return get_tree().root.get_node_or_null("SaveManager")
+
 ## 起跳音效
 func _play_jump_sfx() -> void:
 	_play_action_sfx(JUMP_SOUND_PATH)
@@ -1673,7 +1686,8 @@ func _try_cast_skill(skill: SkillData) -> void:
 		return
 
 	# Cooldown check
-	if SkillManager.is_on_cooldown(skill.skill_id):
+	var skm := _skill_manager()
+	if skm and skm.is_on_cooldown(skill.skill_id):
 		return
 
 	# Consume MP
@@ -1682,7 +1696,8 @@ func _try_cast_skill(skill: SkillData) -> void:
 	mp_changed.emit(old_mp, stats.mp, stats.mp_max)
 
 	# Start cooldown
-	SkillManager.start_cooldown(skill.skill_id, skill.cooldown)
+	if skm:
+		skm.start_cooldown(skill.skill_id, skill.cooldown)
 
 	# 进入 SkillActive 播放技能动画（+ 特效）：仅当技能首段动画确实存在时才进入。
 	# ⚠️ 若动画缺失仍进入，_play_animation 会跳过 play()，旧动画（loop=true）的 is_playing() 恒真
@@ -1915,14 +1930,16 @@ func _start_charge_skill(skill_key: String, skill: SkillData, chg: Dictionary) -
 		return false
 	if stats.mp < skill.mp_cost:
 		return false
-	if SkillManager.is_on_cooldown(skill.skill_id):
+	var skm := _skill_manager()
+	if skm and skm.is_on_cooldown(skill.skill_id):
 		return false
 	if not _skill_has_body_anim(skill):
 		return false
 	var old_mp := stats.mp
 	stats.mp -= skill.mp_cost
 	mp_changed.emit(old_mp, stats.mp, stats.mp_max)
-	SkillManager.start_cooldown(skill.skill_id, skill.cooldown)
+	if skm:
+		skm.start_cooldown(skill.skill_id, skill.cooldown)
 	current_skill_data = skill
 	_skill_anim_queue.clear()
 	_skill_anim_queue.assign(skill.animation_names)
@@ -2397,7 +2414,9 @@ func _on_level_up(new_level: int) -> void:
 	data.hp = int(stats.hp)
 	data.mp = int(stats.mp)
 
-	SaveManager.save(data)
+	var svm := _save_manager()
+	if svm:
+		svm.save(data)
 
 	var scene: Node = Engine.get_main_loop().current_scene if Engine.get_main_loop() else null
 	if scene:

@@ -4,11 +4,17 @@ extends RefCounted
 ## 收敛 Elvengard/SeriasRoom 重复的"cid→角色映射 + 实例化 + stats 补全 + 挂载"逻辑。
 ## 场景只负责：决定出生点（position）、选择挂载父节点、viewport_clamp 开关。
 
-## 当前选中角色 cid（Global.current_character_id；无则默认男鬼剑）
+## 当前选中角色 cid（Global.current_character_id；无则默认男鬼剑）。
+## ⚠️ autoload 名必须**运行时解析**：`--script`/headless 上下文里，脚本会在 autoload 注册前编译，
+##    直接写 `Global.xxx` 会 `Identifier not found: Global` 整脚本编译失败（原来就是这样，
+##    导致任何 headless 门禁都无法覆盖玩家生成路径；2026-10-04 修）。
 static func current_cid() -> String:
 	var cid := ""
-	if Engine.get_main_loop() and Engine.get_main_loop().current_scene:
-		cid = Global.current_character_id
+	var loop := Engine.get_main_loop()
+	if loop and loop.current_scene:
+		var g: Node = loop.root.get_node_or_null("Global")
+		if g != null:
+			cid = str(g.current_character_id)
 	if cid.is_empty():
 		cid = "swordman"
 	return cid
