@@ -370,12 +370,11 @@ func _bullet_frames(anim: String) -> SpriteFrames:
 ## 子弹/弹壳 runtime 直读：客户端 `sprite/character/gunner/effect/bullet/{anim}.img`
 ## （帧组装口径与 `_load_effect_frames` 一致：全帧、EFFECT_FPS、不循环、跳过 ≤1px 占位帧）。
 func _bullet_frames_runtime(anim: String) -> SpriteFrames:
-	# 子弹动画分散在三个子目录（2026-10-03 实测）：bullet/（pistol·bowgun·musket·1_tan_normal）、
-	# shooteffect/（handcannon001）、effect/ 根（automaticshell）。
-	var img := ""
+	# 子弹动画分散在三个子目录（2026-10-03 实测）——候选顺序在 DnfRuntimeAssets（单一来源：冒烟门禁共用）。
 	var frames: Array = []
-	for cand: String in ["bullet", "shooteffect", ""]:
-		img = "sprite/character/gunner/effect/%s%s.img" % ["%s/" % cand if not cand.is_empty() else "", anim]
+	var img := ""
+	for cand: String in DnfRuntimeAssets.bullet_img_candidates(_char_name, anim):
+		img = cand
 		frames = DnfRuntimeAssets.img_frames_by_path(img, _char_name)
 		if not frames.is_empty():
 			break

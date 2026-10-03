@@ -226,6 +226,73 @@ const IMAGE_PACKS_DIR := "ImagePacks2"
 static var _dir_lower_cache: Dictionary = {}   # 目录(res:// 或绝对路径) -> {小写文件名: 实际文件名}
 
 
+# ============================================================================
+# 命名规则（**单一来源**：运行时代码与 tools/dnf/smoke_runtime_assets.gd 门禁共用，禁止各写一份）
+# ============================================================================
+
+## 音效包的**角色码**——⚠️ 与 PVF 码是两套东西（客户端没有 sounds_char_atswordman*.npk）。2026-10-03 实测。
+const SOUND_CHAR_CODE := {
+	"GhostKnight_male": "swordman",
+	"GhostKnight_female": "swordman_f",
+	"Gunner_female": "gunner_f",
+}
+
+## 默认皮肤的身体 IMG 逻辑路径（2026-10-03 扫遍 skin NPK 实测：男鬼 sm_ / 女鬼·女枪 at 树 + sg_/gg_）。
+const BODY_IMG := {
+	"GhostKnight_male": "character/swordman/equipment/avatar/skin/sm_body0000.img",
+	"GhostKnight_female": "character/swordman/atequipment/avatar/skin/sg_body0000.img",
+	"Gunner_female": "character/gunner/atequipment/avatar/skin/gg_body0000.img",
+}
+
+## equip_layer=runtime 覆盖的部位（avatar 类）。武器/转职的 IMG 名不等于 item id → 需先补 `img` 字段。
+const RUNTIME_EQUIP_PARTS := ["belt", "cap", "coat", "face", "hair", "neck", "pants", "shoes", "skin"]
+
+
+## 基础职业目录名（swordman/gunner）：女鬼/女枪的**精灵目录**仍是基础职业（= `effect_naming.char_code`）。
+## 与 BasePlayerCharacter._pvf_char_code() 的「无技能上下文」分支等价。
+static func base_job_dir(char_dir: String) -> String:
+	return str(effect_naming(char_dir).get("char_code", ""))
+
+
+static func sound_char_code(char_dir: String) -> String:
+	return str(SOUND_CHAR_CODE.get(char_dir, ""))
+
+
+static func body_img_path(char_dir: String) -> String:
+	return str(BODY_IMG.get(char_dir, ""))
+
+
+## equ_path → 该层 IMG 的逻辑路径（`equipment/character/{job}/{sub...}/x.equ` → `sprite/...`）。
+## avatar 部位：`{id}{layer}.img`；`at_avatar` 树 → 精灵目录 `atequipment/avatar`；转职：IMG basename = layer key。
+static func equip_layer_img(part_name: String, equ_path: String, item_id: String, layer: String,
+		pvf_code: String) -> String:
+	if part_name == "growtype":
+		return "sprite/character/%s/equipment/growtype/%s.img" % [pvf_code, layer]
+	var p := equ_path.replace("\\", "/")
+	var ci := p.find("character/")
+	if ci < 0 or item_id.is_empty():
+		return ""
+	var segs := p.substr(ci).split("/")   # character / {job} / {sub...} / x.equ
+	if segs.size() < 4:
+		return ""
+	var rest := "/".join(segs.slice(2, segs.size() - 1))
+	var type_dir := "equipment"
+	if rest.begins_with("at_avatar"):
+		type_dir = "atequipment"
+		rest = rest.substr(3)   # 去掉 "at_" → avatar/...
+	return "sprite/%s/%s/%s/%s/%s%s.img" % [segs[0], segs[1], type_dir, rest, item_id, layer]
+
+
+## 女枪子弹/弹壳素材候选 IMG（按序试）：分散在三处子目录（2026-10-03 实测）。
+static func bullet_img_candidates(char_dir: String, anim: String) -> Array:
+	var code := str(effect_naming(char_dir).get("char_code", "gunner"))
+	return [
+		"sprite/character/%s/effect/bullet/%s.img" % [code, anim],
+		"sprite/character/%s/effect/shooteffect/%s.img" % [code, anim],
+		"sprite/character/%s/effect/%s.img" % [code, anim],
+	]
+
+
 ## IMG 逻辑路径 → 所在 NPK 文件名。DNF 规则：NPK 名 = "sprite_" + IMG 目录（'/'→'_'）+ ".NPK"。
 ## 实测：sprite/character/swordman/effect/skillicon.img → sprite_character_swordman_effect.NPK；
 ## sprite/character/latentabilityicon.img → sprite_character.NPK。
@@ -397,27 +464,41 @@ static func category_mode(name: String, char_dir: String = "", default_mode: Str
 
 ## category: "char"（喊声）/ "effect"（技能音）/ "weapon"（武器命中）。
 ## 内部名形如 `sounds/char/swordman/effect/gorecross_atk3.ogg`，按文件名后缀查找。
+## ⚠️ 音效包的**角色码是第三套命名**（≠ PVF 码）：女枪只有基础码包 `sounds_char_gunner_weapon.npk`
+## （客户端**没有** `sounds_char_gunner_f_weapon.npk`，2026-10-03 冒烟门禁实测）→ `weapon` 类在角色码包
+## 未命中时**再试基础职业码包**（`base_job_dir`）。这是同一来源内的**查找顺序**，不是跨来源回退：
+## 女鬼两个包都在（`swordman_f_weapon` 命中即返回），男鬼角色码本来就是基础码（无变化）。
 ## quiet=true 时不打 warning（供 sound_stream_any 逐包试探用）。
 static func sound_stream(char_code: String, category: String, file_name: String, char_dir: String = "",
 		quiet: bool = false) -> AudioStream:
 	var suffix := "_%s.npk" % category if category != "char" else ".npk"
-	var npk_file := "sounds_char_%s%s" % [char_code, suffix]
-	var npk_path := _resolve_npk(char_dir, npk_file, "SoundPacks")
-	var key := npk_path + "|" + file_name
+	var codes: Array = [char_code]
+	if category == "weapon":
+		var base := base_job_dir(char_dir)
+		if not base.is_empty() and base != char_code:
+			codes.append(base)
+	var key := "%s|%s|%s|%s" % [char_code, category, file_name, char_dir]
 	if _stream_cache.has(key):
 		return _stream_cache[key]
 	var stream: AudioStream = null
-	var reader := npk(npk_path)
-	if reader != null:
+	for code: String in codes:
+		var npk_path := _resolve_npk(char_dir, "sounds_char_%s%s" % [code, suffix], "SoundPacks")
+		var reader := npk(npk_path)
+		if reader == null:
+			continue
 		var name := reader.find_by_suffix("/" + file_name)
 		if name.is_empty():
 			name = reader.find_by_suffix(file_name)
-		if not name.is_empty():
-			var bytes := reader.read_bytes(name)
-			if not bytes.is_empty():
-				stream = AudioStreamOggVorbis.load_from_buffer(bytes)
+		if name.is_empty():
+			continue
+		var bytes := reader.read_bytes(name)
+		if bytes.is_empty():
+			continue
+		stream = AudioStreamOggVorbis.load_from_buffer(bytes)
+		if stream != null:
+			break
 	if stream == null and not quiet:
-		push_warning("运行时音效直读失败：%s / %s" % [npk_path.get_file(), file_name])
+		push_warning("运行时音效直读失败：sounds_char_%s%s / %s" % [char_code, suffix, file_name])
 	_stream_cache[key] = stream
 	return stream
 

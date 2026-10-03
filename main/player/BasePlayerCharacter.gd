@@ -603,14 +603,9 @@ func _player_audio_runtime() -> bool:
 ## ⚠️ 音效包的**角色码与 PVF 码不同**（2026-10-03）：女鬼是 `swordman_f`、女枪是 `gunner_f`（PVF 码分别是
 ## atswordman/atgunner）；客户端没有 `sounds_char_atswordman*.npk`。
 func _sound_char_code() -> String:
-	match _char_name:
-		"GhostKnight_male":
-			return "swordman"
-		"GhostKnight_female":
-			return "swordman_f"
-		"Gunner_female":
-			return "gunner_f"
-	return _pvf_char_code()
+	# 映射表在 DnfRuntimeAssets（单一来源：tools/dnf/smoke_runtime_assets.gd 门禁共用）
+	var c := DnfRuntimeAssets.sound_char_code(_char_name)
+	return c if not c.is_empty() else _pvf_char_code()
 
 
 func _runtime_sfx_stream(path: String) -> AudioStream:
@@ -3054,7 +3049,8 @@ func _load_equip_layer_packed(part_name: String, layer_id: String, frames_dir: S
 	# IMG 优先级：① 配置里的 `img`（补数据工具写的，武器/转职靠它）② 按部位推导（avatar/growtype）。
 	# 都推不出（如没跑补数据工具时的武器）→ 仍走 baked。
 	if not item.is_empty() and DnfRuntimeAssets.category_mode("equip_layer", _char_name) == "runtime" \
-			and (not img_hint.is_empty() or part_name in RUNTIME_EQUIP_PARTS or part_name == "growtype"):
+			and (not img_hint.is_empty() or part_name in DnfRuntimeAssets.RUNTIME_EQUIP_PARTS
+				or part_name == "growtype"):
 		return _load_equip_layer_runtime(part_name, layer_id, item, img_hint)
 	if frames_dir.is_empty():
 		return false
@@ -3095,32 +3091,10 @@ func _load_equip_layer_packed(part_name: String, layer_id: String, frames_dir: S
 	return true
 
 
-## equip_layer=runtime 覆盖的部位（avatar 类）。武器/转职的 IMG 名不等于 item id（实测
-## weapon `101000027b`、growtype `asuraasura` 都不存在于客户端）→ 需先在数据里补 IMG 名，暂仍走 baked。
-const RUNTIME_EQUIP_PARTS := ["belt", "cap", "coat", "face", "hair", "neck", "pants", "shoes", "skin"]
-
-
-## equ_path → 该层 IMG 的逻辑路径：`equipment/character/{job}/{sub...}/x.equ`
-## → `sprite/character/{job}/equipment/{sub...}/{id}{layer}.img`（2026-10-03 对拍确认，avatar 部位成立）。
-## 转职：`.equ` 的 `[layer variation] <v> <name>` 名 = IMG basename，而 equipment.json 的 layer key 就是该名
-## → `sprite/character/{job}/equipment/growtype/{layer}.img`（实测 `asura` ✓）。
+## equ_path → 该层 IMG 的逻辑路径。规则本体在 `DnfRuntimeAssets.equip_layer_img`（单一来源：
+## tools/dnf/smoke_runtime_assets.gd 门禁共用），此处只补 PVF 职业码。
 func _equip_layer_img_path(part_name: String, equ_path: String, id: String, layer: String) -> String:
-	if part_name == "growtype":
-		return "sprite/character/%s/equipment/growtype/%s.img" % [_pvf_char_code(), layer]
-	var p := equ_path.replace("\\", "/")
-	var ci := p.find("character/")
-	if ci < 0 or id.is_empty():
-		return ""
-	var segs := p.substr(ci).split("/")   # character / {job} / {sub...} / x.equ
-	if segs.size() < 4:
-		return ""
-	var rest := "/".join(segs.slice(2, segs.size() - 1))
-	# 女鬼/女枪的装备走 `at_avatar` 树，但精灵目录是 `atequipment/avatar`（2026-10-03 实测）
-	var type_dir := "equipment"
-	if rest.begins_with("at_avatar"):
-		type_dir = "atequipment"
-		rest = rest.substr(3)   # 去掉 "at_" → avatar/...
-	return "sprite/%s/%s/%s/%s/%s%s.img" % [segs[0], segs[1], type_dir, rest, id, layer]
+	return DnfRuntimeAssets.equip_layer_img(part_name, equ_path, id, layer, _pvf_char_code())
 
 
 ## 装备层 runtime 直读：解码 `{id}{层}.img`（一图 242 帧）→ 逐帧纹理 + 坐标。
@@ -3294,17 +3268,12 @@ func _preload_body_textures_packed() -> bool:
 ## 身体帧 runtime 直读：默认皮肤 body 层的 IMG = `sm_body0000.img`（一图 242 帧；
 ## 2026-10-03 与旧烘焙 body_atlas 逐像素对拍确认一致）。非默认皮肤（预设皮肤）暂不支持。
 func _load_body_frames_runtime(skin_part: Dictionary) -> bool:
-	## 各职业默认皮肤 body 层的 IMG 逻辑路径（2026-10-03 实测确认；sm_=男鬼 / sg_=女鬼 / gg_=女枪）。
-	const BODY_IMG := {
-		"GhostKnight_male": "character/swordman/equipment/avatar/skin/sm_body0000.img",
-		"GhostKnight_female": "character/swordman/atequipment/avatar/skin/sg_body0000.img",
-		"Gunner_female": "character/gunner/atequipment/avatar/skin/gg_body0000.img",
-	}
+	## 默认皮肤 body IMG 路径表在 `DnfRuntimeAssets.BODY_IMG`（单一来源：冒烟门禁共用）。
 	var sid: String = str(skin_part.get("id", "body"))
 	if sid != "body":
 		push_warning("%s：body_frame=runtime 目前只覆盖默认皮肤（当前 id=%s）→ 无身体贴图" % [character_id, sid])
 		return false
-	var img_path: String = str(BODY_IMG.get(_char_name, ""))
+	var img_path := DnfRuntimeAssets.body_img_path(_char_name)
 	if img_path.is_empty():
 		push_warning("%s：body_frame=runtime 未登记该角色的身体 IMG" % character_id)
 		return false
