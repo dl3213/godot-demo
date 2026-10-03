@@ -64,6 +64,8 @@ main/player/*/sound/
 # 运行时直读用的客户端 NPK 副本（二进制，本地保留；规则同 assets/）
 main/player/*/npk/*.npk
 main/player/*/npk/*.NPK
+main/enemy/*/npk/*.npk
+main/enemy/*/npk/*.NPK
 
 # GDExtension build temp copies (Windows write-lock artifacts)
 addons/lua-gdextension/build/~*

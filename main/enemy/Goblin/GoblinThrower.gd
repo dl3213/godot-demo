@@ -5,6 +5,15 @@ class_name GoblinThrower extends Goblin
 ## 攻击: [throw attack] ThrowStone.ptl（石头直线投掷，attack delay 3000ms）
 
 const FRAME_DIR_THROWER := "res://main/enemy/Goblin/assets/thrower/"
+## runtime 直读：body0 + 4 个 equ 部件（DNF 怪物 equ 机制：客户端渲染 = body 帧 + 部件同序帧叠加）。
+## ⚠️ 原烘焙 PNG（`assets/thrower/`）是离线合成的，且在帧 5-16 掉了 `acc2`（背包）——见 AGENTS.md。
+const IMG_THROWER_BODY := "sprite/monster/goblin/body0.img"   # sprite_monster_goblin.NPK
+const IMG_THROWER_PARTS := [                                  # sprite_monster_goblin_equipment.NPK
+	"sprite/monster/goblin/equipment/tcc2.img",
+	"sprite/monster/goblin/equipment/acc2.img",
+	"sprite/monster/goblin/equipment/hcc3.img",
+	"sprite/monster/goblin/equipment/gcc1.img",
+]
 const STONE_DAMAGE := 12.0
 const STONE_SPEED := 420.0
 ## 出手帧（attack 第 3 帧=挥臂瞬间）
@@ -18,6 +27,8 @@ const LORD_TITLE := "领主 - 投掷哥布林"
 
 func _init() -> void:
 	frame_dir = FRAME_DIR_THROWER
+	frame_img = IMG_THROWER_BODY
+	frame_parts = IMG_THROWER_PARTS
 
 
 func _ready() -> void:

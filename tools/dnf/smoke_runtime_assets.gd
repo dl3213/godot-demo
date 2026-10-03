@@ -73,6 +73,7 @@ func _run() -> void:
 		_smoke_equip_icons(ch)
 		_smoke_bullets(ch)
 		_smoke_audio(ch)
+	_smoke_enemy_frames()
 	print("\n--- 汇总 ---")
 	print("缺项 %d｜已知例外 %d" % [_fail, _warn])
 	if sources_mode:
@@ -407,6 +408,44 @@ func _audio_resolves(code: String, ch: String, file_name: String) -> bool:
 		if DnfRuntimeAssets.sound_stream(code, cat, file_name, ch, true) != null:
 			return true
 	return DnfRuntimeAssets.common_sound_stream(file_name, ch, true) != null
+
+
+# ============================================================================
+# 敌人帧（categories.enemy_frame）：常量从敌人脚本里读（单一来源），不在本工具里复制
+# ============================================================================
+
+func _smoke_enemy_frames() -> void:
+	var goblin_scr: Variant = load("res://main/enemy/Goblin/Goblin.gd")
+	var thrower_scr: Variant = load("res://main/enemy/Goblin/GoblinThrower.gd")
+	if not (goblin_scr is GDScript) or not (thrower_scr is GDScript):
+		return
+	var gmap: Dictionary = (goblin_scr as GDScript).get_script_constant_map()
+	var tmap: Dictionary = (thrower_scr as GDScript).get_script_constant_map()
+	var key := str(gmap.get("ENEMY_KEY", "Goblin"))
+	if DnfRuntimeAssets.category_mode("enemy_frame", key) != "runtime":
+		return
+	print("\n--- 敌人帧（enemy_frame=%s）---" % key)
+	var n := 0
+	var miss := 0
+	# 哥布林本体
+	var body_img := str(gmap.get("IMG_GOBLIN", ""))
+	var texs: Array = DnfRuntimeAssets.img_canvas_textures(body_img, key)
+	n += 1
+	if texs.is_empty():
+		miss += 1
+		_fail += 1
+	print("  %-4s Goblin        %s 帧=%d" % ["OK" if not texs.is_empty() else "FAIL", body_img, texs.size()])
+	# 投掷哥布林（body + 部件合成）
+	var tbody := str(tmap.get("IMG_THROWER_BODY", ""))
+	var tparts: Array = tmap.get("IMG_THROWER_PARTS", [])
+	var ctex: Array = DnfRuntimeAssets.compose_canvas_textures(tbody, tparts, key)
+	n += 1
+	if ctex.is_empty():
+		miss += 1
+		_fail += 1
+	print("  %-4s GoblinThrower %s + %d 部件 帧=%d" % [
+		"OK" if not ctex.is_empty() else "FAIL", tbody, tparts.size(), ctex.size()])
+	print("  敌人帧合计  %d/%d" % [n - miss, n])
 
 
 ## 该角色**技能真正会请求**的 ogg：① 技能 JSON 的 sound/cast_sound/cast_voice/segment_sounds

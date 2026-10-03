@@ -154,9 +154,19 @@ static func npk_source() -> String:
 static func _resolve_npk(char_dir: String, file_name: String, client_subdir: String) -> String:
 	if npk_source() == "client":
 		return "%s/%s/%s" % [client_root(), client_subdir, file_name]
-	if char_dir.is_empty():
+	var root := npk_root(char_dir)
+	return "%s/%s" % [root, file_name] if not root.is_empty() else ""
+
+
+## project 模式下某"素材实体"的 NPK 根目录：默认 `res://main/player/{key}/npk`，
+## 非玩家实体（如 `main/enemy/Goblin`）用 config `npk_roots` 显式声明。
+static func npk_root(key: String) -> String:
+	if key.is_empty():
 		return ""
-	return "res://main/player/%s/npk/%s" % [char_dir, file_name]
+	var roots: Variant = config().get("npk_roots", {})
+	if roots is Dictionary and (roots as Dictionary).has(key):
+		return str((roots as Dictionary)[key])
+	return "res://main/player/%s/npk" % key
 
 
 ## 特效素材的命名变体（女鬼/女枪的 `at` 变体）：config `effect_naming`，键 = 角色目录名。
@@ -364,7 +374,7 @@ static func img_npk_path(img_path: String, char_dir: String = "") -> String:
 		return "%s/%s" % [dir_abs, hit] if not hit.is_empty() else ""
 	if char_dir.is_empty():
 		return ""
-	var proj := "res://main/player/%s/npk" % char_dir
+	var proj := npk_root(char_dir)
 	var hit2 := str(_dir_lower(proj).get(npk_name.to_lower(), ""))
 	return "%s/%s" % [proj, hit2] if not hit2.is_empty() else ""
 
@@ -418,7 +428,7 @@ static func _extra_pack_path(pack_name: String, char_dir: String) -> String:
 		return "%s/%s" % [dir_abs, hit] if not hit.is_empty() else ""
 	if char_dir.is_empty():
 		return ""
-	var proj := "res://main/player/%s/npk" % char_dir
+	var proj := npk_root(char_dir)
 	var hit2 := str(_dir_lower(proj).get(pack_name.to_lower(), ""))
 	return "%s/%s" % [proj, hit2] if not hit2.is_empty() else ""
 
@@ -437,6 +447,94 @@ static func _decode_img_at(npk_path: String, name: String) -> Array:
 	if bytes.is_empty():
 		return []
 	return DnfImgDecoder.decode(bytes).get("frames", [])
+
+
+# ============================================================================
+# 画布帧 / 部件合成帧（怪物帧表用：旧 PNG 是 200×200「画布」口径，不是裁切帧）
+# ============================================================================
+
+static var _canvas_cache: Dictionary = {}   # key -> Array[Texture2D]
+
+
+## IMG 的每帧贴回它自己的 `canvas_w×canvas_h` 画布 → 纹理表（索引 = 帧号）。
+## ⚠️ 与 `img_frames_by_path` 的区别：那里返回**裁切帧 + x/y 元数据**（特效走坐标摆放）；
+## 这里返回**整画布图**——怪物/怪物的部件帧表口径（旧 PNG 导出即此口径，逐像素一致）。
+static func img_canvas_textures(img_path: String, key: String = "", use_cache: bool = true) -> Array:
+	var ckey := "canvas|%s|%s|%s" % [img_path, key, npk_source()]
+	if use_cache and _canvas_cache.has(ckey):
+		return _canvas_cache[ckey]
+	var out: Array = []
+	for fr: Variant in img_frames_by_path(img_path, key, use_cache):
+		var t := _canvas_texture(fr as Dictionary)
+		if t != null:
+			out.append(t)
+	if use_cache:
+		_canvas_cache[ckey] = out
+	return out
+
+
+## body + 部件逐帧合成（DNF 怪物 equ 机制）：每帧先取 body 画布，再把各部件同序帧 alpha 叠加。
+## 跳过规则与离线工具 `tools/dnf/monster_gear_compose.py` 一致：部件该帧非透明像素 < 10 视为空帧。
+## 缓存按整组键（跨实例共享，只算一次）。
+static func compose_canvas_textures(body_img: String, part_imgs: Array, key: String = "",
+		use_cache: bool = true) -> Array:
+	var ckey := "compose|%s|%s|%s|%s" % [body_img, str(part_imgs), key, npk_source()]
+	if use_cache and _canvas_cache.has(ckey):
+		return _canvas_cache[ckey]
+	var body: Array = img_frames_by_path(body_img, key, use_cache)
+	var parts: Array = []
+	for p: Variant in part_imgs:
+		parts.append(img_frames_by_path(str(p), key, use_cache))
+	var out: Array = []
+	for i in body.size():
+		var canvas := _canvas_image(body[i] as Dictionary)
+		if canvas == null:
+			continue
+		for pf: Array in parts:
+			if i >= pf.size():
+				continue
+			var part := _canvas_image(pf[i] as Dictionary)
+			if part == null or _opaque_pixels(part) < 10:
+				continue
+			canvas.blend_rect(part, Rect2i(0, 0, part.get_width(), part.get_height()), Vector2i.ZERO)
+		out.append(ImageTexture.create_from_image(canvas))
+	if use_cache:
+		_canvas_cache[ckey] = out
+	return out
+
+
+static func _canvas_texture(fr: Dictionary) -> Texture2D:
+	var im := _canvas_image(fr)
+	return ImageTexture.create_from_image(im) if im != null else null
+
+
+## 把裁切帧贴回 canvas 尺寸（画布外越界部分由 blit 自动裁掉）。
+static func _canvas_image(fr: Dictionary) -> Image:
+	var src: Variant = fr.get("image")
+	if not (src is Image):
+		return null
+	var cw := int(fr.get("canvas_w", 0))
+	var ch := int(fr.get("canvas_h", 0))
+	var s: Image = src
+	if cw <= 0 or ch <= 0:
+		return s
+	var c := Image.create(cw, ch, false, Image.FORMAT_RGBA8)
+	c.fill(Color(0, 0, 0, 0))
+	var tmp := Image.new()
+	tmp.copy_from(s)
+	tmp.convert(Image.FORMAT_RGBA8)
+	c.blit_rect(tmp, Rect2i(0, 0, tmp.get_width(), tmp.get_height()),
+		Vector2i(int(fr.get("x", 0)), int(fr.get("y", 0))))
+	return c
+
+
+static func _opaque_pixels(im: Image) -> int:
+	var n := 0
+	for y in im.get_height():
+		for x in im.get_width():
+			if im.get_pixel(x, y).a > 0.03:
+				n += 1
+	return n
 
 
 ## 任意 IMG 逻辑路径 → 解码帧表（与 `img_frames` 同构；按「候选包列表|路径」缓存，整张只解一次）。
@@ -581,6 +679,7 @@ static func clear_cache() -> void:
 	_dir_lower_cache.clear()
 	_frames_hit.clear()
 	_stream_hit.clear()
+	_canvas_cache.clear()
 
 
 ## 缓存占用报告（调试用；字节数为估算：解码帧按 RGBA8 W×H×4 累加，不含引擎对象开销）。

@@ -4,12 +4,21 @@ class_name Goblin extends BaseEnemy
 ## 动作帧: sprite_monster_goblin_event.NPK → Animation_Goblin2/Stay|Move|Attack1|Damage1|Down
 ## 帧表: f0 待机蹲伏 / f1-4 攻击 / f5-6 受击 / f7-9 倒地 / f10 站立 / f11-15 行走 / f16 附加
 
-const FRAME_DIR := "res://main/enemy/Goblin/assets/goblin/"
+## 素材来源（单一事实源）：`categories.enemy_frame` = runtime → 直读客户端 NPK 的 IMG；
+## 否则读离线导出的 PNG 帧目录（`assets/*/frame_NN.png`，与 NPK 逐像素一致，2026-10-03 对拍）。
+const ENEMY_KEY := "Goblin"                                  # config `npk_roots` / `categories` 的键
+const IMG_GOBLIN := "sprite/monster/goblin/event/goblin.img" # sprite_monster_goblin_event.NPK
+const FRAME_DIR := "res://main/enemy/Goblin/assets/goblin/"  # baked 分支（PNG 帧目录）
 ## 脚底 sprite 偏移（帧画布 200×200，脚底线 y≈156 → 居中偏移 -56）
 const SPRITE_OFFSET := Vector2(0, -56)
 
 ## 帧目录（子类在 _init 覆盖，如投掷哥布林换 thrower 帧）
 var frame_dir: String = FRAME_DIR
+## runtime 模式的 IMG（子类覆盖；部件合成见 GoblinThrower）
+var frame_img: String = IMG_GOBLIN
+var frame_parts: Array = []
+## runtime 帧纹理表（索引 = IMG 帧号，= 旧 PNG 的 frame_NN）
+var _runtime_textures: Array = []
 
 @export var attack_range: float = 60.0
 ## 面向（1 右 / -1 左），HitBox 判定盒随面向翻转
@@ -55,6 +64,7 @@ func _physics_process(_delta: float) -> void:
 ## 动作帧组 → SpriteFrames（子类换帧目录/帧表覆盖 _build_anims）
 func _setup_frames(dir: String) -> void:
 	var sf := SpriteFrames.new()
+	_runtime_textures = _load_runtime_textures()
 	_build_anims(sf)
 	animated_sprite.sprite_frames = sf
 	animated_sprite.position = SPRITE_OFFSET
@@ -78,7 +88,26 @@ func _add_anim(sf: SpriteFrames, anim: String, frames: Array, loop: bool, fps: f
 	sf.set_animation_speed(anim, fps)
 	sf.set_animation_loop(anim, loop)
 	for i: int in frames:
+		if not _runtime_textures.is_empty():
+			if i >= 0 and i < _runtime_textures.size():
+				sf.add_frame(anim, _runtime_textures[i])
+			continue
 		sf.add_frame(anim, load(frame_dir + "frame_%02d.png" % i))
+
+
+## runtime 帧表：直读 NPK 的 IMG 画布帧；配了 `frame_parts` 时做 body+部件合成（投掷哥布林）。
+## 空数组 = 走 baked PNG（`_add_anim` 里的分支）。
+func _load_runtime_textures() -> Array:
+	if DnfRuntimeAssets.category_mode("enemy_frame", ENEMY_KEY) != "runtime":
+		return []
+	if frame_img.is_empty():
+		return []
+	var texs: Array = DnfRuntimeAssets.compose_canvas_textures(frame_img, frame_parts, ENEMY_KEY) \
+		if not frame_parts.is_empty() else DnfRuntimeAssets.img_canvas_textures(frame_img, ENEMY_KEY)
+	if texs.is_empty():
+		push_warning("%s：enemy_frame=runtime 直读失败（%s%s）→ 无帧表" % [
+			name, frame_img, "" if frame_parts.is_empty() else " + %d 部件" % frame_parts.size()])
+	return texs
 
 
 ## 帧变化钩子：攻击判定盒仅在 attack 动画期间启用（避免站立也能打到玩家）；
