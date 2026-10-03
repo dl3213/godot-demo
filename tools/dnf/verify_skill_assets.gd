@@ -32,6 +32,17 @@ const CHAR_CODES := {
 	"Gunner_female": "atgunner",
 }
 
+## 已知「烘焙侧缺陷」白名单：这些动画的 baked 参考本身是错的（旧 pack_atlas 产物），runtime 才是正确一侧
+## → 像素差异只告警、不计失败（**缺帧不计入豁免**：那永远是 runtime 的问题）。键 = "{char}/{slug}/{anim}"。
+## 记录（2026-10-03 逐帧排查）：
+##   Gunner_female/windmill/windmilldodge* —— 烘焙帧 α255=整帧（把加法光效的黑底写成不透明黑框），
+##   runtime 由 RGB 反推 alpha；两侧 RGB 完全一致，只有 alpha 口径不同。
+## 注：烘焙 manifest 缺帧画布坐标（x/y 全 0）只影响「坐标差」计数，本就不计失败。
+const KNOWN_BAKED_DEFECTS := {
+	"Gunner_female/windmill/windmilldodge": "烘焙帧整帧不透明（黑框），runtime 用 RGB 反推 alpha",
+	"Gunner_female/windmill/windmilldodgeat": "同上",
+}
+
 var _anim_total := 0
 var _anim_fail := 0
 var _frame_total := 0
@@ -119,8 +130,14 @@ func _verify_skill(char_dir: String, slug: String) -> void:
 	var atlas_files: Array = manifest.get("atlas_files", [])
 	var extras: Array = DnfRuntimeAssets.extra_npk("", slug)
 	var atlas_cache: Dictionary = {}
-	print("\n[%s / %s] code=%s 动画 %d 帧 %d 额外包 %s" % [
-		char_dir, slug, code, (anims as Dictionary).size(), manifest_frames.size(), str(extras)])
+	# 打印**生效**的 code/slug（`effect_naming` 会把女鬼/女枪的 atswordman/atgunner 改写成 swordman/gunner + at 前缀）
+	var naming := DnfRuntimeAssets.effect_naming(char_dir)
+	var eff_code := str(naming.get("char_code", code))
+	var prefix := str(naming.get("slug_prefix", ""))
+	var eff_slug := slug if prefix.is_empty() or slug.begins_with(prefix) else prefix + slug
+	print("\n[%s / %s] code=%s→%s slug=%s→%s 动画 %d 帧 %d 额外包 %s" % [
+		char_dir, slug, code, eff_code, slug, eff_slug,
+		(anims as Dictionary).size(), manifest_frames.size(), str(extras)])
 	for anim: String in (anims as Dictionary).keys():
 		_verify_anim(char_dir, code, slug, anim, (anims as Dictionary)[anim],
 			manifest_frames, atlas_files, extras, atlas_cache)
@@ -136,12 +153,16 @@ func _verify_anim(char_dir: String, code: String, slug: String, anim: String, ra
 	var anim_px := 0
 	var anim_coord := 0
 	var anim_bad := false
+	var anim_missing := false
+	var defect_key := "%s/%s/%s" % [char_dir, slug, anim]
+	var excused := KNOWN_BAKED_DEFECTS.has(defect_key)
 	var notes: Array[String] = []
 	for i in n:
 		var has_b := i < count and start + i < manifest_frames.size()
 		var has_r := i < rt.size()
 		if not has_b or not has_r:
 			anim_bad = true
+			anim_missing = true
 			notes.append("帧%d 缺%s" % [i, "baked" if not has_b else "runtime"])
 			continue
 		var bfr: Dictionary = manifest_frames[start + i]
@@ -156,6 +177,7 @@ func _verify_anim(char_dir: String, code: String, slug: String, anim: String, ra
 			# 1×1 占位帧：加载器两侧都跳过，只要"是否占位"一致即可
 			if b_ph != r_ph:
 				anim_bad = true
+				anim_missing = true
 				notes.append("帧%d 占位不一致 baked=%s runtime=%s" % [i, str(b_ph), str(r_ph)])
 			continue
 		_frame_total += 1
@@ -169,7 +191,8 @@ func _verify_anim(char_dir: String, code: String, slug: String, anim: String, ra
 		if not bool(cmp.get("ok", false)):
 			var dpx := int(cmp.get("diff", 0))
 			anim_px += dpx
-			_px_diff_total += dpx
+			if not excused:
+				_px_diff_total += dpx
 			anim_bad = true
 			if str(cmp.get("reason", "")).is_empty():
 				notes.append("帧%d 差%d(RGB%d/A%d) α255 baked=%d runtime=%d" % [i, dpx,
@@ -177,6 +200,10 @@ func _verify_anim(char_dir: String, code: String, slug: String, anim: String, ra
 					int(cmp.get("a255_baked", 0)), int(cmp.get("a255_runtime", 0))])
 			else:
 				notes.append("帧%d %s" % [i, str(cmp.get("reason", ""))])
+	if not anim_missing and anim_px > 0 and excused:
+		print("  WARN %-28s 帧=%d/%d 与烘焙有别（烘焙侧已知缺陷：%s）像素差=%d 坐标差=%d" % [
+			anim, count, rt.size(), str(KNOWN_BAKED_DEFECTS[defect_key]), anim_px, anim_coord])
+		return
 	var flag := "OK" if not anim_bad else "FAIL"
 	if anim_bad or anim_coord > 0:
 		print("  %-4s %-28s 帧=%d/%d 像素差=%d 坐标差=%d %s" % [

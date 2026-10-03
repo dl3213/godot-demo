@@ -135,27 +135,47 @@ static func _resolve_npk(char_dir: String, file_name: String, client_subdir: Str
 	return "res://main/player/%s/npk/%s" % [char_dir, file_name]
 
 
+## 特效素材的命名变体（女鬼/女枪的 `at` 变体）：config `effect_naming`，键 = 角色目录名。
+## 返回 `{char_code, slug_prefix}`；未声明返回 {}。见配置 `_comment5`。
+static func effect_naming(char_dir: String) -> Dictionary:
+	if char_dir.is_empty():
+		return {}
+	var v: Variant = config().get("effect_naming", {})
+	if v is Dictionary and (v as Dictionary).has(char_dir):
+		var e: Variant = (v as Dictionary)[char_dir]
+		if e is Dictionary:
+			return e as Dictionary
+	return {}
+
+
 ## 技能特效某条动画（= 一个 IMG）的帧表。缺失/解码失败返回空数组。
 ## 查找顺序：① 同名包 `{slug}.NPK` ② 同名前缀变体（_finish/_light/ex）
 ## ③ 技能声明的额外包 extra_npks（跨包复用）④ 通用包 `sprite_character_{code}_effect.NPK`
 ## IMG 名：先精确 `effect/{slug}/{anim}.img`，再扁平 `effect/{anim}.img`，最后按 `/{anim}.img` 后缀兜底。
+## char_dir 声明的 `effect_naming` 会**覆盖** code 与 slug 前缀（女鬼/女枪：目录仍是基础职业 `swordman`/`gunner`，
+## slug 带 `at` 前缀 —— 实测 `sprite_character_swordman_effect_atliftslash.NPK`、
+## `sprite_character_gunner_effect_atnapalmbomb.NPK`），故调用方仍传 PVF 码（atswordman/atgunner）即可。
 static func img_frames(char_code: String, slug: String, anim_name: String, char_dir: String = "",
 		extra_npks: Array = []) -> Array:
-	var key := "%s|%s|%s|%s" % [char_code, slug, anim_name, str(extra_npks)]
+	var naming := effect_naming(char_dir)
+	var code := str(naming.get("char_code", char_code))
+	var prefix := str(naming.get("slug_prefix", ""))
+	var eff_slug := slug if prefix.is_empty() or slug.begins_with(prefix) else prefix + slug
+	var key := "%s|%s|%s|%s|%s" % [char_dir, code, eff_slug, anim_name, str(extra_npks)]
 	if _frames_cache.has(key):
 		return _frames_cache[key]
 	var files: Array = [
-		"sprite_character_%s_effect_%s.NPK" % [char_code, slug],
-		"sprite_character_%s_effect_%s_finish.NPK" % [char_code, slug],
-		"sprite_character_%s_effect_%s_light.NPK" % [char_code, slug],
-		"sprite_character_%s_effect_%sex.NPK" % [char_code, slug],
+		"sprite_character_%s_effect_%s.NPK" % [code, eff_slug],
+		"sprite_character_%s_effect_%s_finish.NPK" % [code, eff_slug],
+		"sprite_character_%s_effect_%s_light.NPK" % [code, eff_slug],
+		"sprite_character_%s_effect_%sex.NPK" % [code, eff_slug],
 	]
 	for e: Variant in extra_npks:
 		files.append(str(e))
-	files.append("sprite_character_%s_effect.NPK" % char_code)
+	files.append("sprite_character_%s_effect.NPK" % code)
 	var names: Array = [
-		"sprite/character/%s/effect/%s/%s.img" % [char_code, slug, anim_name],
-		"sprite/character/%s/effect/%s.img" % [char_code, anim_name],
+		"sprite/character/%s/effect/%s/%s.img" % [code, eff_slug, anim_name],
+		"sprite/character/%s/effect/%s.img" % [code, anim_name],
 	]
 	var out: Array = []
 	for fn: String in files:
@@ -177,7 +197,7 @@ static func img_frames(char_code: String, slug: String, anim_name: String, char_
 		if not out.is_empty():
 			break
 	if out.is_empty():
-		push_warning("运行时直读失败：%s / %s（已试 %d 个包）" % [slug, anim_name, files.size()])
+		push_warning("运行时直读失败：%s / %s（code=%s 已试 %d 个包）" % [slug, anim_name, code, files.size()])
 	_frames_cache[key] = out
 	return out
 
@@ -269,33 +289,88 @@ static func img_frame_texture(img_path: String, frame_index: int, char_dir: Stri
 		if im is Image:
 			tex = ImageTexture.create_from_image(im)
 	if tex == null:
-		push_warning("通用 IMG 直读失败：%s #%d（npk=%s）" % [img_path, frame_index, img_npk_path(img_path, char_dir)])
+		push_warning("通用 IMG 直读失败：%s #%d（规范包=%s｜追加包 %d 个）" % [
+			img_path, frame_index, img_npk_path(img_path, char_dir), img_packs(char_dir).size()])
 	_tex_cache[key] = tex
 	return tex
 
 
-## 任意 IMG 逻辑路径 → 解码帧表（与 `img_frames` 同构；按 npk|路径 缓存，整张只解一次）。
+## 追加查找包（mod 覆盖包）名单：config `img_packs`，键 = 角色目录名（`"*"` 为全局）。
+## 语义 = **只补缺**：规范包命中即返回，追加包永远不会覆盖已命中的结果
+## （保证男鬼等已逐像素验证过的解析结果不受影响）。
+## 用途：客户端把某些完整素材放在 mod 包里（如女鬼技能图标 `! 女鬼技能图标.NPK`），
+## 规范包名对应的 NPK 存在但缺该 IMG。
+static func img_packs(char_dir: String = "") -> Array:
+	var v: Variant = config().get("img_packs", {})
+	if not (v is Dictionary):
+		return []
+	var out: Array = []
+	for key: String in ["*", char_dir]:
+		if key.is_empty():
+			continue
+		var a: Variant = (v as Dictionary).get(key, [])
+		if a is Array:
+			for e: Variant in a:
+				var s := str(e)
+				if not s.is_empty() and not out.has(s):
+					out.append(s)
+	return out
+
+
+## 追加包（mod 包）→ 实际 NPK 路径（大小写不敏感；按 npk_source 单一来源，找不到返回 ""）。
+static func _extra_pack_path(pack_name: String, char_dir: String) -> String:
+	if npk_source() == "client":
+		var dir_abs := "%s/%s" % [client_root(), IMAGE_PACKS_DIR]
+		var hit := str(_dir_lower(dir_abs).get(pack_name.to_lower(), ""))
+		return "%s/%s" % [dir_abs, hit] if not hit.is_empty() else ""
+	if char_dir.is_empty():
+		return ""
+	var proj := "res://main/player/%s/npk" % char_dir
+	var hit2 := str(_dir_lower(proj).get(pack_name.to_lower(), ""))
+	return "%s/%s" % [proj, hit2] if not hit2.is_empty() else ""
+
+
+## 单个 NPK 内解一张 IMG 的帧表：先按逻辑路径精确名，再按 `/文件名` 后缀兜底。
+## （NPK 内部名带 `sprite/` 前缀，而逻辑路径常不带 → 后缀兜底是命中的常规路径。）
+static func _decode_img_at(npk_path: String, name: String) -> Array:
+	var reader := npk(npk_path)
+	if reader == null:
+		return []
+	var bytes := reader.read_bytes(name)
+	if bytes.is_empty():
+		var alt := reader.find_by_suffix("/" + name.get_file())
+		if not alt.is_empty():
+			bytes = reader.read_bytes(alt)
+	if bytes.is_empty():
+		return []
+	return DnfImgDecoder.decode(bytes).get("frames", [])
+
+
+## 任意 IMG 逻辑路径 → 解码帧表（与 `img_frames` 同构；按「候选包列表|路径」缓存，整张只解一次）。
+## 查找顺序：① 规范包（`npk_name_for_img` 推出）② config `img_packs` 追加包（逐个试，第一个有该 IMG 的胜出）。
 ## use_cache=false：不写缓存（大 IMG / 用完即弃场景，如装备层——避免几十层 242 帧常驻内存）。
 static func img_frames_by_path(img_path: String, char_dir: String = "", use_cache: bool = true) -> Array:
-	var npk_path := img_npk_path(img_path, char_dir)
-	if npk_path.is_empty():
-		return []
 	var name := img_path.replace("\\", "/")
 	while name.begins_with("/"):
 		name = name.substr(1)
-	var fkey := "imgf|%s|%s" % [npk_path, name]
+	var candidates: Array = []
+	var canonical := img_npk_path(img_path, char_dir)
+	if not canonical.is_empty():
+		candidates.append(canonical)
+	for p: String in img_packs(char_dir):
+		var pp := _extra_pack_path(p, char_dir)
+		if not pp.is_empty() and not candidates.has(pp):
+			candidates.append(pp)
+	if candidates.is_empty():
+		return []
+	var fkey := "imgf|%s|%s" % [str(candidates), name]
 	if use_cache and _frames_cache.has(fkey):
 		return _frames_cache[fkey]
 	var frames: Array = []
-	var reader := npk(npk_path)
-	if reader != null:
-		var bytes := reader.read_bytes(name)
-		if bytes.is_empty():
-			var alt := reader.find_by_suffix("/" + name.get_file())
-			if not alt.is_empty():
-				bytes = reader.read_bytes(alt)
-		if not bytes.is_empty():
-			frames = DnfImgDecoder.decode(bytes).get("frames", [])
+	for cand: String in candidates:
+		frames = _decode_img_at(cand, name)
+		if not frames.is_empty():
+			break
 	if use_cache:
 		_frames_cache[fkey] = frames
 	return frames
