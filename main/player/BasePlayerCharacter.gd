@@ -1872,15 +1872,9 @@ func _get_audio_map() -> Dictionary:
 	if _audio_map_loaded:
 		return _audio_map
 	_audio_map_loaded = true
-	var path := "res://config/dnf_audio_map.json"
-	if not FileAccess.file_exists(path):
-		return _audio_map
-	var f := FileAccess.open(path, FileAccess.READ)
-	if f == null:
-		return _audio_map
-	var d: Variant = JSON.parse_string(f.get_as_text())
-	if d is Dictionary and (d as Dictionary).get("sounds") is Dictionary:
-		_audio_map = (d as Dictionary).get("sounds")
+	var d: Dictionary = ConfigStore.read_dict("res://config/dnf_audio_map.json")
+	if d.get("sounds") is Dictionary:
+		_audio_map = d.get("sounds")
 	return _audio_map
 
 
@@ -1906,9 +1900,7 @@ func _get_skills_json() -> Dictionary:
 	var json_path: String = get_script().resource_path.get_base_dir().path_join(
 		get_script().resource_path.get_file().get_basename() + "_skills.json"
 	)
-	var d: Variant = CharacterConfig.parse_json_file(json_path)
-	if d is Dictionary:
-		_skills_json = d
+	_skills_json = ConfigStore.read_dict(json_path)
 	return _skills_json
 
 
@@ -1921,9 +1913,7 @@ func get_hotbar() -> Dictionary:
 	var json_path: String = get_script().resource_path.get_base_dir().path_join(
 		get_script().resource_path.get_file().get_basename() + "_hotbar.json"
 	)
-	var d: Variant = CharacterConfig.parse_json_file(json_path)
-	if d is Dictionary:
-		_hotbar_json = d
+	_hotbar_json = ConfigStore.read_dict(json_path)
 	return _hotbar_json
 
 
@@ -2690,16 +2680,9 @@ func _get_equip_db() -> Dictionary:
 	_equip_db_loaded = true
 	var script_path: String = get_script().resource_path
 	var path: String = script_path.get_base_dir().path_join("equipment.json")
-	if not FileAccess.file_exists(path):
-		push_error("装备库不存在: " + path)
-		return {}
-	var file := FileAccess.open(path, FileAccess.READ)
-	if not file:
-		push_error("装备库打开失败: " + path)
-		return {}
-	var parsed = JSON.parse_string(file.get_as_text())
-	if not (parsed is Dictionary):
-		push_error("装备库解析失败: " + path)
+	# 唯一读取入口（ConfigStore 已负责"缺失/解析失败"的带路径上报）
+	var parsed: Dictionary = ConfigStore.read_dict(path)
+	if parsed.is_empty():
 		return {}
 	_equip_db = parsed
 	log.info("装备库已加载: {} ({} 个部位)", path, _equip_db.size())
@@ -2749,10 +2732,9 @@ func _persist_equipment_to_json() -> void:
 	if Engine.is_editor_hint():
 		return
 	var class_json_path: String = get_script().resource_path.get_base_dir().path_join(_char_name + ".json")
-	if not FileAccess.file_exists(class_json_path):
-		push_error("角色 json 不存在: " + class_json_path)
+	var text: String = ConfigStore.read_text(class_json_path)
+	if text.is_empty():
 		return
-	var text: String = FileAccess.get_file_as_string(class_json_path)
 	var marker := "\"equipment\": {"
 	var start: int = text.find(marker)
 	if start == -1:
@@ -2808,31 +2790,11 @@ func _persist_equipment_to_json() -> void:
 	var new_section := nl.join(lines)
 	text = text.substr(0, line_start) + new_section + text.substr(line_end)
 	# 事件写入：内容未变则不落盘（无谓重写会丢 BOM/换行、污染 git 工作区）
-	if text == FileAccess.get_file_as_string(class_json_path):
+	if ConfigStore.read_text(class_json_path) == text:
 		return
 	# 原文件带 BOM 时写回保留（否则编辑器/工具视为不同文件）
-	var has_bom: bool = _file_has_bom(class_json_path)
-	var f := FileAccess.open(class_json_path, FileAccess.WRITE)
-	if f == null:
-		push_error("写回失败（文件被占用?）: " + class_json_path)
-		return
-	if has_bom:
-		f.store_string(char(0xFEFF))
-	f.store_string(text)
-	f.close()
+	ConfigStore.write_text(class_json_path, text, true)
 	log.info("已写回装备配置: {} ({} 部位)", class_json_path, _equipment_config.size())
-
-
-## 文件是否带 UTF-8 BOM（写回时保留，避免格式差异导致整份 diff）
-func _file_has_bom(path: String) -> bool:
-	var raw := FileAccess.open(path, FileAccess.READ)
-	if raw == null:
-		return false
-	var b0 := raw.get_8()
-	var b1 := raw.get_8()
-	var b2 := raw.get_8()
-	raw.close()
-	return b0 == 0xEF and b1 == 0xBB and b2 == 0xBF
 
 
 ## 输出全局装备渲染顺序（按 z=layer_variation 升序），供场景树对比验证。

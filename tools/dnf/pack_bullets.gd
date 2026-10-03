@@ -29,12 +29,8 @@ func _run() -> void:
 
 
 func _read_json(path: String) -> Dictionary:
-	var f := FileAccess.open(path, FileAccess.READ)
-	if not f:
-		return {}
-	var data: Variant = JSON.parse_string(f.get_as_text())
-	f.close()
-	return data if data is Dictionary else {}
+	# 统一走 ConfigStore（BOM/解析错误口径一致）
+	return ConfigStore.read_dict_optional(path)
 
 
 func _pack() -> void:
@@ -176,9 +172,4 @@ func _load_bullet_boxes() -> Dictionary:
 	if not FileAccess.file_exists(BOXES_JSON):
 		print("  [提示] 无 bullet_boxes.json（运行 tools/dnf/extract_bullet_boxes.py），判定盒为空")
 		return {}
-	var f := FileAccess.open(BOXES_JSON, FileAccess.READ)
-	if not f:
-		return {}
-	var data: Variant = JSON.parse_string(f.get_as_text())
-	f.close()
-	return data if data is Dictionary else {}
+	return ConfigStore.read_dict_optional(BOXES_JSON)

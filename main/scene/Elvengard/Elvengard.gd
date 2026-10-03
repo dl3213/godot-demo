@@ -130,7 +130,7 @@ func _on_before_exit() -> void:
 # ═══════════════════════════════════════════════════════════════
 
 func _open_dungeon_select() -> void:
-	var config: Dictionary = CharacterConfig.parse_json_file(DUNGEON_CONFIG_PATH)
+	var config: Dictionary = ConfigStore.read_dict(DUNGEON_CONFIG_PATH)
 	var worldmap: Dictionary = {}
 	for wm in config.get("worldmaps", []):
 		if wm.get("town", "") == "elvengard":

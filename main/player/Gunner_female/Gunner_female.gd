@@ -399,14 +399,10 @@ func _bullet_boxes(anim: String) -> Array:
 	if _bullet_boxes_cache.has(anim):
 		return _bullet_boxes_cache[anim]
 	# 盒数据是**元数据**（非素材），随 2026-10-03 素材移出而改为项目内独立 JSON（内容 = 原 manifest 的 boxes 字段）
-	var manifest_path := "res://main/player/Gunner_female/bullet_boxes.json"
-	var f := FileAccess.open(manifest_path, FileAccess.READ)
 	var boxes: Array = []
-	if f:
-		var data: Variant = JSON.parse_string(f.get_as_text())
-		f.close()
-		if data is Dictionary and (data as Dictionary).has(anim) and (data as Dictionary)[anim] is Array:
-			boxes = (data as Dictionary)[anim]
+	var data: Dictionary = ConfigStore.read_dict("res://main/player/Gunner_female/bullet_boxes.json")
+	if data.get(anim) is Array:
+		boxes = data.get(anim)
 	_bullet_boxes_cache[anim] = boxes
 	return boxes
 

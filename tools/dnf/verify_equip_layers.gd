@@ -50,7 +50,7 @@ func _run() -> void:
 			if not FileAccess.file_exists(man_path) or not FileAccess.file_exists(atlas_path):
 				print("  %s/%s 无烘焙产物，跳过" % [part, layer])
 				continue
-			var man: Variant = JSON.parse_string(FileAccess.get_file_as_string(man_path))
+			var man: Variant = ConfigStore.read_dict_optional(man_path)
 			var mf: Array = (man as Dictionary).get("frames", [])
 			var at: Image = Image.load_from_file(ProjectSettings.globalize_path(atlas_path))
 			var tt: Dictionary = texs[part][layer]
@@ -85,8 +85,8 @@ func _verify_icons() -> void:
 	if DnfRuntimeAssets.category_mode("equip_icon", CHAR) != "runtime":
 		print("  （equip_icon 非 runtime，跳过）")
 		return
-	var cfg: Variant = JSON.parse_string(FileAccess.get_file_as_string(CHAR_DIR + "equipment.json"))
-	var man: Variant = JSON.parse_string(FileAccess.get_file_as_string(CHAR_DIR + "icon_atlas.json"))
+	var cfg: Variant = ConfigStore.read_dict_optional(CHAR_DIR + "equipment.json")
+	var man: Variant = ConfigStore.read_dict_optional(CHAR_DIR + "icon_atlas.json")
 	if not (cfg is Dictionary) or not (man is Dictionary):
 		print("  equipment.json / icon_atlas.json 读取失败")
 		return

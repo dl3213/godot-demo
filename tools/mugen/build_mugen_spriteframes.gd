@@ -18,7 +18,7 @@ func _run() -> void:
 	var anims: Dictionary = {}
 	var anims_path := "%s/anims.json" % dir
 	if FileAccess.file_exists(anims_path):
-		anims = JSON.parse_string(FileAccess.get_file_as_string(anims_path))
+		anims = ConfigStore.read_json(anims_path)
 	if anims.is_empty():
 		print("FAIL: 无 anims.json")
 		quit(1)
@@ -29,7 +29,7 @@ func _run() -> void:
 	var atlas_map: Dictionary = {}
 	var man_path := "%s/atlas_manifest.json" % dir
 	if FileAccess.file_exists(man_path):
-		var man: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(man_path))
+		var man: Dictionary = ConfigStore.read_dict(man_path)
 		var files: Array = man.get("atlas_files", [])
 		if not files.is_empty():
 			atlas_tex = load("%s/atlas/%s" % [dir, files[0]])

@@ -84,11 +84,9 @@ func _start_bgm() -> void:
 	"""启动 BGM 循环播放"""
 	# 从上次退出的下一首开始
 	var last_idx := -1
-	var cfg := FileAccess.open("res://serias_bgm.cfg", FileAccess.READ)
-	if cfg:
-		var raw := cfg.get_as_text().strip_edges()
-		last_idx = int(raw) if raw.is_valid_int() else -1
-		cfg.close()
+	var raw := ConfigStore.read_text_optional("res://serias_bgm.cfg").strip_edges()
+	if raw.is_valid_int():
+		last_idx = int(raw)
 	var start_idx := 0
 	if last_idx >= 0:
 		start_idx = (last_idx + 1) % BGM_LIST.size()
@@ -97,10 +95,7 @@ func _start_bgm() -> void:
 
 func _on_before_exit() -> void:
 	var idx: int = AudioManager.get_playlist_index()
-	var cf := FileAccess.open("res://serias_bgm.cfg", FileAccess.WRITE)
-	if cf:
-		cf.store_string(str(idx))
-		cf.close()
+	ConfigStore.write_text("res://serias_bgm.cfg", str(idx), false)
 	AudioManager.stop_playlist(0.5)
 
 

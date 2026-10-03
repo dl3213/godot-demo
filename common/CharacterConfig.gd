@@ -22,24 +22,13 @@ static func vec2(val, default: Variant = null) -> Vector2:
 static func v2(val, default: Variant = null) -> Vector2:
 	return vec2(val, default)
 
-## 读取 JSON 文件并解析（带 UTF-8 BOM 剥离）。失败返回 null。
-## 项目多处 JSON 读取 + BOM 剥离重复，统一收敛于此。
-static func parse_json_file(path: String) -> Variant:
-	var file := FileAccess.open(path, FileAccess.READ)
-	if not file:
-		return null
-	var t: String = file.get_as_text()
-	if t.length() > 0 and t.unicode_at(0) == 0xFEFF:
-		t = t.substr(1)
-	return JSON.parse_string(t)
-
 ## 加载角色主配置 JSON（{脚本文件名}.json，与脚本同目录）：
 ## config 节作基础配置 + 根层级 _INJECT_KEYS 键注入（覆盖 config 同名键）→ to_flat 平铺。
 ## 子类只需传自身脚本路径（get_script().resource_path）。
 static func load_class_config(script_path: String) -> Dictionary:
 	var json_path: String = script_path.get_base_dir().path_join(
 		script_path.get_file().get_basename() + ".json")
-	var json_data: Variant = parse_json_file(json_path)
+	var json_data: Variant = ConfigStore.read_json(json_path)
 	var cfg: Dictionary = {}
 	if json_data is Dictionary:
 		cfg = json_data.get("config", {})

@@ -156,19 +156,23 @@ func _load_character() -> bool:
 		push_error("[mugen] 找不到主清单: %s" % manifest_path)
 		return false
 	var anims_path := "%s/anims.json" % dir
-	if FileAccess.file_exists(anims_path):
-		anims = JSON.parse_string(FileAccess.get_file_as_string(anims_path))
+	if ConfigStore.exists(anims_path):
+		anims = ConfigStore.read_json(anims_path)
 	var idx_path := "%s/sprites_index.json" % dir
-	if FileAccess.file_exists(idx_path):
-		for sp: Dictionary in JSON.parse_string(FileAccess.get_file_as_string(idx_path)):
-			sprite_map["%d,%d" % [sp["group"], sp["image"]]] = sp
+	if ConfigStore.exists(idx_path):
+		var idx: Variant = ConfigStore.read_json(idx_path)
+		if idx is Array:
+			for sp: Dictionary in idx:
+				sprite_map["%d,%d" % [sp["group"], sp["image"]]] = sp
 	var cns_path := "%s/cns.json" % dir
-	if FileAccess.file_exists(cns_path):
-		cns_data = JSON.parse_string(FileAccess.get_file_as_string(cns_path))
+	if ConfigStore.exists(cns_path):
+		cns_data = ConfigStore.read_json(cns_path)
 	var sounds_path := "%s/sounds_index.json" % dir
-	if FileAccess.file_exists(sounds_path):
-		for e: Dictionary in JSON.parse_string(FileAccess.get_file_as_string(sounds_path)):
-			_sound_map["%d,%d" % [e["group"], e["sample"]]] = e
+	if ConfigStore.exists(sounds_path):
+		var snd: Variant = ConfigStore.read_json(sounds_path)
+		if snd is Array:
+			for e: Dictionary in snd:
+				_sound_map["%d,%d" % [e["group"], e["sample"]]] = e
 	return true
 
 

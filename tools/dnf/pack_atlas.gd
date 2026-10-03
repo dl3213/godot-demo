@@ -335,14 +335,8 @@ func _pack_layer(part: String, set: String, layer: String, frames_dir: String, c
 
 
 func _read_json(path: String) -> Dictionary:
-	var f := FileAccess.open(path, FileAccess.READ)
-	if not f:
-		return {}
-	var t: String = f.get_as_text()
-	if t.begins_with("﻿"):
-		t = t.substr(1)
-	var d: Variant = JSON.parse_string(t)
-	return d if d is Dictionary else {}
+	# 统一走 ConfigStore（BOM 剥离与解析错误口径一致）
+	return ConfigStore.read_dict_optional(path)
 
 
 ## 判定帧背景是否为"不透明黑"（四角 alpha≥128 且 RGB 近黑）：决定是否需线性减淡处理

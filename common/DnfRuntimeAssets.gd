@@ -60,12 +60,8 @@ static func config() -> Dictionary:
 	if _cfg_loaded:
 		return _cfg
 	_cfg_loaded = true
-	if FileAccess.file_exists(CONFIG_PATH):
-		var f := FileAccess.open(CONFIG_PATH, FileAccess.READ)
-		if f != null:
-			var d: Variant = JSON.parse_string(f.get_as_text())
-			if d is Dictionary:
-				_cfg = d
+	# 唯一读取入口（ConfigStore：BOM 剥离 + 解析失败带路径/行号上报）
+	_cfg = ConfigStore.read_dict(CONFIG_PATH)
 	return _cfg
 
 

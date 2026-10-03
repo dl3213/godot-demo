@@ -554,13 +554,5 @@ func _ogg_literals(path: String) -> Array:
 
 
 func _read_json(path: String) -> Dictionary:
-	if not FileAccess.file_exists(path):
-		return {}
-	var f := FileAccess.open(path, FileAccess.READ)
-	if f == null:
-		return {}
-	var t := f.get_as_text()
-	if t.begins_with("﻿"):
-		t = t.substr(1)
-	var d: Variant = JSON.parse_string(t)
-	return d if d is Dictionary else {}
+	# 统一走 ConfigStore（BOM 剥离与解析错误口径一致；"文件不存在"仍静默——缺项由各门禁自己计数）
+	return ConfigStore.read_dict_optional(path)

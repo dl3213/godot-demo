@@ -119,7 +119,6 @@ const AUTHORITATIVE_COLOR := Color(0.1, 1.0, 0.2, 0.95)
 const REDRAW_INTERVAL := 0.1
 
 # JSON 工具显式 preload（不依赖 class_name 缓存，headless/--script 环境可用；且带 BOM 剥离）
-const CC := preload("res://common/CharacterConfig.gd")
 ## `.ani` 盒几何的唯一换算处（权威读法 / 左上角口径）——本类 mode 0 与受击盒都走它
 const BoxGeometryScript := preload("res://main/player/BoxGeometry.gd")
 
@@ -244,7 +243,7 @@ func _ensure_char() -> void:
 	_char_data = {}
 	if character_json.is_empty():
 		return
-	var d: Variant = CC.parse_json_file(character_json)
+	var d: Variant = ConfigStore.read_json_optional(character_json)
 	if d is Dictionary:
 		_char_data = d
 		_diag("角色 JSON 载入 %s（anim_clips %d 个）" % [
@@ -260,7 +259,7 @@ func _ensure_atk() -> void:
 	_atk_data = {}
 	if weapon_attack_boxes_json.is_empty():
 		return
-	var d: Variant = CC.parse_json_file(weapon_attack_boxes_json)
+	var d: Variant = ConfigStore.read_json_optional(weapon_attack_boxes_json)
 	if d is Dictionary:
 		_atk_data = d
 		_diag("武器攻击盒 JSON 载入 %s（v=%s 武器目录 %d / 武器条目 %d）" % [

@@ -272,10 +272,9 @@ func _persist_bag_order(changes: Array) -> void:
 	if base_dir.is_empty():
 		return
 	var db_path := base_dir.path_join("equipment.json")
-	if not FileAccess.file_exists(db_path):
-		push_error("装备库不存在: " + db_path)
+	var text: String = ConfigStore.read_text(db_path)
+	if text.is_empty():
 		return
-	var text: String = FileAccess.get_file_as_string(db_path)
 	for ch in changes:
 		var eid: String = str(ch.get("eid", ""))
 		if eid.is_empty():
@@ -298,21 +297,9 @@ func _persist_bag_order(changes: Array) -> void:
 		var new_line := "   \"order\": %d%s" % [int(ch.get("order", 0)), comma]
 		text = text.substr(0, line_start) + new_line + text.substr(line_end)
 	# 事件写入：内容未变则不落盘；带 BOM 时写回保留
-	if text == FileAccess.get_file_as_string(db_path):
+	if ConfigStore.read_text(db_path) == text:
 		return
-	var raw := FileAccess.open(db_path, FileAccess.READ)
-	var has_bom := false
-	if raw:
-		has_bom = raw.get_8() == 0xEF and raw.get_8() == 0xBB and raw.get_8() == 0xBF
-		raw.close()
-	var f := FileAccess.open(db_path, FileAccess.WRITE)
-	if f == null:
-		push_error("背包排序写回失败（文件被占用?）: " + db_path)
-		return
-	if has_bom:
-		f.store_string(char(0xFEFF))
-	f.store_string(text)
-	f.close()
+	ConfigStore.write_text(db_path, text, true)
 	log.info("背包排序已写回 equipment.json: {} 项", changes.size())
 
 

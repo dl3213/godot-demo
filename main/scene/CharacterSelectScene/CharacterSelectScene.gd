@@ -265,16 +265,8 @@ func _start_bgm() -> void:
 # ═══════════════════════════════════════════════════════════════
 
 func _load_characters() -> void:
-	var file := FileAccess.open(CHAR_CONFIG_PATH, FileAccess.READ)
-	if file == null:
-		push_error("无法读取角色配置 ", CHAR_CONFIG_PATH)
-		return
-	var json := JSON.new()
-	if json.parse(file.get_as_text()) != OK:
-		push_error("JSON 解析失败")
-		return
-	file.close()
-	_characters = json.get_data().get("characters", [])
+	# 唯一读取入口（ConfigStore：BOM 剥离 + 解析失败带路径/行号上报）
+	_characters = ConfigStore.read_dict(CHAR_CONFIG_PATH).get("characters", [])
 
 
 # ═══════════════════════════════════════════════════════════════

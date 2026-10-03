@@ -18,44 +18,17 @@ func _ready() -> void:
 	config = read_json(configFilePath)
 	get_tree().debug_collisions_hint = SHOW_COLLISION_SHAPES
 
+## JSON 读写统一走 `ConfigStore`（单一入口：BOM 剥离/错误上报口径一致）。
+## ⚠️ 旧实现是无条件 `print("文件已保存")`（噪音），改为写成功时走日志。
 func write_json(file_path: String, data: Dictionary) -> bool:
-	var json_string = JSON.stringify(data, "\t")
-	
-	var file = FileAccess.open(file_path, FileAccess.WRITE)
-	if file == null:
-		var error = FileAccess.get_open_error()
-		push_error("文件打开失败: %s, 错误码: %d" % [file_path, error])
-		return false
-	
-	file.store_string(json_string)
-	file.close()
-	
-	print("文件已保存: ", file_path)
-	return true
+	var ok := ConfigStore.write_json(file_path, data)
+	if ok:
+		log.info("配置已保存: {}", file_path)
+	return ok
+
 
 func read_json(file_path: String) -> Dictionary:
-	if not FileAccess.file_exists(file_path):
-		push_error("文件不存在: ", file_path)
-		return {}
-	
-	var file = FileAccess.open(file_path, FileAccess.READ)
-	if file == null:
-		var error = FileAccess.get_open_error()
-		push_error("文件打开失败: %s, 错误码: %d" % [file_path, error])
-		return {}
-	
-	var content = file.get_as_text()
-	file.close()
-	
-	var json = JSON.new()
-	var parse_result = json.parse(content)
-	
-	if parse_result != OK:
-		push_error("JSON解析失败: ", json.get_error_message())
-		push_error("错误发生在第 %d 行: %s" % [json.get_error_line(), json.get_error_message()])
-		return {}
-	
-	return json.get_data()
+	return ConfigStore.read_dict(file_path)
 
 
 func configSave(data: Dictionary):

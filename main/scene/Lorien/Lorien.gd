@@ -71,7 +71,7 @@ func _ready() -> void:
 	log.info("Lorien._ready: 洛兰副本启动")
 	# 副本 BGM：PVF [music] M_FOREST_01_NEW → audio.xml FILE="music\forest01_new.ogg"（客户端散文件，不打包 NPK）；单曲列表=轮播循环。boss 曲待 pvfUtility 确认 dgn [music] 后追加
 	AudioManager.start_playlist(BGM_LIST, 1.5)
-	_data = CharacterConfig.parse_json_file(DUNGEON_JSON)
+	_data = ConfigStore.read_dict(DUNGEON_JSON)
 	if _data.is_empty():
 		push_error("Lorien: 副本数据缺失 " + DUNGEON_JSON)
 		return
