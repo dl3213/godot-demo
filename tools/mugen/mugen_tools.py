@@ -38,6 +38,35 @@ import sys
 
 
 # ---------------------------------------------------------------------------
+# 文本解码（2026-10-03 修）：MUGEN 人物包的 .cmd/.cns/.air/.def 多为 Shift-JIS(cp932)，
+# 早期实现按 `encoding="utf-8", errors="replace"` 读 → 每个日文字符的字节被替换成 U+FFFD，
+# **有损且不可逆**，再以 UTF-8 写进 commands.json / skills.json（Kyo / Leona 实测各上千处）。
+# 统一走 本模块 的 read_text/read_lines：utf-8-sig → cp932 → latin-1（仅兜底且告警）。
+# ---------------------------------------------------------------------------
+class MugenText:
+    """MUGEN 文本文件编码自动识别（严格解码，不再用 errors="replace"）。"""
+
+    ENCODINGS = ("utf-8-sig", "cp932", "latin-1")  # latin-1 永不抛错 → 只作最后兜底
+
+    @staticmethod
+    def read_text(path: str) -> str:
+        for enc in MugenText.ENCODINGS:
+            try:
+                with open(path, "r", encoding=enc) as f:
+                    raw = f.read()
+            except (UnicodeDecodeError, OSError):
+                continue
+            if enc == "latin-1":
+                print(f"[warn] {path}: utf-8 与 cp932 均解不开，回退 latin-1（可能乱码）")
+            return raw
+        raise OSError(f"无法读取文本: {path}")
+
+    @staticmethod
+    def read_lines(path: str) -> list:
+        return MugenText.read_text(path).splitlines()
+
+
+# ---------------------------------------------------------------------------
 # unpack <- mugen_unpack.py
 # ---------------------------------------------------------------------------
 class UnpackTool:
@@ -85,17 +114,9 @@ class UnpackTool:
 
     @staticmethod
     def parse_def(path: str) -> dict:
-        """解析 .def → {节名: {键: 值}}。UTF-8 带 BOM 剥离，失败回退 latin-1。"""
-        raw = None
-        for enc in ("utf-8-sig", "latin-1"):
-            try:
-                with open(path, "r", encoding=enc) as f:
-                    raw = f.read()
-                break
-            except (UnicodeDecodeError, OSError):
-                continue
-        if raw is None:
-            raise OSError(f"无法读取 .def: {path}")
+        """解析 .def → {节名: {键: 值}}。编码走 MugenText（utf-8-sig → cp932 → latin-1）。
+        ⚠️ 旧实现是 `utf-8-sig → latin-1`，而 latin-1 永不失败 → Shift-JIS 的 .def 会静默变乱码。"""
+        raw = MugenText.read_text(path)
 
         sections: dict = {}
         current: str = None
@@ -1113,8 +1134,7 @@ class AirTool:
     @staticmethod
     def parse_air(path: str) -> dict:
         """解析 .air → {action_no_str: {name, loopstart, frames[]}}。"""
-        with open(path, "r", encoding="utf-8", errors="replace") as f:
-            lines = f.read().splitlines()
+        lines = MugenText.read_lines(path)
 
         actions: dict = {}
         cur_id = None
@@ -1448,8 +1468,7 @@ class CmdTool:
     @staticmethod
     def parse_cmd(path: str) -> dict:
         """解析 .cmd → {"defaults": {...}, "commands": {name: {...}}, "remap": {...}}"""
-        with open(path, "r", encoding="utf-8", errors="replace") as f:
-            lines = f.read().splitlines()
+        lines = MugenText.read_lines(path)
 
         result = {"defaults": {}, "remap": {}, "commands": {}}
         section = None
@@ -1587,8 +1606,7 @@ class CnsTool:
     @staticmethod
     def parse_cns(path: str) -> dict:
         """解析单个 .cns → {"data": {}, "size": {}, "velocity": {}, "statedefs": []}"""
-        with open(path, "r", encoding="utf-8", errors="replace") as f:
-            lines = f.read().splitlines()
+        lines = MugenText.read_lines(path)
 
         out = {"data": {}, "size": {}, "velocity": {}, "statedefs": []}
         section = None
@@ -1759,8 +1777,7 @@ class SkillsTool:
     @staticmethod
     def parse_statedef_minus1(path: str) -> list:
         """解析文件的 [Statedef -1] 节 → [State] 块列表（支持多个 -1 节）。"""
-        with open(path, "r", encoding="utf-8", errors="replace") as f:
-            lines = f.read().splitlines()
+        lines = MugenText.read_lines(path)
 
         blocks = []
         in_sd = False
