@@ -4,31 +4,11 @@ extends Node2D
 
 signal level_completed
 
-const ARSON := preload("res://main/enemy/Arson/Arson.tscn")
-const DARK_SLAYER := preload("res://main/enemy/Dark Slayer/DarkSlayer.tscn")
-
+# ⚠️ 2026-10-03：原波次内容只有 Arson / Dark Slayer（两个敌人已删除）→ 本管理器现在**没有任何波次**。
+# 另外全项目没有场景/代码实例化 `LevelManager`（无 .tscn 实例、无消费者）＝**死代码**：要么补新敌人，要么整个删掉这个文件。
 const WAVE_DELAY: float = 2.0
 
-const WAVES: Array[Array] = [
-	[
-		{ "scene": ARSON, "pos": Vector2(400, 500) },
-		{ "scene": ARSON, "pos": Vector2(650, 500) },
-		{ "scene": ARSON, "pos": Vector2(1350, 500) },
-		{ "scene": DARK_SLAYER, "pos": Vector2(1550, 500) },
-	],
-	[
-		{ "scene": ARSON, "pos": Vector2(350, 500) },
-		{ "scene": ARSON, "pos": Vector2(1250, 500) },
-		{ "scene": ARSON, "pos": Vector2(1500, 500) },
-		{ "scene": DARK_SLAYER, "pos": Vector2(450, 500) },
-	],
-	[
-		{ "scene": ARSON, "pos": Vector2(300, 500) },
-		{ "scene": ARSON, "pos": Vector2(700, 500) },
-		{ "scene": ARSON, "pos": Vector2(1200, 500) },
-		{ "scene": DARK_SLAYER, "pos": Vector2(950, 500) },
-	],
-]
+const WAVES: Array[Array] = []
 
 var _current_wave: int = -1
 var _wave_active: bool = false
