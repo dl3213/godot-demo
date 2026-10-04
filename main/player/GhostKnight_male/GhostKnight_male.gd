@@ -6,6 +6,27 @@ class_name GhostKnight_male extends BasePlayerCharacter
 
 func _ready() -> void:
 	_setup()
+	_refresh_name_tag()
+
+## 头顶名字显示（场景静态 NameTag Label）：文本 = 当前转职名，**从角色 JSON 读取**
+## （`chr_attributes.growtype_names`，单一事实源）。转职切换（Tab → set_growtype）时同步刷新。
+func _refresh_name_tag() -> void:
+	var tag := get_node_or_null("NameTag") as Label
+	if tag == null:
+		return
+	var json_path: String = get_script().resource_path.get_base_dir().path_join(
+		get_script().resource_path.get_file().get_basename() + ".json")
+	var data: Dictionary = ConfigStore.read_dict(json_path)
+	var names: Array = (data.get("chr_attributes", {}) as Dictionary).get("growtype_names", [])
+	if names.is_empty():
+		return
+	var idx: int = clampi(growtype_index, 0, names.size() - 1)
+	tag.text = String(names[idx])
+
+## 转职切换：基类重建指令表后，刷新头顶名字为新职业名
+func set_growtype(idx: int) -> void:
+	super.set_growtype(idx)
+	_refresh_name_tag()
 
 ## 技能槽位 → 技能 key（当前仅槽 0 = 上挑；其余留空待后续技能）
 func _get_skill_key(slot: int) -> String:

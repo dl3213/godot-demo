@@ -65,6 +65,8 @@ var _transitioning := false
 var _minimap: Control = null
 var _cur_bgm_is_boss := false  # 当前 BGM 段：boss 房=M_FOREST_02，其余=M_FOREST_01_NEW（.map [sound] 段驱动）
 var _cell_order: Dictionary = {}  # Vector2i -> 推进序号（出生格=1 起 BFS，门徽记序号注入用）
+## 角色切换弹窗（` 键弹出，原地换人不切场景，2026-10-05）
+var _swap_window: CanvasLayer = null
 
 
 func _ready() -> void:
@@ -182,6 +184,41 @@ func _spawn_player() -> void:
 ##     副本不再代劳；此处只补副本特有的约定（玩家组）。
 func _patch_player() -> void:
 	_player.add_to_group("player")
+
+
+# ═══════════════════════════════════════════════════════════════
+# 角色切换（` 键：弹窗选人 → 原地替换玩家；副本状态不变：格/怪/门/相机/通关进度）
+# ═══════════════════════════════════════════════════════════════
+
+func _unhandled_input(event: InputEvent) -> void:
+	if event.is_action_pressed("ui_switch_character"):
+		_open_swap_window()
+		get_viewport().set_input_as_handled()
+
+
+func _open_swap_window() -> void:
+	var player := _player as BasePlayerCharacter
+	if _transitioning or player == null or player.current_state == BasePlayerCharacter.State.Dead:
+		return  # 走门过渡中不换人
+	if _swap_window == null:
+		_swap_window = preload("res://main/ui/CharacterSwapWindow.tscn").instantiate()
+		add_child(_swap_window)
+		_swap_window.character_selected.connect(_on_character_selected)
+	_swap_window.open(PlayerFactory.current_cid())
+
+
+func _on_character_selected(cid: String) -> void:
+	if cid == PlayerFactory.current_cid():
+		return
+	var new_player := PlayerFactory.swap_player(_player, cid, false)
+	if new_player == null:
+		push_error("Lorien: 角色替换失败 cid=" + cid)
+		return
+	Global.current_character_id = cid
+	_player = new_player
+	_patch_player()  # 重新入 "player" 组（AI 索敌约定）
+	GameHUD.ensure_bound(_player)
+	log.info("Lorien: 角色已替换为 {}", cid)
 
 
 

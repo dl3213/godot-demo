@@ -11,6 +11,16 @@ const TOGGLE_KEY := KEY_F3
 const DEFAULT_OFFSET := Vector2(-60, -140)
 const DEFAULT_SIZE := Vector2(300, 70)
 
+## 动态左右翻转（2026-10-05）：角色在屏幕偏左→面板显示在角色右侧；偏右→显示在左侧，
+## 避免贴屏幕边缘被裁。面板宽 255（=300-45），左右两套 offset 只差符号。
+const PANEL_W := 255.0
+const PANEL_GAP := 45.0        # 面板内缘离角色中轴的距离
+const PANEL_TOP := -30.0
+const PANEL_H := 60.0
+
+var _flipped_right := false    # 当前是否显示在右侧（缓存，避免每帧重写 offset）
+var _side_applied := false     # 是否已首次应用过左右布局（首帧强制应用一次）
+
 
 func _ready() -> void:
 	name = "DebugInfo"
@@ -37,6 +47,38 @@ func _process(_delta: float) -> void:
 		return
 	if visible:
 		text = _build_text(ch)
+		_update_side(ch)
+
+
+## 动态左右翻转：按角色在**屏幕**上的水平位置决定面板在角色左还是右。
+## 屏幕偏左（x < 视口半宽）→ 面板放右侧；屏幕偏右 → 面板放左侧。
+## 在编辑器（is_editor_hint）下不 flip，保留场景里摆的位置。
+func _update_side(ch: BasePlayerCharacter) -> void:
+	if Engine.is_editor_hint():
+		return
+	var vp := get_viewport()
+	if vp == null:
+		return
+	var screen_x: float = ch.get_global_transform_with_canvas().origin.x
+	var half_w: float = vp.get_visible_rect().size.x * 0.5
+	var want_right: bool = screen_x < half_w
+	if _side_applied and want_right == _flipped_right:
+		return
+	_side_applied = true
+	_flipped_right = want_right
+	if want_right:
+		# 面板在角色右侧：文字左对齐（从内缘 +PANEL_GAP 起排，贴角色）
+		offset_left = PANEL_GAP
+		offset_right = PANEL_GAP + PANEL_W
+		horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	else:
+		# 面板在角色左侧：文字右对齐（贴到内缘 -PANEL_GAP，贴角色）——
+		# ⚠️ 若仍用 LEFT，文字会从最左侧 -300 起排、离角色 255px，两侧视觉不对称
+		offset_left = -(PANEL_GAP + PANEL_W)
+		offset_right = -PANEL_GAP
+		horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	offset_top = PANEL_TOP
+	offset_bottom = PANEL_TOP + PANEL_H
 
 
 ## 状态枚举值 → 可读名称（与 BasePlayerCharacter._state_name 同源）

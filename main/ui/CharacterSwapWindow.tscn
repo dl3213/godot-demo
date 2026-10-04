@@ -1,0 +1,8 @@
+[gd_scene format=3 uid="uid://csw0ap1ch4r5a"]
+
+[ext_resource type="Script" path="res://main/ui/CharacterSwapWindow.gd" id="1_script"]
+
+[node name="CharacterSwapWindow" type="CanvasLayer"]
+process_mode = 2
+layer = 20
+script = ExtResource("1_script")

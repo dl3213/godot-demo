@@ -29,6 +29,7 @@ func _init() -> void:
 	frame_dir = FRAME_DIR_THROWER
 	frame_img = IMG_THROWER_BODY
 	frame_parts = IMG_THROWER_PARTS
+	display_name = "投掷哥布林"
 
 
 func _ready() -> void:

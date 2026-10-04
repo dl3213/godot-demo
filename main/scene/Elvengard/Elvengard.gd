@@ -29,6 +29,8 @@ var _player_instance: Node = null
 var _enter_triggered := false
 var _dungeon_select_window: CanvasLayer = null
 var _dungeon_gate_inside := false
+## 角色切换弹窗（` 键弹出，原地换人不切场景，2026-10-05）
+var _swap_window: CanvasLayer = null
 
 
 func _ready() -> void:
@@ -218,3 +220,38 @@ func _spawn_player() -> void:
 
 func _bind_hud() -> void:
 	GameHUD.ensure_bound(_player_instance)
+
+
+# ═══════════════════════════════════════════════════════════════
+# 角色切换（` 键：弹窗选人 → 原地替换玩家；场景状态不变）
+# ═══════════════════════════════════════════════════════════════
+
+func _unhandled_input(event: InputEvent) -> void:
+	if event.is_action_pressed("ui_switch_character"):
+		_open_swap_window()
+		get_viewport().set_input_as_handled()
+
+
+func _open_swap_window() -> void:
+	var player := _player_instance as BasePlayerCharacter
+	if player == null or player.current_state == BasePlayerCharacter.State.Dead:
+		return
+	if _swap_window == null:
+		_swap_window = preload("res://main/ui/CharacterSwapWindow.tscn").instantiate()
+		add_child(_swap_window)
+		_swap_window.character_selected.connect(_on_character_selected)
+	_swap_window.open(PlayerFactory.current_cid())
+
+
+func _on_character_selected(cid: String) -> void:
+	if cid == PlayerFactory.current_cid():
+		return  # 同角色不换
+	var new_player := PlayerFactory.swap_player(_player_instance, cid, false)
+	if new_player == null:
+		push_error("Elvengard: 角色替换失败 cid=" + cid)
+		return
+	# 更新全局 + 本地引用 + 重绑 HUD/相机（场景其余状态不动）
+	Global.current_character_id = cid
+	_player_instance = new_player
+	GameHUD.ensure_bound(_player_instance)
+	log.info("Elvengard: 角色已替换为 {}", cid)

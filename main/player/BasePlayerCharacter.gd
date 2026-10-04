@@ -1587,7 +1587,8 @@ func _skill_seq_key(seq: Array, key: String) -> String:
 
 
 ## 构建指令表：按当前转职过滤技能（_skills.json command_seq + growtype 归属 +
-## 动画存在于 anim_clips），同指令冲突时保留更专属（growtype 槽数少）的技能
+## 动画存在于 anim_clips），同指令冲突时保留更专属（growtype 槽数少）的技能。
+## ⚠️ growtype 过滤受 `_skill_growtype_restricted()` 钩子控制（2026-10-05 起**默认关**=全角色不按转职过滤）。
 func _build_skill_command_table() -> void:
 	if _skill_roster_loaded:
 		return
@@ -1604,14 +1605,15 @@ func _build_skill_command_table() -> void:
 		var seq: Variant = d.get("command_seq")
 		if not (seq is Dictionary) or (seq as Dictionary).is_empty():
 			continue
-		# 转职归属：growtype 含当前槽或基础槽 0（JSON 数值解析为 float，int() 归一比较）
+		# 转职归属：growtype 含当前槽或基础槽 0（JSON 数值解析为 float，int() 归一比较）。
+		# 钩子关闭（现行默认）时不按转职过滤，指令表收录全部有指令+有动画的技能。
 		var gts: Array = d.get("growtype", [])
 		var in_growtype := false
 		for gv in gts:
 			if int(gv) == growtype_index or int(gv) == 0:
 				in_growtype = true
 				break
-		if not in_growtype:
+		if _skill_growtype_restricted() and not in_growtype:
 			continue
 		# 动画必须存在于 anim_clips（大小写敏感，与 _collect_frames_for_anim 一致）
 		var anims: Array = d.get("animation", [])
@@ -1681,6 +1683,11 @@ func _try_cast_skill(skill: SkillData) -> void:
 	if current_state not in [State.Stay, State.Move]:
 		return
 
+	# 身体动画缺失时提前退出，避免不可用技能消耗 MP/冷却却没有任何表现。
+	# `_try_cast_skill` 后段仍保留同一门禁，负责真正进入 SkillActive 的安全检查。
+	if not _skill_has_body_anim(skill):
+		return
+
 	# MP check
 	if stats.mp < skill.mp_cost:
 		return
@@ -1699,45 +1706,53 @@ func _try_cast_skill(skill: SkillData) -> void:
 	if skm:
 		skm.start_cooldown(skill.skill_id, skill.cooldown)
 
-	# 进入 SkillActive 播放技能动画（+ 特效）：仅当技能首段动画确实存在时才进入。
-	# ⚠️ 若动画缺失仍进入，_play_animation 会跳过 play()，旧动画（loop=true）的 is_playing() 恒真
-	# → _process 的 skill_playing 分支永久阻塞、角色锁死（2026-09-26 教训）。故加存在性门禁。
-	if _skill_has_body_anim(skill):
-		current_skill_data = skill
-		# 多段技能动画队列：animation_names 非空时按序播放（按键推进，非自动衔接）。
-		# 经 `_filter_skill_animation_names()` 过滤——默认恒等（其它职业/技能零影响）；
-		# 子类可覆盖做"按当前装备武器筛选变体"（如男鬼里·鬼剑术 5 武器 16 段）。
-		_skill_anim_queue.clear()
-		_skill_anim_queue.assign(_filter_skill_animation_names(skill))
-		_skill_anim_total = _skill_anim_queue.size()
-		_skill_combo_step = 0
-		_skill_combo_timer = 0.0
-		skill_playing = true
-		_change_state(State.SkillActive)
-		skill_used.emit(skill.skill_id)
-		# 播放技能特效（packed atlas + manifest）
-		var fx := _get_skill_effect_cfg(skill.skill_id)
-		if not fx.is_empty():
-			_play_skill_effect(fx, 0, "", _get_skill_effect_variant(skill))
-	else:
-		# 动画缺失（素材未就绪）：只走基本逻辑（MP/冷却已扣），不进入 SkillActive
-		skill_used.emit(skill.skill_id)
+	current_skill_data = skill
+	# 多段技能动画队列：animation_names 非空时按序播放（按键推进，非自动衔接）。
+	# 经 `_filter_skill_animation_names()` 过滤——默认恒等（其它职业/技能零影响）；
+	# 子类可覆盖做"按当前装备武器筛选变体"（如男鬼里·鬼剑术 5 武器 16 段）。
+	_skill_anim_queue.clear()
+	_skill_anim_queue.assign(_filter_skill_animation_names(skill))
+	_skill_anim_total = _skill_anim_queue.size()
+	_skill_combo_step = 0
+	_skill_combo_timer = 0.0
+	skill_playing = true
+	_change_state(State.SkillActive)
+	skill_used.emit(skill.skill_id)
+	# 播放技能特效（packed atlas + manifest）
+	var fx := _get_skill_effect_cfg(skill.skill_id)
+	if not fx.is_empty():
+		_play_skill_effect(fx, 0, "", _get_skill_effect_variant(skill))
 
 	# 技能音效（sound 字段 → AudioManager.sfx 事件）+ 释放音/喊声（cast_sound / cast_voice）
 	_play_skill_sfx(skill.skill_id)
 	_play_skill_cast_sfx(skill.skill_id)
 
 
-## 技能首段身体动画是否存在于当前 SpriteFrames（含大小写兜底）。决定能否进入 SkillActive。
+## 技能首段身体动画是否存在于当前 SpriteFrames（含大小写兜底）**且有帧**。
+## 决定能否进入 SkillActive——动画缺失/0 帧仍进入会导致 _play_animation 跳过 play()、
+## 旧动画（loop=true）的 is_playing() 恒真 → _process 的 skill_playing 分支永久阻塞、
+## 角色锁死（2026-09-26 教训）。任何缺失都 push_warning 精确报告（技能 key + 动画名 + 原因），
+## 不做静默失败。
 func _skill_has_body_anim(skill: SkillData) -> bool:
-	if skill == null or skill.animation_names.is_empty():
+	if skill == null:
+		return false
+	if skill.animation_names.is_empty():
+		push_warning("技能 %s：skills.json 的 animation 列表为空（无身体动画数据）→ 跳过 SkillActive（防锁死）" % skill.skill_id)
 		return false
 	if not (animated_sprite and animated_sprite.sprite_frames):
+		push_warning("技能 %s：SpriteFrames 未就绪 → 跳过 SkillActive（防锁死）" % skill.skill_id)
 		return false
 	var an: String = skill.animation_names[0]
-	if animated_sprite.sprite_frames.has_animation(an):
-		return true
-	return _find_animation_case_insensitive(an) != ""
+	var resolved := an
+	if not animated_sprite.sprite_frames.has_animation(an):
+		resolved = _find_animation_case_insensitive(an)
+		if resolved == "":
+			push_warning("技能 %s：首段动画 '%s' 不在 anim_clips/SpriteFrames（角色主 JSON 缺该 clip）→ 跳过 SkillActive（防锁死）" % [skill.skill_id, an])
+			return false
+	if animated_sprite.sprite_frames.get_frame_count(resolved) <= 0:
+		push_warning("技能 %s：动画 '%s' 条目存在但 0 帧（帧号越出身体帧表/帧未加载）→ 跳过 SkillActive（防锁死）" % [skill.skill_id, resolved])
+		return false
+	return true
 
 
 ## 技能动画名筛选钩子（**默认恒等**）：返回本次施放实际要播放的动画名序列。
@@ -1898,16 +1913,16 @@ func get_hotbar() -> Dictionary:
 	return _hotbar_json
 
 
-## 技能快捷栏施放入口：按 skill key 施放。含 growtype 合法性判定——不属于当前转职槽的技能
-## 直接忽略（避免快捷键在非对应转职误触发）。返回是否已尝试施放；状态/MP/冷却门禁仍由
-## _try_cast_skill 内部处理（静默失败）。
+## 技能快捷栏施放入口：按 skill key 施放。growtype 判定受 `_skill_growtype_restricted()` 钩子控制
+## （2026-10-05 起默认关 = 全角色不按转职过滤，hotbar 全技能放开）。返回是否已尝试施放；
+## 状态/MP/冷却门禁仍由 _try_cast_skill 内部处理（静默失败）。
 func try_cast_skill_key(skill_key: String) -> bool:
 	if skill_key.is_empty():
 		return false
 	var entry: Variant = _get_skills_json().get(skill_key)
 	if not (entry is Dictionary):
 		return false
-	if not _skill_in_current_growtype(entry as Dictionary):
+	if _skill_growtype_restricted() and not _skill_in_current_growtype(entry as Dictionary):
 		return false
 	var skill: SkillData = _build_skill_data(skill_key)
 	if skill == null:
@@ -1986,6 +2001,13 @@ func _skill_in_current_growtype(entry: Dictionary) -> bool:
 	for v in gv:
 		if int(v) == growtype_index or int(v) == 0:
 			return true
+	return false
+
+
+## 技能是否受转职槽（growtype）限制的钩子（指令表与 hotbar 施放共用）。
+## **2026-10-05 用户要求：所有角色取消技能转职限制** → 默认 `false`（不再按 growtype 过滤）。
+## 保留该钩子供将来需要按转职限制时子类覆盖为 `true`。
+func _skill_growtype_restricted() -> bool:
 	return false
 
 
@@ -3161,11 +3183,22 @@ func _build_sprite_frames_from_inline() -> void:
 	animated_sprite.play()
 
 
+## 「hold 到脚本/下一次输入」标记帧阈值（ms）。PVF 把这类标记解析成超大毫秒
+## （实测 9999/15000），本引擎按字面播放会长时间锁操作（技能段尤其明显）→ 超阈值统一压到 0.5s。
+const HOLD_FRAME_THRESHOLD_MS := 3000
+const HOLD_FRAME_CAP_SEC := 0.5
+
+
 ## 逐帧时长（秒）：取 clip 的 delay[i]（ms）；无该帧数据则 1.0（退回由 fps 决定）。
+## ⚠️ 超大 delay（≥ HOLD_FRAME_THRESHOLD_MS）视为 PVF「hold」标记，压到 HOLD_FRAME_CAP_SEC，
+## 避免单帧长时间冻结（正常 delay 不受影响）。
 func _clip_frame_dur(delays: Array, i: int) -> float:
 	if i < 0 or i >= delays.size():
 		return 1.0
-	return maxf(0.016, float(delays[i]) / 1000.0)
+	var ms := float(delays[i])
+	if ms >= float(HOLD_FRAME_THRESHOLD_MS):
+		return HOLD_FRAME_CAP_SEC
+	return maxf(0.016, ms / 1000.0)
 
 
 # ============================================================================
@@ -3545,7 +3578,7 @@ func _emit_skill_audio(res_path: String, volume_db: float = 0.0, is_voice: bool 
 	var bus := get_tree().root.get_node_or_null("EventBus")
 	if bus == null or res_path.is_empty():
 		return
-	var code := _pvf_char_code()
+	var code := _sound_char_code()
 	if code.is_empty():
 		return
 	var stream := DnfRuntimeAssets.sound_stream_any(code, res_path.get_file(), _char_name)

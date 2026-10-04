@@ -6,6 +6,54 @@ class_name GhostKnight_female extends BasePlayerCharacter
 
 func _ready() -> void:
 	_setup()
+	_refresh_name_tag()
+
+## 头顶名字显示（场景静态 NameTag Label）：文本 = 当前转职名，**从角色 JSON 读取**
+## （`chr_attributes.growtype_names`）。转职切换（Tab → set_growtype）时同步刷新。
+## ⚠️ JSON 有 6 项（末位占位），本角色 `.gd` 的 `_get_growtype_names()` 只有 5 项 → Tab 只到 index 4。
+func _refresh_name_tag() -> void:
+	var tag := get_node_or_null("NameTag") as Label
+	if tag == null:
+		return
+	var json_path: String = get_script().resource_path.get_base_dir().path_join(
+		get_script().resource_path.get_file().get_basename() + ".json")
+	var data: Dictionary = ConfigStore.read_dict(json_path)
+	var names: Array = (data.get("chr_attributes", {}) as Dictionary).get("growtype_names", [])
+	if names.is_empty():
+		return
+	var idx: int = clampi(growtype_index, 0, names.size() - 1)
+	tag.text = String(names[idx])
+
+## 转职切换：基类重建指令表后，刷新头顶名字为新职业名
+func set_growtype(idx: int) -> void:
+	super.set_growtype(idx)
+	_refresh_name_tag()
+
+
+## 女鬼帝国剑术按当前装备筛选身体动画变体，避免把短剑/太刀/钝器/巨剑整套连播。
+func _filter_skill_animation_names(skill: SkillData) -> Array:
+	var all: Array = skill.animation_names.duplicate() if skill else []
+	if skill == null or not skill.skill_id.contains("weaponcombo"):
+		return all
+	var groups := {
+		"ssword": "weaponcomboshort",
+		"katana": "weaponcombokatana",
+		"club": "weaponcomboclub",
+		"hsword": "weaponcomboheavy",
+	}
+	var weapon_type := _get_weapon_type()
+	if not groups.has(weapon_type):
+		push_warning("女鬼帝国剑术：未知武器类型 '%s'，不做变体筛选" % weapon_type)
+		return all
+	var prefix: String = groups[weapon_type]
+	var picked: Array = []
+	for anim in all:
+		if String(anim).begins_with(prefix):
+			picked.append(anim)
+	if picked.is_empty():
+		push_warning("女鬼帝国剑术：武器分组 '%s' 没有匹配动画" % prefix)
+		return all
+	return picked
 
 ## 普攻挥击音效：按当前装备武器类型分派（katana→swda / ssword→swdb / hsword→swdc / club→blunt / beamsword→beamswd）
 ## 对应 audio.xml 女剑士（swordman_f）标签：R_SWDA / R_SWDB / R_SWDC / R_BLUNT / R_BEAMSWD

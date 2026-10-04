@@ -18,6 +18,56 @@ const KEY_SLOTS: Dictionary = {
 }
 
 
+## 按当前玩家 hotbar 刷新图标。
+## 图标唯一来源 = 该角色 skills JSON 的 `icon_img` + `icon_index`（NPK 直读，与
+## SkillShopWindow 同链路）；不再沿用 GameHUD.tscn 静态写死的男鬼图标。
+## 未映射的槽位、或取不到图标的槽位：清空贴图并隐藏（避免残留男鬼图标）。
+func refresh_hotbar(hotbar: Dictionary, player: Node = null) -> void:
+	for action: String in KEY_SLOTS:
+		var slot_name: String = KEY_SLOTS[action]
+		var icon := get_node_or_null("Slots/%s/Icon" % slot_name) as TextureRect
+		if icon == null:
+			continue
+		var skill_key := str(hotbar.get(action, ""))
+		if skill_key.is_empty():
+			icon.texture = null
+			icon.visible = false
+			continue
+		var tex := _skill_icon_texture(skill_key, player)
+		icon.texture = tex
+		icon.visible = tex != null
+
+
+## 技能图标：skills JSON 的 icon_img + icon_index → DnfRuntimeAssets NPK 直读。
+## 读不到返回 null（DnfRuntimeAssets 已 push_warning），由调用方隐藏该槽图标——
+## 遵循项目「素材单一事实源、不回落」约定。
+func _skill_icon_texture(skill_key: String, player: Node) -> Texture2D:
+	if player == null or not player.has_method("_get_skills_json"):
+		return null
+	var entry: Variant = player._get_skills_json().get(skill_key)
+	if not (entry is Dictionary):
+		return null
+	var img := str((entry as Dictionary).get("icon_img", ""))
+	if img.is_empty():
+		return null
+	var char_dir := _icon_char_dir(entry as Dictionary, player)
+	return DnfRuntimeAssets.img_frame_texture(
+		img, int((entry as Dictionary).get("icon_index", -1)), char_dir)
+
+
+## 角色目录名（res://main/player/<char>/npk/ 的 <char>）：优先 icon_path（assets/dnf/<char>/icon/…），
+## 其次问玩家 character_id。NPK 直读定位项目内 npk/ 副本用。
+func _icon_char_dir(skill: Dictionary, player: Node) -> String:
+	var parts: PackedStringArray = str(skill.get("icon_path", "")).split("/")
+	if parts.size() >= 3 and parts[0] == "assets" and parts[1] == "dnf":
+		return parts[2]
+	if player != null:
+		var cid: Variant = player.get("character_id")
+		if cid != null and str(cid) != "":
+			return str(cid)
+	return ""
+
+
 func _ready() -> void:
 	set_process_unhandled_input(true)
 

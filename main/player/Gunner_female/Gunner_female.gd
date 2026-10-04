@@ -4,6 +4,27 @@ class_name Gunner_female extends BasePlayerCharacter
 ## 来源标记：本角色出自哪条素材链（DNF 原版 = "dnf"；MUGEN 侧角色为 "mugen"）
 @export var from: String = "dnf"
 
+## 头顶名字显示（场景静态 NameTag Label）：文本 = 当前转职名，**从角色 JSON 读取**
+## （`chr_attributes.growtype_names`）。转职切换（Tab → set_growtype）时同步刷新。
+## ⚠️ JSON 有 6 项（末位占位），本角色 `.gd` 的 `_get_growtype_names()` 只有 5 项 → Tab 只到 index 4。
+func _refresh_name_tag() -> void:
+	var tag := get_node_or_null("NameTag") as Label
+	if tag == null:
+		return
+	var json_path: String = get_script().resource_path.get_base_dir().path_join(
+		get_script().resource_path.get_file().get_basename() + ".json")
+	var data: Dictionary = ConfigStore.read_dict(json_path)
+	var names: Array = (data.get("chr_attributes", {}) as Dictionary).get("growtype_names", [])
+	if names.is_empty():
+		return
+	var idx: int = clampi(growtype_index, 0, names.size() - 1)
+	tag.text = String(names[idx])
+
+## 转职切换：基类重建指令表后，刷新头顶名字为新职业名
+func set_growtype(idx: int) -> void:
+	super.set_growtype(idx)
+	_refresh_name_tag()
+
 # 显式 preload（不依赖 class_name 缓存，headless/新文件环境均可用）
 const BulletScript := preload("res://main/combat/Bullet.gd")
 const ShellScript := preload("res://main/combat/ShellCasing.gd")
@@ -184,6 +205,7 @@ var _shell_count: int = 0
 
 func _ready() -> void:
 	_setup()
+	_refresh_name_tag()
 
 
 ## 左轮首尾音播放（事件驱动 → AudioManager.sfx 多声部，与枪声/序列音叠加）。

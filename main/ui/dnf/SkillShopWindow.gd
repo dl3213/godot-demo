@@ -82,6 +82,12 @@ func _filter_active_skills() -> void:
 		var type_str: String = skill.get("type", "")
 		if "[active]" not in type_str:
 			continue
+		var restrict_growtype := true
+		if _player != null and _player.has_method("_skill_growtype_restricted"):
+			restrict_growtype = _player._skill_growtype_restricted()
+		if not restrict_growtype:
+			_active_skills.append(skill)
+			continue
 		var growtypes = skill.get("growtype", [])
 		if typeof(growtypes) == TYPE_INT:
 			growtypes = [growtypes]

@@ -23,6 +23,8 @@ var _runtime_textures: Array = []
 @export var attack_range: float = 60.0
 ## 面向（1 右 / -1 左），HitBox 判定盒随面向翻转
 var facing: int = 1
+## 头顶名字（场景静态 NameTag Label）；子类覆盖（如投掷哥布林）
+var display_name: String = "哥布林"
 
 
 func _ready() -> void:
@@ -47,6 +49,15 @@ func _ready() -> void:
 	ai_state_machine.add_state(AIStateMachine.StateType.DEATH, State_Death.new())
 	ai_state_machine.add_state(AIStateMachine.StateType.ALERT, State_Alert.new())
 	ai_state_machine.switch_state(AIStateMachine.StateType.IDLE)
+
+	_update_name_tag()
+
+
+## 头顶名字（NameTag Label）：显示 display_name（子类可覆盖后重调）
+func _update_name_tag() -> void:
+	var tag := get_node_or_null("NameTag") as Label
+	if tag:
+		tag.text = display_name
 
 
 func _physics_process(_delta: float) -> void:
