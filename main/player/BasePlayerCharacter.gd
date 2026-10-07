@@ -82,6 +82,15 @@ var box_painter: BoxPainterScript = null
 # 实际可见的是 Equipment 下的 skin/coat/weapon 层——跳跃 Z 位移必须作用到这里。
 var visual_root: Node2D = null
 
+# 动画进度条（头顶名字上方，tscn 根下静态 ColorRect：AnimBarBg 背景 / AnimBarFill 金色填充；
+# AnimName Label 可选——进度条上方显示当前动画名，缺该节点不影响进度条）：
+# 惰性解析一次（_anim_bar_resolved 哨兵防逐帧重试/告警刷屏）；tscn 里 visible=false 保编辑器干净，
+# 首次成功解析后由运行时打开（_update_anim_bar 在编辑器 guard 之后调用，@tool 不会写回场景）。
+var _anim_bar_bg: ColorRect = null
+var _anim_bar_fill: ColorRect = null
+var _anim_bar_name: Label = null
+var _anim_bar_resolved: bool = false
+
 # State variables
 var current_state: State = State.Stay
 var previous_state: State = State.Stay
@@ -1146,6 +1155,9 @@ func _process(delta: float) -> void:
 			_editor_show_native_frames()
 		return
 
+	# 动画进度条：始终跟踪当前动画进度（所有动画都显示；编辑器下上面已 return，不会改写场景）
+	_update_anim_bar()
+
 	# MP 回复：按 chr_attributes 的 "MP regen speed"（此前该属性零消费 → 高耗蓝技能只能放一次）
 	if stats and current_state != State.Dead:
 		var mp_cap := stats.mp_max
@@ -1356,6 +1368,67 @@ func _process(delta: float) -> void:
 	# Input: only in non-action states
 	if current_state not in attack_states + [State.Skill1, State.Skill2, State.SkillActive, State.Dash, State.Dead]:
 		_handle_input()
+
+
+# ============================================================================
+# Animation progress bar（头顶名字上方：当前动画 start→end 进度）
+# ============================================================================
+
+## 每帧把头顶进度条填到"当前动画已播比例"（所有动画都显示，含 idle/移动循环）。
+## 进度按**时间加权**而非帧数——.ani 的逐帧 delay 已烘成 SpriteFrames 帧时长
+## （hold 帧压 0.5s、正常帧 ≥0.016s），按帧数算会在 hold 帧严重失真；
+## speed_scale 不参与比值（acc/total 同乘约掉），hitstop/蓄力冻结 speed_scale=0 时
+## frame_progress 也冻结 → 进度条随动画时钟一起停，正是期望行为。
+func _update_anim_bar() -> void:
+	# 惰性解析 tscn 静态节点：成功 → 首次打开显隐；失败 → 只告警一次（哨兵不逐帧重试）
+	if not _anim_bar_resolved:
+		_anim_bar_bg = get_node_or_null("AnimBarBg") as ColorRect
+		_anim_bar_fill = get_node_or_null("AnimBarFill") as ColorRect
+		_anim_bar_name = get_node_or_null("AnimName") as Label  # 可选：缺标签只影响名字显示，不影响进度条
+		_anim_bar_resolved = true
+		if _anim_bar_bg == null or _anim_bar_fill == null:
+			push_warning("%s：场景缺少 AnimBarBg/AnimBarFill（根下 ColorRect）→ 动画进度条不显示" % character_id)
+			_anim_bar_bg = null
+			_anim_bar_fill = null
+			_anim_bar_name = null
+			return
+		# tscn 里两者 visible=false（编辑器保持干净），运行时首次成功解析后打开
+		_anim_bar_bg.visible = true
+		_anim_bar_fill.visible = true
+		if _anim_bar_name != null:
+			_anim_bar_name.visible = true
+	if not is_instance_valid(_anim_bar_bg) or not is_instance_valid(_anim_bar_fill):
+		return
+	if not is_instance_valid(animated_sprite):
+		return
+
+	# 时间加权进度：acc = 当前帧之前的总时长 + 当前帧内已过比例；p = acc / 全动画总时长
+	var sf := animated_sprite.sprite_frames
+	var anim := animated_sprite.animation
+	if sf == null or not sf.has_animation(anim) or sf.get_frame_count(anim) <= 0:
+		return
+	var n := sf.get_frame_count(anim)
+	var f := clampi(animated_sprite.frame, 0, n - 1)
+	var total := 0.0
+	for i in n:
+		total += sf.get_frame_duration(anim, i)
+	if total <= 0.0:
+		return
+	var p: float
+	if f == n - 1 and not animated_sprite.is_playing():
+		p = 1.0  # 动画播完停在末帧 → 进度条补到 100%（"表示当前动画的开始和结束"）
+	else:
+		var acc := 0.0
+		for i in f:
+			acc += sf.get_frame_duration(anim, i)
+		acc += sf.get_frame_duration(anim, f) * animated_sprite.frame_progress
+		p = clampf(acc / total, 0.0, 1.0)
+	# 填充宽度 = 背景全宽 × p（fill 与 bg 同偏移起步，只推 offset_right）
+	_anim_bar_fill.offset_right = _anim_bar_fill.offset_left + (_anim_bar_bg.offset_right - _anim_bar_bg.offset_left) * p
+	# 标签同步当前动画名（仅变化时写，避免逐帧字符串 churn；上方早退守卫路径保持原文本）
+	var anim_name := String(animated_sprite.animation)
+	if _anim_bar_name != null and is_instance_valid(_anim_bar_name) and _anim_bar_name.text != anim_name:
+		_anim_bar_name.text = anim_name
 
 
 # ============================================================================
