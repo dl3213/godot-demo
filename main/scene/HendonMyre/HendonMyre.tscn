@@ -1,0 +1,52 @@
+; 赫顿玛尔（HendonMyre）—— T0-3 子包骨架（仿 Elvengard 节点化：静态节点建于场景，脚本只管行为）
+; 分组节点名 = PVF 层标签（manifest placements[*].layer），勿自创同义词、勿改名。
+; ⚠️ 全部 z_index 为**暂定值**：权威「层标签→z_index 映射表」由 T0-4 定稿后回填本文件与 素材来源.md。
+; 内容（tile 平铺/摆件落位/视差接入）由 T0-4 填充；本骨架只保证可实例化。
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://main/scene/HendonMyre/HendonMyre.gd" id="1"]
+
+[node name="HendonMyre" type="Node2D"]
+script = ExtResource("1")
+
+; ── 视差组（manifest mapMeta：farScroll 50 / middleScroll 90 / nearScroll 110 照抄接入，T0-4）
+[node name="far" type="Node2D" parent="."]
+z_index = -40
+
+[node name="middle" type="Node2D" parent="."]
+z_index = -35
+
+[node name="near" type="Node2D" parent="."]
+z_index = -15
+
+; ── 层标签组（back→front；below 当前无放置但按笔记层标签规范必须建组）
+[node name="distantback" type="Node2D" parent="."]
+z_index = -30
+
+[node name="middleback" type="Node2D" parent="."]
+z_index = -25
+
+[node name="closeback" type="Node2D" parent="."]
+z_index = -20
+
+[node name="bottom" type="Node2D" parent="."]
+z_index = -10
+
+[node name="below" type="Node2D" parent="."]
+z_index = -5
+
+[node name="normal" type="Node2D" parent="."]
+z_index = 0
+
+; ── 运行时挂载点（玩家挂这里；z 默认 0 → 与 normal 同 z 时按树序画在其上）
+[node name="PlayerContainer" type="Node2D" parent="."]
+
+; ── 相机（初始取视口中心 1119×600/2；limit/跟随/行走带由 T0-5 标定）
+[node name="Camera2D" type="Camera2D" parent="."]
+position = Vector2(559.5, 300)
+position_smoothing_enabled = true
+position_smoothing_speed = 8.0
+
+; ── 本地 BGM 占位节点（计划 T0-3 所列；无流不自播）
+;    播放机制按 decisions.md 定稿 = AudioManager.start_playlist 单曲（T0-7 实现，届时定本节点去留）
+[node name="BGM" type="AudioStreamPlayer" parent="."]
