@@ -1,7 +1,17 @@
-; 赫顿玛尔（HendonMyre）—— T0-3 子包骨架（仿 Elvengard 节点化：静态节点建于场景，脚本只管行为）
+; 赫顿玛尔（HendonMyre）—— T0-3 子包骨架 + T0-4 场景搭建（视差接入 / 层→z 定稿）
 ; 分组节点名 = PVF 层标签（manifest placements[*].layer），勿自创同义词、勿改名。
-; ⚠️ 全部 z_index 为**暂定值**：权威「层标签→z_index 映射表」由 T0-4 定稿后回填本文件与 素材来源.md。
-; 内容（tile 平铺/摆件落位/视差接入）由 T0-4 填充；本骨架只保证可实例化。
+; `tile` 组名 = PVF map 段 `[tile]`（非层标签；同组承载 `[extended tile]`，两者 y 不同、不重叠）。
+;
+; ── 权威「层标签→z_index 映射表」（T0-4 定稿，回填自 素材来源.md §3；back→front）
+;   far/distantback  -40   ← [background animation] far00（scroll 50 → scroll_scale 0.5）
+;   middle/middleback-35   ← [background animation] mid00（scroll 90 → scroll_scale 0.9）
+;   tile             -30   ← [tile] hm01×16 (y=-120) + [extended tile]×16 (y=400)
+;   closeback        -20   ← 建筑/门面：gate00/str07 底越过墙基线 222 → 必须盖住地面
+;   bottom           -10   ← hmbrltile01（0..224×222..360，必须盖住地面）+ hmplazawall×2（渐变阴影，必须盖墙基+地面）
+;   below             -5   ← 本图 0 放置，按层标签规范建组（占位）
+;   normal            0    ← 灯柱/草/gate03 盖住墙面与地面（hmstreetlamp 内容 115..202 压墙）
+;   near             +10   ← near scroll 110 > 100（快于相机 = 前景）；本图无 near 层内容，组保留待用
+;   依据链见 素材来源.md §3；实证数据（墙基线 222 / 内容带 / 密度）见 .sisyphus/notepads/hendonmyre/learnings.md
 [gd_scene format=3]
 
 [ext_resource type="Script" path="res://main/scene/HendonMyre/HendonMyre.gd" id="1"]
@@ -9,22 +19,35 @@
 [node name="HendonMyre" type="Node2D"]
 script = ExtResource("1")
 
-; ── 视差组（manifest mapMeta：farScroll 50 / middleScroll 90 / nearScroll 110 照抄接入，T0-4）
-[node name="far" type="Node2D" parent="."]
+; ── 视差组（Parallax2D；scroll_scale.x = mapMeta scroll/100 照抄，y=1 洛兰 Lorien.tscn 先例）
+;    ⚠️ Parallax2D 的属性是 scroll_scale（语义=滚动速度倍率，同 ParallaxLayer.motion_scale；
+;    motion_scale 是 ParallaxLayer 的属性，写在这里会加载报错）——2026-10-07 实测属性清单定案
+;    子精灵由 HendonMyre.gd 按 manifest 平铺（far 640px / mid 895px，按图宽铺满 3584px + 视口）
+[node name="far" type="Parallax2D" parent="."]
+z_index = -40
+scroll_scale = Vector2(0.5, 1)
+
+[node name="middle" type="Parallax2D" parent="."]
+z_index = -35
+scroll_scale = Vector2(0.9, 1)
+
+[node name="near" type="Parallax2D" parent="."]
+z_index = 10
+scroll_scale = Vector2(1.1, 1)
+
+; ── 层标签组（back→front；组名=PVF 层标签，勿改名）
+;    ⚠️ distantback/middleback 在本图为**空组**：该两标签在 map 里唯一的放置是
+;    far00/mid00 两个 [background animation]，它们必须进视差组才有滚动 → 归 far/middle。
+;    两组 z 与视差组同值（同层），日后若有静态放置直接挂这里。
+[node name="distantback" type="Node2D" parent="."]
 z_index = -40
 
-[node name="middle" type="Node2D" parent="."]
+[node name="middleback" type="Node2D" parent="."]
 z_index = -35
 
-[node name="near" type="Node2D" parent="."]
-z_index = -15
-
-; ── 层标签组（back→front；below 当前无放置但按笔记层标签规范必须建组）
-[node name="distantback" type="Node2D" parent="."]
+; ── 平铺组（PVF [tile] + [extended tile] 段；子精灵 y 由 GD 常量 TILE_Y/EXT_TILE_Y 定）
+[node name="tile" type="Node2D" parent="."]
 z_index = -30
-
-[node name="middleback" type="Node2D" parent="."]
-z_index = -25
 
 [node name="closeback" type="Node2D" parent="."]
 z_index = -20
