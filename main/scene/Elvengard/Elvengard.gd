@@ -17,6 +17,8 @@ const SCENE_RIGHT: float = 2688.0
 ## 副本门配置（洛兰 worldmap，源自 PVF town/elvengard.twn [dungeon gate] 1）
 const DUNGEON_CONFIG_PATH := "res://config/dungeons.json"
 const DUNGEON_SELECT_SCENE := preload("res://main/ui/dnf/DungeonSelectWindow.tscn")
+## 世界地图（N 键；节点化 tscn，取代旧 TownMap.new() 纯代码构建）
+const TOWN_MAP_SCENE := preload("res://main/ui/TownMap.tscn")
 ## 副本门触发区（RdgHouse 前；玩家无碰撞体故用位置轮询而非 Area2D）
 const DUNGEON_GATE_ZONE := Rect2(2400, 360, 160, 160)
 
@@ -68,7 +70,7 @@ func _connect_entrance() -> void:
 
 	# 菜单
 	add_child(TownMenu.new())
-	add_child(TownMap.new())
+	add_child(TOWN_MAP_SCENE.instantiate())
 	tree_exiting.connect(_on_before_exit)
 	log.info("Elvengard._ready: 完成, 子节点={}", get_child_count())
 

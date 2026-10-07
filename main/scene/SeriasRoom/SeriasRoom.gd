@@ -15,6 +15,8 @@ const BGM_LIST: Array[String] = [
 	"res://main/scene/SeriasRoom/assets/bgm/Dungeon and Fighter - 赛丽亚的旅馆(ACT.5-大转移前) - gate new.mp3",
 	"res://main/scene/SeriasRoom/assets/bgm/Dungeon and Fighter - 赛丽亚的旅馆(大转移) - seria gate.mp3",
 ]
+## 世界地图（N 键；节点化 tscn，取代旧 TownMap.new() 纯代码构建）
+const TOWN_MAP_SCENE := preload("res://main/ui/TownMap.tscn")
 
 @onready var _player_container: Node2D = $PlayerContainer
 @onready var _camera: Camera2D = $Camera2D
@@ -59,7 +61,7 @@ func _ready() -> void:
 	_exit_area.body_exited.connect(_on_exit_area_exited)
 	tree_exiting.connect(_on_before_exit)
 	add_child(TownMenu.new())
-	add_child(TownMap.new())
+	add_child(TOWN_MAP_SCENE.instantiate())
 	log.info("SeriasRoom._ready: 完成, 子节点={}", get_child_count())
 
 
