@@ -5,61 +5,206 @@
 [gd_scene format=3]
 
 [ext_resource type="Script" path="res://main/scene/HendonMyre/HendonMyre.gd" id="1"]
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_s16as"]
+size = Vector2(22, 187)
 
-[node name="HendonMyre" type="Node2D"]
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_pad1h"]
+size = Vector2(23, 150)
+
+[node name="HendonMyre" type="Node2D" unique_id=106997021]
 script = ExtResource("1")
 area_id = 7
+metadata/baked = true
 
-; ── 视差组（a5 map 无 [background animation] → _build_backgrounds 0 条，组空置保留；scroll_scale 同蓝本）
-[node name="far" type="Parallax2D" parent="."]
+[node name="far" type="Parallax2D" parent="." unique_id=1206662687]
 z_index = -40
 scroll_scale = Vector2(0.5, 1)
 
-[node name="middle" type="Parallax2D" parent="."]
+[node name="far00_00" type="Sprite2D" parent="far" unique_id=2071383277]
+position = Vector2(0, -80)
+texture = null
+centered = false
+
+[node name="far00_01" type="Sprite2D" parent="far" unique_id=535377820]
+position = Vector2(640, -80)
+texture = null
+centered = false
+
+[node name="far00_02" type="Sprite2D" parent="far" unique_id=366719487]
+position = Vector2(1280, -80)
+texture = null
+centered = false
+
+[node name="far00_03" type="Sprite2D" parent="far" unique_id=1080420486]
+position = Vector2(1920, -80)
+texture = null
+centered = false
+
+[node name="far00_04" type="Sprite2D" parent="far" unique_id=1741172152]
+position = Vector2(2560, -80)
+texture = null
+centered = false
+
+[node name="far00_05" type="Sprite2D" parent="far" unique_id=1230460871]
+position = Vector2(3200, -80)
+texture = null
+centered = false
+
+[node name="far00_06" type="Sprite2D" parent="far" unique_id=1772583715]
+position = Vector2(3840, -80)
+texture = null
+centered = false
+
+[node name="far00_07" type="Sprite2D" parent="far" unique_id=238266121]
+position = Vector2(4480, -80)
+texture = null
+centered = false
+
+[node name="middle" type="Parallax2D" parent="." unique_id=1644844586]
 z_index = -35
 scroll_scale = Vector2(0.9, 1)
 
-[node name="near" type="Parallax2D" parent="."]
+[node name="mid00_00" type="Sprite2D" parent="middle" unique_id=1823535919]
+position = Vector2(0, -50)
+texture = null
+centered = false
+
+[node name="mid00_01" type="Sprite2D" parent="middle" unique_id=1343912188]
+position = Vector2(895, -50)
+texture = null
+centered = false
+
+[node name="mid00_02" type="Sprite2D" parent="middle" unique_id=946404615]
+position = Vector2(1790, -50)
+texture = null
+centered = false
+
+[node name="mid00_03" type="Sprite2D" parent="middle" unique_id=917845392]
+position = Vector2(2685, -50)
+texture = null
+centered = false
+
+[node name="mid00_04" type="Sprite2D" parent="middle" unique_id=809489845]
+position = Vector2(3580, -50)
+texture = null
+centered = false
+
+[node name="mid00_05" type="Sprite2D" parent="middle" unique_id=1626825598]
+position = Vector2(4475, -50)
+texture = null
+centered = false
+
+[node name="near" type="Parallax2D" parent="." unique_id=719385313]
 z_index = 10
 scroll_scale = Vector2(1.1, 1)
 
-; ── 层标签组（back→front；组名=PVF 层标签，勿改名）
-[node name="distantback" type="Node2D" parent="."]
+[node name="distantback" type="Node2D" parent="." unique_id=1262561527]
 z_index = -40
 
-[node name="middleback" type="Node2D" parent="."]
+[node name="middleback" type="Node2D" parent="." unique_id=317144422]
 z_index = -35
 
-; ── 平铺组（a5 [tile] 全 dummy.til 占位无图 → manifest_a5 layout.tile_art=false，_build_tiles 直接 return 0）
-[node name="tile" type="Node2D" parent="."]
+[node name="tile" type="Node2D" parent="." unique_id=1299565652]
 z_index = -30
 
-[node name="closeback" type="Node2D" parent="."]
+[node name="tile_00" type="Sprite2D" parent="tile" unique_id=1748339444]
+position = Vector2(0, -42)
+texture = null
+centered = false
+
+[node name="tile_01" type="Sprite2D" parent="tile" unique_id=594892860]
+position = Vector2(224, -42)
+texture = null
+centered = false
+
+[node name="tile_02" type="Sprite2D" parent="tile" unique_id=608440085]
+position = Vector2(448, -42)
+texture = null
+centered = false
+
+[node name="tile_03" type="Sprite2D" parent="tile" unique_id=1038846254]
+position = Vector2(672, -42)
+texture = null
+centered = false
+
+[node name="tile_04" type="Sprite2D" parent="tile" unique_id=1637152295]
+position = Vector2(896, -42)
+texture = null
+centered = false
+
+[node name="gfill_00_00" type="Sprite2D" parent="tile" unique_id=596404985]
+position = Vector2(0, 558)
+texture = null
+centered = false
+
+[node name="gfill_00_01" type="Sprite2D" parent="tile" unique_id=575377661]
+position = Vector2(224, 558)
+texture = null
+centered = false
+
+[node name="gfill_00_02" type="Sprite2D" parent="tile" unique_id=181214087]
+position = Vector2(448, 558)
+texture = null
+centered = false
+
+[node name="gfill_00_03" type="Sprite2D" parent="tile" unique_id=752366250]
+position = Vector2(672, 558)
+texture = null
+centered = false
+
+[node name="gfill_00_04" type="Sprite2D" parent="tile" unique_id=382809804]
+position = Vector2(896, 558)
+texture = null
+centered = false
+
+[node name="closeback" type="Node2D" parent="." unique_id=2143470934]
 z_index = -20
 
-[node name="bottom" type="Node2D" parent="."]
+[node name="bottom" type="Node2D" parent="." unique_id=1358290323]
 z_index = -10
 
-; ── close 层组（T1-1 新增：PVF [close] 层，gate_new 门体+光效；z=-10 已截图裁定定稿，依据见文件头注释）
-[node name="close" type="Node2D" parent="."]
+[node name="close" type="Node2D" parent="." unique_id=1492437732]
 z_index = -10
 
-[node name="below" type="Node2D" parent="."]
+[node name="below" type="Node2D" parent="." unique_id=347034600]
 z_index = -5
 
-[node name="normal" type="Node2D" parent="."]
-z_index = 0
+[node name="normal" type="Node2D" parent="." unique_id=1019462819]
 
-; ── NPC 挂载点（a5 manifest npc=5：配准行驱动 _build_npcs 运行时挂载；z=0 树序先于 PlayerContainer）
-[node name="NpcContainer" type="Node2D" parent="."]
-z_index = 0
+[node name="brwall02_00" type="Sprite2D" parent="normal" unique_id=1820071899]
+position = Vector2(452, -198)
+texture = null
+centered = false
 
-; ── 运行时挂载点（玩家挂这里；z 默认 0 → 与 normal 同 z 时按树序画在其上）
-[node name="PlayerContainer" type="Node2D" parent="."]
+[node name="brwall03_00" type="Sprite2D" parent="normal" unique_id=742121015]
+position = Vector2(675, -198)
+texture = null
+centered = false
 
-; ── 相机（limit/行走带 = HendonMyre.gd _resolve_walk_rect 按 area_id 解析：area5 = config walk_rect [30,152,1019,382]；
-;    纵向 VIEW_TOP/BOTTOM 0/600 不随区变；初始 x 同蓝本，_ready 后首帧 _process 即吸附玩家 x）
-[node name="Camera2D" type="Camera2D" parent="."]
+[node name="brwall03_01" type="Sprite2D" parent="normal" unique_id=1488036740]
+position = Vector2(899, -198)
+texture = null
+centered = false
+
+[node name="NpcContainer" type="Node2D" parent="." unique_id=432387987]
+
+[node name="PlayerContainer" type="Node2D" parent="." unique_id=563210045]
+
+[node name="Camera2D" type="Camera2D" parent="." unique_id=279350339]
 position = Vector2(559.5, 300)
 position_smoothing_enabled = true
 position_smoothing_speed = 8.0
+
+[node name="ExitArea_1" type="Area2D" parent="." unique_id=442841531]
+collision_layer = 0
+
+[node name="@CollisionShape2D@26" type="CollisionShape2D" parent="ExitArea_1" unique_id=453935444]
+position = Vector2(1150, 215.5)
+shape = SubResource("RectangleShape2D_s16as")
+
+[node name="DungeonGateArea" type="Area2D" parent="." unique_id=1323716504]
+collision_layer = 0
+
+[node name="@CollisionShape2D@27" type="CollisionShape2D" parent="DungeonGateArea" unique_id=911711852]
+position = Vector2(12.5, 225)
+shape = SubResource("RectangleShape2D_pad1h")

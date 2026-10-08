@@ -4,7 +4,10 @@ extends Node2D
 ## 场景树（层分组/视差组/相机）在 HendonMyre.tscn 中预制——静态节点建于 tscn（无本地 BGM 节点，T0-7 定案）；
 ## 内容子精灵（平铺 32 + 视差底图 + 摆件 58）由本脚本 _build_scene_content() 读 manifest 运行时生成：
 ##   单一事实源 = assets/manifest.json（T0-2 产物）；组/坐标/z 全部来自数据，缺素材 push_warning 不建（铁律 A9）。
-##   ⚠️ 不走「场景生成器」（scene/AGENTS 禁止，曾覆盖用户编辑器调整）→ 节点在运行期建，编辑器里看到的是分组骨架。
+##   ⚠️ 不走「场景生成器」（scene/AGENTS 禁止，曾覆盖用户编辑器调整）；**B（2026-10-08）起内容已离线烘焙进各 tscn**
+##     （`tools/dnf/bake_hendonmyre_scene.gd`：owner=根 + `set_meta("baked")` + pack/save）→ 编辑器里**直接可见/可微调**
+##     这些节点；运行期 `has_meta("baked")` 则跳过现建（仅 `_wire_baked_signals()` 补信号连线，tscn 存不了 bind dict）。
+##     ⚠️ 改本文件的 builder（TILE_Y/填充/摆件/出口）后须重跑烘焙工具，否则 tscn 与 builder 脱节。
 ## T0-5 已完成（2026-10-07）：行走带/相机 limit/相机跟随标定，spawn 的 viewport_clamp 改 false（见下方 T0-5 常量块与 _process）。
 ## T0-6 已完成（2026-10-07）：8 个 NPC（5 村民站立循环 + 3 雕像静态）→ _build_npcs() 挂 tscn NpcContainer，
 ##   精灵 + 头顶 NameTag + 朝向 flip_h；依据链见 _build_npcs 注释与 素材来源.md §6。
@@ -139,6 +142,9 @@ var _toast_layer: CanvasLayer = null
 var _dungeon_gate_inside := false
 ## T3-4 跨城 gate 去抖
 var _town_gate_inside := false
+## B 烘焙态（离线工具 tools/dnf/bake_hendonmyre_scene.gd 置 true）：跳过信号连线，
+## 避免把 `body_entered.bind(row)` 这类带参 Callable 写进 tscn（PackedScene 存不了 bind 参数）。
+var _baking := false
 
 
 func _ready() -> void:
@@ -158,8 +164,14 @@ func _ready() -> void:
 	_camera.limit_top = VIEW_TOP
 	_camera.limit_bottom = VIEW_BOTTOM
 
-	# 内容子精灵（tile 平铺/视差底图/摆件）——必须先于 _play_animations（后者扫 AnimatedSprite2D）
-	_build_scene_content()
+	# B（2026-10-08）：已烘焙场景（tscn 静态持有 tile/背景/摆件/NPC/出口区/门区）→ 跳过现建，
+	# 仅按名补信号连线（exit 的 `body_entered.bind(row)` 存不进 tscn）；未烘焙 → 原运行期现建路径逐字不变。
+	var baked := has_meta("baked")
+	if baked:
+		_wire_baked_signals()
+	else:
+		# 内容子精灵（tile 平铺/视差底图/摆件）——必须先于 _play_animations（后者扫 AnimatedSprite2D）
+		_build_scene_content()
 
 	# 动画节点统一播 idle（扫摆件 + T0-6 村民 NPC 的 AnimatedSprite2D）
 	_play_animations()
@@ -175,9 +187,10 @@ func _ready() -> void:
 	# BGM（T0-7 实现）+ 离场停接线 + 出口框架（T0-8：config → Area2D）
 	_start_bgm()
 	tree_exiting.connect(_on_before_exit)
-	_setup_exits()
-	_setup_dungeon_gate_areas()  # T1-4：副本门占位区（D2，不接入副本）
-	_setup_town_gate_area()      # T3-4：跨城 gate 占位（西海岸等，D3）
+	if not baked:
+		_setup_exits()
+		_setup_dungeon_gate_areas()  # T1-4：副本门占位区（D2，不接入副本）
+		_setup_town_gate_area()      # T3-4：跨城 gate 占位（西海岸等，D3）
 	if area_id == 0 and not came_with_override:
 		_play_entering_title()  # T3-1
 
@@ -812,6 +825,31 @@ func _on_before_exit() -> void:
 ##                   （scene_id：area0=hendonmyre / 其余 hendonmyre_area{N}；落点三级优先 land→spawn→A9）
 ##   "placeholder" → D3 占位 toast「建设中」**绝不跳转**（town==2 未建区与跨城 3/5/8 同路）
 ##   "skip"        → to.town=-1 原值行，不建不处理
+## B（2026-10-08）：已烘焙场景运行期只补信号连线——tscn 存不了 `body_entered.bind(row)`（出口行是 dict）。
+## 出口：按名 ExitArea_{i} 找节点，行 = config areas[area_id].movable[i]（与烘焙时同一事实源）；
+## 门区：DungeonGateArea/TownGateArea 按名接线（无 bind，本可存进 tscn，但统一走运行期以免两套路径）。
+## 建筑/摆件/NPC/tile 已在 tscn 静态存在，无需建。
+func _wire_baked_signals() -> void:
+	var area := _scene_area_dict(_areas_cfg)
+	var movs: Variant = area.get("movable")
+	if movs is Array:
+		for i in (movs as Array).size():
+			var row: Variant = (movs as Array)[i]
+			if not (row is Dictionary) or exit_action(row as Dictionary) == "skip":
+				continue
+			var e := get_node_or_null(NodePath("ExitArea_%d" % i))
+			if e is Area2D:
+				(e as Area2D).body_entered.connect(_on_exit_body_entered.bind(row))
+	var dg := get_node_or_null(NodePath("DungeonGateArea"))
+	if dg is Area2D:
+		(dg as Area2D).body_entered.connect(_on_dungeon_gate_body_entered)
+		(dg as Area2D).body_exited.connect(_on_dungeon_gate_body_exited)
+	var tg := get_node_or_null(NodePath("TownGateArea"))
+	if tg is Area2D:
+		(tg as Area2D).body_entered.connect(_on_town_gate_body_entered)
+		(tg as Area2D).body_exited.connect(_on_town_gate_body_exited)
+
+
 ## A9：config 缺失/解析失败 → load_areas() 已 push_warning，这里不建出口、不崩、不猜。
 func _setup_exits() -> void:
 	var built := _build_exit_areas(_areas_cfg)
@@ -884,8 +922,9 @@ func _setup_town_gate_area() -> void:
 	col.shape = shape
 	col.position = center
 	gate.add_child(col)
-	gate.body_entered.connect(_on_town_gate_body_entered)
-	gate.body_exited.connect(_on_town_gate_body_exited)
+	if not _baking:  # B 烘焙态不连线（运行期 _wire_baked_signals 补）
+		gate.body_entered.connect(_on_town_gate_body_entered)
+		gate.body_exited.connect(_on_town_gate_body_exited)
 	add_child(gate)
 	log.info("HendonMyre: 跨城 gate 占位区已建 center={} → {}", center, area.get("gate_to"))
 
@@ -927,8 +966,9 @@ func _setup_dungeon_gate_areas() -> void:
 	col.shape = shape
 	col.position = rect.get_center()
 	gate.add_child(col)
-	gate.body_entered.connect(_on_dungeon_gate_body_entered)
-	gate.body_exited.connect(_on_dungeon_gate_body_exited)
+	if not _baking:  # B 烘焙态不连线（运行期 _wire_baked_signals 补）
+		gate.body_entered.connect(_on_dungeon_gate_body_entered)
+		gate.body_exited.connect(_on_dungeon_gate_body_exited)
 	add_child(gate)
 	log.info("HendonMyre: 副本门占位区已建 id={} name={} rect={}", dg, dungeon_gate_name(_areas_cfg, area_id), rect)
 
@@ -1085,7 +1125,8 @@ func _make_exit_area(row: Dictionary, idx: int) -> Area2D:
 	col.shape = shape
 	col.position = rect.get_center()
 	area.add_child(col)
-	area.body_entered.connect(_on_exit_body_entered.bind(row))
+	if not _baking:  # B 烘焙态不连线（bind dict 存不进 tscn；运行期 _wire_baked_signals 补）
+		area.body_entered.connect(_on_exit_body_entered.bind(row))
 	return area
 
 
