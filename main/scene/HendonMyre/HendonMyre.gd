@@ -11,9 +11,13 @@ extends Node2D
 ## T0-7 已完成（2026-10-08）：BGM → AudioManager.start_playlist 单曲 hendonmyre_new.ogg（_start_bgm），
 ##   离场停 → tree_exiting 守卫 stop_playlist（_on_before_exit）；tscn $BGM 占位节点已删（单一路由）；
 ##   依据链见 _start_bgm 注释与 素材来源.md §2。
+## T0-8 已完成（2026-10-08）：出口触发框架（数据驱动）——config/hendonmyre_areas.json（11 区 + movable 六列
+##   + 出生点 + gate 数据；PVF 原值零篡改，工程性回程行标 source=engineered 带 reason/entry_from）
+##   → _setup_exits() 运行期建 Area2D（Elvengard 门区同范式，rect 与 config 逐项等值）；出生点 SPAWN_POS
+##   数据化（_config_spawn 读 config，A9 缺失退本常量）；分发 exit_action（goto 回艾尔文防线 / D3 占位 toast
+##   绝不跳转 / to.town=-1 skip）；依据链见 _setup_exits 注释与 素材来源.md §7。
 ## 后续任务：
-##   T0-8 出口触发框架（config/hendonmyre_areas.json → Area2D，Elvengard 门区同范式）+ 出生点数据化
-##   T0-9 Elvengard 左缘出口接线（D1）
+##   T0-9 Elvengard 左缘出口接线（D1）+ 回程落点 override（消费 engineered 行 entry_from）
 ##
 ## 层分组（tscn 静态节点，组名=PVF 层标签，勿自创同义词）+ 权威 z 映射（T0-4 定稿，tscn 头注释有全表）：
 ##   far(-40)/middle(-35)/near(+10) 视差组 Parallax2D ← far/middle/near scroll 50/90/110（scroll_scale=scroll/100）
@@ -41,8 +45,14 @@ const VIEW_TOP := 0
 const VIEW_BOTTOM := 600
 
 ## 出生点（D1 入口在艾尔文防线左缘方向 → 靠左落位；y=446 = 行走带下沿——原 480 出带 34px，T0-5 对齐）
-## TODO(T0-8): 改读 config/hendonmyre_areas.json 的出生点（数据=笔记 §3）
+## T0-8 数据化：权威 = config/hendonmyre_areas.json areas[scene_area].spawn（_config_spawn() 读取）；
+## 本常量 = 迁入 config 前的 T0-5 原值，仅 config 缺失/字段缺失（A9）时兜底 → 行为与 T0-5 完全一致。
 const SPAWN_POS := Vector2(160.0, 446.0)
+
+## ── T0-8 出口框架：config 是出口/分区数据唯一事实源（11 区 + movable 六列 + 出生点 + gate；读取必经 ConfigStore）──
+const AREAS_CONFIG_PATH := "res://config/hendonmyre_areas.json"
+## P0 唯一 goto 目标 = 艾尔文防线（engineered 回程行；其余 to.town 一律 D3 占位，跨区跳转留 P1）
+const TOWN_ELVENGARD := 1
 
 ## ── T0-4 内容子精灵：唯一数据源 manifest（T0-2 产物）──
 const MANIFEST_PATH := "res://main/scene/HendonMyre/assets/manifest.json"
@@ -61,6 +71,12 @@ const VIEW_W := 1119.0  # 视口宽（视差底图铺满地图宽 + 一屏）
 @onready var _camera: Camera2D = $Camera2D
 
 var _player_instance: Node = null
+## T0-8 出口 config（_ready 里 load_areas() 读取，先于 _spawn_player）；缺/空 = A9 只告警不建出口
+var _areas_cfg: Dictionary = {}
+## 出口跳转防重入（Lorien _transitioning 先例）：goto 后旧场景帧末才释放，防同帧重复触发
+var _transitioning := false
+## 占位 toast 单槽（新替旧，_show_exit_toast）
+var _toast_layer: CanvasLayer = null
 
 
 func _ready() -> void:
@@ -81,13 +97,16 @@ func _ready() -> void:
 	# 动画节点统一播 idle（扫摆件 + T0-6 村民 NPC 的 AnimatedSprite2D）
 	_play_animations()
 
+	# 出口 config（T0-8）——必须先于 _spawn_player（出生点读 areas[scene_area].spawn）
+	_areas_cfg = load_areas(AREAS_CONFIG_PATH)
+
 	# 玩家生成（含 Global.player_spawn_override 取用即复位，Elvengard._spawn_player 同范式）
 	_spawn_player()
 
 	# HUD 绑定错峰：等 root 装载完成后一帧
 	call_deferred("_bind_hud")
 
-	# BGM（T0-7 实现）+ 离场停接线 + 出口钩子占位（未实现 → push_warning 可见）
+	# BGM（T0-7 实现）+ 离场停接线 + 出口框架（T0-8：config → Area2D）
 	_start_bgm()
 	tree_exiting.connect(_on_before_exit)
 	_setup_exits()
@@ -431,7 +450,7 @@ static func _bg_group_name(layer: String) -> String:
 
 func _spawn_player() -> void:
 	var cid := PlayerFactory.current_cid()
-	var pos := SPAWN_POS
+	var pos := _config_spawn()
 	# 覆盖出生点（从其他场景带坐标过来时用完即复位）
 	if Global.player_spawn_override != Vector2(-1, -1):
 		pos = Global.player_spawn_override
@@ -477,7 +496,187 @@ func _on_before_exit() -> void:
 		AudioManager.stop_playlist(0.5)
 
 
+## ── T0-8：出口触发框架（数据=config/hendonmyre_areas.json → 运行期 Area2D，Elvengard.gd:83-96 门区同范式）──
+## 数据链：PVF town/HendonMyre.twn [area] 段 + 各区 map [town movable area] 六列 → .tmp/hendonmyre_twn_extract.json
+##   → config（六列原值零篡改；D1 工程性回程行 source=engineered 带 reason/entry_from）→ 本函数。
+## 只建 scene_area 区（本 tscn=area0）的行：rect 原值 → Area2D（layer=0 / mask=CombatLayers.PLAYER_BODY /
+##   CollisionShape2D=RectangleShape2D，中心=rect 中心、尺寸=w,h）——**矩形与 config 逐项等值是 smoke 铁律**
+##   （P0 不做几何扩展；可达性边界写在各行 trigger_note）。to.town=-1 → exit_action 判 skip 不建。
+## P0 分发（decisions.md D1/D2/D3）= exit_action 静态纯函数：
+##   "goto"        → engineered 回艾尔文防线（_goto_elvengard 裸跳；T0-9 才写落点 override）
+##   "placeholder" → D3 占位 toast「建设中」**绝不跳转**（town==2 内部未建区与跨城 3/5/8 同路）
+##   "skip"        → to.town=-1 原值行，不建不处理
+## A9：config 缺失/解析失败 → load_areas() 已 push_warning，这里不建出口、不崩、不猜。
 func _setup_exits() -> void:
-	# TODO(T0-8): 读 config/hendonmyre_areas.json 生成出口 Area2D（body_entered，Elvengard 门区同范式）；
-	#   P0 接 D1「回艾尔文防线」与 D3 占位提示（不跳转不删数据），跨区跳转留 P1。
-	push_warning("HendonMyre: 出口未实现 (TODO T0-8)")
+	var built := _build_exit_areas(_areas_cfg)
+	log.info("HendonMyre: 出口 Area2D 已建 {}", built)
+
+
+## config 读取（A9 单点告警：read_dict 对缺文件 push_error，这里补 push_warning 说明后果；
+## smoke 用假路径直测「返回 {} 不崩」）。
+static func load_areas(path: String) -> Dictionary:
+	var cfg := ConfigStore.read_dict(path)
+	if cfg.is_empty():
+		push_warning("HendonMyre: 出口 config 缺失/为空（A9 不建出口、出生点退 SPAWN_POS）→ " + path)
+	return cfg
+
+
+## 出生点（T0-8 数据化）：权威 = config areas[scene_area].spawn；config 缺/字段缺 → SPAWN_POS 原值兜底。
+func _config_spawn() -> Vector2:
+	var area := _scene_area_dict(_areas_cfg)
+	var sp: Variant = area.get("spawn")
+	if sp is Array and (sp as Array).size() >= 2:
+		return Vector2(float((sp as Array)[0]), float((sp as Array)[1]))
+	return SPAWN_POS
+
+
+## config 顶层 scene_area 指向的区字典（areas[] 按 id 找；缺 → {}）
+func _scene_area_dict(cfg: Dictionary) -> Dictionary:
+	var areas: Variant = cfg.get("areas")
+	if not (areas is Array):
+		return {}
+	var want := int(cfg.get("scene_area", 0))
+	for a in (areas as Array):
+		if a is Dictionary and int((a as Dictionary).get("id", -1)) == want:
+			return a
+	return {}
+
+
+## 出口动作分发（纯静态纯函数 → smoke 直测三类返回值；决策=decisions.md D1/D2/D3）。
+static func exit_action(exit: Dictionary) -> String:
+	var town := -1
+	var to_v: Variant = exit.get("to")
+	if to_v is Dictionary:
+		town = int((to_v as Dictionary).get("town", -1))
+	if town == -1:
+		return "skip"
+	if str(exit.get("source", "pvf")) == "engineered" and town == TOWN_ELVENGARD:
+		return "goto"
+	return "placeholder"
+
+
+func _build_exit_areas(cfg: Dictionary) -> int:
+	var area := _scene_area_dict(cfg)
+	if area.is_empty():
+		return 0  # 空 config 的告警在 load_areas（A9 单点）
+	var movs: Variant = area.get("movable")
+	if not (movs is Array):
+		return 0
+	var built := 0
+	for i in (movs as Array).size():
+		var row: Variant = (movs as Array)[i]
+		if not (row is Dictionary):
+			continue
+		if exit_action(row) == "skip":
+			continue
+		var a := _make_exit_area(row as Dictionary, i)
+		if a == null:
+			continue
+		add_child(a)
+		built += 1
+	return built
+
+
+## 单个出口 Area2D（Elvengard 门区同范式）。名 = ExitArea_{movable 下标} → smoke 按名回查 config 行对拍。
+func _make_exit_area(row: Dictionary, idx: int) -> Area2D:
+	var rect_v: Variant = row.get("rect")
+	if not (rect_v is Array) or (rect_v as Array).size() < 4:
+		push_warning("HendonMyre: 出口行缺 rect（A9 跳过）→ " + str(row))
+		return null
+	var r := rect_v as Array
+	var rect := Rect2(float(r[0]), float(r[1]), float(r[2]), float(r[3]))
+	var area := Area2D.new()
+	area.name = "ExitArea_%d" % idx
+	area.collision_layer = 0
+	area.collision_mask = CombatLayers.PLAYER_BODY
+	var col := CollisionShape2D.new()
+	var shape := RectangleShape2D.new()
+	shape.size = rect.size
+	col.shape = shape
+	col.position = rect.get_center()
+	area.add_child(col)
+	area.body_entered.connect(_on_exit_body_entered.bind(row))
+	return area
+
+
+func _on_exit_body_entered(body: Node, row: Dictionary) -> void:
+	if body != _player_instance or _transitioning:
+		return
+	match exit_action(row):
+		"goto":
+			_transitioning = true
+			_goto_elvengard()
+		"placeholder":
+			_show_exit_toast(_exit_label(row))
+
+
+## P0 唯一跳转：engineered 回程 → 裸跳 Elvengard（D1；落点 override 由 T0-9 消费 entry_from.spawn）。
+## scene_id="elvengard_return" = Lorien.gd:565 回城同名（当前无消费方，仅语义记录）；
+## BGM 交接不用管：本场景 tree_exiting 守卫停我们的曲，Elvengard tscn $BGM 自己起。
+func _goto_elvengard() -> void:
+	var packed := ResourceLoader.load("res://main/scene/Elvengard/Elvengard.tscn", "PackedScene", ResourceLoader.CACHE_MODE_IGNORE) as PackedScene
+	if packed == null:
+		push_warning("HendonMyre: Elvengard.tscn 加载失败，出口 goto 未执行")
+		_transitioning = false
+		return
+	SceneManager.goto(packed.instantiate(), "elvengard_return")
+
+
+## 占位 toast 文案（D3 的 UI 皮；逻辑判定全在 exit_action，headless 只需断言 toast 节点存在）。
+## 目标名全来自 config 名表（towns/areas），查不到就地拼 id 不猜名。
+func _exit_label(row: Dictionary) -> String:
+	var to_v: Variant = row.get("to")
+	if not (to_v is Dictionary):
+		return "出口建设中，暂不可前往"
+	var to := to_v as Dictionary
+	var town_id := int(to.get("town", -1))
+	var area_id := int(to.get("area", -1))
+	var town_zh := "未知道镇 %d" % town_id
+	var towns_v: Variant = _areas_cfg.get("towns")
+	if towns_v is Dictionary and (towns_v as Dictionary).has(str(town_id)):
+		town_zh = str((towns_v as Dictionary)[str(town_id)])
+	if town_id == int(_areas_cfg.get("scene_town", -1)):
+		return "「%s·%s」建设中，暂不可前往" % [town_zh, _area_name(_areas_cfg, area_id)]
+	return "「%s」建设中，暂不可前往" % town_zh
+
+
+static func _area_name(cfg: Dictionary, area_id: int) -> String:
+	var areas: Variant = cfg.get("areas")
+	if areas is Array:
+		for a in (areas as Array):
+			if a is Dictionary and int((a as Dictionary).get("id", -1)) == area_id:
+				return str((a as Dictionary).get("name", "区 %d" % area_id))
+	return "区 %d" % area_id
+
+
+## 占位提示（单槽新替旧：重复触发只换文案不叠层）；淡入 0.15 → 停 1.4 → 淡出 0.4 → 自释放。
+func _show_exit_toast(msg: String) -> void:
+	if _toast_layer != null and is_instance_valid(_toast_layer):
+		_toast_layer.queue_free()
+	var layer := CanvasLayer.new()
+	layer.name = "ExitToast"
+	layer.layer = 50
+	var label := Label.new()
+	label.text = msg
+	label.anchor_left = 0.5
+	label.anchor_right = 0.5
+	label.offset_left = -300.0
+	label.offset_right = 300.0
+	label.offset_top = 48.0
+	label.offset_bottom = 96.0
+	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	label.add_theme_font_size_override("font_size", 18)
+	label.add_theme_color_override("font_color", Color(1, 0.92, 0.6, 1))
+	label.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.9))
+	label.add_theme_constant_override("outline_size", 5)
+	# ⚠️ CanvasLayer 无 modulate（SCRIPT ERROR 教训 2026-10-08）→ 淡入淡出落在 Label 上
+	label.modulate = Color(1, 1, 1, 0)
+	layer.add_child(label)
+	add_child(layer)
+	_toast_layer = layer
+	var tw := layer.create_tween()
+	tw.tween_property(label, "modulate:a", 1.0, 0.15)
+	tw.tween_interval(1.4)
+	tw.tween_property(label, "modulate:a", 0.0, 0.4)
+	tw.tween_callback(layer.queue_free)
