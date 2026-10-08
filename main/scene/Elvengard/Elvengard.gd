@@ -22,6 +22,15 @@ const TOWN_MAP_SCENE := preload("res://main/ui/TownMap.tscn")
 ## 副本门触发区（RdgHouse 前；玩家无碰撞体故用位置轮询而非 Area2D）
 const DUNGEON_GATE_ZONE := Rect2(2400, 360, 160, 160)
 
+## 赫顿玛尔出口触发区（T0-9 D1 双向接线：左缘 SCENE_LEFT=0 侧出镇去赫顿玛尔）
+## rect 依据（Elvengard.tscn 左缘实测 2026-10-08，.tmp/t09_scan_left.js）：x<350 内无门洞图元——
+## 只有 G0 地面(0,300)224×275、R0 路面(0,399)224×81（路面 y 399..480 横贯到 x=0）、
+## Stele 石碑(30,170)tex_elvenltw 151×221（x 30..181 / y 170..391，纯装饰无碰撞）→
+## 出口视觉=道路驶出场景左缘 → zone 取行走带全高 (WALK_BOUNDARY_Y..BOTTOM) × 左缘 96px：
+## 不依赖精确 y 即可达，且离回程落点 (368,328) 点距 272px ≥1 格(224px)（计划风险表防互触发）。
+const HM_EXIT_ZONE := Rect2(0, 328, 96, 172)
+const HENDON_MYRE_SCENE := preload("res://main/scene/HendonMyre/HendonMyre.tscn")
+
 @onready var _player_container: Node2D = $PlayerContainer
 @onready var _camera: Camera2D = $Camera2D
 @onready var _bgm: AudioStreamPlayer = $BGM
@@ -33,6 +42,8 @@ var _dungeon_select_window: CanvasLayer = null
 var _dungeon_gate_inside := false
 ## 角色切换弹窗（` 键弹出，原地换人不切场景，2026-10-05）
 var _swap_window: CanvasLayer = null
+## 赫顿玛尔出口防重入（同帧多 body / 重试保护，T0-9）
+var _hm_transitioning := false
 
 
 func _ready() -> void:
@@ -62,6 +73,11 @@ func _ready() -> void:
 
 	# 副本门触发区（Area2D body_entered/body_exited，与赛利亚房 EntranceArea 同范式）
 	_setup_dungeon_gate_area()
+
+	# 赫顿玛尔出口（T0-9）：0.15s 延迟接线——与 EntranceArea :61 同思路；
+	# 防回程落点 (368,328)/默认出生点 (533,328) 落地即触发（二者与 HM_EXIT_ZONE 不相交是主保险，
+	# 延时+距离双保险；互触发三查 a/b/c 见素材来源.md §7 与 HM_EXIT_ZONE 注释）
+	get_tree().create_timer(0.15).timeout.connect(_setup_hm_exit_area, CONNECT_ONE_SHOT)
 
 
 func _connect_entrance() -> void:
@@ -101,6 +117,39 @@ func _on_dungeon_gate_body_entered(body: Node) -> void:
 		return
 	_dungeon_gate_inside = true
 	_open_dungeon_select()
+
+
+# ═══════════════════════════════════════════════════════════════
+# 赫顿玛尔出口（T0-9 D1 双向接线：左缘出镇 → HendonMyre）
+# DUNGEON_GATE_ZONE 同范式：layer=0 / mask=玩家身体层 / body 归属过滤 + 0.15s 延时接线
+# ═══════════════════════════════════════════════════════════════
+
+func _setup_hm_exit_area() -> void:
+	var area := Area2D.new()
+	area.name = "HendonMyreExitArea"
+	area.collision_layer = 0
+	area.collision_mask = CombatLayers.PLAYER_BODY
+	var col := CollisionShape2D.new()
+	var rect := RectangleShape2D.new()
+	rect.size = HM_EXIT_ZONE.size
+	col.shape = rect
+	col.position = HM_EXIT_ZONE.get_center()
+	area.add_child(col)
+	area.body_entered.connect(_on_hm_exit_body_entered)
+	add_child(area)
+
+
+func _on_hm_exit_body_entered(body: Node) -> void:
+	if _hm_transitioning or body != _player_instance:
+		return
+	_hm_transitioning = true
+	log.info("Elvengard: 走入赫顿玛尔出口, 玩家位置={}", body.position)
+	var hendon_myre := HENDON_MYRE_SCENE.instantiate()
+	if hendon_myre == null:
+		push_error("Elvengard: 实例化 HendonMyre.tscn 失败! 返回 null")
+		_hm_transitioning = false
+		return
+	SceneManager.goto(hendon_myre, "hendonmyre")
 
 
 func _on_dungeon_gate_body_exited(body: Node) -> void:

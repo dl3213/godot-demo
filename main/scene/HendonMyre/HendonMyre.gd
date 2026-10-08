@@ -16,8 +16,15 @@ extends Node2D
 ##   → _setup_exits() 运行期建 Area2D（Elvengard 门区同范式，rect 与 config 逐项等值）；出生点 SPAWN_POS
 ##   数据化（_config_spawn 读 config，A9 缺失退本常量）；分发 exit_action（goto 回艾尔文防线 / D3 占位 toast
 ##   绝不跳转 / to.town=-1 skip）；依据链见 _setup_exits 注释与 素材来源.md §7。
+## T0-9 已完成（2026-10-08）：入口双向接线（D1 定稿）——
+##   ① Elvengard 左缘出口：HM_EXIT_ZONE Rect2(0,328,96,172)（Elvengard.gd，0.15s 延时接线 +
+##     _hm_transitioning 防重入）→ SceneManager.goto(本场景实例, "hendonmyre")；
+##   ② 本场景回程 _goto_elvengard goto 前写 Global.player_spawn_override =
+##     return_spawn_override(_areas_cfg)（config engineered 行 entry_from.spawn=(368,328)，
+##     已按 ≥1 格(224px) 校订；A9 缺字段 → (-1,-1) 不写走 Elvengard 默认出生点，不猜坐标）。
+##   互触发三查 (a)(b)(c) 与 rect 依据见 Elvengard.gd HM_EXIT_ZONE 注释 + 素材来源.md §7。
 ## 后续任务：
-##   T0-9 Elvengard 左缘出口接线（D1）+ 回程落点 override（消费 engineered 行 entry_from）
+##   （T0-9 已完成；跨区/跨城跳转留 P1）
 ##
 ## 层分组（tscn 静态节点，组名=PVF 层标签，勿自创同义词）+ 权威 z 映射（T0-4 定稿，tscn 头注释有全表）：
 ##   far(-40)/middle(-35)/near(+10) 视差组 Parallax2D ← far/middle/near scroll 50/90/110（scroll_scale=scroll/100）
@@ -503,7 +510,7 @@ func _on_before_exit() -> void:
 ##   CollisionShape2D=RectangleShape2D，中心=rect 中心、尺寸=w,h）——**矩形与 config 逐项等值是 smoke 铁律**
 ##   （P0 不做几何扩展；可达性边界写在各行 trigger_note）。to.town=-1 → exit_action 判 skip 不建。
 ## P0 分发（decisions.md D1/D2/D3）= exit_action 静态纯函数：
-##   "goto"        → engineered 回艾尔文防线（_goto_elvengard 裸跳；T0-9 才写落点 override）
+##   "goto"        → engineered 回艾尔文防线（_goto_elvengard：goto 前写落点 override，T0-9）
 ##   "placeholder" → D3 占位 toast「建设中」**绝不跳转**（town==2 内部未建区与跨城 3/5/8 同路）
 ##   "skip"        → to.town=-1 原值行，不建不处理
 ## A9：config 缺失/解析失败 → load_areas() 已 push_warning，这里不建出口、不崩、不猜。
@@ -610,7 +617,7 @@ func _on_exit_body_entered(body: Node, row: Dictionary) -> void:
 			_show_exit_toast(_exit_label(row))
 
 
-## P0 唯一跳转：engineered 回程 → 裸跳 Elvengard（D1；落点 override 由 T0-9 消费 entry_from.spawn）。
+## P0 唯一跳转：engineered 回程 → Elvengard（D1）；goto 前写落点 override（T0-9 消费 entry_from.spawn）。
 ## scene_id="elvengard_return" = Lorien.gd:565 回城同名（当前无消费方，仅语义记录）；
 ## BGM 交接不用管：本场景 tree_exiting 守卫停我们的曲，Elvengard tscn $BGM 自己起。
 func _goto_elvengard() -> void:
@@ -619,7 +626,39 @@ func _goto_elvengard() -> void:
 		push_warning("HendonMyre: Elvengard.tscn 加载失败，出口 goto 未执行")
 		_transitioning = false
 		return
+	# T0-9 回程落点：写 override（Elvengard._spawn_player 取用即复位范式 :214）；
+	# A9 缺 entry_from.spawn → 不写走默认出生点 (533,328)，不猜坐标
+	var spawn := return_spawn_override(_areas_cfg)
+	if spawn != Vector2(-1, -1):
+		Global.player_spawn_override = spawn
+	else:
+		push_warning("HendonMyre: engineered 行缺 entry_from.spawn（A9）→ 回程走 Elvengard 默认出生点")
 	SceneManager.goto(packed.instantiate(), "elvengard_return")
+
+
+## T0-9：回程落点 override（静态纯函数 → smoke 直测）。
+## 值 = config areas[scene_area].movable 里 source=engineered 行的 entry_from.spawn；
+## 缺 config/缺行/缺字段 → 返回 Vector2(-1,-1) 哨兵（调用方据此不写 override，A9 不猜坐标）。
+static func return_spawn_override(cfg: Dictionary) -> Vector2:
+	var areas: Variant = cfg.get("areas")
+	if areas is Array:
+		var want := int(cfg.get("scene_area", 0))
+		for a in (areas as Array):
+			if not (a is Dictionary) or int((a as Dictionary).get("id", -1)) != want:
+				continue
+			var movs: Variant = (a as Dictionary).get("movable")
+			if not (movs is Array):
+				break
+			for row in (movs as Array):
+				if not (row is Dictionary) or str((row as Dictionary).get("source", "")) != "engineered":
+					continue
+				var ef_v: Variant = (row as Dictionary).get("entry_from")
+				if not (ef_v is Dictionary):
+					break
+				var sp: Variant = (ef_v as Dictionary).get("spawn")
+				if sp is Array and (sp as Array).size() >= 2:
+					return Vector2(float((sp as Array)[0]), float((sp as Array)[1]))
+	return Vector2(-1, -1)
 
 
 ## 占位 toast 文案（D3 的 UI 皮；逻辑判定全在 exit_action，headless 只需断言 toast 节点存在）。
