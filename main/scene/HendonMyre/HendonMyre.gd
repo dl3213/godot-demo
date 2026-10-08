@@ -5,8 +5,8 @@ extends Node2D
 ## 内容子精灵（平铺 32 + 视差底图 + 摆件 58）由本脚本 _build_scene_content() 读 manifest 运行时生成：
 ##   单一事实源 = assets/manifest.json（T0-2 产物）；组/坐标/z 全部来自数据，缺素材 push_warning 不建（铁律 A9）。
 ##   ⚠️ 不走「场景生成器」（scene/AGENTS 禁止，曾覆盖用户编辑器调整）→ 节点在运行期建，编辑器里看到的是分组骨架。
+## T0-5 已完成（2026-10-07）：行走带/相机 limit/相机跟随标定，spawn 的 viewport_clamp 改 false（见下方 T0-5 常量块与 _process）。
 ## 后续任务：
-##   T0-5 行走带 + 相机 limit/跟随标定（接管后 spawn 的 viewport_clamp 改回 false）
 ##   T0-6 NPC 摆位（manifest.references.npc 8 条，本任务不消费）
 ##   T0-7 BGM（decisions.md 定稿：AudioManager.start_playlist 单曲 hendonmyre_new.ogg）
 ##   T0-8 出口触发框架（config/hendonmyre_areas.json → Area2D，Elvengard 门区同范式）+ 出生点数据化
@@ -16,10 +16,30 @@ extends Node2D
 ##   far(-40)/middle(-35)/near(+10) 视差组 Parallax2D ← far/middle/near scroll 50/90/110（scroll_scale=scroll/100）
 ##   distantback(-40)/middleback(-35)/tile(-30)/closeback(-20)/bottom(-10)/below(-5)/normal(0)
 
-## 出生点（**暂定占位**：D1 入口在艾尔文防线左缘方向 → 靠左落位，y 待行走带标定）
-## TODO(T0-5): y 对齐行走带标定值
+## ── T0-5 行走带 + 相机 limit（独立标定：只认 continents.json area0 real_rect + 本图 virtual movable，不抄 Elvengard 2688）──
+## 换算链（实证，详见 素材来源.md §2 与 learnings T0-5）：
+##   continents.json 赫顿玛尔 area0 real_rect [9,167,3564,474]
+##     = 本图 [virtual movable area] 7 矩形的 bbox（主矩形 9 226 3555 220 ＋ 1180 167 106 62 …并集 → (9,167)-(3564,474)）；
+##     map 坐标 = 场景坐标（T0-4 已证 placements 直接落场景、墙基线 222，无偏移无翻转）。
+##   横向：real_rect x [9,3564] ＝ 主行走带 x 全图宽 → 相机 limit_left/right 与玩家 x clamp 同值。
+##   纵向行走带 [226,446] ＝ 主矩形 y，语义 = **实体原点（角色中心）**（Elvengard WALK_BOUNDARY_Y=328 同为空间，
+##     直接夹 position.y，不再减半高）——三条实证：① 底部转场 town movable (1396,456,100,40)：原点带 [226,446]
+##     → 身体 AABB 底 446+53=499 ≥ 456 可达 ✓；若当脚底带则 AABB 底 446 < 456 永不可达 ✗（数据自证原点语义）；
+##     ② [NPC] y 184..210 ＋ 半高≈53 → 脚底 237..263 落墙基线 222 内侧 ✓（脚底语义则 NPC 飘墙上 ✗）；
+##     ③ Elvengard 交叉：其 map 带 (10,196,1548,142) ＋ 场景位移≈+132 → 场景带 328..500 ＝ 其常量值（同构）。
+##   纵向相机：real_rect y 跨度 307 < 视口高 600 —— 那是**行走带不是取景带**（拿它当 limit 会把视野裁到 307px）；
+##     相机 y 固定 300（tscn）→ 视野 0..600 覆盖地面内容 222..559，底部 560..600 被 HUD 底栏遮挡（t04 截屏逐像素取样无灰边）→ 锁 0/600。
+const WALK_LEFT := 9.0
+const WALK_RIGHT := 3564.0
+const WALK_TOP := 226.0
+const WALK_BOTTOM := 446.0
+## 相机纵向取景（视口 1119×600、相机 y 固定 300 → 0..600；非 real_rect y）
+const VIEW_TOP := 0
+const VIEW_BOTTOM := 600
+
+## 出生点（D1 入口在艾尔文防线左缘方向 → 靠左落位；y=446 = 行走带下沿——原 480 出带 34px，T0-5 对齐）
 ## TODO(T0-8): 改读 config/hendonmyre_areas.json 的出生点（数据=笔记 §3）
-const SPAWN_POS := Vector2(160.0, 480.0)
+const SPAWN_POS := Vector2(160.0, 446.0)
 
 ## ── T0-4 内容子精灵：唯一数据源 manifest（T0-2 产物）──
 const MANIFEST_PATH := "res://main/scene/HendonMyre/assets/manifest.json"
@@ -46,6 +66,12 @@ func _ready() -> void:
 	# 显式激活相机（scene/AGENTS 约定：每个场景 _ready 里 make_current）
 	_camera.make_current()
 
+	# T0-5 相机 limit（Elvengard:57-58 同范式，取值独立标定：横向 real_rect x，纵向视口取景）
+	_camera.limit_left = int(WALK_LEFT)
+	_camera.limit_right = int(WALK_RIGHT)
+	_camera.limit_top = VIEW_TOP
+	_camera.limit_bottom = VIEW_BOTTOM
+
 	# 内容子精灵（tile 平铺/视差底图/摆件）——必须先于 _play_animations（后者扫 AnimatedSprite2D）
 	_build_scene_content()
 
@@ -69,6 +95,18 @@ func _ready() -> void:
 func _play_animations() -> void:
 	for child in find_children("*", "AnimatedSprite2D", true, false):
 		child.play("idle")
+
+
+## T0-5 场景级行走带 + 相机跟随（Elvengard.gd:114-122 同范式；取值独立标定，见顶部 T0-5 常量块）
+func _process(_delta: float) -> void:
+	if is_instance_valid(_player_instance):
+		# 玩家 position（原点=角色中心）clamp 至行走带（real_rect 主矩形 9,226..3564,446）
+		_player_instance.position = _player_instance.position.clamp(
+			Vector2(WALK_LEFT, WALK_TOP),
+			Vector2(WALK_RIGHT, WALK_BOTTOM)
+		)
+		# 相机水平跟随玩家（垂直固定 tscn y=300，limit 0/600 锁取景）
+		_camera.position.x = _player_instance.position.x
 
 
 ## ── T0-4：内容子精灵（读 manifest 运行期建；A9 = 缺素材 push_warning 不建，不回落不占位）──
@@ -289,9 +327,8 @@ func _spawn_player() -> void:
 	if Global.player_spawn_override != Vector2(-1, -1):
 		pos = Global.player_spawn_override
 		Global.player_spawn_override = Vector2(-1, -1)
-	# viewport_clamp=true 为骨架期兜底（相机跟随/行走带未标定，防走出首屏）；
-	# TODO(T0-5): 场景级 clamp + 相机跟随接管后改 false（Elvengard/Lorien 范式）
-	_player_instance = PlayerFactory.spawn_player(cid, _player_container, pos, true)
+	# viewport_clamp=false：T0-5 起场景级行走带 clamp + 相机跟随接管（Elvengard/Lorien 范式，骨架期兜底已退役）
+	_player_instance = PlayerFactory.spawn_player(cid, _player_container, pos, false)
 
 
 func _bind_hud() -> void:

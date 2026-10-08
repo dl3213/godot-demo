@@ -64,7 +64,8 @@ z_index = 0
 ; ── 运行时挂载点（玩家挂这里；z 默认 0 → 与 normal 同 z 时按树序画在其上）
 [node name="PlayerContainer" type="Node2D" parent="."]
 
-; ── 相机（初始取视口中心 1119×600/2；limit/跟随/行走带由 T0-5 标定）
+; ── 相机（初始取视口中心 1119×600/2；limit/跟随/行走带 = T0-5 已标定 → 值与依据链在 HendonMyre.gd
+;    顶部 WALK_LEFT/RIGHT/TOP/BOTTOM 与 VIEW_TOP/BOTTOM 常量块，_ready 设 limit、_process 夹行走带并跟随 x）
 [node name="Camera2D" type="Camera2D" parent="."]
 position = Vector2(559.5, 300)
 position_smoothing_enabled = true
