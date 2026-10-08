@@ -82,6 +82,7 @@ const AREA_SCENES := {
 	0: "res://main/scene/HendonMyre/HendonMyre.tscn",
 	1: "res://main/scene/HendonMyre/HendonMyre_area1.tscn",
 	5: "res://main/scene/HendonMyre/HendonMyre_area5.tscn",
+	4: "res://main/scene/HendonMyre/HendonMyre_area4.tscn",
 }
 
 ## ── T0-4 内容子精灵：唯一数据源 manifest（T0-2 产物）──
@@ -256,6 +257,8 @@ func _manifest_path() -> String:
 			return "res://main/scene/HendonMyre/assets/manifest_a1.json"
 		5:
 			return "res://main/scene/HendonMyre/assets/manifest_a5.json"
+		4:
+			return "res://main/scene/HendonMyre/assets/manifest_a4.json"
 	push_warning("HendonMyre: area_id=%d 未注册 manifest（A9 内容不建）" % area_id)
 	return ""
 
@@ -596,6 +599,9 @@ const BGM_LIST: Array[String] = [BGM_PATH]
 ## ⚠️ 分区调用保持字面 `start_playlist(BGM_LIST…` 子串（t07_smoke 源码断言）。
 const BGM_PATH_A5 := "res://main/scene/HendonMyre/assets/bgm/gate_new.ogg"
 const BGM_LIST_A5: Array[String] = [BGM_PATH_A5]
+## T1-prep area4 酒馆曲：audio.xml `M_TAVERN_01 -> music\tavern.ogg`（散文件同规律）→ 拷 assets/bgm/tavern.ogg。
+const BGM_PATH_A4 := "res://main/scene/HendonMyre/assets/bgm/tavern.ogg"
+const BGM_LIST_A4: Array[String] = [BGM_PATH_A4]
 const BGM_FADE_IN := 1.5
 
 
@@ -608,6 +614,8 @@ func _bgm_path() -> String:
 			return BGM_PATH  # T1-2：area1 与 area0 同曲（audio.xml M_HENDONMYRE，零新增文件）
 		5:
 			return BGM_PATH_A5
+		4:
+			return BGM_PATH_A4
 	push_warning("HendonMyre: 未注册区 BGM（A9）→ area_id=%d" % area_id)
 	return ""
 
@@ -620,6 +628,12 @@ func _start_bgm() -> void:
 			push_warning("HendonMyre: BGM 文件缺失（A9 无回落）→ " + BGM_PATH_A5)
 			return
 		AudioManager.start_playlist(BGM_LIST_A5, BGM_FADE_IN)
+		return
+	if area_id == 4:
+		if not FileAccess.file_exists(BGM_PATH_A4):
+			push_warning("HendonMyre: BGM 文件缺失（A9 无回落）→ " + BGM_PATH_A4)
+			return
+		AudioManager.start_playlist(BGM_LIST_A4, BGM_FADE_IN)
 		return
 	if area_id != 0 and area_id != 1:
 		push_warning("HendonMyre: 未注册区 BGM（A9 不播）→ area_id=%d" % area_id)
