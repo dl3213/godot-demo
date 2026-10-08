@@ -14,8 +14,8 @@ extends Node2D
 ## T0-8 已完成（2026-10-08）：出口触发框架（数据驱动）——config/hendonmyre_areas.json（11 区 + movable 六列
 ##   + 出生点 + gate 数据；PVF 原值零篡改，工程性回程行标 source=engineered 带 reason/entry_from）
 ##   → _setup_exits() 运行期建 Area2D（Elvengard 门区同范式，rect 与 config 逐项等值）；出生点 SPAWN_POS
-##   数据化（_config_spawn 读 config，A9 缺失退本常量）；分发 exit_action（goto 回艾尔文防线 / D3 占位 toast
-##   绝不跳转 / to.town=-1 skip）；依据链见 _setup_exits 注释与 素材来源.md §7。
+##   数据化（_config_spawn 读 config，A9 缺失退本常量）；分发 exit_action（goto 回艾尔文防线 / goto_area 同镇跨区
+##   真传送（T1-3）/ D3 占位 toast 绝不跳转 / to.town=-1 skip）；依据链见 _setup_exits 注释与 素材来源.md §7。
 ## T0-9 已完成（2026-10-08）：入口双向接线（D1 定稿）——
 ##   ① Elvengard 左缘出口：HM_EXIT_ZONE Rect2(0,328,96,172)（Elvengard.gd，0.15s 延时接线 +
 ##     _hm_transitioning 防重入）→ SceneManager.goto(本场景实例, "hendonmyre")；
@@ -23,8 +23,14 @@ extends Node2D
 ##     return_spawn_override(_areas_cfg)（config engineered 行 entry_from.spawn=(368,328)，
 ##     已按 ≥1 格(224px) 校订；A9 缺字段 → (-1,-1) 不写走 Elvengard 默认出生点，不猜坐标）。
 ##   互触发三查 (a)(b)(c) 与 rect 依据见 Elvengard.gd HM_EXIT_ZONE 注释 + 素材来源.md §7。
+## T1-3 已完成（2026-10-08）：区间传送通路 area0↔{area1, area5}（P1 范围）——
+##   ① AREA_SCENES 已建成区注册表（兼白名单，P2 加区只改常量一处）；
+##   ② exit_action 新增 "goto_area"（town==2 且 area ∈ 注册表）→ _goto_area 真传送
+##     （scene_id：area0="hendonmyre" / 其余 "hendonmyre_area{N}"，SceneManager.goto）；
+##   ③ 落点三级优先 land（→area0 两行实测 (1591,280)/(1446,369)）→ 目标区 spawn → A9 不猜；
+##   ④ 未建区（2/3/4/6/7/8/9/10）与跨城（3/5/8）保持占位；验收见 素材来源.md §11 与 .tmp/t13_smoke.gd。
 ## 后续任务：
-##   （T0-9 已完成；跨区/跨城跳转留 P1）
+##   （T0-9 / T1-3 已完成；跨城与未建区跳转留 P2）
 ##
 ## 层分组（tscn 静态节点，组名=PVF 层标签，勿自创同义词）+ 权威 z 映射（T0-4 定稿，tscn 头注释有全表）：
 ##   far(-40)/middle(-35)/near(+10) 视差组 Parallax2D ← far/middle/near scroll 50/90/110（scroll_scale=scroll/100）
@@ -58,8 +64,21 @@ const SPAWN_POS := Vector2(160.0, 446.0)
 
 ## ── T0-8 出口框架：config 是出口/分区数据唯一事实源（11 区 + movable 六列 + 出生点 + gate；读取必经 ConfigStore）──
 const AREAS_CONFIG_PATH := "res://config/hendonmyre_areas.json"
-## P0 唯一 goto 目标 = 艾尔文防线（engineered 回程行；其余 to.town 一律 D3 占位，跨区跳转留 P1）
+## P0 goto 目标之一 = 艾尔文防线（engineered 回程行；跨城 3/5/8 与同镇未建区仍 D3 占位）
 const TOWN_ELVENGARD := 1
+## T1-3 同镇（赫顿玛尔）判据（= config 顶层 scene_town，t08_smoke 对拍同值）
+const TOWN_HENDONMYRE := 2
+
+## ── T1-3 区间传送通路（2026-10-08）：已建成区注册表 aid → 目标场景 tscn ──
+## 兼作**已建成区白名单**：to.town==2 且 to.area ∈ 此表 → exit_action 返回 "goto_area" 真传送；
+## 不在表内（2/3/4/6/7/8/9/10）与跨城（3/5/8）→ 照旧 D3 占位 toast「建设中」绝不跳转。
+## **P2 加区只改这一处**（config _comment ③a 同步声明）。
+## scene_id 约定：area0 沿用 "hendonmyre"（与 T0-9 Elvengard→本场景同名），其余 "hendonmyre_area{N}"。
+const AREA_SCENES := {
+	0: "res://main/scene/HendonMyre/HendonMyre.tscn",
+	1: "res://main/scene/HendonMyre/HendonMyre_area1.tscn",
+	5: "res://main/scene/HendonMyre/HendonMyre_area5.tscn",
+}
 
 ## ── T0-4 内容子精灵：唯一数据源 manifest（T0-2 产物）──
 const MANIFEST_PATH := "res://main/scene/HendonMyre/assets/manifest.json"
@@ -88,6 +107,9 @@ var _player_instance: Node = null
 var _areas_cfg: Dictionary = {}
 ## T1-1 行走带（_resolve_walk_rect 解析；初值 = area0 常量，area0 路径逐值等价）
 var _walk_rect := Rect2(WALK_LEFT, WALK_TOP, WALK_RIGHT - WALK_LEFT, WALK_BOTTOM - WALK_TOP)
+## T1-3 行走并集（PVF [virtual movable area] 多矩形；area0=config walk_rects 7 条，其余区=[walk_rect] 单矩形）
+## 玩家 y clamp 用并集（_clamp_to_walk）；相机 limit/x clamp 仍用 _walk_rect 主矩形
+var _walk_rects: Array[Rect2] = []
 ## 出口跳转防重入（Lorien _transitioning 先例）：goto 后旧场景帧末才释放，防同帧重复触发
 var _transitioning := false
 ## 占位 toast 单槽（新替旧，_show_exit_toast）
@@ -146,25 +168,53 @@ func _play_animations() -> void:
 func _resolve_walk_rect() -> void:
 	if area_id == 0:
 		_walk_rect = Rect2(WALK_LEFT, WALK_TOP, WALK_RIGHT - WALK_LEFT, WALK_BOTTOM - WALK_TOP)
-		return
-	var area := _scene_area_dict(_areas_cfg)
-	var wr: Variant = area.get("walk_rect")
-	if wr is Array and (wr as Array).size() >= 4:
-		var w := wr as Array
-		_walk_rect = Rect2(float(w[0]), float(w[1]), float(w[2]) - float(w[0]), float(w[3]) - float(w[1]))
-		return
-	push_warning("HendonMyre: area_id=%d 缺 walk_rect（A9 退 area0 行走带）→ %s" % [area_id, AREAS_CONFIG_PATH])
-	_walk_rect = Rect2(WALK_LEFT, WALK_TOP, WALK_RIGHT - WALK_LEFT, WALK_BOTTOM - WALK_TOP)
+	else:
+		var area := _scene_area_dict(_areas_cfg)
+		var wr: Variant = area.get("walk_rect")
+		if wr is Array and (wr as Array).size() >= 4:
+			var w := wr as Array
+			_walk_rect = Rect2(float(w[0]), float(w[1]), float(w[2]) - float(w[0]), float(w[3]) - float(w[1]))
+		else:
+			push_warning("HendonMyre: area_id=%d 缺 walk_rect（A9 退 area0 行走带）→ %s" % [area_id, AREAS_CONFIG_PATH])
+			_walk_rect = Rect2(WALK_LEFT, WALK_TOP, WALK_RIGHT - WALK_LEFT, WALK_BOTTOM - WALK_TOP)
+	# T1-3 行走并集：PVF [virtual movable area] 是多矩形（area0 实测 7 条，主矩形＋上凸平台＋下探），
+	# config areas[id].walk_rects（两角点，口径同 walk_rect）；缺字段 → 回落 [walk_rect] 单矩形
+	#（area1/area5 现状；t11/t12 夹取断言逐值不变）。矩形与 config 逐项等值铁律不动——并集只影响 y clamp。
+	_walk_rects = [_walk_rect]
+	var area0d := _scene_area_dict(_areas_cfg)
+	var wrs: Variant = area0d.get("walk_rects")
+	if wrs is Array and not (wrs as Array).is_empty():
+		var arr: Array[Rect2] = []
+		for r in (wrs as Array):
+			if r is Array and (r as Array).size() >= 4:
+				var q := r as Array
+				arr.append(Rect2(float(q[0]), float(q[1]), float(q[2]) - float(q[0]), float(q[3]) - float(q[1])))
+		if not arr.is_empty():
+			_walk_rects = arr
+
+
+## T1-3 行走并集夹取（取代旧 position.clamp(_walk_rect)）：
+##   x 恒夹 _walk_rect x 区间（=相机 limit 同源，越界回夹行为与 T0-5 逐值等价）；
+##   y 夹「覆盖该 x 的所有矩形的 y 并集」——各子矩形与主矩形 y 重叠 → 每 x 单段 [min top, max bottom]。
+##   效果：area0 顶部出口平台（如 1552,186..1630,230 ↔ ExitArea_5）成为合法站位，带内可达；
+##   不覆盖 x 处回落主矩形带 [226,446]（旧口径）。出口 Area2D rect 不动（:627 铁律）。
+func _clamp_to_walk(p: Vector2) -> Vector2:
+	var x := clampf(p.x, _walk_rect.position.x, _walk_rect.end.x)
+	var y_top := _walk_rect.position.y
+	var y_bot := _walk_rect.end.y
+	for r in _walk_rects:
+		if x >= r.position.x and x <= r.end.x:
+			y_top = minf(y_top, r.position.y)
+			y_bot = maxf(y_bot, r.end.y)
+	return Vector2(x, clampf(p.y, y_top, y_bot))
 
 
 ## T0-5 场景级行走带 + 相机跟随（Elvengard.gd:114-122 同范式；值 = _walk_rect，area0 与 WALK_* 常量逐值等价）
 func _process(_delta: float) -> void:
 	if is_instance_valid(_player_instance):
-		# 玩家 position（原点=角色中心）clamp 至行走带（area0: 9,226..3564,446；区行走带见 _resolve_walk_rect）
-		_player_instance.position = _player_instance.position.clamp(
-			_walk_rect.position,
-			_walk_rect.end
-		)
+		# 玩家 position（原点=角色中心）clamp 至行走带（T1-3 起 y 走并集 _clamp_to_walk：
+		# area0 顶部出口平台为合法站位；area1/5 回落单矩形 = 旧 clamp 逐值等价）
+		_player_instance.position = _clamp_to_walk(_player_instance.position)
 		# 相机水平跟随玩家（垂直固定 tscn y=300，limit 0/600 锁取景）
 		_camera.position.x = _player_instance.position.x
 
@@ -581,14 +631,24 @@ func _start_bgm() -> void:
 ## autoplay 节点、不进 AudioManager 播放列表，没人来顶 → 不停就是双 BGM。
 ## 切区（P1 跨区/同场景换区）：换场景 → 同一守卫；同场景内换区由目标区 start_playlist 顶流
 ## （AudioManager._on_bgm_play 路径不同即 stop+换流，Lorien._build_cell 同段不重启范式）。
+## T1-3 补：换场景且**目标区与本区同曲**（area0↔area1）时，路径判据会把接棒曲当成本场景曲误停
+##   → 函数体加「接棒者是本脚本另一区实例 → 不停」第二层守卫（见 _on_before_exit 体内注释）。
 func _on_before_exit() -> void:
 	# T1-1：按当前区路径守卫（area0 与 T0-7 逐值等价；未注册区没起过曲 → 直接返回）
 	var own := _bgm_path()
 	if own.is_empty():
 		return
 	var cur := AudioManager.bgm_player.stream
-	if cur != null and str(cur.resource_path) == own:
-		AudioManager.stop_playlist(0.5)
+	if cur == null or str(cur.resource_path) != own:
+		return
+	# T1-3 同曲接力守卫（area0↔area1 同为 hendonmyre_new，_bgm_path 相同 → 路径判据无法区分
+	#   「流已被目标区换过」与「流还是我们那条」）：SceneManager.goto 同帧已把 current_scene 置为接棒场景，
+	#   接棒者是本脚本的另一区实例 → 曲归它，不停（否则 stop_playlist 会把它的曲 fade 到 -80 静音，
+	#   且 _bgm_current_path 被清空）；接棒者是外来场景（Elvengard 等）→ 照旧停，保持 T0-7「避免双 BGM」语义。
+	var cs: Node = get_tree().current_scene
+	if cs != null and cs != self and cs.get_script() == get_script():
+		return
+	AudioManager.stop_playlist(0.5)
 
 
 ## ── T0-8：出口触发框架（数据=config/hendonmyre_areas.json → 运行期 Area2D，Elvengard.gd:83-96 门区同范式）──
@@ -597,10 +657,12 @@ func _on_before_exit() -> void:
 ## 只建 scene_area 区（本 tscn=area0）的行：rect 原值 → Area2D（layer=0 / mask=CombatLayers.PLAYER_BODY /
 ##   CollisionShape2D=RectangleShape2D，中心=rect 中心、尺寸=w,h）——**矩形与 config 逐项等值是 smoke 铁律**
 ##   （P0 不做几何扩展；可达性边界写在各行 trigger_note）。to.town=-1 → exit_action 判 skip 不建。
-## P0 分发（decisions.md D1/D2/D3 + T1-2 D1 复议）= exit_action 静态纯函数：
+## P0 分发（decisions.md D1/D2/D3 + T1-2 D1 复议 + T1-3）= exit_action 静态纯函数：
 ##   "goto"        → to.town=1 回艾尔文防线（_goto_elvengard：goto 前写落点 override，T0-9；
 ##                   T1-2 起含 area1 的 PVF 真实行 (3777,219)——engineered 与 pvf 不再区分 source）
-##   "placeholder" → D3 占位 toast「建设中」**绝不跳转**（town==2 内部未建区与跨城 3/5/8 同路）
+##   "goto_area"   → T1-3 同镇跨区（to.town==2 且 to.area ∈ AREA_SCENES）→ _goto_area 真传送
+##                   （scene_id：area0=hendonmyre / 其余 hendonmyre_area{N}；落点三级优先 land→spawn→A9）
+##   "placeholder" → D3 占位 toast「建设中」**绝不跳转**（town==2 未建区与跨城 3/5/8 同路）
 ##   "skip"        → to.town=-1 原值行，不建不处理
 ## A9：config 缺失/解析失败 → load_areas() 已 push_warning，这里不建出口、不崩、不猜。
 func _setup_exits() -> void:
@@ -640,19 +702,25 @@ func _scene_area_dict(cfg: Dictionary) -> Dictionary:
 	return {}
 
 
-## 出口动作分发（纯静态纯函数 → smoke 直测三类返回值；决策=decisions.md D1/D2/D3 + D1 复议）。
+## 出口动作分发（纯静态纯函数 → smoke 直测四类返回值；决策=decisions.md D1/D2/D3 + D1 复议 + T1-3）。
 ## T1-2 复议定稿：to.town==1（艾尔文防线）一律 "goto"（不再看 source）——area1 的 PVF 真实行
 ## (3777,219)→(town1,area0) 需真传送回艾尔文防线（原「pvf 行=占位」使该行失效）；
 ## area0 的 7 条 pvf 行无 town==1（实测）→ area0 行为不变；engineered 回程行照旧 "goto"。
+## T1-3 复议定稿：to.town==2（赫顿玛尔）且 to.area ∈ AREA_SCENES → "goto_area" 真传送；
+##   未建成区（2/3/4/6/7/8/9/10）与跨城（3/5/8）保持 "placeholder"。
 static func exit_action(exit: Dictionary) -> String:
 	var town := -1
+	var area := -1
 	var to_v: Variant = exit.get("to")
 	if to_v is Dictionary:
 		town = int((to_v as Dictionary).get("town", -1))
+		area = int((to_v as Dictionary).get("area", -1))
 	if town == -1:
 		return "skip"
 	if town == TOWN_ELVENGARD:
 		return "goto"
+	if town == TOWN_HENDONMYRE and AREA_SCENES.has(area):
+		return "goto_area"
 	return "placeholder"
 
 
@@ -707,6 +775,10 @@ func _on_exit_body_entered(body: Node, row: Dictionary) -> void:
 		"goto":
 			_transitioning = true
 			_goto_elvengard()
+		"goto_area":
+			# T1-3 区间传送（结构与 "goto" 分支镜像：先置防重入再跳，A9 失败会复位）
+			_transitioning = true
+			_goto_area(row)
 		"placeholder":
 			_show_exit_toast(_exit_label(row))
 
@@ -729,6 +801,65 @@ func _goto_elvengard() -> void:
 	else:
 		push_warning("HendonMyre: engineered 行缺 entry_from.spawn（A9）→ 回程走 Elvengard 默认出生点")
 	SceneManager.goto(packed.instantiate(), "elvengard_return")
+
+
+## ── T1-3：同镇跨区传送（area0↔area5↔area1）——结构完全镜像 _goto_elvengard ──
+## （_transitioning 防重入、A9 失败复位不卡死、ResourceLoader.CACHE_MODE_IGNORE、
+##   Global.player_spawn_override 写入即由目标区 _spawn_player 取用即复位）。
+## 落点三级优先（与 config _comment ③a 同一声明）：
+##   ① 源行显式 land —— 仅 →area0 两行有（(1591,280)/(1446,369)，t13_probe 实测）；
+##   ② 目标区 areas[target].spawn —— area0→area1/area5 走这条（= T1-1/T1-2 已验证的出生落点）；
+##   ③ 都缺 = A9 不写 override、走目标区默认出生点 + push_warning，**绝不猜坐标**。
+## scene_id：目标 area0 → "hendonmyre"（T0-9 入场同名），其余 "hendonmyre_area{N}"。
+## BGM 交接不用管：目标区 _start_bgm 在 add_child 当帧起曲；本场景 tree_exiting 守卫
+##   只在「当前流仍是本场景曲」时停 → 新曲已顶流则自动跳过，不会误杀（_on_before_exit 注释同款）。
+func _goto_area(row: Dictionary) -> void:
+	var to_v: Variant = row.get("to")
+	if not (to_v is Dictionary):
+		push_warning("HendonMyre: 出口行缺 to（A9 不跳转）→ " + str(row))
+		_transitioning = false
+		return
+	var target := int((to_v as Dictionary).get("area", -1))
+	var tscn_path := str(AREA_SCENES.get(target, ""))
+	if tscn_path.is_empty():
+		push_warning("HendonMyre: 目标区未建成（A9 不跳转）→ area %d" % target)
+		_transitioning = false
+		return
+	var packed := ResourceLoader.load(tscn_path, "PackedScene", ResourceLoader.CACHE_MODE_IGNORE) as PackedScene
+	if packed == null:
+		push_warning("HendonMyre: 目标区场景加载失败，区间传送未执行 → " + tscn_path)
+		_transitioning = false
+		return
+	var land := area_land_override(_areas_cfg, row, target)
+	if land != Vector2(-1, -1):
+		Global.player_spawn_override = land
+	else:
+		push_warning("HendonMyre: 区间落点缺失（land 与目标区 spawn 均无，A9）→ 走目标区默认出生点")
+	SceneManager.goto(packed.instantiate(), _area_scene_id(target))
+
+
+## T1-3 目标 scene_id：area0 = "hendonmyre"（与 T0-9 Elvengard→本场景同名，current_scene_id 口径一致），其余 "hendonmyre_area{N}"。
+static func _area_scene_id(aid: int) -> String:
+	if aid == 0:
+		return "hendonmyre"
+	return "hendonmyre_area%d" % aid
+
+
+## T1-3：区间落点 override（静态纯函数 → smoke 直测）；三级优先见 _goto_area 注释。
+## 返回 Vector2(-1,-1) 哨兵 = 无落点信息（调用方据此不写 override，A9 走目标区默认出生点，绝不猜坐标）。
+static func area_land_override(cfg: Dictionary, row: Dictionary, aid := -1) -> Vector2:
+	var land_v: Variant = row.get("land")
+	if land_v is Array and (land_v as Array).size() >= 2:
+		return Vector2(float((land_v as Array)[0]), float((land_v as Array)[1]))
+	var areas: Variant = cfg.get("areas")
+	if areas is Array:
+		for a in (areas as Array):
+			if not (a is Dictionary) or int((a as Dictionary).get("id", -1)) != aid:
+				continue
+			var sp: Variant = (a as Dictionary).get("spawn")
+			if sp is Array and (sp as Array).size() >= 2:
+				return Vector2(float((sp as Array)[0]), float((sp as Array)[1]))
+	return Vector2(-1, -1)
 
 
 ## T0-9：回程落点 override（静态纯函数 → smoke 直测；T1-1 加 aid 参数，默认 0 = area0 原行为）。
