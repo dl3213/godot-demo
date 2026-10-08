@@ -156,6 +156,8 @@ func _ready() -> void:
 	_play_animations()
 
 	# 玩家生成（含 Global.player_spawn_override 取用即复位，Elvengard._spawn_player 同范式）
+	# T3-1：进区前捕获 override（非 (-1,-1) = 从别的 Hendon 区传送来 → 不播进城插画）
+	var came_with_override := Global.player_spawn_override != Vector2(-1, -1)
 	_spawn_player()
 
 	# HUD 绑定错峰：等 root 装载完成后一帧
@@ -167,6 +169,8 @@ func _ready() -> void:
 	_setup_exits()
 	_setup_dungeon_gate_areas()  # T1-4：副本门占位区（D2，不接入副本）
 	_setup_town_gate_area()      # T3-4：跨城 gate 占位（西海岸等，D3）
+	if area_id == 0 and not came_with_override:
+		_play_entering_title()  # T3-1
 
 	# TODO(计划未列，待补): 反引号 ` 换角色窗口（Elvengard.gd:_unhandled_input 同范式）
 	log.info("HendonMyre._ready: 骨架就绪, 子节点={}", get_child_count())
@@ -633,6 +637,10 @@ const BGM_FADE_IN := 1.5
 ## T3-2 环境音（城镇）：AMB_TOWN_03 → 客户端 SoundPacks/sounds_amb.npk 抽出为散文件 assets/bgm/amb_town_03.ogg。
 ## 播放区 = _is_reuse_bgm 集合（area0/1/2/3/6/7/8/9，其 map [sound] 均含 AMB_TOWN_03）；area4/5/10 无。
 const AMB_PATH := "res://main/scene/HendonMyre/assets/bgm/amb_town_03.ogg"
+## ── T3-1 进城插画 + 标题（首次从艾尔文防线进入 area0 时叠加 ~2s，非返回）──
+## 素材：客户端 ImagePacks2/sprite_map_cutscene|title_NPK（_output）解出 → assets/cutscene_png|title_png/（各 1 帧）。
+const CUTSCENE_PNG := "res://main/scene/HendonMyre/assets/cutscene_png/cutscene_f000.png"
+const TITLE_PNG := "res://main/scene/HendonMyre/assets/title_png/title_f000.png"
 
 
 ## T1-1 当前区 BGM 单曲路径（0/1/5 分发；未注册 → "" + A9 告警）。_on_before_exit 的「仍是本场景曲」守卫用。
@@ -765,6 +773,41 @@ func _setup_exits() -> void:
 ## ── T3-4：跨城 gate（twn area 级 `[gate] x y` = 跨城传送点，按坐标配对；Hendon area5 (532,297) ↔ 西海岸 area2 同坐标）──
 ## D3 占位：踩门 → toast「<目标镇名>建设中，暂不可前往」，不切场景/不动 BGM；目标镇名来自 config areas[id].gate_to。
 ## 门区 = gate 点为中心的 48×96 竖带（Elvengard 门区同范式 layer=0/mask=PLAYER_BODY）。A9：无 gate/gate_to → 不建。
+## T3-1：进城插画（全屏）+ 标题（顶部）叠加层：淡入 0.35 → 停 1.4 → 淡出 0.5 → 自释放；不阻塞玩法。
+## 运行时 Image.load_from_file + ImageTexture（assets/ 内 PNG 无需 .import；A9 缺图不显示）。
+func _play_entering_title() -> void:
+	if not (FileAccess.file_exists(CUTSCENE_PNG) and FileAccess.file_exists(TITLE_PNG)):
+		push_warning("HendonMyre: 进城插画/标题素材缺失（A9 不显示）")
+		return
+	var cut_img := Image.load_from_file(ProjectSettings.globalize_path(CUTSCENE_PNG))
+	var ttl_img := Image.load_from_file(ProjectSettings.globalize_path(TITLE_PNG))
+	if cut_img == null or ttl_img == null:
+		return
+	var layer := CanvasLayer.new()
+	layer.name = "EnteringTitle"
+	layer.layer = 90
+	var cut := TextureRect.new()
+	cut.texture = ImageTexture.create_from_image(cut_img)
+	cut.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	cut.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	cut.set_anchors_preset(Control.PRESET_FULL_RECT)
+	layer.add_child(cut)
+	var ttl := TextureRect.new()
+	ttl.texture = ImageTexture.create_from_image(ttl_img)
+	ttl.set_anchors_preset(Control.PRESET_CENTER_TOP)
+	layer.add_child(ttl)
+	add_child(layer)
+	cut.modulate.a = 0.0
+	ttl.modulate.a = 0.0
+	var tw := layer.create_tween()
+	tw.tween_property(cut, "modulate:a", 1.0, 0.35)
+	tw.parallel().tween_property(ttl, "modulate:a", 1.0, 0.35)
+	tw.tween_interval(1.4)
+	tw.tween_property(cut, "modulate:a", 0.0, 0.5)
+	tw.parallel().tween_property(ttl, "modulate:a", 0.0, 0.5)
+	tw.tween_callback(layer.queue_free)
+
+
 func _setup_town_gate_area() -> void:
 	var area := _scene_area_dict(_areas_cfg)
 	var g: Variant = area.get("gate")
