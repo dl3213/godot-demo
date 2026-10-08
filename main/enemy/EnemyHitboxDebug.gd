@@ -11,7 +11,7 @@ extends Node2D
 ## 与引擎「可见碰撞形状」调试绘制的区别：
 ##   本节点是普通 CanvasItem，**参与 z_index 绘制排序** → 场景里把它设为 -1
 ##   即可显示在敌人素材（AnimatedSprite2D z=0）之下。
-##   引擎 overlay 不受 z_index 控制（保持关闭：common/Global.gd 的 SHOW_COLLISION_SHAPES=false）。
+##   引擎 overlay 不受 z_index 控制（2026-10-07 起临时开启：common/Global.gd 的 SHOW_COLLISION_SHAPES=true，会盖在素材之上；发布前改回）。
 ##
 ## @tool：编辑器里也显示，便于摆位。
 

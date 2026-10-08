@@ -9,9 +9,13 @@ var config = null
 
 ## 运行时是否绘制引擎碰撞形状调试图层（overlay）
 ## ⚠️ 该 overlay 由引擎直接画在视口最上层、**不受节点 z_index 控制**，会盖在敌人/角色素材之上；
-##    编辑器 Debug 菜单勾选「可见碰撞形状」会把状态带到运行实例，故在 autoload 统一强制关闭。
+##    编辑器 Debug 菜单勾选「可见碰撞形状」会把状态带到运行实例，故在 autoload 统一设值。
 ##    （放 autoload 而非 main.gd：F6 单场景运行不经过 main.gd，autoload 则 F5/F6 必经）
-const SHOW_COLLISION_SHAPES := false
+##    2026-10-07 按用户要求开启（查看门口触发区等无自绘的碰撞箱）；发布前需改回 false。
+##    ⚠️ 为什么开关在代码而不在项目设置：project.godot 的 [debug] visible_collision_shapes
+##    是死键（引擎 4.7 未注册、实测无效）；运行时入口只有本覆写与编辑器 Debug 菜单
+##    （--debug-collisions，会被本覆写覆盖）→ 定稿=代码配置为唯一权威。
+const SHOW_COLLISION_SHAPES := true
 
 func _ready() -> void:
 	log.info("Global 初始化完成")
