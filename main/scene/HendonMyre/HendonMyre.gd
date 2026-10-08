@@ -82,6 +82,7 @@ const AREA_SCENES := {
 	0: "res://main/scene/HendonMyre/HendonMyre.tscn",
 	1: "res://main/scene/HendonMyre/HendonMyre_area1.tscn",
 	5: "res://main/scene/HendonMyre/HendonMyre_area5.tscn",
+	6: "res://main/scene/HendonMyre/HendonMyre_area6.tscn",
 	8: "res://main/scene/HendonMyre/HendonMyre_area8.tscn",
 	9: "res://main/scene/HendonMyre/HendonMyre_area9.tscn",
 	2: "res://main/scene/HendonMyre/HendonMyre_area2.tscn",
@@ -261,6 +262,8 @@ func _manifest_path() -> String:
 			return "res://main/scene/HendonMyre/assets/manifest_a1.json"
 		5:
 			return "res://main/scene/HendonMyre/assets/manifest_a5.json"
+		6:
+			return "res://main/scene/HendonMyre/assets/manifest_a6.json"
 		8:
 			return "res://main/scene/HendonMyre/assets/manifest_a8.json"
 		9:
@@ -626,6 +629,8 @@ func _bgm_path() -> String:
 			return BGM_PATH  # T1-2：area1 与 area0 同曲（audio.xml M_HENDONMYRE，零新增文件）
 		5:
 			return BGM_PATH_A5
+		6:
+			return BGM_PATH
 		8:
 			return BGM_PATH
 		9:
