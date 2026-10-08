@@ -95,15 +95,24 @@ const AREA_SCENES := {
 ## ── T0-4 内容子精灵：唯一数据源 manifest（T0-2 产物）──
 const MANIFEST_PATH := "res://main/scene/HendonMyre/assets/manifest.json"
 
-## tile 落位（实证 + 工程性假设，依据链见 素材来源.md §2/§3 与 learnings）：
-##   [tile] hm01×16      → y=-120（hmtile 内容带 342..519 → 场景 222..399，对齐墙基线 222）
-##   [extended tile]×16  → y=400（=-120+520，hmtileex/brtile03 全不透明 160 高 → 400..559）
+## tile 落位（A 2026-10-08 重定标：垂直铺满 + 地平线比例）：
+##   [tile] hmtile      → y=-42（hmtile 内容带 342..519 → 场景 300..477；地面内容顶=300=视口中心 →
+##                        「远景:地板 ≈ 1:1」；旧值 -120 时 222..399，地面偏高且止于 400 留灰带）
+##   [extended tile]    → y=TILE_Y+520=478（hmtileex/brtile03 160 高 → 478..638）
+##                        **锚点跟着 [tile] 底边走**：hmtileex 顶端菱形本为无缝续接 hmtile 底边，整体下移后仍无缝
+##   通用地面延伸（无 [extended tile] 的区，见 _build_ground_fill）：用 area0 的 hmtileex 从各区地面底边
+##                        继续铺到 y≥600 → 消除旧「400/480..600 灰带」
 ##   x = occurrence order × 224（16×224=3584；wall00 15 处摆放交叉验证偏差 0）
-const TILE_Y := -120.0
-const EXT_TILE_Y := 400.0
+const TILE_Y := -42.0
+const BASE_TILE_H := 520.0  # [tile] 基准高度（hmtile 224×520）；[extended tile] 锚点 = TILE_Y + 本值
+const EXT_TILE_Y := TILE_Y + BASE_TILE_H
 const TILE_W := 224.0
 const MAP_W := 3584.0
 const VIEW_W := 1119.0  # 视口宽（视差底图铺满地图宽 + 一屏）
+## A 通用地面延伸：area0 的 hmtileex（224×160，顶端菱形续接 hmtile 底）；无 extended 的区据此补到视口底。
+const GROUND_FILL_TEX := "res://main/scene/HendonMyre/assets/tex_hmtileex_0000.tres"
+const GROUND_FILL_H := 160.0
+const GROUND_FILL_BOTTOM := 600.0  # = VIEW_BOTTOM（视口底；补到 ≥ 此值即无灰带）
 
 ## ── T1-1 多区参数化（2026-10-08）：area_id 分发行走带/manifest/BGM/出生点/出口 ──
 ## area0（默认 0，HendonMyre.tscn 不动）行为与参数化前完全一致（walk=常量、manifest=area0、BGM=BGM_LIST）；
@@ -297,8 +306,22 @@ func _build_tiles(mf: Dictionary) -> int:
 	var layout_v: Variant = mf.get("layout")
 	if layout_v is Dictionary and not bool((layout_v as Dictionary).get("tile_art", true)):
 		return 0
-	var count := 0
 	var til := _refs(mf, "til")
+	# A 第一遍：统计元数据——base 列数（决定通用延伸列数）、base 高度（决定延伸起点）、是否已有 extended。
+	var max_order := -1
+	var base_h := 0.0
+	var has_ext := false
+	for path in til:
+		var t: Dictionary = til[path]
+		var rect_h := _til_rect_h(t)
+		for occ in (t.get("occurrences", []) as Array):
+			var section := str(occ.get("section", ""))
+			if section == "tile":
+				max_order = maxi(max_order, int(occ.get("order", -1)))
+				base_h = maxf(base_h, rect_h)
+			elif section == "extended_tile":
+				has_ext = true
+	var count := 0
 	for path in til:
 		var t: Dictionary = til[path]
 		var tex := _product_texture(t.get("product"))
@@ -329,7 +352,44 @@ func _build_tiles(mf: Dictionary) -> int:
 			s.position = Vector2(order * TILE_W, y)
 			$tile.add_child(s)
 			count += 1
+	# A 第二遍：无 [extended tile] 的区（area1..）→ 通用地面延伸从 base 底边补到 ≥600（消除灰带）。
+	# area0 已有 extended（锚点已随 TILE_Y 下移）→ 不重复铺，避免叠图。
+	if not has_ext and max_order >= 0 and base_h > 0.0:
+		count += _build_ground_fill(max_order, base_h)
 	return count
+
+
+## A（2026-10-08）：通用地面延伸——area0 的 hmtileex 从 base 底边（TILE_Y+base_h）逐行（step 160）铺到 ≥600。
+## 起点贴 base 底边 = hmtileex 顶端菱形无缝续接 [tile]（与 area0 extended 同锚点语义）；列数 = base 列数
+## （order 0..max_order，x=order×224）。素材读不到 → A9 告警不补（不回落）。返回新增 Sprite2D 数。
+func _build_ground_fill(max_order: int, base_h: float) -> int:
+	var tex := load(GROUND_FILL_TEX) as Texture2D
+	if tex == null:
+		push_warning("HendonMyre: 通用地面延伸素材缺失（A9 不补，仍可能留灰带）→ " + GROUND_FILL_TEX)
+		return 0
+	var count := 0
+	var row := 0
+	var y := TILE_Y + base_h
+	while y < GROUND_FILL_BOTTOM:
+		for col in (max_order + 1):
+			var s := Sprite2D.new()
+			s.name = "gfill_%02d_%02d" % [row, col]
+			s.texture = tex
+			s.centered = false
+			s.position = Vector2(col * TILE_W, y)
+			$tile.add_child(s)
+			count += 1
+		row += 1
+		y += GROUND_FILL_H
+	return count
+
+
+## A：til 条目的贴图高度（manifest rect.h；缺 → 0 → 调用方按 A9 不补）。
+static func _til_rect_h(t: Dictionary) -> float:
+	var r: Variant = t.get("rect")
+	if r is Dictionary:
+		return float((r as Dictionary).get("h", 0.0))
+	return 0.0
 
 
 func _build_backgrounds(mf: Dictionary) -> int:
