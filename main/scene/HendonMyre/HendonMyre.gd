@@ -128,6 +128,8 @@ var _transitioning := false
 var _toast_layer: CanvasLayer = null
 ## T1-4 副本门去抖（真读：进区置位、出区复位，防 zone 内抖动连发；勿学 Elvengard 的死标志）
 var _dungeon_gate_inside := false
+## T3-4 跨城 gate 去抖
+var _town_gate_inside := false
 
 
 func _ready() -> void:
@@ -164,6 +166,7 @@ func _ready() -> void:
 	tree_exiting.connect(_on_before_exit)
 	_setup_exits()
 	_setup_dungeon_gate_areas()  # T1-4：副本门占位区（D2，不接入副本）
+	_setup_town_gate_area()      # T3-4：跨城 gate 占位（西海岸等，D3）
 
 	# TODO(计划未列，待补): 反引号 ` 换角色窗口（Elvengard.gd:_unhandled_input 同范式）
 	log.info("HendonMyre._ready: 骨架就绪, 子节点={}", get_child_count())
@@ -753,6 +756,47 @@ func _setup_exits() -> void:
 ##   **不** stop_playlist（城镇 BGM 不断）、**不** SceneManager.goto、**不**动 dungeons.json。
 ##   进/出重臂（_dungeon_gate_inside 真读去抖，防 zone 内抖动连发）。
 ## A9：dungeon_gate 为空 → 正常不建（area1/area5）；非空但无 to=(-1,-1) 行 → push_warning 不建不猜。
+## ── T3-4：跨城 gate（twn area 级 `[gate] x y` = 跨城传送点，按坐标配对；Hendon area5 (532,297) ↔ 西海岸 area2 同坐标）──
+## D3 占位：踩门 → toast「<目标镇名>建设中，暂不可前往」，不切场景/不动 BGM；目标镇名来自 config areas[id].gate_to。
+## 门区 = gate 点为中心的 48×96 竖带（Elvengard 门区同范式 layer=0/mask=PLAYER_BODY）。A9：无 gate/gate_to → 不建。
+func _setup_town_gate_area() -> void:
+	var area := _scene_area_dict(_areas_cfg)
+	var g: Variant = area.get("gate")
+	if not (g is Array) or (g as Array).size() < 2:
+		return
+	var center := Vector2(float((g as Array)[0]), float((g as Array)[1]))
+	var gate := Area2D.new()
+	gate.name = "TownGateArea"
+	gate.collision_layer = 0
+	gate.collision_mask = CombatLayers.PLAYER_BODY
+	var col := CollisionShape2D.new()
+	var shape := RectangleShape2D.new()
+	shape.size = Vector2(24.0, 48.0)  # 缩小：不与 area5 出生/落点 (499,250) 相交（防出生即弹 or t13 落点带 toast）
+	col.shape = shape
+	col.position = center
+	gate.add_child(col)
+	gate.body_entered.connect(_on_town_gate_body_entered)
+	gate.body_exited.connect(_on_town_gate_body_exited)
+	add_child(gate)
+	log.info("HendonMyre: 跨城 gate 占位区已建 center={} → {}", center, area.get("gate_to"))
+
+
+func _on_town_gate_body_entered(body: Node) -> void:
+	if body != _player_instance or _town_gate_inside:
+		return
+	_town_gate_inside = true
+	var area := _scene_area_dict(_areas_cfg)
+	var to_v: Variant = area.get("gate_to")
+	if to_v is Dictionary:
+		_show_exit_toast(_exit_label({ "to": to_v }))
+
+
+func _on_town_gate_body_exited(body: Node) -> void:
+	if body != _player_instance:
+		return
+	_town_gate_inside = false
+
+
 func _setup_dungeon_gate_areas() -> void:
 	var area := _scene_area_dict(_areas_cfg)
 	if area.is_empty():
