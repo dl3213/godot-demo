@@ -82,6 +82,7 @@ const AREA_SCENES := {
 	0: "res://main/scene/HendonMyre/HendonMyre.tscn",
 	1: "res://main/scene/HendonMyre/HendonMyre_area1.tscn",
 	5: "res://main/scene/HendonMyre/HendonMyre_area5.tscn",
+	10: "res://main/scene/HendonMyre/HendonMyre_area10.tscn",
 	7: "res://main/scene/HendonMyre/HendonMyre_area7.tscn",
 	6: "res://main/scene/HendonMyre/HendonMyre_area6.tscn",
 	8: "res://main/scene/HendonMyre/HendonMyre_area8.tscn",
@@ -263,6 +264,8 @@ func _manifest_path() -> String:
 			return "res://main/scene/HendonMyre/assets/manifest_a1.json"
 		5:
 			return "res://main/scene/HendonMyre/assets/manifest_a5.json"
+		10:
+			return "res://main/scene/HendonMyre/assets/manifest_a10.json"
 		7:
 			return "res://main/scene/HendonMyre/assets/manifest_a7.json"
 		6:
@@ -617,6 +620,9 @@ const BGM_LIST: Array[String] = [BGM_PATH]
 ## ⚠️ 分区调用保持字面 `start_playlist(BGM_LIST…` 子串（t07_smoke 源码断言）。
 const BGM_PATH_A5 := "res://main/scene/HendonMyre/assets/bgm/gate_new.ogg"
 const BGM_LIST_A5: Array[String] = [BGM_PATH_A5]
+## T1-prep area10 市政厅曲：audio.xml `M_HENDON_CITYHALL -> music\hendon_cityhall.ogg`。
+const BGM_PATH_A10 := "res://main/scene/HendonMyre/assets/bgm/hendon_cityhall.ogg"
+const BGM_LIST_A10: Array[String] = [BGM_PATH_A10]
 ## T1-prep area4 酒馆曲：audio.xml `M_TAVERN_01 -> music\tavern.ogg`（散文件同规律）→ 拷 assets/bgm/tavern.ogg。
 const BGM_PATH_A4 := "res://main/scene/HendonMyre/assets/bgm/tavern.ogg"
 const BGM_LIST_A4: Array[String] = [BGM_PATH_A4]
@@ -632,6 +638,8 @@ func _bgm_path() -> String:
 			return BGM_PATH  # T1-2：area1 与 area0 同曲（audio.xml M_HENDONMYRE，零新增文件）
 		5:
 			return BGM_PATH_A5
+		10:
+			return BGM_PATH_A10
 		7:
 			return BGM_PATH
 		6:
@@ -663,6 +671,12 @@ func _start_bgm() -> void:
 			push_warning("HendonMyre: BGM 文件缺失（A9 无回落）→ " + BGM_PATH_A5)
 			return
 		AudioManager.start_playlist(BGM_LIST_A5, BGM_FADE_IN)
+		return
+	if area_id == 10:
+		if not FileAccess.file_exists(BGM_PATH_A10):
+			push_warning("HendonMyre: BGM 文件缺失（A9 无回落）→ " + BGM_PATH_A10)
+			return
+		AudioManager.start_playlist(BGM_LIST_A10, BGM_FADE_IN)
 		return
 	if area_id == 4:
 		if not FileAccess.file_exists(BGM_PATH_A4):

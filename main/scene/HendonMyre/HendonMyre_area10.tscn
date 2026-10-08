@@ -1,0 +1,65 @@
+; 赫顿玛尔 变体场景 area10（P2；与 area0 HendonMyre.tscn 同一脚本，@export area_id=10 分发）
+;   根 area_id = 10 → HendonMyre.gd 分发行走带(config areas[10].walk_rect)/manifest(manifest_a10.json)/BGM/出生点/出口。
+;   保留 close 组（本图若不用则空置；与 area5 蓝本同结构）。
+; 分组节点名 = PVF 层标签，勿改名。area0 的 HendonMyre.tscn 不受影响。
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://main/scene/HendonMyre/HendonMyre.gd" id="1"]
+
+[node name="HendonMyre" type="Node2D"]
+script = ExtResource("1")
+area_id = 10
+
+; ── 视差组（a5 map 无 [background animation] → _build_backgrounds 0 条，组空置保留；scroll_scale 同蓝本）
+[node name="far" type="Parallax2D" parent="."]
+z_index = -40
+scroll_scale = Vector2(0.5, 1)
+
+[node name="middle" type="Parallax2D" parent="."]
+z_index = -35
+scroll_scale = Vector2(0.9, 1)
+
+[node name="near" type="Parallax2D" parent="."]
+z_index = 10
+scroll_scale = Vector2(1.1, 1)
+
+; ── 层标签组（back→front；组名=PVF 层标签，勿改名）
+[node name="distantback" type="Node2D" parent="."]
+z_index = -40
+
+[node name="middleback" type="Node2D" parent="."]
+z_index = -35
+
+; ── 平铺组（a5 [tile] 全 dummy.til 占位无图 → manifest_a5 layout.tile_art=false，_build_tiles 直接 return 0）
+[node name="tile" type="Node2D" parent="."]
+z_index = -30
+
+[node name="closeback" type="Node2D" parent="."]
+z_index = -20
+
+[node name="bottom" type="Node2D" parent="."]
+z_index = -10
+
+; ── close 层组（T1-1 新增：PVF [close] 层，gate_new 门体+光效；z=-10 已截图裁定定稿，依据见文件头注释）
+[node name="close" type="Node2D" parent="."]
+z_index = -10
+
+[node name="below" type="Node2D" parent="."]
+z_index = -5
+
+[node name="normal" type="Node2D" parent="."]
+z_index = 0
+
+; ── NPC 挂载点（a5 manifest npc=5：配准行驱动 _build_npcs 运行时挂载；z=0 树序先于 PlayerContainer）
+[node name="NpcContainer" type="Node2D" parent="."]
+z_index = 0
+
+; ── 运行时挂载点（玩家挂这里；z 默认 0 → 与 normal 同 z 时按树序画在其上）
+[node name="PlayerContainer" type="Node2D" parent="."]
+
+; ── 相机（limit/行走带 = HendonMyre.gd _resolve_walk_rect 按 area_id 解析：area5 = config walk_rect [30,152,1019,382]；
+;    纵向 VIEW_TOP/BOTTOM 0/600 不随区变；初始 x 同蓝本，_ready 后首帧 _process 即吸附玩家 x）
+[node name="Camera2D" type="Camera2D" parent="."]
+position = Vector2(559.5, 300)
+position_smoothing_enabled = true
+position_smoothing_speed = 8.0
