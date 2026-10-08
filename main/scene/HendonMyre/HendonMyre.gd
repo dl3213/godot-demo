@@ -120,6 +120,11 @@ const GROUND_FILL_BOTTOM := 600.0  # = VIEW_BOTTOM（视口底；补到 ≥ 此�
 ## 旧实现用 .ani `imagePos.y`（far -80 / mid -50）→ 背景整体偏高，与下移后的地面（顶=300）之间露出中景自带的
 ## 前景地面带 → 「远景/地板割裂感」。顶对齐 0 后：背景内容铺满 0..300，被地面在 300 处盖住 → 远景:地板=1:1 且无缝。
 const BG_Y := 0.0
+## A3（2026-10-08）：地图整体纵向偏移 = map `[background pos]`。DNF map 的 props/NPC 是**相对地图基准**放的，
+## 渲染需 +该值；各 Hendon 区 `[background pos]=80`（manifest mapMeta.backgroundPos）。**旧 builder 漏加** →
+## props/NPC 整体比地面高 80px（用户对比原版截图：建筑悬空、中景门面填充缝隙）。地面经 TILE_Y 已含此偏移，
+## 背景经 BG_Y 顶对齐 → 补上 props/NPC 的 +80 后三者对齐（对齐原版：建筑坐在地面 300 上）。
+const MAP_Y := 80.0
 
 ## ── T1-1 多区参数化（2026-10-08）：area_id 分发行走带/manifest/BGM/出生点/出口 ──
 ## area0（默认 0，HendonMyre.tscn 不动）行为与参数化前完全一致（walk=常量、manifest=area0、BGM=BGM_LIST）；
@@ -481,7 +486,7 @@ func _build_props(mf: Dictionary) -> int:
 			if node == null:
 				continue
 			node.name = "%s_%02d" % [base, int(p.get("order", 0))]
-			node.position = Vector2(float(p.get("x", 0.0)), float(p.get("y", 0.0))) + img_pos
+			node.position = Vector2(float(p.get("x", 0.0)), float(p.get("y", 0.0)) + MAP_Y) + img_pos
 			parent.add_child(node)
 			count += 1
 	return count
@@ -548,7 +553,7 @@ static func _make_npc_node(a: Dictionary, p: Dictionary, img_pos: Vector2, canva
 	root.set_meta("facing", facing)
 	root.set_meta("display_name", display)
 	# 根 = 内容（裁切帧）左上；精灵纹理是画布（含透明边）→ 退 canvas 偏移
-	root.position = Vector2(float(p.get("x", 0.0)), float(p.get("y", 0.0))) + img_pos + canvas_off
+	root.position = Vector2(float(p.get("x", 0.0)), float(p.get("y", 0.0)) + MAP_Y) + img_pos + canvas_off
 	sprite.name = "Sprite"
 	sprite.position = -canvas_off
 	sprite.flip_h = (facing == "left")

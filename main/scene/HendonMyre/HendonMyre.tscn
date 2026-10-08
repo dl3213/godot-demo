@@ -47,41 +47,41 @@ metadata/baked = true
 z_index = -40
 scroll_scale = Vector2(0.5, 1)
 
-[node name="far00_00" type="Sprite2D" parent="far" unique_id=2081836766]
+[node name="far00_00" type="Sprite2D" parent="far" unique_id=591187685]
 texture = null
 centered = false
 
-[node name="far00_01" type="Sprite2D" parent="far" unique_id=1029780293]
+[node name="far00_01" type="Sprite2D" parent="far" unique_id=1884318853]
 position = Vector2(640, 0)
 texture = null
 centered = false
 
-[node name="far00_02" type="Sprite2D" parent="far" unique_id=1430005076]
+[node name="far00_02" type="Sprite2D" parent="far" unique_id=1119084011]
 position = Vector2(1280, 0)
 texture = null
 centered = false
 
-[node name="far00_03" type="Sprite2D" parent="far" unique_id=558779162]
+[node name="far00_03" type="Sprite2D" parent="far" unique_id=1491230041]
 position = Vector2(1920, 0)
 texture = null
 centered = false
 
-[node name="far00_04" type="Sprite2D" parent="far" unique_id=813897816]
+[node name="far00_04" type="Sprite2D" parent="far" unique_id=893861212]
 position = Vector2(2560, 0)
 texture = null
 centered = false
 
-[node name="far00_05" type="Sprite2D" parent="far" unique_id=1548868541]
+[node name="far00_05" type="Sprite2D" parent="far" unique_id=1005693096]
 position = Vector2(3200, 0)
 texture = null
 centered = false
 
-[node name="far00_06" type="Sprite2D" parent="far" unique_id=1512607777]
+[node name="far00_06" type="Sprite2D" parent="far" unique_id=1439967734]
 position = Vector2(3840, 0)
 texture = null
 centered = false
 
-[node name="far00_07" type="Sprite2D" parent="far" unique_id=1267012851]
+[node name="far00_07" type="Sprite2D" parent="far" unique_id=1647584893]
 position = Vector2(4480, 0)
 texture = null
 centered = false
@@ -90,31 +90,31 @@ centered = false
 z_index = -35
 scroll_scale = Vector2(0.9, 1)
 
-[node name="mid00_00" type="Sprite2D" parent="middle" unique_id=1247988818]
+[node name="mid00_00" type="Sprite2D" parent="middle" unique_id=1970749605]
 texture = null
 centered = false
 
-[node name="mid00_01" type="Sprite2D" parent="middle" unique_id=774174788]
+[node name="mid00_01" type="Sprite2D" parent="middle" unique_id=1290304518]
 position = Vector2(895, 0)
 texture = null
 centered = false
 
-[node name="mid00_02" type="Sprite2D" parent="middle" unique_id=1239114133]
+[node name="mid00_02" type="Sprite2D" parent="middle" unique_id=883203848]
 position = Vector2(1790, 0)
 texture = null
 centered = false
 
-[node name="mid00_03" type="Sprite2D" parent="middle" unique_id=839546617]
+[node name="mid00_03" type="Sprite2D" parent="middle" unique_id=995730134]
 position = Vector2(2685, 0)
 texture = null
 centered = false
 
-[node name="mid00_04" type="Sprite2D" parent="middle" unique_id=1811826593]
+[node name="mid00_04" type="Sprite2D" parent="middle" unique_id=724601008]
 position = Vector2(3580, 0)
 texture = null
 centered = false
 
-[node name="mid00_05" type="Sprite2D" parent="middle" unique_id=189889362]
+[node name="mid00_05" type="Sprite2D" parent="middle" unique_id=1721847527]
 position = Vector2(4475, 0)
 texture = null
 centered = false
@@ -132,162 +132,162 @@ z_index = -35
 [node name="tile" type="Node2D" parent="." unique_id=1242708334]
 z_index = -30
 
-[node name="tile_00" type="Sprite2D" parent="tile" unique_id=2115485552]
+[node name="tile_00" type="Sprite2D" parent="tile" unique_id=236918635]
 position = Vector2(0, -42)
 texture = null
 centered = false
 
-[node name="tile_01" type="Sprite2D" parent="tile" unique_id=1015437280]
+[node name="tile_01" type="Sprite2D" parent="tile" unique_id=2013836196]
 position = Vector2(224, -42)
 texture = null
 centered = false
 
-[node name="tile_02" type="Sprite2D" parent="tile" unique_id=1391311672]
+[node name="tile_02" type="Sprite2D" parent="tile" unique_id=696851087]
 position = Vector2(448, -42)
 texture = null
 centered = false
 
-[node name="tile_03" type="Sprite2D" parent="tile" unique_id=453258277]
+[node name="tile_03" type="Sprite2D" parent="tile" unique_id=1683702111]
 position = Vector2(672, -42)
 texture = null
 centered = false
 
-[node name="tile_04" type="Sprite2D" parent="tile" unique_id=1811912280]
+[node name="tile_04" type="Sprite2D" parent="tile" unique_id=708289007]
 position = Vector2(896, -42)
 texture = null
 centered = false
 
-[node name="tile_05" type="Sprite2D" parent="tile" unique_id=1352306608]
+[node name="tile_05" type="Sprite2D" parent="tile" unique_id=1359516523]
 position = Vector2(1120, -42)
 texture = null
 centered = false
 
-[node name="tile_06" type="Sprite2D" parent="tile" unique_id=713132835]
+[node name="tile_06" type="Sprite2D" parent="tile" unique_id=1279314768]
 position = Vector2(1344, -42)
 texture = null
 centered = false
 
-[node name="tile_07" type="Sprite2D" parent="tile" unique_id=2039440540]
+[node name="tile_07" type="Sprite2D" parent="tile" unique_id=1892752268]
 position = Vector2(1568, -42)
 texture = null
 centered = false
 
-[node name="tile_08" type="Sprite2D" parent="tile" unique_id=105163945]
+[node name="tile_08" type="Sprite2D" parent="tile" unique_id=926970781]
 position = Vector2(1792, -42)
 texture = null
 centered = false
 
-[node name="tile_09" type="Sprite2D" parent="tile" unique_id=1757485049]
+[node name="tile_09" type="Sprite2D" parent="tile" unique_id=25908587]
 position = Vector2(2016, -42)
 texture = null
 centered = false
 
-[node name="tile_10" type="Sprite2D" parent="tile" unique_id=1046336992]
+[node name="tile_10" type="Sprite2D" parent="tile" unique_id=2118879198]
 position = Vector2(2240, -42)
 texture = null
 centered = false
 
-[node name="tile_11" type="Sprite2D" parent="tile" unique_id=1165203535]
+[node name="tile_11" type="Sprite2D" parent="tile" unique_id=488083210]
 position = Vector2(2464, -42)
 texture = null
 centered = false
 
-[node name="tile_12" type="Sprite2D" parent="tile" unique_id=861551923]
+[node name="tile_12" type="Sprite2D" parent="tile" unique_id=1072548255]
 position = Vector2(2688, -42)
 texture = null
 centered = false
 
-[node name="tile_13" type="Sprite2D" parent="tile" unique_id=1405716095]
+[node name="tile_13" type="Sprite2D" parent="tile" unique_id=550063245]
 position = Vector2(2912, -42)
 texture = null
 centered = false
 
-[node name="tile_14" type="Sprite2D" parent="tile" unique_id=1104876414]
+[node name="tile_14" type="Sprite2D" parent="tile" unique_id=2067745566]
 position = Vector2(3136, -42)
 texture = null
 centered = false
 
-[node name="tile_15" type="Sprite2D" parent="tile" unique_id=234792261]
+[node name="tile_15" type="Sprite2D" parent="tile" unique_id=1342154561]
 position = Vector2(3360, -42)
 texture = null
 centered = false
 
-[node name="xtile_00" type="Sprite2D" parent="tile" unique_id=1623406830]
+[node name="xtile_00" type="Sprite2D" parent="tile" unique_id=1949305439]
 position = Vector2(0, 478)
 texture = null
 centered = false
 
-[node name="xtile_01" type="Sprite2D" parent="tile" unique_id=350807756]
+[node name="xtile_01" type="Sprite2D" parent="tile" unique_id=886233286]
 position = Vector2(224, 478)
 texture = null
 centered = false
 
-[node name="xtile_02" type="Sprite2D" parent="tile" unique_id=62626849]
+[node name="xtile_02" type="Sprite2D" parent="tile" unique_id=837299751]
 position = Vector2(448, 478)
 texture = null
 centered = false
 
-[node name="xtile_03" type="Sprite2D" parent="tile" unique_id=8553764]
+[node name="xtile_03" type="Sprite2D" parent="tile" unique_id=971617012]
 position = Vector2(672, 478)
 texture = null
 centered = false
 
-[node name="xtile_04" type="Sprite2D" parent="tile" unique_id=731830260]
+[node name="xtile_04" type="Sprite2D" parent="tile" unique_id=1965985568]
 position = Vector2(896, 478)
 texture = null
 centered = false
 
-[node name="xtile_05" type="Sprite2D" parent="tile" unique_id=1944803559]
+[node name="xtile_05" type="Sprite2D" parent="tile" unique_id=1172274915]
 position = Vector2(1120, 478)
 texture = null
 centered = false
 
-[node name="xtile_06" type="Sprite2D" parent="tile" unique_id=709996180]
+[node name="xtile_06" type="Sprite2D" parent="tile" unique_id=1213650559]
 position = Vector2(1344, 478)
 texture = null
 centered = false
 
-[node name="xtile_07" type="Sprite2D" parent="tile" unique_id=1926423845]
+[node name="xtile_07" type="Sprite2D" parent="tile" unique_id=1355713357]
 position = Vector2(1568, 478)
 texture = null
 centered = false
 
-[node name="xtile_08" type="Sprite2D" parent="tile" unique_id=1062855326]
+[node name="xtile_08" type="Sprite2D" parent="tile" unique_id=2038172366]
 position = Vector2(1792, 478)
 texture = null
 centered = false
 
-[node name="xtile_09" type="Sprite2D" parent="tile" unique_id=2068519704]
+[node name="xtile_09" type="Sprite2D" parent="tile" unique_id=1443858370]
 position = Vector2(2016, 478)
 texture = null
 centered = false
 
-[node name="xtile_10" type="Sprite2D" parent="tile" unique_id=230489691]
+[node name="xtile_10" type="Sprite2D" parent="tile" unique_id=1542123521]
 position = Vector2(2240, 478)
 texture = null
 centered = false
 
-[node name="xtile_11" type="Sprite2D" parent="tile" unique_id=2109821871]
+[node name="xtile_11" type="Sprite2D" parent="tile" unique_id=1910725139]
 position = Vector2(2464, 478)
 texture = null
 centered = false
 
-[node name="xtile_12" type="Sprite2D" parent="tile" unique_id=1431009856]
+[node name="xtile_12" type="Sprite2D" parent="tile" unique_id=380432305]
 position = Vector2(2688, 478)
 texture = null
 centered = false
 
-[node name="xtile_13" type="Sprite2D" parent="tile" unique_id=1387388171]
+[node name="xtile_13" type="Sprite2D" parent="tile" unique_id=1727776836]
 position = Vector2(2912, 478)
 texture = null
 centered = false
 
-[node name="xtile_14" type="Sprite2D" parent="tile" unique_id=1339058130]
+[node name="xtile_14" type="Sprite2D" parent="tile" unique_id=1456415411]
 position = Vector2(3136, 478)
 texture = null
 centered = false
 
-[node name="xtile_15" type="Sprite2D" parent="tile" unique_id=1802172365]
+[node name="xtile_15" type="Sprite2D" parent="tile" unique_id=1129709143]
 position = Vector2(3360, 478)
 texture = null
 centered = false
@@ -295,187 +295,187 @@ centered = false
 [node name="closeback" type="Node2D" parent="." unique_id=1403319822]
 z_index = -20
 
-[node name="wall00_00" type="Sprite2D" parent="closeback" unique_id=261589441]
-position = Vector2(0, -200)
+[node name="wall00_00" type="Sprite2D" parent="closeback" unique_id=778146316]
+position = Vector2(0, -120)
 texture = null
 centered = false
 
-[node name="wall00_01" type="Sprite2D" parent="closeback" unique_id=1719509522]
-position = Vector2(224, -200)
+[node name="wall00_01" type="Sprite2D" parent="closeback" unique_id=1618107834]
+position = Vector2(224, -120)
 texture = null
 centered = false
 
-[node name="wall00_02" type="Sprite2D" parent="closeback" unique_id=532444861]
-position = Vector2(448, -200)
+[node name="wall00_02" type="Sprite2D" parent="closeback" unique_id=1453664660]
+position = Vector2(448, -120)
 texture = null
 centered = false
 
-[node name="wall00_03" type="Sprite2D" parent="closeback" unique_id=1133085214]
-position = Vector2(672, -200)
+[node name="wall00_03" type="Sprite2D" parent="closeback" unique_id=1989659630]
+position = Vector2(672, -120)
 texture = null
 centered = false
 
-[node name="wall00_04" type="Sprite2D" parent="closeback" unique_id=121551388]
-position = Vector2(896, -200)
+[node name="wall00_04" type="Sprite2D" parent="closeback" unique_id=1086063237]
+position = Vector2(896, -120)
 texture = null
 centered = false
 
-[node name="wall00_05" type="Sprite2D" parent="closeback" unique_id=492830618]
-position = Vector2(1344, -200)
+[node name="wall00_05" type="Sprite2D" parent="closeback" unique_id=1337313359]
+position = Vector2(1344, -120)
 texture = null
 centered = false
 
-[node name="wall00_06" type="Sprite2D" parent="closeback" unique_id=1947988798]
-position = Vector2(1568, -200)
+[node name="wall00_06" type="Sprite2D" parent="closeback" unique_id=53842615]
+position = Vector2(1568, -120)
 texture = null
 centered = false
 
-[node name="wall00_07" type="Sprite2D" parent="closeback" unique_id=401268047]
-position = Vector2(1792, -200)
+[node name="wall00_07" type="Sprite2D" parent="closeback" unique_id=1435183201]
+position = Vector2(1792, -120)
 texture = null
 centered = false
 
-[node name="wall00_08" type="Sprite2D" parent="closeback" unique_id=2012162095]
-position = Vector2(2016, -200)
+[node name="wall00_08" type="Sprite2D" parent="closeback" unique_id=356694410]
+position = Vector2(2016, -120)
 texture = null
 centered = false
 
-[node name="wall00_09" type="Sprite2D" parent="closeback" unique_id=261257379]
-position = Vector2(2240, -200)
+[node name="wall00_09" type="Sprite2D" parent="closeback" unique_id=1377795583]
+position = Vector2(2240, -120)
 texture = null
 centered = false
 
-[node name="wall00_10" type="Sprite2D" parent="closeback" unique_id=1545655935]
-position = Vector2(2464, -200)
+[node name="wall00_10" type="Sprite2D" parent="closeback" unique_id=1748379869]
+position = Vector2(2464, -120)
 texture = null
 centered = false
 
-[node name="wall00_11" type="Sprite2D" parent="closeback" unique_id=1705051277]
-position = Vector2(2688, -200)
+[node name="wall00_11" type="Sprite2D" parent="closeback" unique_id=54725811]
+position = Vector2(2688, -120)
 texture = null
 centered = false
 
-[node name="wall00_12" type="Sprite2D" parent="closeback" unique_id=1808673227]
-position = Vector2(2912, -200)
+[node name="wall00_12" type="Sprite2D" parent="closeback" unique_id=924764001]
+position = Vector2(2912, -120)
 texture = null
 centered = false
 
-[node name="wall00_13" type="Sprite2D" parent="closeback" unique_id=1991224247]
-position = Vector2(3136, -200)
+[node name="wall00_13" type="Sprite2D" parent="closeback" unique_id=777186570]
+position = Vector2(3136, -120)
 texture = null
 centered = false
 
-[node name="wall00_14" type="Sprite2D" parent="closeback" unique_id=629034446]
-position = Vector2(3360, -200)
+[node name="wall00_14" type="Sprite2D" parent="closeback" unique_id=1618509831]
+position = Vector2(3360, -120)
 texture = null
 centered = false
 
-[node name="gate04_00" type="Sprite2D" parent="closeback" unique_id=1169457471]
-position = Vector2(1120, -118)
+[node name="gate04_00" type="Sprite2D" parent="closeback" unique_id=218067854]
+position = Vector2(1120, -38)
 texture = null
 centered = false
 
-[node name="gate00_00" type="Sprite2D" parent="closeback" unique_id=913145063]
-position = Vector2(1365, -219)
+[node name="gate00_00" type="Sprite2D" parent="closeback" unique_id=2088725941]
+position = Vector2(1365, -139)
 texture = null
 centered = false
 
-[node name="hendonsign00_00" type="Sprite2D" parent="closeback" unique_id=158797889]
-position = Vector2(1007, -60)
+[node name="hendonsign00_00" type="Sprite2D" parent="closeback" unique_id=241068129]
+position = Vector2(1007, 20)
 texture = null
 centered = false
 
-[node name="str01_00" type="Sprite2D" parent="closeback" unique_id=1813253061]
-position = Vector2(3068, -43)
+[node name="str01_00" type="Sprite2D" parent="closeback" unique_id=788065804]
+position = Vector2(3068, 37)
 texture = null
 centered = false
 
-[node name="str02_00" type="Sprite2D" parent="closeback" unique_id=394608224]
-position = Vector2(613, -81)
+[node name="str02_00" type="Sprite2D" parent="closeback" unique_id=1474091032]
+position = Vector2(613, -1)
 texture = null
 centered = false
 
-[node name="str01-1_00" type="AnimatedSprite2D" parent="closeback" unique_id=1607399364]
-position = Vector2(3068, -43)
+[node name="str01-1_00" type="AnimatedSprite2D" parent="closeback" unique_id=224348887]
+position = Vector2(3068, 37)
 sprite_frames = null
 animation = &"idle"
 centered = false
 
-[node name="str07_00" type="Sprite2D" parent="closeback" unique_id=1073199119]
-position = Vector2(271, -114)
+[node name="str07_00" type="Sprite2D" parent="closeback" unique_id=1904192977]
+position = Vector2(271, -34)
 texture = null
 centered = false
 
-[node name="str08_00" type="Sprite2D" parent="closeback" unique_id=118442905]
-position = Vector2(1783, -144)
+[node name="str08_00" type="Sprite2D" parent="closeback" unique_id=1279360699]
+position = Vector2(1783, -64)
 texture = null
 centered = false
 
-[node name="hmkirihouselight_00" type="AnimatedSprite2D" parent="closeback" unique_id=621839862]
-position = Vector2(1790, 52)
+[node name="hmkirihouselight_00" type="AnimatedSprite2D" parent="closeback" unique_id=502665086]
+position = Vector2(1790, 132)
 sprite_frames = null
 animation = &"idle"
 centered = false
 
-[node name="hmplaza_00" type="Sprite2D" parent="closeback" unique_id=1219702888]
-position = Vector2(2336, -191)
+[node name="hmplaza_00" type="Sprite2D" parent="closeback" unique_id=905978011]
+position = Vector2(2336, -111)
 texture = null
 centered = false
 
-[node name="hendonrtw_00" type="Sprite2D" parent="closeback" unique_id=1550964876]
-position = Vector2(3410, -89)
+[node name="hendonrtw_00" type="Sprite2D" parent="closeback" unique_id=845053809]
+position = Vector2(3410, -9)
 texture = null
 centered = false
 
-[node name="hmbgbox02_00" type="Sprite2D" parent="closeback" unique_id=391030231]
-position = Vector2(91, 139)
+[node name="hmbgbox02_00" type="Sprite2D" parent="closeback" unique_id=1893294844]
+position = Vector2(91, 219)
 texture = null
 centered = false
 
-[node name="hmbgbox02_01" type="Sprite2D" parent="closeback" unique_id=901641144]
-position = Vector2(91, 139)
+[node name="hmbgbox02_01" type="Sprite2D" parent="closeback" unique_id=1188122138]
+position = Vector2(91, 219)
 texture = null
 centered = false
 
-[node name="hmbgflowerpot_00" type="Sprite2D" parent="closeback" unique_id=1925164263]
-position = Vector2(258, 119)
+[node name="hmbgflowerpot_00" type="Sprite2D" parent="closeback" unique_id=1360868237]
+position = Vector2(258, 199)
 texture = null
 centered = false
 
-[node name="hmbgbox04_00" type="Sprite2D" parent="closeback" unique_id=1112148988]
-position = Vector2(623, 157)
+[node name="hmbgbox04_00" type="Sprite2D" parent="closeback" unique_id=412144581]
+position = Vector2(623, 237)
 texture = null
 centered = false
 
-[node name="hmbgbox05_00" type="Sprite2D" parent="closeback" unique_id=809235878]
-position = Vector2(570, 157)
+[node name="hmbgbox05_00" type="Sprite2D" parent="closeback" unique_id=26464821]
+position = Vector2(570, 237)
 texture = null
 centered = false
 
-[node name="hmplazatest_00" type="Sprite2D" parent="closeback" unique_id=1392222171]
-position = Vector2(2987, 103)
+[node name="hmplazatest_00" type="Sprite2D" parent="closeback" unique_id=246361652]
+position = Vector2(2987, 183)
 texture = null
 centered = false
 
-[node name="serialight01_00" type="AnimatedSprite2D" parent="closeback" unique_id=1787565160]
-position = Vector2(1516, 41)
+[node name="serialight01_00" type="AnimatedSprite2D" parent="closeback" unique_id=2069571071]
+position = Vector2(1516, 121)
 sprite_frames = null
 animation = &"idle"
 centered = false
 
-[node name="serialight00_00" type="AnimatedSprite2D" parent="closeback" unique_id=1733979197]
-position = Vector2(1516, 41)
+[node name="serialight00_00" type="AnimatedSprite2D" parent="closeback" unique_id=1453045972]
+position = Vector2(1516, 121)
 sprite_frames = null
 animation = &"idle"
 centered = false
 
-[node name="tw_poongjin_00" type="Sprite2D" parent="closeback" unique_id=113621080]
-position = Vector2(271, -114)
+[node name="tw_poongjin_00" type="Sprite2D" parent="closeback" unique_id=1462787341]
+position = Vector2(271, -34)
 texture = null
 centered = false
 
-[node name="str00-open_door_effect_00" type="AnimatedSprite2D" parent="closeback" unique_id=1050105362]
-position = Vector2(333, 19)
+[node name="str00-open_door_effect_00" type="AnimatedSprite2D" parent="closeback" unique_id=1719228458]
+position = Vector2(333, 99)
 sprite_frames = null
 animation = &"idle"
 centered = false
@@ -483,18 +483,18 @@ centered = false
 [node name="bottom" type="Node2D" parent="." unique_id=1537734078]
 z_index = -10
 
-[node name="hmbrltile01_00" type="Sprite2D" parent="bottom" unique_id=164903143]
-position = Vector2(0, 222)
+[node name="hmbrltile01_00" type="Sprite2D" parent="bottom" unique_id=64487673]
+position = Vector2(0, 302)
 texture = null
 centered = false
 
-[node name="hmplazawall01_00" type="Sprite2D" parent="bottom" unique_id=346017188]
-position = Vector2(2237, 203)
+[node name="hmplazawall01_00" type="Sprite2D" parent="bottom" unique_id=985577052]
+position = Vector2(2237, 283)
 texture = null
 centered = false
 
-[node name="hmplazawall02_00" type="Sprite2D" parent="bottom" unique_id=1384145713]
-position = Vector2(2865, 203)
+[node name="hmplazawall02_00" type="Sprite2D" parent="bottom" unique_id=1188228970]
+position = Vector2(2865, 283)
 texture = null
 centered = false
 
@@ -503,119 +503,119 @@ z_index = -5
 
 [node name="normal" type="Node2D" parent="." unique_id=1532197853]
 
-[node name="brwall01_00" type="Sprite2D" parent="normal" unique_id=1990778228]
-position = Vector2(224, 150)
+[node name="brwall01_00" type="Sprite2D" parent="normal" unique_id=1213370401]
+position = Vector2(224, 230)
 texture = null
 centered = false
 
-[node name="gate03_00" type="Sprite2D" parent="normal" unique_id=2140845591]
-position = Vector2(1373, 0)
+[node name="gate03_00" type="Sprite2D" parent="normal" unique_id=855126855]
+position = Vector2(1373, 80)
 texture = null
 centered = false
 
-[node name="brwall00_00" type="Sprite2D" parent="normal" unique_id=585392059]
-position = Vector2(0, 150)
+[node name="brwall00_00" type="Sprite2D" parent="normal" unique_id=2139267441]
+position = Vector2(0, 230)
 texture = null
 centered = false
 
-[node name="hmlight01_00" type="AnimatedSprite2D" parent="normal" unique_id=1530813094]
-position = Vector2(1374, 0)
+[node name="hmlight01_00" type="AnimatedSprite2D" parent="normal" unique_id=790009596]
+position = Vector2(1374, 80)
 sprite_frames = null
 animation = &"idle"
 centered = false
 
-[node name="brpost00_00" type="Sprite2D" parent="normal" unique_id=2144623853]
-position = Vector2(18, -84)
+[node name="brpost00_00" type="Sprite2D" parent="normal" unique_id=1461898890]
+position = Vector2(18, -4)
 texture = null
 centered = false
 
-[node name="hmlight02_00" type="AnimatedSprite2D" parent="normal" unique_id=1800228734]
-position = Vector2(1121, -118)
+[node name="hmlight02_00" type="AnimatedSprite2D" parent="normal" unique_id=1875178389]
+position = Vector2(1121, -38)
 sprite_frames = null
 animation = &"idle"
 centered = false
 
-[node name="hmstreetlamp01_00" type="Sprite2D" parent="normal" unique_id=414375183]
-position = Vector2(299, -115)
+[node name="hmstreetlamp01_00" type="Sprite2D" parent="normal" unique_id=2001816187]
+position = Vector2(299, -35)
 texture = null
 centered = false
 
-[node name="hmstreetlamp02_00" type="Sprite2D" parent="normal" unique_id=608222940]
-position = Vector2(935, -113)
+[node name="hmstreetlamp02_00" type="Sprite2D" parent="normal" unique_id=1238828494]
+position = Vector2(935, -33)
 texture = null
 centered = false
 
-[node name="hmstreetlamp02_01" type="Sprite2D" parent="normal" unique_id=719191086]
-position = Vector2(3391, -110)
+[node name="hmstreetlamp02_01" type="Sprite2D" parent="normal" unique_id=456245558]
+position = Vector2(3391, -30)
 texture = null
 centered = false
 
-[node name="hmbggrass01_00" type="Sprite2D" parent="normal" unique_id=1830334876]
-position = Vector2(107, 159)
+[node name="hmbggrass01_00" type="Sprite2D" parent="normal" unique_id=782175263]
+position = Vector2(107, 239)
 texture = null
 centered = false
 
-[node name="hmbggrass01_01" type="Sprite2D" parent="normal" unique_id=1464123851]
-position = Vector2(3378, 193)
+[node name="hmbggrass01_01" type="Sprite2D" parent="normal" unique_id=2137363295]
+position = Vector2(3378, 273)
 texture = null
 centered = false
 
-[node name="hmbggrass01_02" type="Sprite2D" parent="normal" unique_id=2111406891]
-position = Vector2(1864, 183)
+[node name="hmbggrass01_02" type="Sprite2D" parent="normal" unique_id=1080561919]
+position = Vector2(1864, 263)
 texture = null
 centered = false
 
-[node name="hmbggrass01_03" type="Sprite2D" parent="normal" unique_id=1079316254]
-position = Vector2(1004, 188)
+[node name="hmbggrass01_03" type="Sprite2D" parent="normal" unique_id=2098916380]
+position = Vector2(1004, 268)
 texture = null
 centered = false
 
-[node name="hmbggrass02_00" type="Sprite2D" parent="normal" unique_id=2092184381]
-position = Vector2(3102, 209)
+[node name="hmbggrass02_00" type="Sprite2D" parent="normal" unique_id=1236183708]
+position = Vector2(3102, 289)
 texture = null
 centered = false
 
-[node name="hmbggrass02_01" type="Sprite2D" parent="normal" unique_id=764845787]
-position = Vector2(3484, 184)
+[node name="hmbggrass02_01" type="Sprite2D" parent="normal" unique_id=1171155962]
+position = Vector2(3484, 264)
 texture = null
 centered = false
 
-[node name="hmbggrass02_02" type="Sprite2D" parent="normal" unique_id=2008076187]
-position = Vector2(1339, 198)
+[node name="hmbggrass02_02" type="Sprite2D" parent="normal" unique_id=710452917]
+position = Vector2(1339, 278)
 texture = null
 centered = false
 
-[node name="hmbggrass02_03" type="Sprite2D" parent="normal" unique_id=1940218671]
-position = Vector2(293, 169)
+[node name="hmbggrass02_03" type="Sprite2D" parent="normal" unique_id=2082450492]
+position = Vector2(293, 249)
 texture = null
 centered = false
 
-[node name="hmbggrass02_04" type="Sprite2D" parent="normal" unique_id=1097433608]
-position = Vector2(573, 172)
+[node name="hmbggrass02_04" type="Sprite2D" parent="normal" unique_id=1647427022]
+position = Vector2(573, 252)
 texture = null
 centered = false
 
-[node name="hmbggrass02_05" type="Sprite2D" parent="normal" unique_id=2708282]
-position = Vector2(39, 189)
+[node name="hmbggrass02_05" type="Sprite2D" parent="normal" unique_id=2127630064]
+position = Vector2(39, 269)
 texture = null
 centered = false
 
 [node name="NpcContainer" type="Node2D" parent="." unique_id=1504881514]
 
-[node name="npc_20" type="Node2D" parent="NpcContainer" unique_id=1164503941]
-position = Vector2(203, 79)
+[node name="npc_20" type="Node2D" parent="NpcContainer" unique_id=1673949038]
+position = Vector2(203, 159)
 metadata/npc_id = "20"
 metadata/facing = "left"
 metadata/display_name = "火罐"
 
-[node name="Sprite" type="AnimatedSprite2D" parent="NpcContainer/npc_20" unique_id=1161403371]
+[node name="Sprite" type="AnimatedSprite2D" parent="NpcContainer/npc_20" unique_id=485250811]
 position = Vector2(0, -2)
 sprite_frames = null
 animation = &"idle"
 centered = false
 flip_h = true
 
-[node name="NameTag" type="Label" parent="NpcContainer/npc_20" unique_id=943182044]
+[node name="NameTag" type="Label" parent="NpcContainer/npc_20" unique_id=1013849570]
 z_index = 10
 offset_left = -49.5
 offset_top = -26.0
@@ -628,20 +628,20 @@ theme_override_constants/outline_size = 5
 text = "火罐"
 horizontal_alignment = 1
 
-[node name="npc_6" type="Node2D" parent="NpcContainer" unique_id=466736210]
-position = Vector2(496, 76)
+[node name="npc_6" type="Node2D" parent="NpcContainer" unique_id=648176774]
+position = Vector2(496, 156)
 metadata/npc_id = "6"
 metadata/facing = "left"
 metadata/display_name = "风振"
 
-[node name="Sprite" type="AnimatedSprite2D" parent="NpcContainer/npc_6" unique_id=1239376023]
+[node name="Sprite" type="AnimatedSprite2D" parent="NpcContainer/npc_6" unique_id=1818788440]
 position = Vector2(-20, -14)
 sprite_frames = null
 animation = &"idle"
 centered = false
 flip_h = true
 
-[node name="NameTag" type="Label" parent="NpcContainer/npc_6" unique_id=887176486]
+[node name="NameTag" type="Label" parent="NpcContainer/npc_6" unique_id=1676474755]
 z_index = 10
 offset_left = -39.0
 offset_top = -26.0
@@ -654,20 +654,20 @@ theme_override_constants/outline_size = 5
 text = "风振"
 horizontal_alignment = 1
 
-[node name="npc_17" type="Node2D" parent="NpcContainer" unique_id=622406484]
-position = Vector2(1985, 73)
+[node name="npc_17" type="Node2D" parent="NpcContainer" unique_id=1004392191]
+position = Vector2(1985, 153)
 metadata/npc_id = "17"
 metadata/facing = "left"
 metadata/display_name = "凯丽·德莱迪"
 
-[node name="Sprite" type="AnimatedSprite2D" parent="NpcContainer/npc_17" unique_id=932293783]
+[node name="Sprite" type="AnimatedSprite2D" parent="NpcContainer/npc_17" unique_id=1697400597]
 position = Vector2(-227, -193)
 sprite_frames = null
 animation = &"idle"
 centered = false
 flip_h = true
 
-[node name="NameTag" type="Label" parent="NpcContainer/npc_17" unique_id=56115930]
+[node name="NameTag" type="Label" parent="NpcContainer/npc_17" unique_id=815062718]
 z_index = 10
 offset_left = -48.5
 offset_top = -26.0
@@ -680,20 +680,20 @@ theme_override_constants/outline_size = 5
 text = "凯丽·德莱迪"
 horizontal_alignment = 1
 
-[node name="npc_13" type="Node2D" parent="NpcContainer" unique_id=1833543312]
-position = Vector2(817, 111)
+[node name="npc_13" type="Node2D" parent="NpcContainer" unique_id=620599315]
+position = Vector2(817, 191)
 metadata/npc_id = "13"
 metadata/facing = "left"
 metadata/display_name = "诺顿·马西莫格"
 
-[node name="Sprite" type="AnimatedSprite2D" parent="NpcContainer/npc_13" unique_id=30435934]
+[node name="Sprite" type="AnimatedSprite2D" parent="NpcContainer/npc_13" unique_id=948915196]
 position = Vector2(-6, -9)
 sprite_frames = null
 animation = &"idle"
 centered = false
 flip_h = true
 
-[node name="NameTag" type="Label" parent="NpcContainer/npc_13" unique_id=2077318453]
+[node name="NameTag" type="Label" parent="NpcContainer/npc_13" unique_id=1577187339]
 z_index = 10
 offset_left = -48.0
 offset_top = -26.0
@@ -706,20 +706,20 @@ theme_override_constants/outline_size = 5
 text = "诺顿·马西莫格"
 horizontal_alignment = 1
 
-[node name="npc_75" type="Node2D" parent="NpcContainer" unique_id=249592499]
-position = Vector2(2255, 141)
+[node name="npc_75" type="Node2D" parent="NpcContainer" unique_id=1016584348]
+position = Vector2(2255, 221)
 metadata/npc_id = "75"
 metadata/facing = "left"
 metadata/display_name = "福胖胖"
 
-[node name="Sprite" type="AnimatedSprite2D" parent="NpcContainer/npc_75" unique_id=468823177]
+[node name="Sprite" type="AnimatedSprite2D" parent="NpcContainer/npc_75" unique_id=806731443]
 position = Vector2(-23, -6)
 sprite_frames = null
 animation = &"idle"
 centered = false
 flip_h = true
 
-[node name="NameTag" type="Label" parent="NpcContainer/npc_75" unique_id=2022765798]
+[node name="NameTag" type="Label" parent="NpcContainer/npc_75" unique_id=1910013629]
 z_index = 10
 offset_left = -51.0
 offset_top = -26.0
@@ -732,18 +732,18 @@ theme_override_constants/outline_size = 5
 text = "福胖胖"
 horizontal_alignment = 1
 
-[node name="npc_92" type="Node2D" parent="NpcContainer" unique_id=1644003269]
-position = Vector2(2596, 102)
+[node name="npc_92" type="Node2D" parent="NpcContainer" unique_id=93006137]
+position = Vector2(2596, 182)
 metadata/npc_id = "92"
 metadata/facing = "right"
 metadata/display_name = "雕像"
 
-[node name="Sprite" type="Sprite2D" parent="NpcContainer/npc_92" unique_id=1490263861]
+[node name="Sprite" type="Sprite2D" parent="NpcContainer/npc_92" unique_id=1458957272]
 position = Vector2(-131, -30)
 texture = null
 centered = false
 
-[node name="NameTag" type="Label" parent="NpcContainer/npc_92" unique_id=1094058178]
+[node name="NameTag" type="Label" parent="NpcContainer/npc_92" unique_id=2081961854]
 z_index = 10
 offset_left = 11.5
 offset_top = -26.0
@@ -756,18 +756,18 @@ theme_override_constants/outline_size = 5
 text = "雕像"
 horizontal_alignment = 1
 
-[node name="npc_93" type="Node2D" parent="NpcContainer" unique_id=1691563573]
-position = Vector2(2481, 125)
+[node name="npc_93" type="Node2D" parent="NpcContainer" unique_id=1499528284]
+position = Vector2(2481, 205)
 metadata/npc_id = "93"
 metadata/facing = "right"
 metadata/display_name = "雕像"
 
-[node name="Sprite" type="Sprite2D" parent="NpcContainer/npc_93" unique_id=1716678675]
+[node name="Sprite" type="Sprite2D" parent="NpcContainer/npc_93" unique_id=1105281466]
 position = Vector2(-16, -53)
 texture = null
 centered = false
 
-[node name="NameTag" type="Label" parent="NpcContainer/npc_93" unique_id=1268012792]
+[node name="NameTag" type="Label" parent="NpcContainer/npc_93" unique_id=1270985490]
 z_index = 10
 offset_left = 11.5
 offset_top = -26.0
@@ -780,18 +780,18 @@ theme_override_constants/outline_size = 5
 text = "雕像"
 horizontal_alignment = 1
 
-[node name="npc_94" type="Node2D" parent="NpcContainer" unique_id=350877818]
-position = Vector2(2752, 135)
+[node name="npc_94" type="Node2D" parent="NpcContainer" unique_id=250014599]
+position = Vector2(2752, 215)
 metadata/npc_id = "94"
 metadata/facing = "right"
 metadata/display_name = "雕像"
 
-[node name="Sprite" type="Sprite2D" parent="NpcContainer/npc_94" unique_id=1357053064]
+[node name="Sprite" type="Sprite2D" parent="NpcContainer/npc_94" unique_id=369170465]
 position = Vector2(-288, -63)
 texture = null
 centered = false
 
-[node name="NameTag" type="Label" parent="NpcContainer/npc_94" unique_id=264406210]
+[node name="NameTag" type="Label" parent="NpcContainer/npc_94" unique_id=130220598]
 z_index = 10
 offset_left = -7.5
 offset_top = -26.0
@@ -811,58 +811,58 @@ position = Vector2(559.5, 300)
 position_smoothing_enabled = true
 position_smoothing_speed = 8.0
 
-[node name="ExitArea_0" type="Area2D" parent="." unique_id=1379948304]
+[node name="ExitArea_0" type="Area2D" parent="." unique_id=1455291827]
 collision_layer = 0
 
-[node name="@CollisionShape2D@2" type="CollisionShape2D" parent="ExitArea_0" unique_id=1488601426]
+[node name="@CollisionShape2D@2" type="CollisionShape2D" parent="ExitArea_0" unique_id=624055706]
 position = Vector2(10.5, 327.5)
 shape = SubResource("RectangleShape2D_1gklf")
 
-[node name="ExitArea_1" type="Area2D" parent="." unique_id=1941092055]
+[node name="ExitArea_1" type="Area2D" parent="." unique_id=1406849675]
 collision_layer = 0
 
-[node name="@CollisionShape2D@3" type="CollisionShape2D" parent="ExitArea_1" unique_id=130494980]
+[node name="@CollisionShape2D@3" type="CollisionShape2D" parent="ExitArea_1" unique_id=361009682]
 position = Vector2(1225.5, 167.5)
 shape = SubResource("RectangleShape2D_jsjrb")
 
-[node name="ExitArea_2" type="Area2D" parent="." unique_id=1521169632]
+[node name="ExitArea_2" type="Area2D" parent="." unique_id=580801282]
 collision_layer = 0
 
-[node name="@CollisionShape2D@4" type="CollisionShape2D" parent="ExitArea_2" unique_id=1258769479]
+[node name="@CollisionShape2D@4" type="CollisionShape2D" parent="ExitArea_2" unique_id=1747519239]
 position = Vector2(1446, 476)
 shape = SubResource("RectangleShape2D_72f51")
 
-[node name="ExitArea_3" type="Area2D" parent="." unique_id=1667302568]
+[node name="ExitArea_3" type="Area2D" parent="." unique_id=156980753]
 collision_layer = 0
 
-[node name="@CollisionShape2D@5" type="CollisionShape2D" parent="ExitArea_3" unique_id=160883625]
+[node name="@CollisionShape2D@5" type="CollisionShape2D" parent="ExitArea_3" unique_id=254957898]
 position = Vector2(3258, 176)
 shape = SubResource("RectangleShape2D_shbey")
 
-[node name="ExitArea_4" type="Area2D" parent="." unique_id=620790215]
+[node name="ExitArea_4" type="Area2D" parent="." unique_id=1965509608]
 collision_layer = 0
 
-[node name="@CollisionShape2D@6" type="CollisionShape2D" parent="ExitArea_4" unique_id=137885542]
+[node name="@CollisionShape2D@6" type="CollisionShape2D" parent="ExitArea_4" unique_id=1679921474]
 position = Vector2(3565.5, 333)
 shape = SubResource("RectangleShape2D_jjv32")
 
-[node name="ExitArea_5" type="Area2D" parent="." unique_id=486689563]
+[node name="ExitArea_5" type="Area2D" parent="." unique_id=1449420834]
 collision_layer = 0
 
-[node name="@CollisionShape2D@7" type="CollisionShape2D" parent="ExitArea_5" unique_id=207642367]
+[node name="@CollisionShape2D@7" type="CollisionShape2D" parent="ExitArea_5" unique_id=323489371]
 position = Vector2(1591.5, 182)
 shape = SubResource("RectangleShape2D_a3bdi")
 
-[node name="ExitArea_7" type="Area2D" parent="." unique_id=895484666]
+[node name="ExitArea_7" type="Area2D" parent="." unique_id=1906026720]
 collision_layer = 0
 
-[node name="@CollisionShape2D@8" type="CollisionShape2D" parent="ExitArea_7" unique_id=1186269003]
+[node name="@CollisionShape2D@8" type="CollisionShape2D" parent="ExitArea_7" unique_id=1015818052]
 position = Vector2(55, 465)
 shape = SubResource("RectangleShape2D_y1vkd")
 
-[node name="DungeonGateArea" type="Area2D" parent="." unique_id=2033369115]
+[node name="DungeonGateArea" type="Area2D" parent="." unique_id=293280545]
 collision_layer = 0
 
-[node name="@CollisionShape2D@9" type="CollisionShape2D" parent="DungeonGateArea" unique_id=370360312]
+[node name="@CollisionShape2D@9" type="CollisionShape2D" parent="DungeonGateArea" unique_id=1140672342]
 position = Vector2(470, 189.5)
 shape = SubResource("RectangleShape2D_36m0f")
