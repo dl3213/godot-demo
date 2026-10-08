@@ -77,6 +77,8 @@ position = Vector2(559.5, 300)
 position_smoothing_enabled = true
 position_smoothing_speed = 8.0
 
-; ── 本地 BGM 占位节点（计划 T0-3 所列；无流不自播）
-;    播放机制按 decisions.md 定稿 = AudioManager.start_playlist 单曲（T0-7 实现，届时定本节点去留）
-[node name="BGM" type="AudioStreamPlayer" parent="."]
+; ── 无本地 BGM 节点（T0-7 定案：删除 T0-3 计划所列的 $BGM 占位 AudioStreamPlayer）
+;    decisions.md 定稿 = AudioManager.start_playlist 单曲 → 播放路由唯一归 AudioManager；
+;    本场景无流不自播的死节点会留下第二条潜在路由（后人误挂流/autoplay 即双 BGM）。
+;    洛兰（散文件先例）/赛利亚房同样无场景本地 BGM 节点；Elvengard 保留 $BGM 是因其
+;    BGM 本就是节点路由（tscn autoplay 流），本场景不走那条路。

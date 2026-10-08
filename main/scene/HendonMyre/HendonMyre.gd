@@ -1,15 +1,17 @@
 extends Node2D
 
 ## 赫顿玛尔场景（T0-3 子包骨架 + T0-4 场景搭建）
-## 场景树（层分组/视差组/相机/BGM 节点）在 HendonMyre.tscn 中预制——静态节点建于 tscn；
+## 场景树（层分组/视差组/相机）在 HendonMyre.tscn 中预制——静态节点建于 tscn（无本地 BGM 节点，T0-7 定案）；
 ## 内容子精灵（平铺 32 + 视差底图 + 摆件 58）由本脚本 _build_scene_content() 读 manifest 运行时生成：
 ##   单一事实源 = assets/manifest.json（T0-2 产物）；组/坐标/z 全部来自数据，缺素材 push_warning 不建（铁律 A9）。
 ##   ⚠️ 不走「场景生成器」（scene/AGENTS 禁止，曾覆盖用户编辑器调整）→ 节点在运行期建，编辑器里看到的是分组骨架。
 ## T0-5 已完成（2026-10-07）：行走带/相机 limit/相机跟随标定，spawn 的 viewport_clamp 改 false（见下方 T0-5 常量块与 _process）。
 ## T0-6 已完成（2026-10-07）：8 个 NPC（5 村民站立循环 + 3 雕像静态）→ _build_npcs() 挂 tscn NpcContainer，
 ##   精灵 + 头顶 NameTag + 朝向 flip_h；依据链见 _build_npcs 注释与 素材来源.md §6。
+## T0-7 已完成（2026-10-08）：BGM → AudioManager.start_playlist 单曲 hendonmyre_new.ogg（_start_bgm），
+##   离场停 → tree_exiting 守卫 stop_playlist（_on_before_exit）；tscn $BGM 占位节点已删（单一路由）；
+##   依据链见 _start_bgm 注释与 素材来源.md §2。
 ## 后续任务：
-##   T0-7 BGM（decisions.md 定稿：AudioManager.start_playlist 单曲 hendonmyre_new.ogg）
 ##   T0-8 出口触发框架（config/hendonmyre_areas.json → Area2D，Elvengard 门区同范式）+ 出生点数据化
 ##   T0-9 Elvengard 左缘出口接线（D1）
 ##
@@ -85,8 +87,9 @@ func _ready() -> void:
 	# HUD 绑定错峰：等 root 装载完成后一帧
 	call_deferred("_bind_hud")
 
-	# BGM / 出口钩子占位（未实现 → push_warning 可见）
+	# BGM（T0-7 实现）+ 离场停接线 + 出口钩子占位（未实现 → push_warning 可见）
 	_start_bgm()
+	tree_exiting.connect(_on_before_exit)
 	_setup_exits()
 
 	# TODO(计划未列，待补): 反引号 ` 换角色窗口（Elvengard.gd:_unhandled_input 同范式）
@@ -441,11 +444,37 @@ func _bind_hud() -> void:
 	GameHUD.ensure_bound(_player_instance)
 
 
+## ── T0-7 BGM（decisions.md 定稿：AudioManager.start_playlist 单曲；散文件路径按洛兰 forest01 先例）──
+## 来源链：客户端根 audio.xml `<MUSIC ID="M_HENDONMYRE" FILE="music\hendonmyre_new.ogg"/>`（实测 20214 行）
+##   → 散文件 `客户端/Music/hendonmyre_new.ogg`（1,201,507 B）——BGM 是散文件不打包 NPK（Lorien 素材来源.md
+##   「BGM 破案」同条规律）→ 拷 `assets/bgm/hendonmyre_new.ogg`（.gitignore:34 assets/ 任意深度忽略不入库，
+##   与洛兰两 ogg 同约定，可从客户端重拷）。
+## 播放：单曲列表 start_playlist 轮播 = 循环（AudioManager._on_bgm_play 里 audio.loop=true）；fade 1.5 = 洛兰/赛利亚房同值。
+## A9：文件缺失 → push_warning 无 BGM，不回落不猜路径（_load_audio 会 push_error，先在这里挡掉）。
+const BGM_PATH := "res://main/scene/HendonMyre/assets/bgm/hendonmyre_new.ogg"
+const BGM_LIST: Array[String] = [BGM_PATH]
+const BGM_FADE_IN := 1.5
+
+
 func _start_bgm() -> void:
-	# TODO(T0-7): decisions.md 定稿 = AudioManager.start_playlist 单曲
-	#   hendonmyre_new.ogg（散文件路径按洛兰 forest01_new.ogg 先例）；离场/切区停。
-	#   tscn 的 $BGM 为计划所列本地占位节点（无流不自播），T0-7 实现时定去留。
-	push_warning("HendonMyre: BGM 未实现 (TODO T0-7)")
+	if not FileAccess.file_exists(BGM_PATH):
+		push_warning("HendonMyre: BGM 文件缺失（A9 无回落）→ " + BGM_PATH)
+		return
+	AudioManager.start_playlist(BGM_LIST, BGM_FADE_IN)
+
+
+## 离场/切区停（SeriasRoom.gd:62/101 tree_exiting → stop_playlist 范式，但加「是否仍是本场景那条」守卫）：
+## 为什么必须守卫——SceneManager.goto 是「queue_free 旧场景 → 立即 add_child 新场景（_ready 当帧跑，start_playlist
+## 已换流）→ 帧末旧场景才出树触发 tree_exiting」；无条件 stop 会把下一场景刚起的 BGM 误杀（SeriasRoom 现状
+## 无症状只因它的下一站 Elvengard 走节点 autoplay、不用播放列表）。守卫 = 只在当前流仍是本场景路径时停。
+## 为什么要显式停（而不是「下一场景 start_playlist 自然顶掉」）——本场景下一站 Elvengard 的 BGM 是 tscn $BGM
+## autoplay 节点、不进 AudioManager 播放列表，没人来顶 → 不停就是双 BGM。
+## 切区（P1 跨区/同场景换区）：换场景 → 同一守卫；同场景内换区由目标区 start_playlist 顶流
+## （AudioManager._on_bgm_play 路径不同即 stop+换流，Lorien._build_cell 同段不重启范式）。
+func _on_before_exit() -> void:
+	var cur := AudioManager.bgm_player.stream
+	if cur != null and str(cur.resource_path) == BGM_PATH:
+		AudioManager.stop_playlist(0.5)
 
 
 func _setup_exits() -> void:
