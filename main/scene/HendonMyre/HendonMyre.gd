@@ -29,8 +29,12 @@ extends Node2D
 ##     （scene_id：area0="hendonmyre" / 其余 "hendonmyre_area{N}"，SceneManager.goto）；
 ##   ③ 落点三级优先 land（→area0 两行实测 (1591,280)/(1446,369)）→ 目标区 spawn → A9 不猜；
 ##   ④ 未建区（2/3/4/6/7/8/9/10）与跨城（3/5/8）保持占位；验收见 素材来源.md §11 与 .tmp/t13_smoke.gd。
+## T1-4 已完成（2026-10-08）：副本门全占位（D2 定稿）——踩门原地 toast「<副本名>：副本暂未开放」，
+##   不开 DungeonSelectWindow / 不切场景 / 城镇 BGM 不断；门位 = 本区 movable 里 to=(-1,-1) 那一行
+##   （PVF 原生：实证 5 个 dungeon_gate 非空区各恰 1 条、6 个无门区全 0），area0 = (450,160,40,59)；
+##   依据链见 _setup_dungeon_gate_areas 注释与 素材来源.md §12。
 ## 后续任务：
-##   （T0-9 / T1-3 已完成；跨城与未建区跳转留 P2）
+##   （T0-9 / T1-3 / T1-4 已完成；跨城与未建区跳转留 P2，副本真接入留将来）
 ##
 ## 层分组（tscn 静态节点，组名=PVF 层标签，勿自创同义词）+ 权威 z 映射（T0-4 定稿，tscn 头注释有全表）：
 ##   far(-40)/middle(-35)/near(+10) 视差组 Parallax2D ← far/middle/near scroll 50/90/110（scroll_scale=scroll/100）
@@ -114,6 +118,8 @@ var _walk_rects: Array[Rect2] = []
 var _transitioning := false
 ## 占位 toast 单槽（新替旧，_show_exit_toast）
 var _toast_layer: CanvasLayer = null
+## T1-4 副本门去抖（真读：进区置位、出区复位，防 zone 内抖动连发；勿学 Elvengard 的死标志）
+var _dungeon_gate_inside := false
 
 
 func _ready() -> void:
@@ -149,6 +155,7 @@ func _ready() -> void:
 	_start_bgm()
 	tree_exiting.connect(_on_before_exit)
 	_setup_exits()
+	_setup_dungeon_gate_areas()  # T1-4：副本门占位区（D2，不接入副本）
 
 	# TODO(计划未列，待补): 反引号 ` 换角色窗口（Elvengard.gd:_unhandled_input 同范式）
 	log.info("HendonMyre._ready: 骨架就绪, 子节点={}", get_child_count())
@@ -656,7 +663,8 @@ func _on_before_exit() -> void:
 ##   → config（六列原值零篡改；D1 工程性回程行 source=engineered 带 reason/entry_from）→ 本函数。
 ## 只建 scene_area 区（本 tscn=area0）的行：rect 原值 → Area2D（layer=0 / mask=CombatLayers.PLAYER_BODY /
 ##   CollisionShape2D=RectangleShape2D，中心=rect 中心、尺寸=w,h）——**矩形与 config 逐项等值是 smoke 铁律**
-##   （P0 不做几何扩展；可达性边界写在各行 trigger_note）。to.town=-1 → exit_action 判 skip 不建。
+##   （P0 不做几何扩展；可达性边界写在各行 trigger_note）。to.town=-1 → exit_action 判 skip，不建出口；
+##   T1-4 起该行是「本区副本门 zone」→ 由 _setup_dungeon_gate_areas 建占位区（非出口，见其注释）。
 ## P0 分发（decisions.md D1/D2/D3 + T1-2 D1 复议 + T1-3）= exit_action 静态纯函数：
 ##   "goto"        → to.town=1 回艾尔文防线（_goto_elvengard：goto 前写落点 override，T0-9；
 ##                   T1-2 起含 area1 的 PVF 真实行 (3777,219)——engineered 与 pvf 不再区分 source）
@@ -668,6 +676,103 @@ func _on_before_exit() -> void:
 func _setup_exits() -> void:
 	var built := _build_exit_areas(_areas_cfg)
 	log.info("HendonMyre: 出口 Area2D 已建 {}", built)
+
+
+## ── T1-4：副本门全占位（D2 定稿，2026-10-08）——不接入副本，仅原地提示 ──
+## 数据（唯一事实源 = config，PVF 原值）：
+##   area.dungeon_gate = 本区所属副本 id（area0=102 / area4=8 / area6=2 / area7=14 / area9=7，其余 null）；
+##   顶级 dungeon_gates = id → 副本中文名（102 普鲁兹发电站 / 8 烈焰格拉卡 / 2 洛兰深处 / 14 黑暗玄廊 / 7 格拉卡）。
+##   门位 rect = 本区 movable 里 to=(-1,-1) 的那一行（PVF 原生编码）——**实证相关性**：5 个 dungeon_gate
+##   非空区各恰有 1 条 to=(-1,-1) 行、6 个无门区全为 0 → 该行 = 引擎的「副本门 zone」，**非手工猜测**；
+##   area0 = [450,160,40,59]（∈ walk_rects[6] 平台 (407,199..467,269) 的右上叠区，真身体可从带内走入、
+##   与 area0 全部出口 rect 0 相交）。
+## 行为（Q7）：玩家进 zone → `_show_exit_toast("<副本名>：副本暂未开放")`；**不**开 DungeonSelectWindow、
+##   **不** stop_playlist（城镇 BGM 不断）、**不** SceneManager.goto、**不**动 dungeons.json。
+##   进/出重臂（_dungeon_gate_inside 真读去抖，防 zone 内抖动连发）。
+## A9：dungeon_gate 为空 → 正常不建（area1/area5）；非空但无 to=(-1,-1) 行 → push_warning 不建不猜。
+func _setup_dungeon_gate_areas() -> void:
+	var area := _scene_area_dict(_areas_cfg)
+	if area.is_empty():
+		return
+	var dg: Variant = area.get("dungeon_gate")
+	if dg == null:
+		return  # 本区无副本门（area1/area5 正常）
+	var rect := dungeon_gate_rect(_areas_cfg, area_id)
+	if rect.size == Vector2.ZERO:
+		push_warning("HendonMyre: dungeon_gate=%s 但无 to=(-1,-1) 门位行（A9 不建副本门）→ %s" % [str(dg), AREAS_CONFIG_PATH])
+		return
+	var gate := Area2D.new()
+	gate.name = "DungeonGateArea"
+	gate.collision_layer = 0
+	gate.collision_mask = CombatLayers.PLAYER_BODY
+	var col := CollisionShape2D.new()
+	var shape := RectangleShape2D.new()
+	shape.size = rect.size
+	col.shape = shape
+	col.position = rect.get_center()
+	gate.add_child(col)
+	gate.body_entered.connect(_on_dungeon_gate_body_entered)
+	gate.body_exited.connect(_on_dungeon_gate_body_exited)
+	add_child(gate)
+	log.info("HendonMyre: 副本门占位区已建 id={} name={} rect={}", dg, dungeon_gate_name(_areas_cfg, area_id), rect)
+
+
+## T1-4 门位 rect（静态纯函数 → smoke 直测）：areas[aid].movable 里 to.town==-1 且 to.area==-1 行的 rect；
+## 缺 → Rect2()（size 0，调用方按 A9 不建不猜）。
+static func dungeon_gate_rect(cfg: Dictionary, aid := 0) -> Rect2:
+	var areas: Variant = cfg.get("areas")
+	if areas is Array:
+		for a in (areas as Array):
+			if not (a is Dictionary) or int((a as Dictionary).get("id", -1)) != aid:
+				continue
+			var movs: Variant = (a as Dictionary).get("movable")
+			if not (movs is Array):
+				break
+			for row in (movs as Array):
+				if not (row is Dictionary):
+					continue
+				var to_v: Variant = (row as Dictionary).get("to")
+				if not (to_v is Dictionary):
+					continue
+				if int((to_v as Dictionary).get("town", 0)) == -1 and int((to_v as Dictionary).get("area", 0)) == -1:
+					var r_v: Variant = (row as Dictionary).get("rect")
+					if r_v is Array and (r_v as Array).size() >= 4:
+						var q := r_v as Array
+						return Rect2(float(q[0]), float(q[1]), float(q[2]), float(q[3]))
+	return Rect2()
+
+
+## T1-4 副本名（静态纯函数 → smoke 直测）：顶级 dungeon_gates[id]；缺 → "副本 %d"（就地拼 id 不猜名，同 _area_name 口径）。
+static func dungeon_gate_name(cfg: Dictionary, aid := 0) -> String:
+	var gid := -1
+	var areas: Variant = cfg.get("areas")
+	if areas is Array:
+		for a in (areas as Array):
+			if not (a is Dictionary) or int((a as Dictionary).get("id", -1)) != aid:
+				continue
+			var dg_v: Variant = (a as Dictionary).get("dungeon_gate")
+			if dg_v != null:
+				gid = int(dg_v)
+			break
+	if gid == -1:
+		return "副本 %d" % aid
+	var names: Variant = cfg.get("dungeon_gates")
+	if names is Dictionary and (names as Dictionary).has(str(gid)):
+		return str((names as Dictionary)[str(gid)])
+	return "副本 %d" % gid
+
+
+func _on_dungeon_gate_body_entered(body: Node) -> void:
+	if body != _player_instance or _dungeon_gate_inside:
+		return
+	_dungeon_gate_inside = true
+	_show_exit_toast("%s：副本暂未开放" % dungeon_gate_name(_areas_cfg, area_id))
+
+
+func _on_dungeon_gate_body_exited(body: Node) -> void:
+	if body != _player_instance:
+		return
+	_dungeon_gate_inside = false
 
 
 ## config 读取（A9 单点告警：read_dict 对缺文件 push_error，这里补 push_warning 说明后果；
@@ -915,9 +1020,13 @@ static func _area_name(cfg: Dictionary, area_id: int) -> String:
 
 
 ## 占位提示（单槽新替旧：重复触发只换文案不叠层）；淡入 0.15 → 停 1.4 → 淡出 0.4 → 自释放。
+## T1-4 修正：旧层先 remove_child 再 queue_free（同帧新增同名节点会被 Godot 自动改名 → 节点名不确定，
+##   破坏「单槽名 ExitToast」契约；同步摘除可保证新层恒名 ExitToast）。
 func _show_exit_toast(msg: String) -> void:
 	if _toast_layer != null and is_instance_valid(_toast_layer):
+		remove_child(_toast_layer)
 		_toast_layer.queue_free()
+	_toast_layer = null
 	var layer := CanvasLayer.new()
 	layer.name = "ExitToast"
 	layer.layer = 50
