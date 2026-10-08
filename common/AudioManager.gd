@@ -26,6 +26,7 @@ const BUS_VOICE := "voice"
 var bgm_player: AudioStreamPlayer2D  # BGM 单路（2D player 提供左右声道；attenuation=0 纯 pan）
 var sfx_player: AudioStreamPlayer
 var voice_player: AudioStreamPlayer
+var ambient_player: AudioStreamPlayer  # T3-2 环境音单路（与 BGM 并存混音）
 var _sfx_poly: AudioStreamPolyphonic
 var _voice_poly: AudioStreamPolyphonic
 
@@ -43,6 +44,7 @@ var _loop_sfx_id: int = -1
 
 # BGM 播放列表
 var _bgm_current_path: String = ""
+var _ambient_current_path: String = ""  # T3-2
 var _bgm_playlist: Array[String] = []
 var _bgm_playlist_index: int = -1
 var _bgm_playlist_fade_in: float = 2.0
@@ -67,6 +69,10 @@ func _ready() -> void:
 	add_child(bgm_player)
 	add_child(sfx_player)
 	add_child(voice_player)
+	ambient_player = AudioStreamPlayer.new()
+	ambient_player.name = "Ambient"
+	ambient_player.volume_db = -80.0
+	add_child(ambient_player)
 	bgm_player.finished.connect(_on_bgm_finished)
 	_apply_bus_settings()
 
@@ -81,6 +87,8 @@ func _ready() -> void:
 	EventBus.sfx_loop_stop.connect(_on_sfx_loop_stop)
 	EventBus.audio_bus_volume.connect(_on_bus_volume)
 	EventBus.audio_bus_pan.connect(_on_bus_pan)
+	EventBus.ambient_play.connect(_on_ambient_play)
+	EventBus.ambient_stop.connect(_on_ambient_stop)
 	log.info("AudioManager 初始化完成（bgm/sfx/voice 三通道）")
 
 
@@ -298,3 +306,31 @@ func _load_mp3(path: String) -> AudioStreamMP3:
 	var audio := AudioStreamMP3.new()
 	audio.data = file.get_buffer(file.get_length())
 	return audio
+
+
+# ============================================================================
+# T3-2 环境音（单路循环；与 BGM 并存混音，"-2" 见 learnings 素材定位）
+# ============================================================================
+
+func _on_ambient_play(path: String, fade_in: float = 1.5) -> void:
+	if path == _ambient_current_path and ambient_player.playing:
+		return
+	var audio := _load_audio(path)
+	if not audio:
+		return
+	audio.loop = true
+	_ambient_current_path = path
+	ambient_player.stop()
+	ambient_player.stream = audio
+	ambient_player.volume_db = -80.0
+	ambient_player.play()
+	var tween := ambient_player.create_tween()
+	tween.tween_property(ambient_player, "volume_db", -14.0, fade_in).set_ease(Tween.EASE_OUT)
+
+
+func _on_ambient_stop(fade_out: float = 1.0) -> void:
+	_ambient_current_path = ""
+	if not ambient_player.playing:
+		return
+	var tween := ambient_player.create_tween()
+	tween.tween_property(ambient_player, "volume_db", -80.0, fade_out).set_ease(Tween.EASE_IN)

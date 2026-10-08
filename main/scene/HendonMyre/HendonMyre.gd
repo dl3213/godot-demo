@@ -630,6 +630,9 @@ const BGM_LIST_A10: Array[String] = [BGM_PATH_A10]
 const BGM_PATH_A4 := "res://main/scene/HendonMyre/assets/bgm/tavern.ogg"
 const BGM_LIST_A4: Array[String] = [BGM_PATH_A4]
 const BGM_FADE_IN := 1.5
+## T3-2 环境音（城镇）：AMB_TOWN_03 → 客户端 SoundPacks/sounds_amb.npk 抽出为散文件 assets/bgm/amb_town_03.ogg。
+## 播放区 = _is_reuse_bgm 集合（area0/1/2/3/6/7/8/9，其 map [sound] 均含 AMB_TOWN_03）；area4/5/10 无。
+const AMB_PATH := "res://main/scene/HendonMyre/assets/bgm/amb_town_03.ogg"
 
 
 ## T1-1 当前区 BGM 单曲路径（0/1/5 分发；未注册 → "" + A9 告警）。_on_before_exit 的「仍是本场景曲」守卫用。
@@ -694,6 +697,8 @@ func _start_bgm() -> void:
 		push_warning("HendonMyre: BGM 文件缺失（A9 无回落）→ " + BGM_PATH)
 		return
 	AudioManager.start_playlist(BGM_LIST, BGM_FADE_IN)
+	if FileAccess.file_exists(AMB_PATH):
+		EventBus.ambient_play.emit(AMB_PATH, BGM_FADE_IN)
 
 
 ## 离场/切区停（SeriasRoom.gd:62/101 tree_exiting → stop_playlist 范式，但加「是否仍是本场景那条」守卫）：
@@ -722,6 +727,7 @@ func _on_before_exit() -> void:
 	if cs != null and cs != self and cs.get_script() == get_script():
 		return
 	AudioManager.stop_playlist(0.5)
+	EventBus.ambient_stop.emit(0.5)
 
 
 ## ── T0-8：出口触发框架（数据=config/hendonmyre_areas.json → 运行期 Area2D，Elvengard.gd:83-96 门区同范式）──
