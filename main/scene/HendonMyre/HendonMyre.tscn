@@ -61,6 +61,12 @@ z_index = -5
 [node name="normal" type="Node2D" parent="."]
 z_index = 0
 
+; ── NPC 挂载点（T0-6 运行时挂载点；z=0 与 normal 同层、树序在其后 → 画在墙面摆件之上）
+;    树序先于 PlayerContainer → 玩家(z0) 走过时按树序遮住 NPC；子 NameTag z_index=10 恒在最上
+;    ⚠️ 组名非 PVF 层标签（npc_field_animation 无 layer 字段）——沿 PlayerContainer 运行时挂载点范式
+[node name="NpcContainer" type="Node2D" parent="."]
+z_index = 0
+
 ; ── 运行时挂载点（玩家挂这里；z 默认 0 → 与 normal 同 z 时按树序画在其上）
 [node name="PlayerContainer" type="Node2D" parent="."]
 

@@ -6,8 +6,9 @@ extends Node2D
 ##   单一事实源 = assets/manifest.json（T0-2 产物）；组/坐标/z 全部来自数据，缺素材 push_warning 不建（铁律 A9）。
 ##   ⚠️ 不走「场景生成器」（scene/AGENTS 禁止，曾覆盖用户编辑器调整）→ 节点在运行期建，编辑器里看到的是分组骨架。
 ## T0-5 已完成（2026-10-07）：行走带/相机 limit/相机跟随标定，spawn 的 viewport_clamp 改 false（见下方 T0-5 常量块与 _process）。
+## T0-6 已完成（2026-10-07）：8 个 NPC（5 村民站立循环 + 3 雕像静态）→ _build_npcs() 挂 tscn NpcContainer，
+##   精灵 + 头顶 NameTag + 朝向 flip_h；依据链见 _build_npcs 注释与 素材来源.md §6。
 ## 后续任务：
-##   T0-6 NPC 摆位（manifest.references.npc 8 条，本任务不消费）
 ##   T0-7 BGM（decisions.md 定稿：AudioManager.start_playlist 单曲 hendonmyre_new.ogg）
 ##   T0-8 出口触发框架（config/hendonmyre_areas.json → Area2D，Elvengard 门区同范式）+ 出生点数据化
 ##   T0-9 Elvengard 左缘出口接线（D1）
@@ -75,7 +76,7 @@ func _ready() -> void:
 	# 内容子精灵（tile 平铺/视差底图/摆件）——必须先于 _play_animations（后者扫 AnimatedSprite2D）
 	_build_scene_content()
 
-	# 动画节点统一播 idle（T0-4 起扫到摆件的 AnimatedSprite2D）
+	# 动画节点统一播 idle（扫摆件 + T0-6 村民 NPC 的 AnimatedSprite2D）
 	_play_animations()
 
 	# 玩家生成（含 Global.player_spawn_override 取用即复位，Elvengard._spawn_player 同范式）
@@ -122,7 +123,8 @@ func _build_scene_content() -> void:
 	var n_tile := _build_tiles(mf)
 	var n_bg := _build_backgrounds(mf)
 	var n_prop := _build_props(mf)
-	log.info("HendonMyre: 内容就绪 tile={} 背景={} 摆件={}", n_tile, n_bg, n_prop)
+	var n_npc := _build_npcs(mf)
+	log.info("HendonMyre: 内容就绪 tile={} 背景={} 摆件={} NPC={}", n_tile, n_bg, n_prop, n_npc)
 
 
 func _build_tiles(mf: Dictionary) -> int:
@@ -215,7 +217,7 @@ func _build_props(mf: Dictionary) -> int:
 				is_prop = true
 				break
 		if not is_prop:
-			continue  # background_animation 已建；npc_field_animation 留给 T0-6
+			continue  # background_animation / npc_field_animation 各由 _build_backgrounds/_build_npcs 建
 		var frames: Array = a.get("frames", [])
 		if frames.is_empty():
 			push_warning("HendonMyre: ani 无帧（A9 跳过）→ " + str(path))
@@ -236,6 +238,109 @@ func _build_props(mf: Dictionary) -> int:
 			parent.add_child(node)
 			count += 1
 	return count
+
+
+## ── T0-6：NPC ×8（静态精灵/站立循环 + 头顶 NameTag + 朝向）──
+## 数据源唯一 = manifest.references.ani 中 placements.kind=="npc_field_animation"（8 条）+ references.npc 对账；
+##   审计权威 = .tmp/hendonmyre_asset_audit.md §4（落位）/§5（朝向）。
+## 落位（与摆件同一实证公式，T0-4 双点归零验证）：画布左上 = placement(x,y) + frames[0].imagePos；
+##   根节点取「内容（裁切帧）左上」= 画布左上 + imgFrame.canvas 偏移，精灵退 -canvas → NameTag 以内容为基准。
+## 组：tscn 静态 NpcContainer（z=0，树序在 normal 之后、PlayerContainer 之前）——画在墙面摆件之上、
+##   被玩家（同 z0、树序更后）遮挡；NameTag z_index=10（DJ/Seria 先例实值）恒在最上。
+## 朝向：map [NPC] facing(left/right) → 约定「原始美术默认朝右」→ flip_h=(facing=="left")：
+##   5 个城镇 NPC 翻转、3 雕像不翻（保台座等距透视不镜像）；依据与 T0-10 可复核性见 素材来源.md §6。
+## 名字：manifest npcName；雕像 npcName=null → 回退 "雕像"（计划 T0-6 称谓；PVF [name] 空串实测）。
+const NPC_ANON_NAME := "雕像"
+## NameTag 样式实值（main/npc/DJ/DJ.tscn + Seria.tscn：金字+黑描边 14px，宽 140 高 22）
+const NAMETAG_W := 140.0
+const NAMETAG_H := 22.0
+const NAMETAG_GAP := 4.0  # 标签底边 → 内容（头顶）顶边的间隙
+
+
+func _build_npcs(mf: Dictionary) -> int:
+	var count := 0
+	var ani := _refs(mf, "ani")
+	for path in ani:
+		var a: Dictionary = ani[path]
+		var npc_ps := []
+		for p in (a.get("placements", []) as Array):
+			if str(p.get("kind", "")) == "npc_field_animation":
+				npc_ps.append(p)
+		if npc_ps.is_empty():
+			continue  # 摆件/背景已分别建
+		var frames: Array = a.get("frames", [])
+		if frames.is_empty():
+			push_warning("HendonMyre: NPC ani 无帧（A9 跳过）→ " + str(path))
+			continue
+		var fr0: Dictionary = frames[0]
+		var img_pos := _image_pos(a)
+		var canvas_off := _frame_canvas_offset(fr0)
+		var content := _frame_content_size(fr0)
+		for p in npc_ps:
+			var node := _make_npc_node(a, p as Dictionary, img_pos, canvas_off, content)
+			if node == null:
+				continue
+			$NpcContainer.add_child(node)
+			count += 1
+	return count
+
+
+static func _make_npc_node(a: Dictionary, p: Dictionary, img_pos: Vector2, canvas_off: Vector2, content: Vector2) -> Node2D:
+	var npc_id := str(p.get("npcId", ""))
+	var raw_name: Variant = p.get("npcName")
+	var display := NPC_ANON_NAME if raw_name == null else str(raw_name)
+	if display.is_empty():
+		display = NPC_ANON_NAME
+	var facing := str(p.get("facing", ""))
+	var sprite := _make_prop_node(a, "NPC")
+	if sprite == null:
+		return null
+	var root := Node2D.new()
+	root.name = "npc_" + npc_id
+	root.set_meta("npc_id", npc_id)
+	root.set_meta("facing", facing)
+	root.set_meta("display_name", display)
+	# 根 = 内容（裁切帧）左上；精灵纹理是画布（含透明边）→ 退 canvas 偏移
+	root.position = Vector2(float(p.get("x", 0.0)), float(p.get("y", 0.0))) + img_pos + canvas_off
+	sprite.name = "Sprite"
+	sprite.position = -canvas_off
+	sprite.flip_h = (facing == "left")
+	root.add_child(sprite)
+	root.add_child(_make_nametag(display, content.x))
+	return root
+
+
+## 头顶 NameTag（DJ/Seria 先例实值：金字 Color(1,0.92,0.6,1) + 黑描边 0.9/5 + 14px + 居中 + ignore mouse）
+static func _make_nametag(display: String, content_w: float) -> Label:
+	var tag := Label.new()
+	tag.name = "NameTag"
+	tag.z_index = 10
+	tag.position = Vector2(content_w * 0.5 - NAMETAG_W * 0.5, -(NAMETAG_H + NAMETAG_GAP))
+	tag.size = Vector2(NAMETAG_W, NAMETAG_H)
+	tag.text = display
+	tag.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	tag.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	tag.add_theme_color_override("font_color", Color(1, 0.92, 0.6, 1))
+	tag.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.9))
+	tag.add_theme_constant_override("outline_size", 5)
+	tag.add_theme_font_size_override("font_size", 14)
+	return tag
+
+
+static func _frame_canvas_offset(fr: Dictionary) -> Vector2:
+	var imgf: Variant = fr.get("imgFrame")
+	if imgf is Dictionary:
+		var cv: Variant = (imgf as Dictionary).get("canvas")
+		if cv is Dictionary:
+			return Vector2(float((cv as Dictionary).get("x", 0.0)), float((cv as Dictionary).get("y", 0.0)))
+	return Vector2.ZERO
+
+
+static func _frame_content_size(fr: Dictionary) -> Vector2:
+	var imgf: Variant = fr.get("imgFrame")
+	if imgf is Dictionary:
+		return Vector2(float((imgf as Dictionary).get("w", 0.0)), float((imgf as Dictionary).get("h", 0.0)))
+	return Vector2.ZERO
 
 
 static func _refs(mf: Dictionary, key: String) -> Dictionary:
@@ -270,13 +375,14 @@ static func _product_texture(product: Variant) -> Texture2D:
 	return load(p) as Texture2D
 
 
-## 摆件节点：product.type=atlas_texture → 单帧 Sprite2D；否则（spriteframes/elvengard_reuse）
+## 摆件/NPC 节点：product.type=atlas_texture → 单帧 Sprite2D；否则（spriteframes/elvengard_reuse）
 ## → AnimatedSprite2D；播放统一交给 _play_animations()（_ready 在建完后调一次）。
-static func _make_prop_node(a: Dictionary) -> Node2D:
+## what = 告警措辞（"摆件"/"NPC"），A9 语义不变：缺素材 push_warning 不建、不回落。
+static func _make_prop_node(a: Dictionary, what := "摆件") -> Node2D:
 	var product: Variant = a.get("product")
 	var ppath := _product_path(product)
 	if ppath.is_empty():
-		push_warning("HendonMyre: 摆件无 product（A9 跳过）")
+		push_warning("HendonMyre: " + what + "无 product（A9 跳过）")
 		return null
 	var ptype := ""
 	if product is Dictionary:
@@ -284,7 +390,7 @@ static func _make_prop_node(a: Dictionary) -> Node2D:
 	if ptype == "atlas_texture":
 		var tex := load(ppath) as Texture2D
 		if tex == null:
-			push_warning("HendonMyre: 摆件纹理缺失（A9 跳过）→ " + ppath)
+			push_warning("HendonMyre: " + what + "纹理缺失（A9 跳过）→ " + ppath)
 			return null
 		var s := Sprite2D.new()
 		s.texture = tex
@@ -292,7 +398,7 @@ static func _make_prop_node(a: Dictionary) -> Node2D:
 		return s
 	var sf := load(ppath) as SpriteFrames
 	if sf == null:
-		push_warning("HendonMyre: 摆件 SpriteFrames 缺失（A9 跳过）→ " + ppath)
+		push_warning("HendonMyre: " + what + " SpriteFrames 缺失（A9 跳过）→ " + ppath)
 		return null
 	var asd := AnimatedSprite2D.new()
 	asd.sprite_frames = sf
