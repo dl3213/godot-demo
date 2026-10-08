@@ -34,52 +34,52 @@ z_index = -35
 [node name="tile" type="Node2D" parent="." unique_id=1199779482]
 z_index = -30
 
-[node name="tile_00" type="Sprite2D" parent="tile" unique_id=2085307715]
+[node name="tile_00" type="Sprite2D" parent="tile" unique_id=800167504]
 position = Vector2(0, -42)
 texture = null
 centered = false
 
-[node name="tile_01" type="Sprite2D" parent="tile" unique_id=166344019]
+[node name="tile_01" type="Sprite2D" parent="tile" unique_id=163857555]
 position = Vector2(224, -42)
 texture = null
 centered = false
 
-[node name="tile_02" type="Sprite2D" parent="tile" unique_id=1477884925]
+[node name="tile_02" type="Sprite2D" parent="tile" unique_id=1009967036]
 position = Vector2(448, -42)
 texture = null
 centered = false
 
-[node name="tile_03" type="Sprite2D" parent="tile" unique_id=1151951831]
+[node name="tile_03" type="Sprite2D" parent="tile" unique_id=1444074207]
 position = Vector2(672, -42)
 texture = null
 centered = false
 
-[node name="tile_04" type="Sprite2D" parent="tile" unique_id=2092971738]
+[node name="tile_04" type="Sprite2D" parent="tile" unique_id=1767315875]
 position = Vector2(896, -42)
 texture = null
 centered = false
 
-[node name="gfill_00_00" type="Sprite2D" parent="tile" unique_id=2142617669]
+[node name="gfill_00_00" type="Sprite2D" parent="tile" unique_id=25667477]
 position = Vector2(0, 558)
 texture = null
 centered = false
 
-[node name="gfill_00_01" type="Sprite2D" parent="tile" unique_id=1916629499]
+[node name="gfill_00_01" type="Sprite2D" parent="tile" unique_id=472876375]
 position = Vector2(224, 558)
 texture = null
 centered = false
 
-[node name="gfill_00_02" type="Sprite2D" parent="tile" unique_id=1288918578]
+[node name="gfill_00_02" type="Sprite2D" parent="tile" unique_id=597088981]
 position = Vector2(448, 558)
 texture = null
 centered = false
 
-[node name="gfill_00_03" type="Sprite2D" parent="tile" unique_id=1549622863]
+[node name="gfill_00_03" type="Sprite2D" parent="tile" unique_id=763083087]
 position = Vector2(672, 558)
 texture = null
 centered = false
 
-[node name="gfill_00_04" type="Sprite2D" parent="tile" unique_id=864941219]
+[node name="gfill_00_04" type="Sprite2D" parent="tile" unique_id=1096715450]
 position = Vector2(896, 558)
 texture = null
 centered = false
@@ -100,20 +100,20 @@ z_index = -5
 
 [node name="NpcContainer" type="Node2D" parent="." unique_id=1062014201]
 
-[node name="npc_149" type="Node2D" parent="NpcContainer" unique_id=1187288657]
+[node name="npc_149" type="Node2D" parent="NpcContainer" unique_id=631179051]
 position = Vector2(628, 74)
 metadata/npc_id = "149"
 metadata/facing = "left"
 metadata/display_name = "洛巴赫"
 
-[node name="Sprite" type="AnimatedSprite2D" parent="NpcContainer/npc_149" unique_id=1058587764]
+[node name="Sprite" type="AnimatedSprite2D" parent="NpcContainer/npc_149" unique_id=719246467]
 position = Vector2(-13, -34)
 sprite_frames = null
 animation = &"idle"
 centered = false
 flip_h = true
 
-[node name="NameTag" type="Label" parent="NpcContainer/npc_149" unique_id=1944829744]
+[node name="NameTag" type="Label" parent="NpcContainer/npc_149" unique_id=2038998096]
 z_index = 10
 offset_left = -33.0
 offset_top = -26.0
@@ -126,19 +126,19 @@ theme_override_constants/outline_size = 5
 text = "洛巴赫"
 horizontal_alignment = 1
 
-[node name="npc_148" type="Node2D" parent="NpcContainer" unique_id=1201948797]
+[node name="npc_148" type="Node2D" parent="NpcContainer" unique_id=1695976352]
 position = Vector2(423, 75)
 metadata/npc_id = "148"
 metadata/facing = "right"
 metadata/display_name = "斯卡迪"
 
-[node name="Sprite" type="AnimatedSprite2D" parent="NpcContainer/npc_148" unique_id=1246311175]
+[node name="Sprite" type="AnimatedSprite2D" parent="NpcContainer/npc_148" unique_id=220939782]
 position = Vector2(-21, -18)
 sprite_frames = null
 animation = &"idle"
 centered = false
 
-[node name="NameTag" type="Label" parent="NpcContainer/npc_148" unique_id=131997736]
+[node name="NameTag" type="Label" parent="NpcContainer/npc_148" unique_id=910925106]
 z_index = 10
 offset_left = -41.5
 offset_top = -26.0
@@ -158,9 +158,9 @@ position = Vector2(559.5, 300)
 position_smoothing_enabled = true
 position_smoothing_speed = 8.0
 
-[node name="ExitArea_0" type="Area2D" parent="." unique_id=170345222]
+[node name="ExitArea_0" type="Area2D" parent="." unique_id=128441011]
 collision_layer = 0
 
-[node name="@CollisionShape2D@32" type="CollisionShape2D" parent="ExitArea_0" unique_id=1089874179]
+[node name="@CollisionShape2D@32" type="CollisionShape2D" parent="ExitArea_0" unique_id=2061765234]
 position = Vector2(581.5, 363.5)
 shape = SubResource("RectangleShape2D_7i5dd")

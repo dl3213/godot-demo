@@ -116,6 +116,10 @@ const VIEW_W := 1119.0  # 视口宽（视差底图铺满地图宽 + 一屏）
 const GROUND_FILL_TEX := "res://main/scene/HendonMyre/assets/tex_hmtileex_0000.tres"
 const GROUND_FILL_H := 160.0
 const GROUND_FILL_BOTTOM := 600.0  # = VIEW_BOTTOM（视口底；补到 ≥ 此值即无灰带）
+## A2（2026-10-08）：背景顶对齐视口顶 y=0（**Elvengard 同范式**：Far/Mid at y=0 + 地面顶 at y=300）。
+## 旧实现用 .ani `imagePos.y`（far -80 / mid -50）→ 背景整体偏高，与下移后的地面（顶=300）之间露出中景自带的
+## 前景地面带 → 「远景/地板割裂感」。顶对齐 0 后：背景内容铺满 0..300，被地面在 300 处盖住 → 远景:地板=1:1 且无缝。
+const BG_Y := 0.0
 
 ## ── T1-1 多区参数化（2026-10-08）：area_id 分发行走带/manifest/BGM/出生点/出口 ──
 ## area0（默认 0，HendonMyre.tscn 不动）行为与参数化前完全一致（walk=常量、manifest=area0、BGM=BGM_LIST）；
@@ -441,7 +445,8 @@ func _build_backgrounds(mf: Dictionary) -> int:
 				s.name = "%s_%02d" % [base, i]
 				s.texture = tex
 				s.centered = false
-				s.position = img_pos + Vector2(i * w, 0.0)
+				# A2：顶对齐 BG_Y=0（忽略 .ani imagePos.y），x 仍用 imagePos.x + 平铺
+				s.position = Vector2(img_pos.x + i * w, BG_Y)
 				parent.add_child(s)
 				count += 1
 	return count
