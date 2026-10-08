@@ -1,0 +1,78 @@
+; 赫顿玛尔 城市区（area1）—— T1-2 变体场景（与 area0 HendonMyre.tscn 同一脚本，@export area_id=1 分发）
+; 差异（其余与 area0 蓝本逐节点一致）：
+;   ① 根节点 area_id = 1 → HendonMyre.gd 分发行走带(config areas[1].walk_rect=[13,158,3787,331]，
+;      audit_a1 ⑦ 裁决=三 [virtual movable area] bbox)/manifest(manifest_a1.json)/BGM(hendonmyre_new，
+;      与 area0 同曲 M_HENDONMYRE——audio.xml 同 ID 复用，零新增)/出生点(1908,270)/出口(area_id=1 区字典 4 行)
+;   ② 无 close 组：a1 map [animation] 只有 [normal]+[closeback] 两层（[close] 是 area5 特有层）
+;   ③ tile 组有真内容：a1 [tile] = Tile/hm01.til×17（hmtile.img 真图；17×224=3808 ≥ 地图宽 3787，
+;      复用 TILE_Y=-120/TILE_W=224 列铺），manifest_a1 无 layout 块 → _build_tiles 走 area0 同路径正常建
+;   ④ 视差组有内容：a1 [background animation] far00→hmfar01 [distantback] / mid00→hmmid01 [middleback]，
+;      scroll 50/90/110 与 area0 同值 → scroll_scale 0.5/0.9/1.1 同蓝本
+; area0 的 HendonMyre.tscn 不受本文件影响（area_id 默认 0）。
+; 分组节点名 = PVF 层标签（manifest placements[*].layer），勿自创同义词、勿改名。
+; `tile` 组名 = PVF map 段 `[tile]`（非层标签；本图无 [extended tile] 段）。
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://main/scene/HendonMyre/HendonMyre.gd" id="1"]
+
+[node name="HendonMyre" type="Node2D"]
+script = ExtResource("1")
+area_id = 1
+
+; ── 视差组（Parallax2D；scroll_scale.x = mapMeta scroll/100 照抄，与 area0 同值 50/90/110）
+;    ⚠️ Parallax2D 的属性是 scroll_scale（motion_scale 是 ParallaxLayer 的属性，写这里会加载报错）
+;    子精灵由 HendonMyre.gd 按 manifest 平铺（far hmfar01 640px / mid hmmid01 895px，铺满 3787px + 视口）
+[node name="far" type="Parallax2D" parent="."]
+z_index = -40
+scroll_scale = Vector2(0.5, 1)
+
+[node name="middle" type="Parallax2D" parent="."]
+z_index = -35
+scroll_scale = Vector2(0.9, 1)
+
+[node name="near" type="Parallax2D" parent="."]
+z_index = 10
+scroll_scale = Vector2(1.1, 1)
+
+; ── 层标签组（back→front；组名=PVF 层标签，勿改名）
+;    distantback/middleback 在本图为**空组**：far00/mid00 两个 [background animation] 归视差组才有滚动
+;    （area0 蓝本同结论）；日后若有静态放置直接挂这里。
+[node name="distantback" type="Node2D" parent="."]
+z_index = -40
+
+[node name="middleback" type="Node2D" parent="."]
+z_index = -35
+
+; ── 平铺组（PVF [tile] hm01.til×17 真图；子精灵 y 由 GD 常量 TILE_Y 定，本图无 [extended tile]）
+[node name="tile" type="Node2D" parent="."]
+z_index = -30
+
+[node name="closeback" type="Node2D" parent="."]
+z_index = -20
+
+[node name="bottom" type="Node2D" parent="."]
+z_index = -10
+
+[node name="below" type="Node2D" parent="."]
+z_index = -5
+
+[node name="normal" type="Node2D" parent="."]
+z_index = 0
+
+; ── NPC 挂载点（a1 manifest npc=4：布告栏/歌兰蒂斯/阿尔伯特/博肯，配准行驱动 _build_npcs 运行时挂载）
+;    z=0 与 normal 同层、树序在其后 → 画在墙面摆件之上；树序先于 PlayerContainer → 玩家遮住 NPC
+[node name="NpcContainer" type="Node2D" parent="."]
+z_index = 0
+
+; ── 运行时挂载点（玩家挂这里；z 默认 0 → 与 normal 同 z 时按树序画在其上）
+[node name="PlayerContainer" type="Node2D" parent="."]
+
+; ── 相机（limit/行走带 = HendonMyre.gd _resolve_walk_rect 按 area_id 解析：area1 = config walk_rect
+;    [13,158,3787,331]；纵向 VIEW_TOP/BOTTOM 0/600 不随区变；初始 x 同蓝本，_ready 后首帧即吸附玩家 x）
+[node name="Camera2D" type="Camera2D" parent="."]
+position = Vector2(559.5, 300)
+position_smoothing_enabled = true
+position_smoothing_speed = 8.0
+
+; ── 无本地 BGM 节点（T0-7 定案同蓝本：播放路由唯一归 AudioManager.start_playlist；
+;    area1 曲 = assets/bgm/hendonmyre_new.ogg 与 area0 同文件，_start_bgm area_id=1 分发）

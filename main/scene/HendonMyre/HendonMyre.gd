@@ -76,7 +76,8 @@ const VIEW_W := 1119.0  # 视口宽（视差底图铺满地图宽 + 一屏）
 
 ## ── T1-1 多区参数化（2026-10-08）：area_id 分发行走带/manifest/BGM/出生点/出口 ──
 ## area0（默认 0，HendonMyre.tscn 不动）行为与参数化前完全一致（walk=常量、manifest=area0、BGM=BGM_LIST）；
-## area5 = HendonMyre_area5.tscn（area_id=5）；未注册区 → A9 告警 + 退 area0 常量/不建内容/不播 BGM。
+## area1 = HendonMyre_area1.tscn（area_id=1，T1-2）；area5 = HendonMyre_area5.tscn（area_id=5）；
+## 未注册区 → A9 告警 + 退 area0 常量/不建内容/不播 BGM。
 @export var area_id := 0
 
 @onready var _player_container: Node2D = $PlayerContainer
@@ -138,7 +139,8 @@ func _play_animations() -> void:
 
 ## T1-1 行走带解析（_ready：config 加载后、相机 limit 前调用）：
 ##   area0 = T0-5 WALK_* 常量（零变化）；非 0 区 = config areas[area_id].walk_rect 两角点 [x1,y1,x2,y2]
-##   （口径同 continents real_rect 与 area0 T0-5 实证；audit_a5 ⑦ 裁决 area5=[30,152,1019,382]）。
+##   （口径同 continents real_rect 与 area0 T0-5 实证；audit_a5 ⑦ 裁决 area5=[30,152,1019,382]、
+##   audit_a1 ⑦ 裁决 area1=[13,158,3787,331]（三 movable bbox，非 continents 主矩形））。
 ##   ⚠️ 纵向 limit 与行走带分离（area0 同结论）：limit_top/bottom 恒 VIEW_TOP/BOTTOM，walk y 只夹玩家。
 ##   A9：缺区/缺字段 → push_warning + 退 area0 常量（可玩性兜底，不猜新值）。
 func _resolve_walk_rect() -> void:
@@ -172,7 +174,7 @@ func _process(_delta: float) -> void:
 ##   wall00（139+(-139)=0）与 hmbrltile01（108-108=0, 350-128=222）双点归零验证；imgPosVar=1 全量单一 imagePos。
 ## placement.z（map 第5列）忽略：语义未验证（hmbgbox02 同 xy z=0/28），忽略无视觉差异 → manifest.notes.placement_z。
 ## background_animation 无 x/y（仅 kind/layer/order:"below"）→ 位置 = imagePos + 横向平铺（order:"below" 由组 z 落实）。
-## T1-1：manifest 路径按 area_id 分发（_manifest_path；area0=assets/manifest.json、area5=manifest_a5.json）。
+## T1-1：manifest 路径按 area_id 分发（_manifest_path；area0=assets/manifest.json、area1=manifest_a1.json、area5=manifest_a5.json）。
 func _build_scene_content() -> void:
 	var mpath := _manifest_path()
 	if mpath.is_empty():
@@ -188,11 +190,13 @@ func _build_scene_content() -> void:
 	log.info("HendonMyre: 内容就绪 tile={} 背景={} 摆件={} NPC={}", n_tile, n_bg, n_prop, n_npc)
 
 
-## T1-1 manifest 分发（area0/5 已注册；未注册 → "" + A9 告警，内容不建不猜）。
+## T1-1 manifest 分发（area0/1/5 已注册；未注册 → "" + A9 告警，内容不建不猜）。
 func _manifest_path() -> String:
 	match area_id:
 		0:
 			return MANIFEST_PATH
+		1:
+			return "res://main/scene/HendonMyre/assets/manifest_a1.json"
 		5:
 			return "res://main/scene/HendonMyre/assets/manifest_a5.json"
 	push_warning("HendonMyre: area_id=%d 未注册 manifest（A9 内容不建）" % area_id)
@@ -538,11 +542,13 @@ const BGM_LIST_A5: Array[String] = [BGM_PATH_A5]
 const BGM_FADE_IN := 1.5
 
 
-## T1-1 当前区 BGM 单曲路径（0/5 分发；未注册 → "" + A9 告警）。_on_before_exit 的「仍是本场景曲」守卫用。
+## T1-1 当前区 BGM 单曲路径（0/1/5 分发；未注册 → "" + A9 告警）。_on_before_exit 的「仍是本场景曲」守卫用。
 func _bgm_path() -> String:
 	match area_id:
 		0:
 			return BGM_PATH
+		1:
+			return BGM_PATH  # T1-2：area1 与 area0 同曲（audio.xml M_HENDONMYRE，零新增文件）
 		5:
 			return BGM_PATH_A5
 	push_warning("HendonMyre: 未注册区 BGM（A9）→ area_id=%d" % area_id)
@@ -550,14 +556,15 @@ func _bgm_path() -> String:
 
 
 func _start_bgm() -> void:
-	# T1-1 分区：area5 = 城门曲；未注册区 A9 不播；area0 分支与 T0-7 逐字一致
+	# T1-1/T1-2 分区：area5 = 城门曲；area1 = area0 同曲（M_HENDONMYRE 复用，落 area0 分支同文件同列表）；
+	# 未注册区 A9 不播；area0 分支与 T0-7 逐字一致
 	if area_id == 5:
 		if not FileAccess.file_exists(BGM_PATH_A5):
 			push_warning("HendonMyre: BGM 文件缺失（A9 无回落）→ " + BGM_PATH_A5)
 			return
 		AudioManager.start_playlist(BGM_LIST_A5, BGM_FADE_IN)
 		return
-	if area_id != 0:
+	if area_id != 0 and area_id != 1:
 		push_warning("HendonMyre: 未注册区 BGM（A9 不播）→ area_id=%d" % area_id)
 		return
 	if not FileAccess.file_exists(BGM_PATH):
@@ -590,8 +597,9 @@ func _on_before_exit() -> void:
 ## 只建 scene_area 区（本 tscn=area0）的行：rect 原值 → Area2D（layer=0 / mask=CombatLayers.PLAYER_BODY /
 ##   CollisionShape2D=RectangleShape2D，中心=rect 中心、尺寸=w,h）——**矩形与 config 逐项等值是 smoke 铁律**
 ##   （P0 不做几何扩展；可达性边界写在各行 trigger_note）。to.town=-1 → exit_action 判 skip 不建。
-## P0 分发（decisions.md D1/D2/D3）= exit_action 静态纯函数：
-##   "goto"        → engineered 回艾尔文防线（_goto_elvengard：goto 前写落点 override，T0-9）
+## P0 分发（decisions.md D1/D2/D3 + T1-2 D1 复议）= exit_action 静态纯函数：
+##   "goto"        → to.town=1 回艾尔文防线（_goto_elvengard：goto 前写落点 override，T0-9；
+##                   T1-2 起含 area1 的 PVF 真实行 (3777,219)——engineered 与 pvf 不再区分 source）
 ##   "placeholder" → D3 占位 toast「建设中」**绝不跳转**（town==2 内部未建区与跨城 3/5/8 同路）
 ##   "skip"        → to.town=-1 原值行，不建不处理
 ## A9：config 缺失/解析失败 → load_areas() 已 push_warning，这里不建出口、不崩、不猜。
@@ -632,7 +640,10 @@ func _scene_area_dict(cfg: Dictionary) -> Dictionary:
 	return {}
 
 
-## 出口动作分发（纯静态纯函数 → smoke 直测三类返回值；决策=decisions.md D1/D2/D3）。
+## 出口动作分发（纯静态纯函数 → smoke 直测三类返回值；决策=decisions.md D1/D2/D3 + D1 复议）。
+## T1-2 复议定稿：to.town==1（艾尔文防线）一律 "goto"（不再看 source）——area1 的 PVF 真实行
+## (3777,219)→(town1,area0) 需真传送回艾尔文防线（原「pvf 行=占位」使该行失效）；
+## area0 的 7 条 pvf 行无 town==1（实测）→ area0 行为不变；engineered 回程行照旧 "goto"。
 static func exit_action(exit: Dictionary) -> String:
 	var town := -1
 	var to_v: Variant = exit.get("to")
@@ -640,7 +651,7 @@ static func exit_action(exit: Dictionary) -> String:
 		town = int((to_v as Dictionary).get("town", -1))
 	if town == -1:
 		return "skip"
-	if str(exit.get("source", "pvf")) == "engineered" and town == TOWN_ELVENGARD:
+	if town == TOWN_ELVENGARD:
 		return "goto"
 	return "placeholder"
 
@@ -700,7 +711,8 @@ func _on_exit_body_entered(body: Node, row: Dictionary) -> void:
 			_show_exit_toast(_exit_label(row))
 
 
-## P0 唯一跳转：engineered 回程 → Elvengard（D1）；goto 前写落点 override（T0-9 消费 entry_from.spawn）。
+## P0 唯一跳转：to.town=1 回 Elvengard（D1 + T1-2 复议：area1 pvf 真实行也走此路）；
+## goto 前写落点 override（T0-9 消费 entry_from.spawn——area1 行无 entry_from → 默认出生点+A9 告警）。
 ## scene_id="elvengard_return" = Lorien.gd:565 回城同名（当前无消费方，仅语义记录）；
 ## BGM 交接不用管：本场景 tree_exiting 守卫停我们的曲，Elvengard tscn $BGM 自己起。
 func _goto_elvengard() -> void:
