@@ -74,12 +74,19 @@ const TILE_W := 224.0
 const MAP_W := 3584.0
 const VIEW_W := 1119.0  # 视口宽（视差底图铺满地图宽 + 一屏）
 
+## ── T1-1 多区参数化（2026-10-08）：area_id 分发行走带/manifest/BGM/出生点/出口 ──
+## area0（默认 0，HendonMyre.tscn 不动）行为与参数化前完全一致（walk=常量、manifest=area0、BGM=BGM_LIST）；
+## area5 = HendonMyre_area5.tscn（area_id=5）；未注册区 → A9 告警 + 退 area0 常量/不建内容/不播 BGM。
+@export var area_id := 0
+
 @onready var _player_container: Node2D = $PlayerContainer
 @onready var _camera: Camera2D = $Camera2D
 
 var _player_instance: Node = null
 ## T0-8 出口 config（_ready 里 load_areas() 读取，先于 _spawn_player）；缺/空 = A9 只告警不建出口
 var _areas_cfg: Dictionary = {}
+## T1-1 行走带（_resolve_walk_rect 解析；初值 = area0 常量，area0 路径逐值等价）
+var _walk_rect := Rect2(WALK_LEFT, WALK_TOP, WALK_RIGHT - WALK_LEFT, WALK_BOTTOM - WALK_TOP)
 ## 出口跳转防重入（Lorien _transitioning 先例）：goto 后旧场景帧末才释放，防同帧重复触发
 var _transitioning := false
 ## 占位 toast 单槽（新替旧，_show_exit_toast）
@@ -92,9 +99,14 @@ func _ready() -> void:
 	# 显式激活相机（scene/AGENTS 约定：每个场景 _ready 里 make_current）
 	_camera.make_current()
 
-	# T0-5 相机 limit（Elvengard:57-58 同范式，取值独立标定：横向 real_rect x，纵向视口取景）
-	_camera.limit_left = int(WALK_LEFT)
-	_camera.limit_right = int(WALK_RIGHT)
+	# T1-1 多区：config 先读（行走带/出生点/出口都依赖）+ 行走带解析（area0=WALK_* 常量零变化）；
+	# 原时序「config 在 _spawn_player 前即可」放宽为最早——limit/clamp 都要 _walk_rect
+	_areas_cfg = load_areas(AREAS_CONFIG_PATH)
+	_resolve_walk_rect()
+
+	# T0-5 相机 limit（Elvengard:57-58 同范式，取值独立标定：横向 = 行走带 x，纵向视口取景 0/600 不随区变）
+	_camera.limit_left = int(_walk_rect.position.x)
+	_camera.limit_right = int(_walk_rect.end.x)
 	_camera.limit_top = VIEW_TOP
 	_camera.limit_bottom = VIEW_BOTTOM
 
@@ -103,9 +115,6 @@ func _ready() -> void:
 
 	# 动画节点统一播 idle（扫摆件 + T0-6 村民 NPC 的 AnimatedSprite2D）
 	_play_animations()
-
-	# 出口 config（T0-8）——必须先于 _spawn_player（出生点读 areas[scene_area].spawn）
-	_areas_cfg = load_areas(AREAS_CONFIG_PATH)
 
 	# 玩家生成（含 Global.player_spawn_override 取用即复位，Elvengard._spawn_player 同范式）
 	_spawn_player()
@@ -127,13 +136,32 @@ func _play_animations() -> void:
 		child.play("idle")
 
 
-## T0-5 场景级行走带 + 相机跟随（Elvengard.gd:114-122 同范式；取值独立标定，见顶部 T0-5 常量块）
+## T1-1 行走带解析（_ready：config 加载后、相机 limit 前调用）：
+##   area0 = T0-5 WALK_* 常量（零变化）；非 0 区 = config areas[area_id].walk_rect 两角点 [x1,y1,x2,y2]
+##   （口径同 continents real_rect 与 area0 T0-5 实证；audit_a5 ⑦ 裁决 area5=[30,152,1019,382]）。
+##   ⚠️ 纵向 limit 与行走带分离（area0 同结论）：limit_top/bottom 恒 VIEW_TOP/BOTTOM，walk y 只夹玩家。
+##   A9：缺区/缺字段 → push_warning + 退 area0 常量（可玩性兜底，不猜新值）。
+func _resolve_walk_rect() -> void:
+	if area_id == 0:
+		_walk_rect = Rect2(WALK_LEFT, WALK_TOP, WALK_RIGHT - WALK_LEFT, WALK_BOTTOM - WALK_TOP)
+		return
+	var area := _scene_area_dict(_areas_cfg)
+	var wr: Variant = area.get("walk_rect")
+	if wr is Array and (wr as Array).size() >= 4:
+		var w := wr as Array
+		_walk_rect = Rect2(float(w[0]), float(w[1]), float(w[2]) - float(w[0]), float(w[3]) - float(w[1]))
+		return
+	push_warning("HendonMyre: area_id=%d 缺 walk_rect（A9 退 area0 行走带）→ %s" % [area_id, AREAS_CONFIG_PATH])
+	_walk_rect = Rect2(WALK_LEFT, WALK_TOP, WALK_RIGHT - WALK_LEFT, WALK_BOTTOM - WALK_TOP)
+
+
+## T0-5 场景级行走带 + 相机跟随（Elvengard.gd:114-122 同范式；值 = _walk_rect，area0 与 WALK_* 常量逐值等价）
 func _process(_delta: float) -> void:
 	if is_instance_valid(_player_instance):
-		# 玩家 position（原点=角色中心）clamp 至行走带（real_rect 主矩形 9,226..3564,446）
+		# 玩家 position（原点=角色中心）clamp 至行走带（area0: 9,226..3564,446；区行走带见 _resolve_walk_rect）
 		_player_instance.position = _player_instance.position.clamp(
-			Vector2(WALK_LEFT, WALK_TOP),
-			Vector2(WALK_RIGHT, WALK_BOTTOM)
+			_walk_rect.position,
+			_walk_rect.end
 		)
 		# 相机水平跟随玩家（垂直固定 tscn y=300，limit 0/600 锁取景）
 		_camera.position.x = _player_instance.position.x
@@ -144,10 +172,14 @@ func _process(_delta: float) -> void:
 ##   wall00（139+(-139)=0）与 hmbrltile01（108-108=0, 350-128=222）双点归零验证；imgPosVar=1 全量单一 imagePos。
 ## placement.z（map 第5列）忽略：语义未验证（hmbgbox02 同 xy z=0/28），忽略无视觉差异 → manifest.notes.placement_z。
 ## background_animation 无 x/y（仅 kind/layer/order:"below"）→ 位置 = imagePos + 横向平铺（order:"below" 由组 z 落实）。
+## T1-1：manifest 路径按 area_id 分发（_manifest_path；area0=assets/manifest.json、area5=manifest_a5.json）。
 func _build_scene_content() -> void:
-	var mf := ConfigStore.read_dict_optional(MANIFEST_PATH)
+	var mpath := _manifest_path()
+	if mpath.is_empty():
+		return  # 未注册区告警在 _manifest_path（A9 内容不建）
+	var mf := ConfigStore.read_dict_optional(mpath)
 	if mf.is_empty():
-		push_warning("HendonMyre: manifest 缺失/为空，场景内容未建 → " + MANIFEST_PATH)
+		push_warning("HendonMyre: manifest 缺失/为空，场景内容未建 → " + mpath)
 		return
 	var n_tile := _build_tiles(mf)
 	var n_bg := _build_backgrounds(mf)
@@ -156,7 +188,23 @@ func _build_scene_content() -> void:
 	log.info("HendonMyre: 内容就绪 tile={} 背景={} 摆件={} NPC={}", n_tile, n_bg, n_prop, n_npc)
 
 
+## T1-1 manifest 分发（area0/5 已注册；未注册 → "" + A9 告警，内容不建不猜）。
+func _manifest_path() -> String:
+	match area_id:
+		0:
+			return MANIFEST_PATH
+		5:
+			return "res://main/scene/HendonMyre/assets/manifest_a5.json"
+	push_warning("HendonMyre: area_id=%d 未注册 manifest（A9 内容不建）" % area_id)
+	return ""
+
+
 func _build_tiles(mf: Dictionary) -> int:
+	# T1-1：manifest.layout.tile_art=false（area5 [tile] 全 dummy.til 占位无图）→ 不建 tile 层；
+	# area0 manifest 无 layout 键 → get 得 null → 不进本分支，行为不变。
+	var layout_v: Variant = mf.get("layout")
+	if layout_v is Dictionary and not bool((layout_v as Dictionary).get("tile_art", true)):
+		return 0
 	var count := 0
 	var til := _refs(mf, "til")
 	for path in til:
@@ -416,6 +464,10 @@ static func _make_prop_node(a: Dictionary, what := "摆件") -> Node2D:
 	var ptype := ""
 	if product is Dictionary:
 		ptype = str((product as Dictionary).get("type", ""))
+	if ptype == "missing":
+		# T1-1：客户端缺口 IMG（manifest.unresolved_imgs / product.reason）——A9 不建不回落
+		push_warning("HendonMyre: " + what + "素材为客户端缺口（A9 跳过）→ " + str((product as Dictionary).get("reason", "")))
+		return null
 	if ptype == "atlas_texture":
 		var tex := load(ppath) as Texture2D
 		if tex == null:
@@ -479,10 +531,35 @@ func _bind_hud() -> void:
 ## A9：文件缺失 → push_warning 无 BGM，不回落不猜路径（_load_audio 会 push_error，先在这里挡掉）。
 const BGM_PATH := "res://main/scene/HendonMyre/assets/bgm/hendonmyre_new.ogg"
 const BGM_LIST: Array[String] = [BGM_PATH]
+## T1-1 area5 城门曲：audio.xml `M_GATE_NEW → music\gate_new.ogg`（散文件同规律）→ 拷 assets/bgm/gate_new.ogg。
+## ⚠️ 分区调用保持字面 `start_playlist(BGM_LIST…` 子串（t07_smoke 源码断言）。
+const BGM_PATH_A5 := "res://main/scene/HendonMyre/assets/bgm/gate_new.ogg"
+const BGM_LIST_A5: Array[String] = [BGM_PATH_A5]
 const BGM_FADE_IN := 1.5
 
 
+## T1-1 当前区 BGM 单曲路径（0/5 分发；未注册 → "" + A9 告警）。_on_before_exit 的「仍是本场景曲」守卫用。
+func _bgm_path() -> String:
+	match area_id:
+		0:
+			return BGM_PATH
+		5:
+			return BGM_PATH_A5
+	push_warning("HendonMyre: 未注册区 BGM（A9）→ area_id=%d" % area_id)
+	return ""
+
+
 func _start_bgm() -> void:
+	# T1-1 分区：area5 = 城门曲；未注册区 A9 不播；area0 分支与 T0-7 逐字一致
+	if area_id == 5:
+		if not FileAccess.file_exists(BGM_PATH_A5):
+			push_warning("HendonMyre: BGM 文件缺失（A9 无回落）→ " + BGM_PATH_A5)
+			return
+		AudioManager.start_playlist(BGM_LIST_A5, BGM_FADE_IN)
+		return
+	if area_id != 0:
+		push_warning("HendonMyre: 未注册区 BGM（A9 不播）→ area_id=%d" % area_id)
+		return
 	if not FileAccess.file_exists(BGM_PATH):
 		push_warning("HendonMyre: BGM 文件缺失（A9 无回落）→ " + BGM_PATH)
 		return
@@ -498,8 +575,12 @@ func _start_bgm() -> void:
 ## 切区（P1 跨区/同场景换区）：换场景 → 同一守卫；同场景内换区由目标区 start_playlist 顶流
 ## （AudioManager._on_bgm_play 路径不同即 stop+换流，Lorien._build_cell 同段不重启范式）。
 func _on_before_exit() -> void:
+	# T1-1：按当前区路径守卫（area0 与 T0-7 逐值等价；未注册区没起过曲 → 直接返回）
+	var own := _bgm_path()
+	if own.is_empty():
+		return
 	var cur := AudioManager.bgm_player.stream
-	if cur != null and str(cur.resource_path) == BGM_PATH:
+	if cur != null and str(cur.resource_path) == own:
 		AudioManager.stop_playlist(0.5)
 
 
@@ -537,12 +618,14 @@ func _config_spawn() -> Vector2:
 	return SPAWN_POS
 
 
-## config 顶层 scene_area 指向的区字典（areas[] 按 id 找；缺 → {}）
+## 当前区字典（areas[] 按 id 找；缺 → {}）。
+## T1-1：权威从 config 顶层 scene_area 改为 @export area_id（scene_area 键保留在 config 不删、代码不再读；
+## area0 默认 0 与原值同 → 行为不变，t08_smoke 对 config scene_area=0 的断言不受影响）。
 func _scene_area_dict(cfg: Dictionary) -> Dictionary:
 	var areas: Variant = cfg.get("areas")
 	if not (areas is Array):
 		return {}
-	var want := int(cfg.get("scene_area", 0))
+	var want := area_id
 	for a in (areas as Array):
 		if a is Dictionary and int((a as Dictionary).get("id", -1)) == want:
 			return a
@@ -628,7 +711,7 @@ func _goto_elvengard() -> void:
 		return
 	# T0-9 回程落点：写 override（Elvengard._spawn_player 取用即复位范式 :214）；
 	# A9 缺 entry_from.spawn → 不写走默认出生点 (533,328)，不猜坐标
-	var spawn := return_spawn_override(_areas_cfg)
+	var spawn := return_spawn_override(_areas_cfg, area_id)
 	if spawn != Vector2(-1, -1):
 		Global.player_spawn_override = spawn
 	else:
@@ -636,13 +719,13 @@ func _goto_elvengard() -> void:
 	SceneManager.goto(packed.instantiate(), "elvengard_return")
 
 
-## T0-9：回程落点 override（静态纯函数 → smoke 直测）。
-## 值 = config areas[scene_area].movable 里 source=engineered 行的 entry_from.spawn；
+## T0-9：回程落点 override（静态纯函数 → smoke 直测；T1-1 加 aid 参数，默认 0 = area0 原行为）。
+## 值 = config areas[aid].movable 里 source=engineered 行的 entry_from.spawn；
 ## 缺 config/缺行/缺字段 → 返回 Vector2(-1,-1) 哨兵（调用方据此不写 override，A9 不猜坐标）。
-static func return_spawn_override(cfg: Dictionary) -> Vector2:
+static func return_spawn_override(cfg: Dictionary, aid := 0) -> Vector2:
 	var areas: Variant = cfg.get("areas")
 	if areas is Array:
-		var want := int(cfg.get("scene_area", 0))
+		var want := aid
 		for a in (areas as Array):
 			if not (a is Dictionary) or int((a as Dictionary).get("id", -1)) != want:
 				continue
