@@ -1,0 +1,186 @@
+; 西海岸（WestCoast）场景骨架（area_id 分发；11 区由此派生）
+; 层标签→z_index（back→front）：far -40 / middle -35 / near +10 / distantback -40 / middleback -35 /
+;   tile -30 / closeback -20 / close -15 / bottom -10 / below -5 / normal 0
+; 内容（tile/背景/摆件/NPC/出口区）由 tools/dnf/bake_westcoast_scene.gd 离线烘焙进本 tscn；
+; 运行期见 has_meta("baked") → 跳过现建，仅补出口信号连线。⚠️ 改 builder 后须重跑烘焙。
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://main/scene/WestCoast/WestCoast.gd" id="1_wc"]
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_4j25m"]
+size = Vector2(23, 178)
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_m6pig"]
+size = Vector2(23, 174)
+
+[node name="WestCoast" type="Node2D" unique_id=877210616]
+script = ExtResource("1_wc")
+area_id = 10
+metadata/baked = true
+
+[node name="far" type="Parallax2D" parent="." unique_id=2116392597]
+z_index = -40
+scroll_scale = Vector2(0.5, 1)
+
+[node name="backstreetfar00_00" type="Sprite2D" parent="far" unique_id=2113314010]
+texture = null
+centered = false
+
+[node name="backstreetfar00_01" type="Sprite2D" parent="far" unique_id=1656005411]
+position = Vector2(640, 0)
+texture = null
+centered = false
+
+[node name="backstreetfar00_02" type="Sprite2D" parent="far" unique_id=1841697869]
+position = Vector2(1280, 0)
+texture = null
+centered = false
+
+[node name="backstreetfar00_03" type="Sprite2D" parent="far" unique_id=1630232017]
+position = Vector2(1920, 0)
+texture = null
+centered = false
+
+[node name="middle" type="Parallax2D" parent="." unique_id=1899420313]
+z_index = -35
+scroll_scale = Vector2(0.9, 1)
+
+[node name="backstreetmid00_00" type="Sprite2D" parent="middle" unique_id=1220638510]
+texture = null
+centered = false
+
+[node name="backstreetmid00_01" type="Sprite2D" parent="middle" unique_id=2054233170]
+position = Vector2(895, 0)
+texture = null
+centered = false
+
+[node name="backstreetmid00_02" type="Sprite2D" parent="middle" unique_id=610138769]
+position = Vector2(1790, 0)
+texture = null
+centered = false
+
+[node name="near" type="Parallax2D" parent="." unique_id=1595925925]
+z_index = 10
+scroll_scale = Vector2(1.1, 1)
+
+[node name="distantback" type="Node2D" parent="." unique_id=1243525047]
+z_index = -40
+
+[node name="middleback" type="Node2D" parent="." unique_id=864789058]
+z_index = -35
+
+[node name="tile" type="Node2D" parent="." unique_id=231158735]
+z_index = -30
+
+[node name="tile_00" type="Sprite2D" parent="tile" unique_id=1988753409]
+position = Vector2(0, -42)
+texture = null
+centered = false
+
+[node name="tile_01" type="Sprite2D" parent="tile" unique_id=899984846]
+position = Vector2(224, -42)
+texture = null
+centered = false
+
+[node name="tile_02" type="Sprite2D" parent="tile" unique_id=337766927]
+position = Vector2(448, -42)
+texture = null
+centered = false
+
+[node name="tile_03" type="Sprite2D" parent="tile" unique_id=599920425]
+position = Vector2(672, -42)
+texture = null
+centered = false
+
+[node name="tile_04" type="Sprite2D" parent="tile" unique_id=795444740]
+position = Vector2(896, -42)
+texture = null
+centered = false
+
+[node name="xtile_00" type="Sprite2D" parent="tile" unique_id=1870098495]
+position = Vector2(0, 478)
+texture = null
+centered = false
+
+[node name="xtile_01" type="Sprite2D" parent="tile" unique_id=1289765079]
+position = Vector2(224, 478)
+texture = null
+centered = false
+
+[node name="xtile_02" type="Sprite2D" parent="tile" unique_id=476410346]
+position = Vector2(448, 478)
+texture = null
+centered = false
+
+[node name="xtile_03" type="Sprite2D" parent="tile" unique_id=1560920110]
+position = Vector2(672, 478)
+texture = null
+centered = false
+
+[node name="xtile_04" type="Sprite2D" parent="tile" unique_id=1166869670]
+position = Vector2(896, 478)
+texture = null
+centered = false
+
+[node name="closeback" type="Node2D" parent="." unique_id=1886127653]
+z_index = -20
+
+[node name="hmbshouse14_00" type="Sprite2D" parent="closeback" unique_id=224279618]
+position = Vector2(-46, -32)
+texture = null
+centered = false
+
+[node name="close" type="Node2D" parent="." unique_id=1661665941]
+z_index = -15
+
+[node name="bottom" type="Node2D" parent="." unique_id=479208407]
+z_index = -10
+
+[node name="bstilefloor02_00" type="Sprite2D" parent="bottom" unique_id=2060204100]
+position = Vector2(57, 397)
+texture = null
+centered = false
+
+[node name="@Sprite2D@111" type="Sprite2D" parent="bottom" unique_id=2085194990]
+position = Vector2(325, 337)
+texture = null
+centered = false
+
+[node name="@Sprite2D@112" type="Sprite2D" parent="bottom" unique_id=1067694672]
+position = Vector2(437, 407)
+texture = null
+centered = false
+
+[node name="@Sprite2D@113" type="Sprite2D" parent="bottom" unique_id=1040037129]
+position = Vector2(639, 297)
+texture = null
+centered = false
+
+[node name="below" type="Node2D" parent="." unique_id=284847109]
+z_index = -5
+
+[node name="normal" type="Node2D" parent="." unique_id=1913541833]
+
+[node name="NpcContainer" type="Node2D" parent="." unique_id=1285284731]
+
+[node name="PlayerContainer" type="Node2D" parent="." unique_id=937560904]
+
+[node name="Camera2D" type="Camera2D" parent="." unique_id=3495604]
+position = Vector2(0, 300)
+limit_left = 0
+limit_top = 0
+limit_right = 3584
+limit_bottom = 600
+
+[node name="ExitArea_0" type="Area2D" parent="." unique_id=2032608758]
+collision_layer = 0
+
+[node name="@CollisionShape2D@114" type="CollisionShape2D" parent="ExitArea_0" unique_id=1331996033]
+position = Vector2(1143.5, 283)
+shape = SubResource("RectangleShape2D_4j25m")
+
+[node name="ExitArea_1" type="Area2D" parent="." unique_id=1187056460]
+collision_layer = 0
+
+[node name="@CollisionShape2D@115" type="CollisionShape2D" parent="ExitArea_1" unique_id=874173091]
+position = Vector2(15.5, 285)
+shape = SubResource("RectangleShape2D_m6pig")

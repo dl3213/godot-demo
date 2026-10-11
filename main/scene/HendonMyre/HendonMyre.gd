@@ -75,6 +75,9 @@ const AREAS_CONFIG_PATH := "res://config/hendonmyre_areas.json"
 const TOWN_ELVENGARD := 1
 ## T1-3 同镇（赫顿玛尔）判据（= config 顶层 scene_town，t08_smoke 对拍同值）
 const TOWN_HENDONMYRE := 2
+const TOWN_WESTCOAST := 3
+## T0-10 斯顿雪域（town5；PVF 原生双向：斯顿 area0 (2,8) ↔ 本城 area8 左缘 (13,225,23,103)→town5）
+const TOWN_STORMPASS := 5
 
 ## ── T1-3 区间传送通路（2026-10-08）：已建成区注册表 aid → 目标场景 tscn ──
 ## 兼作**已建成区白名单**：to.town==2 且 to.area ∈ 此表 → exit_action 返回 "goto_area" 真传送；
@@ -1079,6 +1082,8 @@ func _scene_area_dict(cfg: Dictionary) -> Dictionary:
 ## area0 的 7 条 pvf 行无 town==1（实测）→ area0 行为不变；engineered 回程行照旧 "goto"。
 ## T1-3 复议定稿：to.town==2（赫顿玛尔）且 to.area ∈ AREA_SCENES → "goto_area" 真传送；
 ##   未建成区（2/3/4/6/7/8/9/10）与跨城（3/5/8）保持 "placeholder"。
+## T0-10 复议定稿（斯顿雪域 T0-10，2026-10-11）：to.town==5（斯顿雪域）→ "goto_stormpass" 真跳
+##   （斯顿 area0 (5,0) 行 = PVF 原生双向回程；斯顿侧 →(2,8) 同日由其 _goto_hendonmyre 接线）。
 static func exit_action(exit: Dictionary) -> String:
 	var town := -1
 	var area := -1
@@ -1092,6 +1097,10 @@ static func exit_action(exit: Dictionary) -> String:
 		return "goto"
 	if town == TOWN_HENDONMYRE and AREA_SCENES.has(area):
 		return "goto_area"
+	if town == TOWN_WESTCOAST:
+		return "goto_westcoast"
+	if town == TOWN_STORMPASS:
+		return "goto_stormpass"
 	return "placeholder"
 
 
@@ -1151,8 +1160,38 @@ func _on_exit_body_entered(body: Node, row: Dictionary) -> void:
 			# T1-3 区间传送（结构与 "goto" 分支镜像：先置防重入再跳，A9 失败会复位）
 			_transitioning = true
 			_goto_area(row)
+		"goto_westcoast":
+			_transitioning = true
+			_goto_westcoast()
+		"goto_stormpass":
+			# T0-10 跨城（结构与 "goto_westcoast" 分支镜像：先置防重入再跳，A9 失败会复位）
+			_transitioning = true
+			_goto_stormpass()
 		"placeholder":
 			_show_exit_toast(_exit_label(row))
+
+
+## 跨城：赫顿玛尔 → 西海岸（西海岸侧 T0-9 接线；走西海岸 area0 默认出生点）。
+func _goto_westcoast() -> void:
+	var packed := ResourceLoader.load("res://main/scene/WestCoast/WestCoast.tscn", "PackedScene", ResourceLoader.CACHE_MODE_IGNORE) as PackedScene
+	if packed == null:
+		push_warning("HendonMyre: WestCoast.tscn 加载失败，出口 goto 未执行")
+		_transitioning = false
+		return
+	SceneManager.goto(packed.instantiate(), "westcoast")
+
+
+## 跨城：赫顿玛尔 area8 → 斯顿雪域（斯顿雪域侧 T0-10 同日接线 _goto_hendonmyre；
+## 结构与 _goto_westcoast 逐款镜像）。**不写 override**——斯顿 area0 config spawn (1966,804)
+## 即正确落点（StormPass._spawn_player 三级取 config spawn，StormPass.gd:469；出生点距
+## (2,8) 出口 rect 左缘 224px 无落地即触）。
+func _goto_stormpass() -> void:
+	var packed := ResourceLoader.load("res://main/scene/StormPass/StormPass.tscn", "PackedScene", ResourceLoader.CACHE_MODE_IGNORE) as PackedScene
+	if packed == null:
+		push_warning("HendonMyre: StormPass.tscn 加载失败，出口 goto 未执行")
+		_transitioning = false
+		return
+	SceneManager.goto(packed.instantiate(), "stormpass")
 
 
 ## P0 唯一跳转：to.town=1 回 Elvengard（D1 + T1-2 复议：area1 pvf 真实行也走此路）；

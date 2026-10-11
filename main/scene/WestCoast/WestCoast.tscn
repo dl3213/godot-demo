@@ -1,0 +1,668 @@
+; 西海岸（WestCoast）场景骨架（area_id 分发；11 区由此派生）
+; 层标签→z_index（back→front）：far -40 / middle -35 / near +10 / distantback -40 / middleback -35 /
+;   tile -30 / closeback -20 / close -15 / bottom -10 / below -5 / normal 0
+; 内容（tile/背景/摆件/NPC/出口区）由 tools/dnf/bake_westcoast_scene.gd 离线烘焙进本 tscn；
+; 运行期见 has_meta("baked") → 跳过现建，仅补出口信号连线。⚠️ 改 builder 后须重跑烘焙。
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://main/scene/WestCoast/WestCoast.gd" id="1_wc"]
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_hpuib"]
+size = Vector2(18, 250)
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_cxbjh"]
+size = Vector2(99, 16)
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_jobtb"]
+size = Vector2(99, 15)
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_rylgh"]
+size = Vector2(18, 237)
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_yp4wg"]
+size = Vector2(94, 18)
+
+[node name="WestCoast" type="Node2D" unique_id=1722241040]
+script = ExtResource("1_wc")
+metadata/baked = true
+
+[node name="far" type="Parallax2D" parent="." unique_id=830476684]
+z_index = -40
+scroll_scale = Vector2(0.5, 1)
+
+[node name="far00_00" type="Sprite2D" parent="far" unique_id=934545390]
+texture = null
+centered = false
+
+[node name="far00_01" type="Sprite2D" parent="far" unique_id=1024103129]
+position = Vector2(640, 0)
+texture = null
+centered = false
+
+[node name="far00_02" type="Sprite2D" parent="far" unique_id=319325113]
+position = Vector2(1280, 0)
+texture = null
+centered = false
+
+[node name="far00_03" type="Sprite2D" parent="far" unique_id=1746016522]
+position = Vector2(1920, 0)
+texture = null
+centered = false
+
+[node name="far00_04" type="Sprite2D" parent="far" unique_id=692606447]
+position = Vector2(2560, 0)
+texture = null
+centered = false
+
+[node name="far00_05" type="Sprite2D" parent="far" unique_id=2058628344]
+position = Vector2(3200, 0)
+texture = null
+centered = false
+
+[node name="far00_06" type="Sprite2D" parent="far" unique_id=649889174]
+position = Vector2(3840, 0)
+texture = null
+centered = false
+
+[node name="middle" type="Parallax2D" parent="." unique_id=2046880084]
+z_index = -35
+scroll_scale = Vector2(0.9, 1)
+
+[node name="mid00_00" type="Sprite2D" parent="middle" unique_id=1093063633]
+texture = null
+centered = false
+
+[node name="mid00_01" type="Sprite2D" parent="middle" unique_id=748522552]
+position = Vector2(895, 0)
+texture = null
+centered = false
+
+[node name="mid00_02" type="Sprite2D" parent="middle" unique_id=1110194642]
+position = Vector2(1790, 0)
+texture = null
+centered = false
+
+[node name="mid00_03" type="Sprite2D" parent="middle" unique_id=414449758]
+position = Vector2(2685, 0)
+texture = null
+centered = false
+
+[node name="mid00_04" type="Sprite2D" parent="middle" unique_id=85742090]
+position = Vector2(3580, 0)
+texture = null
+centered = false
+
+[node name="near" type="Parallax2D" parent="." unique_id=728986082]
+z_index = 10
+scroll_scale = Vector2(1.1, 1)
+
+[node name="distantback" type="Node2D" parent="." unique_id=886197583]
+z_index = -40
+
+[node name="middleback" type="Node2D" parent="." unique_id=634521584]
+z_index = -35
+
+[node name="tile" type="Node2D" parent="." unique_id=24290326]
+z_index = -30
+
+[node name="tile_00" type="Sprite2D" parent="tile" unique_id=1355062863]
+position = Vector2(0, -42)
+texture = null
+centered = false
+
+[node name="tile_01" type="Sprite2D" parent="tile" unique_id=175136674]
+position = Vector2(224, -42)
+texture = null
+centered = false
+
+[node name="tile_02" type="Sprite2D" parent="tile" unique_id=31493509]
+position = Vector2(448, -42)
+texture = null
+centered = false
+
+[node name="tile_03" type="Sprite2D" parent="tile" unique_id=1706938766]
+position = Vector2(672, -42)
+texture = null
+centered = false
+
+[node name="tile_04" type="Sprite2D" parent="tile" unique_id=1949168904]
+position = Vector2(896, -42)
+texture = null
+centered = false
+
+[node name="tile_05" type="Sprite2D" parent="tile" unique_id=1581403065]
+position = Vector2(1120, -42)
+texture = null
+centered = false
+
+[node name="tile_06" type="Sprite2D" parent="tile" unique_id=2045307931]
+position = Vector2(1344, -42)
+texture = null
+centered = false
+
+[node name="tile_07" type="Sprite2D" parent="tile" unique_id=243785401]
+position = Vector2(1568, -42)
+texture = null
+centered = false
+
+[node name="tile_08" type="Sprite2D" parent="tile" unique_id=1669244414]
+position = Vector2(1792, -42)
+texture = null
+centered = false
+
+[node name="tile_09" type="Sprite2D" parent="tile" unique_id=1881322381]
+position = Vector2(2016, -42)
+texture = null
+centered = false
+
+[node name="tile_10" type="Sprite2D" parent="tile" unique_id=1891114677]
+position = Vector2(2240, -42)
+texture = null
+centered = false
+
+[node name="tile_11" type="Sprite2D" parent="tile" unique_id=554152002]
+position = Vector2(2464, -42)
+texture = null
+centered = false
+
+[node name="tile_12" type="Sprite2D" parent="tile" unique_id=886549881]
+position = Vector2(2688, -42)
+texture = null
+centered = false
+
+[node name="xtile_00" type="Sprite2D" parent="tile" unique_id=338343424]
+position = Vector2(0, 478)
+texture = null
+centered = false
+
+[node name="xtile_01" type="Sprite2D" parent="tile" unique_id=1076354031]
+position = Vector2(224, 478)
+texture = null
+centered = false
+
+[node name="xtile_02" type="Sprite2D" parent="tile" unique_id=360810441]
+position = Vector2(448, 478)
+texture = null
+centered = false
+
+[node name="xtile_03" type="Sprite2D" parent="tile" unique_id=175327129]
+position = Vector2(672, 478)
+texture = null
+centered = false
+
+[node name="xtile_04" type="Sprite2D" parent="tile" unique_id=1161467277]
+position = Vector2(896, 478)
+texture = null
+centered = false
+
+[node name="xtile_05" type="Sprite2D" parent="tile" unique_id=533359502]
+position = Vector2(1120, 478)
+texture = null
+centered = false
+
+[node name="xtile_06" type="Sprite2D" parent="tile" unique_id=760276199]
+position = Vector2(1344, 478)
+texture = null
+centered = false
+
+[node name="xtile_07" type="Sprite2D" parent="tile" unique_id=1525153393]
+position = Vector2(1568, 478)
+texture = null
+centered = false
+
+[node name="xtile_08" type="Sprite2D" parent="tile" unique_id=1695753584]
+position = Vector2(1792, 478)
+texture = null
+centered = false
+
+[node name="xtile_09" type="Sprite2D" parent="tile" unique_id=1131655907]
+position = Vector2(2016, 478)
+texture = null
+centered = false
+
+[node name="xtile_10" type="Sprite2D" parent="tile" unique_id=1529284781]
+position = Vector2(2240, 478)
+texture = null
+centered = false
+
+[node name="xtile_11" type="Sprite2D" parent="tile" unique_id=713726676]
+position = Vector2(2464, 478)
+texture = null
+centered = false
+
+[node name="xtile_12" type="Sprite2D" parent="tile" unique_id=50484718]
+position = Vector2(2688, 478)
+texture = null
+centered = false
+
+[node name="closeback" type="Node2D" parent="." unique_id=93433065]
+z_index = -20
+
+[node name="tree01_00" type="Sprite2D" parent="closeback" unique_id=796011232]
+position = Vector2(103, -42)
+texture = null
+centered = false
+
+[node name="@Sprite2D@10" type="Sprite2D" parent="closeback" unique_id=305784717]
+position = Vector2(1389, -42)
+texture = null
+centered = false
+
+[node name="gate02_00" type="Sprite2D" parent="closeback" unique_id=440512381]
+position = Vector2(224, -38)
+texture = null
+centered = false
+
+[node name="wall00_00" type="Sprite2D" parent="closeback" unique_id=352635418]
+position = Vector2(1344, -120)
+texture = null
+centered = false
+
+[node name="@Sprite2D@11" type="Sprite2D" parent="closeback" unique_id=2034540795]
+position = Vector2(896, -120)
+texture = null
+centered = false
+
+[node name="@Sprite2D@12" type="Sprite2D" parent="closeback" unique_id=1181611148]
+position = Vector2(0, -120)
+texture = null
+centered = false
+
+[node name="@Sprite2D@13" type="Sprite2D" parent="closeback" unique_id=67701515]
+position = Vector2(672, -120)
+texture = null
+centered = false
+
+[node name="@Sprite2D@14" type="Sprite2D" parent="closeback" unique_id=802427372]
+position = Vector2(448, -120)
+texture = null
+centered = false
+
+[node name="@Sprite2D@15" type="Sprite2D" parent="closeback" unique_id=1932985324]
+position = Vector2(1120, -120)
+texture = null
+centered = false
+
+[node name="@Sprite2D@16" type="Sprite2D" parent="closeback" unique_id=1533749569]
+position = Vector2(1568, -120)
+texture = null
+centered = false
+
+[node name="@Sprite2D@17" type="Sprite2D" parent="closeback" unique_id=1505395869]
+position = Vector2(1792, -120)
+texture = null
+centered = false
+
+[node name="@Sprite2D@18" type="Sprite2D" parent="closeback" unique_id=122524736]
+position = Vector2(2016, -120)
+texture = null
+centered = false
+
+[node name="@Sprite2D@19" type="Sprite2D" parent="closeback" unique_id=1286586332]
+position = Vector2(2240, -120)
+texture = null
+centered = false
+
+[node name="@Sprite2D@20" type="Sprite2D" parent="closeback" unique_id=427112906]
+position = Vector2(2464, -120)
+texture = null
+centered = false
+
+[node name="str03_00" type="Sprite2D" parent="closeback" unique_id=367023341]
+position = Vector2(1014, -73)
+texture = null
+centered = false
+
+[node name="str06_00" type="Sprite2D" parent="closeback" unique_id=1654331204]
+position = Vector2(1590, -71)
+texture = null
+centered = false
+
+[node name="fpot1_00" type="Sprite2D" parent="closeback" unique_id=1329493693]
+position = Vector2(1590, -71)
+texture = null
+centered = false
+
+[node name="gate00_00" type="Sprite2D" parent="closeback" unique_id=1819502302]
+position = Vector2(551, -141)
+texture = null
+centered = false
+
+[node name="@Sprite2D@21" type="Sprite2D" parent="closeback" unique_id=1856125691]
+position = Vector2(2360, -41)
+texture = null
+centered = false
+
+[node name="hendonsign07_00" type="Sprite2D" parent="closeback" unique_id=272581634]
+position = Vector2(399, 8)
+texture = null
+centered = false
+
+[node name="horsemane_00" type="Sprite2D" parent="closeback" unique_id=1015942925]
+position = Vector2(2091, 97)
+texture = null
+centered = false
+
+[node name="SeriaLight01_00" type="Sprite2D" parent="closeback" unique_id=611768822]
+position = Vector2(702, 121)
+texture = null
+centered = false
+
+[node name="SeriaLight00_00" type="Sprite2D" parent="closeback" unique_id=1812479278]
+position = Vector2(702, 121)
+texture = null
+centered = false
+
+[node name="close" type="Node2D" parent="." unique_id=1590638658]
+z_index = -15
+
+[node name="bottom" type="Node2D" parent="." unique_id=100007313]
+z_index = -10
+
+[node name="hmbrRtile01_00" type="Sprite2D" parent="bottom" unique_id=448041666]
+position = Vector2(2688, -120)
+texture = null
+centered = false
+
+[node name="hmbrRtile02_00" type="Sprite2D" parent="bottom" unique_id=1507315935]
+position = Vector2(2687, 302)
+texture = null
+centered = false
+
+[node name="below" type="Node2D" parent="." unique_id=698050379]
+z_index = -5
+
+[node name="normal" type="Node2D" parent="." unique_id=1774716787]
+
+[node name="hmlight02_00" type="Sprite2D" parent="normal" unique_id=788921009]
+position = Vector2(224, -38)
+texture = null
+centered = false
+
+[node name="goldencart_00" type="Sprite2D" parent="normal" unique_id=1154386794]
+position = Vector2(2091, 97)
+texture = null
+centered = false
+
+[node name="cartsteam_00" type="Sprite2D" parent="normal" unique_id=1486362850]
+position = Vector2(2091, 97)
+texture = null
+centered = false
+
+[node name="hmstreetlamp01_00" type="Sprite2D" parent="normal" unique_id=1945929682]
+position = Vector2(195, -35)
+texture = null
+centered = false
+
+[node name="hmstreetlamp02_00" type="Sprite2D" parent="normal" unique_id=367010883]
+position = Vector2(2042, -33)
+texture = null
+centered = false
+
+[node name="brpost00_00" type="Sprite2D" parent="normal" unique_id=2107692161]
+position = Vector2(2555, -3)
+texture = null
+centered = false
+
+[node name="@Sprite2D@2" type="Sprite2D" parent="normal" unique_id=770156440]
+position = Vector2(984, -27)
+texture = null
+centered = false
+
+[node name="hendonLtw_00" type="Sprite2D" parent="normal" unique_id=1021967346]
+position = Vector2(11, 6)
+texture = null
+centered = false
+
+[node name="daphnehand_00" type="Sprite2D" parent="normal" unique_id=453523466]
+position = Vector2(2288, 177)
+texture = null
+centered = false
+
+[node name="gate03_00" type="Sprite2D" parent="normal" unique_id=169492400]
+position = Vector2(2469, 86)
+texture = null
+centered = false
+
+[node name="hmlight01_00" type="Sprite2D" parent="normal" unique_id=59477680]
+position = Vector2(2469, 86)
+texture = null
+centered = false
+
+[node name="hmbgflowerpot_00" type="Sprite2D" parent="normal" unique_id=1472767381]
+position = Vector2(1045, 231)
+texture = null
+centered = false
+
+[node name="hmbggrass02_00" type="Sprite2D" parent="normal" unique_id=932569925]
+position = Vector2(2565, 267)
+texture = null
+centered = false
+
+[node name="@Sprite2D@3" type="Sprite2D" parent="normal" unique_id=144905913]
+position = Vector2(332, 277)
+texture = null
+centered = false
+
+[node name="@Sprite2D@4" type="Sprite2D" parent="normal" unique_id=1752947677]
+position = Vector2(1475, 274)
+texture = null
+centered = false
+
+[node name="hmbggrass01_00" type="Sprite2D" parent="normal" unique_id=327129340]
+position = Vector2(504, 254)
+texture = null
+centered = false
+
+[node name="@Sprite2D@5" type="Sprite2D" parent="normal" unique_id=276301641]
+position = Vector2(2033, 274)
+texture = null
+centered = false
+
+[node name="@Sprite2D@6" type="Sprite2D" parent="normal" unique_id=2005277387]
+position = Vector2(2687, 288)
+texture = null
+centered = false
+
+[node name="@Sprite2D@7" type="Sprite2D" parent="normal" unique_id=647180505]
+position = Vector2(2626, 245)
+texture = null
+centered = false
+
+[node name="@Sprite2D@8" type="Sprite2D" parent="normal" unique_id=884529532]
+position = Vector2(96, 276)
+texture = null
+centered = false
+
+[node name="@Sprite2D@9" type="Sprite2D" parent="normal" unique_id=846680406]
+position = Vector2(371, 240)
+texture = null
+centered = false
+
+[node name="hmbgbox01_00" type="Sprite2D" parent="normal" unique_id=1824918090]
+position = Vector2(1481, 245)
+texture = null
+centered = false
+
+[node name="hmbgbox02_00" type="Sprite2D" parent="normal" unique_id=1926307695]
+position = Vector2(1482, 230)
+texture = null
+centered = false
+
+[node name="hmbgbox03_00" type="Sprite2D" parent="normal" unique_id=34394620]
+position = Vector2(2450, 226)
+texture = null
+centered = false
+
+[node name="hmbgbox04_00" type="Sprite2D" parent="normal" unique_id=1155007077]
+position = Vector2(1067, 247)
+texture = null
+centered = false
+
+[node name="Eweek_00" type="Sprite2D" parent="normal" unique_id=911943663]
+position = Vector2(2209, 37)
+texture = null
+centered = false
+
+[node name="NpcContainer" type="Node2D" parent="." unique_id=1716800370]
+
+[node name="npc_21_0" type="Node2D" parent="NpcContainer" unique_id=361234161]
+position = Vector2(2465, 155)
+metadata/npc_id = "21.0"
+metadata/facing = "left"
+metadata/display_name = "木罐"
+
+[node name="Sprite" type="Sprite2D" parent="NpcContainer/npc_21_0" unique_id=975115993]
+texture = null
+centered = false
+flip_h = true
+
+[node name="NameTag" type="Label" parent="NpcContainer/npc_21_0" unique_id=765658137]
+z_index = 10
+offset_left = -49.5
+offset_top = -26.0
+offset_right = 90.5
+offset_bottom = -3.0
+theme_override_font_sizes/font_size = 14
+theme_override_colors/font_color = Color(1, 0.92, 0.6, 1)
+theme_override_colors/font_outline_color = Color(0, 0, 0, 0.9)
+theme_override_constants/outline_size = 5
+text = "木罐"
+horizontal_alignment = 1
+
+[node name="npc_11_0" type="Node2D" parent="NpcContainer" unique_id=187018397]
+position = Vector2(1825, 121)
+metadata/npc_id = "11.0"
+metadata/facing = "left"
+metadata/display_name = "卡坤"
+
+[node name="Sprite" type="Sprite2D" parent="NpcContainer/npc_11_0" unique_id=2052993000]
+texture = null
+centered = false
+flip_h = true
+
+[node name="NameTag" type="Label" parent="NpcContainer/npc_11_0" unique_id=2142800123]
+z_index = 10
+offset_left = -20.0
+offset_top = -26.0
+offset_right = 120.0
+offset_bottom = -3.0
+theme_override_font_sizes/font_size = 14
+theme_override_colors/font_color = Color(1, 0.92, 0.6, 1)
+theme_override_colors/font_outline_color = Color(0, 0, 0, 0.9)
+theme_override_constants/outline_size = 5
+text = "卡坤"
+horizontal_alignment = 1
+
+[node name="npc_10_0" type="Node2D" parent="NpcContainer" unique_id=1877217429]
+position = Vector2(1170, 126)
+metadata/npc_id = "10.0"
+metadata/facing = "right"
+metadata/display_name = "罗莉安"
+
+[node name="Sprite" type="Sprite2D" parent="NpcContainer/npc_10_0" unique_id=722441556]
+texture = null
+centered = false
+
+[node name="NameTag" type="Label" parent="NpcContainer/npc_10_0" unique_id=1934187248]
+z_index = 10
+offset_left = -20.0
+offset_top = -26.0
+offset_right = 120.0
+offset_bottom = -3.0
+theme_override_font_sizes/font_size = 14
+theme_override_colors/font_color = Color(1, 0.92, 0.6, 1)
+theme_override_colors/font_outline_color = Color(0, 0, 0, 0.9)
+theme_override_constants/outline_size = 5
+text = "罗莉安"
+horizontal_alignment = 1
+
+[node name="npc_29_0" type="Node2D" parent="NpcContainer" unique_id=644141988]
+position = Vector2(2173, 134)
+metadata/npc_id = "29.0"
+metadata/facing = "left"
+metadata/display_name = "罗杰·莱文"
+
+[node name="Sprite" type="Sprite2D" parent="NpcContainer/npc_29_0" unique_id=1854808180]
+texture = null
+centered = false
+flip_h = true
+
+[node name="NameTag" type="Label" parent="NpcContainer/npc_29_0" unique_id=776930611]
+z_index = 10
+offset_left = -43.5
+offset_top = -26.0
+offset_right = 96.5
+offset_bottom = -3.0
+theme_override_font_sizes/font_size = 14
+theme_override_colors/font_color = Color(1, 0.92, 0.6, 1)
+theme_override_colors/font_outline_color = Color(0, 0, 0, 0.9)
+theme_override_constants/outline_size = 5
+text = "罗杰·莱文"
+horizontal_alignment = 1
+
+[node name="npc_30_0" type="Node2D" parent="NpcContainer" unique_id=1127260866]
+position = Vector2(2288, 177)
+metadata/npc_id = "30.0"
+metadata/facing = "right"
+metadata/display_name = "达芙妮·马弗罗"
+
+[node name="Sprite" type="Sprite2D" parent="NpcContainer/npc_30_0" unique_id=1272318494]
+texture = null
+centered = false
+
+[node name="NameTag" type="Label" parent="NpcContainer/npc_30_0" unique_id=1234289875]
+z_index = 10
+offset_left = -53.0
+offset_top = -26.0
+offset_right = 87.0
+offset_bottom = -3.0
+theme_override_font_sizes/font_size = 14
+theme_override_colors/font_color = Color(1, 0.92, 0.6, 1)
+theme_override_colors/font_outline_color = Color(0, 0, 0, 0.9)
+theme_override_constants/outline_size = 5
+text = "达芙妮·马弗罗"
+horizontal_alignment = 1
+
+[node name="PlayerContainer" type="Node2D" parent="." unique_id=970729586]
+
+[node name="Camera2D" type="Camera2D" parent="." unique_id=1550988149]
+position = Vector2(0, 300)
+limit_left = 0
+limit_top = 0
+limit_right = 3584
+limit_bottom = 600
+
+[node name="ExitArea_0" type="Area2D" parent="." unique_id=371318927]
+collision_layer = 0
+
+[node name="@CollisionShape2D@22" type="CollisionShape2D" parent="ExitArea_0" unique_id=680809223]
+position = Vector2(7, 331)
+shape = SubResource("RectangleShape2D_hpuib")
+
+[node name="ExitArea_1" type="Area2D" parent="." unique_id=592935855]
+collision_layer = 0
+
+[node name="@CollisionShape2D@23" type="CollisionShape2D" parent="ExitArea_1" unique_id=1431365591]
+position = Vector2(336.5, 172)
+shape = SubResource("RectangleShape2D_cxbjh")
+
+[node name="ExitArea_2" type="Area2D" parent="." unique_id=1471783232]
+collision_layer = 0
+
+[node name="@CollisionShape2D@24" type="CollisionShape2D" parent="ExitArea_2" unique_id=1169704044]
+position = Vector2(772.5, 175.5)
+shape = SubResource("RectangleShape2D_jobtb")
+
+[node name="ExitArea_3" type="Area2D" parent="." unique_id=1290064123]
+collision_layer = 0
+
+[node name="@CollisionShape2D@25" type="CollisionShape2D" parent="ExitArea_3" unique_id=1314330525]
+position = Vector2(2902, 337.5)
+shape = SubResource("RectangleShape2D_rylgh")
+
+[node name="ExitArea_4" type="Area2D" parent="." unique_id=1581389908]
+collision_layer = 0
+
+[node name="@CollisionShape2D@26" type="CollisionShape2D" parent="ExitArea_4" unique_id=1514800664]
+position = Vector2(2547, 485)
+shape = SubResource("RectangleShape2D_yp4wg")

@@ -26,6 +26,8 @@ const SCRIPTS := [
 	"res://main/enemy/EnemyHitboxDebug.gd",
 	"res://main/combat/HitBox.gd",
 	"res://main/combat/HurtBox.gd",
+	"res://main/scene/WestCoast/WestCoast.gd",
+	"res://main/scene/StormPass/StormPass.gd",
 ]
 
 const SCENES := [
@@ -35,6 +37,21 @@ const SCENES := [
 	"res://main/scene/Lorien/Lorien.tscn",
 	"res://main/enemy/Goblin/Goblin.tscn",
 	"res://main/enemy/Goblin/GoblinThrower.tscn",
+	"res://main/scene/WestCoast/WestCoast.tscn",
+	"res://main/scene/WestCoast/WestCoast_area1.tscn",
+	"res://main/scene/WestCoast/WestCoast_area2.tscn",
+	"res://main/scene/WestCoast/WestCoast_area3.tscn",
+	"res://main/scene/WestCoast/WestCoast_area4.tscn",
+	"res://main/scene/WestCoast/WestCoast_area5.tscn",
+	"res://main/scene/WestCoast/WestCoast_area6.tscn",
+	"res://main/scene/WestCoast/WestCoast_area7.tscn",
+	"res://main/scene/WestCoast/WestCoast_area8.tscn",
+	"res://main/scene/WestCoast/WestCoast_area9.tscn",
+	"res://main/scene/WestCoast/WestCoast_area10.tscn",
+	"res://main/scene/StormPass/StormPass.tscn",
+	"res://main/scene/StormPass/StormPass_area1.tscn",
+	"res://main/scene/StormPass/StormPass_area2.tscn",
+	"res://main/scene/StormPass/StormPass_area3.tscn",
 ]
 
 ## 按**脚本文件名**认节点（不按节点名；敌人场景里节点也叫 HitboxDebug 但脚本是 EnemyHitboxDebug.gd）

@@ -1,0 +1,751 @@
+; 斯顿雪域（StormPass）—— T0-3 子包骨架 + T2-3 area0 内容离线烘焙（bake_stormpass_scene.gd）
+; 分组节点名 = PVF 层标签（4 区 map 实测集合，见 .tmp/stormpass_asset_audit.md），勿自创同义词、勿改名。
+; `tile` 组名 = PVF map 段 `[tile]`/`[extended tile]`（非层标签；赫顿同款承载约定，T0-5 填充）。
+; ⚠️ 本图为 area_id=0 骨架；area1-3 的 tscn 待 P1 按赫顿多区范式派生（本任务不建）。
+; ⚠️ area0 内容（tile/背景/摆件/NPC×4/ExitArea×4）已离线烘焙进本 tscn（根节点 metadata/baked=true）：
+;   运行期 StormPass.gd `has_meta("baked")` → 跳过现建、仅 0.15s 后补出口连线。
+;   ⚠️ 改 builder（StormPass.gd 内容段）后须重跑 bake_stormpass_scene.gd，但重跑会清空本文件
+;   内容组重建（覆盖编辑器手工微调）——用户开始微调后 builder 不要再动、不要重跑。
+; ⚠️ area_id 由后续任务/场景实例注入（@export；本骨架默认 0）。
+; ⚠️ 相机 limit 由 T0-6 独立标定（area0 多层 y 354..915，绝不抄赫顿 0/600）。
+; ⚠️ close z=-15 手册 §4.2 定稿（T0-5；原暂 0）——draws behind normal(0)，树序后置仍保留作双保险。
+;
+; ── 层标签→z_index 映射（沿用赫顿 T0-4 定稿的 PVF 层序权威表；back→front）
+;   far/distantback  -40   ← [background animation] far01（scroll 50 → scroll_scale 0.5）
+;   middle/middleback-35   ← mid00（scroll 90 → scroll_scale 0.9；area2 实测 middleback）
+;   tile             -30   ← [tile]/[extended tile]（area0 实测 10+80 条；地板 sp*.til→sptile.img）
+;   closeback        -20   ← 建筑/门面（Gate_Storm/Grocery/backedge3 等）
+;   bottom           -10   ← area1 实测（Seria_Room backgruond_eff/border_tree 等）
+;   normal            0    ← 主摆件层（4 区主力：Totem/FrozenTree/Shop/GateR/L 等）
+;   close             -15  ← area1 实测（gate_new/gate_new_glow 传送门）；手册 §4.2 定稿（T0-5）
+;                            closeback(-20) < close(-15) < bottom(-10)；树序仍后置 normal 作双保险
+;   near             +10   ← near scroll 110 > 100（快于相机 = 前景）；暂无实测内容，组保留待用
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://main/scene/StormPass/StormPass.gd" id="1"]
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_ua1dr"]
+size = Vector2(25, 217)
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_5j4lq"]
+size = Vector2(19, 92)
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_au021"]
+size = Vector2(20, 112)
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_jvjv1"]
+size = Vector2(95, 19)
+
+[node name="StormPass" type="Node2D" unique_id=1495024240]
+script = ExtResource("1")
+metadata/baked = true
+
+[node name="far" type="Parallax2D" parent="." unique_id=575928081]
+z_index = -40
+scroll_scale = Vector2(0.5, 1)
+
+[node name="far01-200_00" type="Sprite2D" parent="far" unique_id=52948481]
+texture = null
+centered = false
+
+[node name="far01-200_01" type="Sprite2D" parent="far" unique_id=1923702827]
+position = Vector2(721, 0)
+texture = null
+centered = false
+
+[node name="far01-200_02" type="Sprite2D" parent="far" unique_id=1481351424]
+position = Vector2(1442, 0)
+texture = null
+centered = false
+
+[node name="far01-200_03" type="Sprite2D" parent="far" unique_id=1476200990]
+position = Vector2(2163, 0)
+texture = null
+centered = false
+
+[node name="far01-200_04" type="Sprite2D" parent="far" unique_id=1535034673]
+position = Vector2(2884, 0)
+texture = null
+centered = false
+
+[node name="middle" type="Parallax2D" parent="." unique_id=2118285421]
+z_index = -35
+scroll_scale = Vector2(0.9, 1)
+
+[node name="near" type="Parallax2D" parent="." unique_id=1152418668]
+z_index = 10
+scroll_scale = Vector2(1.1, 1)
+
+[node name="distantback" type="Node2D" parent="." unique_id=1768458398]
+z_index = -40
+
+[node name="middleback" type="Node2D" parent="." unique_id=1419165118]
+z_index = -35
+
+[node name="tile" type="Node2D" parent="." unique_id=281376699]
+z_index = -30
+
+[node name="xtile_00_00" type="Sprite2D" parent="tile" unique_id=150192714]
+position = Vector2(0, 278)
+texture = null
+centered = false
+
+[node name="xtile_00_01" type="Sprite2D" parent="tile" unique_id=1025282934]
+position = Vector2(224, 278)
+texture = null
+centered = false
+
+[node name="xtile_00_02" type="Sprite2D" parent="tile" unique_id=805246686]
+position = Vector2(448, 278)
+texture = null
+centered = false
+
+[node name="xtile_00_03" type="Sprite2D" parent="tile" unique_id=1908528556]
+position = Vector2(672, 278)
+texture = null
+centered = false
+
+[node name="xtile_00_04" type="Sprite2D" parent="tile" unique_id=196380227]
+position = Vector2(896, 278)
+texture = null
+centered = false
+
+[node name="xtile_01_00" type="Sprite2D" parent="tile" unique_id=309602310]
+position = Vector2(0, 438)
+texture = null
+centered = false
+
+[node name="xtile_01_01" type="Sprite2D" parent="tile" unique_id=98550951]
+position = Vector2(224, 438)
+texture = null
+centered = false
+
+[node name="xtile_01_02" type="Sprite2D" parent="tile" unique_id=1642334872]
+position = Vector2(448, 438)
+texture = null
+centered = false
+
+[node name="xtile_01_03" type="Sprite2D" parent="tile" unique_id=423548154]
+position = Vector2(672, 438)
+texture = null
+centered = false
+
+[node name="xtile_01_04" type="Sprite2D" parent="tile" unique_id=871340132]
+position = Vector2(896, 438)
+texture = null
+centered = false
+
+[node name="xtile_01_05" type="Sprite2D" parent="tile" unique_id=2061963846]
+position = Vector2(1120, 438)
+texture = null
+centered = false
+
+[node name="xtile_01_06" type="Sprite2D" parent="tile" unique_id=1507066161]
+position = Vector2(1344, 438)
+texture = null
+centered = false
+
+[node name="xtile_02_00" type="Sprite2D" parent="tile" unique_id=1209835508]
+position = Vector2(0, 598)
+texture = null
+centered = false
+
+[node name="xtile_02_01" type="Sprite2D" parent="tile" unique_id=2087154224]
+position = Vector2(224, 598)
+texture = null
+centered = false
+
+[node name="xtile_02_02" type="Sprite2D" parent="tile" unique_id=560150643]
+position = Vector2(448, 598)
+texture = null
+centered = false
+
+[node name="xtile_02_03" type="Sprite2D" parent="tile" unique_id=1153485116]
+position = Vector2(672, 598)
+texture = null
+centered = false
+
+[node name="xtile_02_04" type="Sprite2D" parent="tile" unique_id=411624944]
+position = Vector2(896, 598)
+texture = null
+centered = false
+
+[node name="xtile_02_05" type="Sprite2D" parent="tile" unique_id=540844167]
+position = Vector2(1120, 598)
+texture = null
+centered = false
+
+[node name="xtile_02_06" type="Sprite2D" parent="tile" unique_id=296550628]
+position = Vector2(1344, 598)
+texture = null
+centered = false
+
+[node name="xtile_02_07" type="Sprite2D" parent="tile" unique_id=1486738943]
+position = Vector2(1568, 598)
+texture = null
+centered = false
+
+[node name="xtile_03_00" type="Sprite2D" parent="tile" unique_id=967808436]
+position = Vector2(0, 758)
+texture = null
+centered = false
+
+[node name="xtile_03_01" type="Sprite2D" parent="tile" unique_id=1319651247]
+position = Vector2(224, 758)
+texture = null
+centered = false
+
+[node name="xtile_03_02" type="Sprite2D" parent="tile" unique_id=344506866]
+position = Vector2(448, 758)
+texture = null
+centered = false
+
+[node name="xtile_03_03" type="Sprite2D" parent="tile" unique_id=209266767]
+position = Vector2(672, 758)
+texture = null
+centered = false
+
+[node name="xtile_03_04" type="Sprite2D" parent="tile" unique_id=1865078310]
+position = Vector2(896, 758)
+texture = null
+centered = false
+
+[node name="xtile_03_05" type="Sprite2D" parent="tile" unique_id=772289818]
+position = Vector2(1120, 758)
+texture = null
+centered = false
+
+[node name="xtile_03_06" type="Sprite2D" parent="tile" unique_id=1451067829]
+position = Vector2(1344, 758)
+texture = null
+centered = false
+
+[node name="xtile_03_07" type="Sprite2D" parent="tile" unique_id=144547606]
+position = Vector2(1568, 758)
+texture = null
+centered = false
+
+[node name="xtile_03_08" type="Sprite2D" parent="tile" unique_id=788323124]
+position = Vector2(1792, 758)
+texture = null
+centered = false
+
+[node name="xtile_03_09" type="Sprite2D" parent="tile" unique_id=1923052090]
+position = Vector2(2016, 758)
+texture = null
+centered = false
+
+[node name="xtile_04_00" type="Sprite2D" parent="tile" unique_id=1827563846]
+position = Vector2(0, 918)
+texture = null
+centered = false
+
+[node name="xtile_04_01" type="Sprite2D" parent="tile" unique_id=593517341]
+position = Vector2(224, 918)
+texture = null
+centered = false
+
+[node name="xtile_04_02" type="Sprite2D" parent="tile" unique_id=529172177]
+position = Vector2(448, 918)
+texture = null
+centered = false
+
+[node name="xtile_04_03" type="Sprite2D" parent="tile" unique_id=1991918063]
+position = Vector2(672, 918)
+texture = null
+centered = false
+
+[node name="xtile_04_04" type="Sprite2D" parent="tile" unique_id=1158504366]
+position = Vector2(896, 918)
+texture = null
+centered = false
+
+[node name="xtile_04_05" type="Sprite2D" parent="tile" unique_id=1684101080]
+position = Vector2(1120, 918)
+texture = null
+centered = false
+
+[node name="xtile_04_06" type="Sprite2D" parent="tile" unique_id=1736624020]
+position = Vector2(1344, 918)
+texture = null
+centered = false
+
+[node name="xtile_04_07" type="Sprite2D" parent="tile" unique_id=976318375]
+position = Vector2(1568, 918)
+texture = null
+centered = false
+
+[node name="xtile_04_08" type="Sprite2D" parent="tile" unique_id=1174714183]
+position = Vector2(1792, 918)
+texture = null
+centered = false
+
+[node name="xtile_04_09" type="Sprite2D" parent="tile" unique_id=1439058803]
+position = Vector2(2016, 918)
+texture = null
+centered = false
+
+[node name="xtile_05_00" type="Sprite2D" parent="tile" unique_id=2379779]
+position = Vector2(0, 1078)
+texture = null
+centered = false
+
+[node name="xtile_05_01" type="Sprite2D" parent="tile" unique_id=1378120835]
+position = Vector2(224, 1078)
+texture = null
+centered = false
+
+[node name="xtile_05_02" type="Sprite2D" parent="tile" unique_id=1186837085]
+position = Vector2(448, 1078)
+texture = null
+centered = false
+
+[node name="xtile_05_03" type="Sprite2D" parent="tile" unique_id=1980389910]
+position = Vector2(672, 1078)
+texture = null
+centered = false
+
+[node name="xtile_05_04" type="Sprite2D" parent="tile" unique_id=1089809983]
+position = Vector2(896, 1078)
+texture = null
+centered = false
+
+[node name="xtile_05_05" type="Sprite2D" parent="tile" unique_id=693679509]
+position = Vector2(1120, 1078)
+texture = null
+centered = false
+
+[node name="xtile_05_06" type="Sprite2D" parent="tile" unique_id=2053061482]
+position = Vector2(1344, 1078)
+texture = null
+centered = false
+
+[node name="xtile_05_07" type="Sprite2D" parent="tile" unique_id=1076816988]
+position = Vector2(1568, 1078)
+texture = null
+centered = false
+
+[node name="xtile_05_08" type="Sprite2D" parent="tile" unique_id=1715613218]
+position = Vector2(1792, 1078)
+texture = null
+centered = false
+
+[node name="xtile_05_09" type="Sprite2D" parent="tile" unique_id=483730037]
+position = Vector2(2016, 1078)
+texture = null
+centered = false
+
+[node name="xtile_06_00" type="Sprite2D" parent="tile" unique_id=776998828]
+position = Vector2(0, 1238)
+texture = null
+centered = false
+
+[node name="xtile_06_01" type="Sprite2D" parent="tile" unique_id=1823817391]
+position = Vector2(224, 1238)
+texture = null
+centered = false
+
+[node name="xtile_06_02" type="Sprite2D" parent="tile" unique_id=2085842915]
+position = Vector2(448, 1238)
+texture = null
+centered = false
+
+[node name="xtile_06_03" type="Sprite2D" parent="tile" unique_id=887119840]
+position = Vector2(672, 1238)
+texture = null
+centered = false
+
+[node name="xtile_06_04" type="Sprite2D" parent="tile" unique_id=1245330414]
+position = Vector2(896, 1238)
+texture = null
+centered = false
+
+[node name="xtile_06_05" type="Sprite2D" parent="tile" unique_id=1342319723]
+position = Vector2(1120, 1238)
+texture = null
+centered = false
+
+[node name="xtile_06_06" type="Sprite2D" parent="tile" unique_id=1471330021]
+position = Vector2(1344, 1238)
+texture = null
+centered = false
+
+[node name="xtile_06_07" type="Sprite2D" parent="tile" unique_id=1762055676]
+position = Vector2(1568, 1238)
+texture = null
+centered = false
+
+[node name="xtile_06_08" type="Sprite2D" parent="tile" unique_id=832193162]
+position = Vector2(1792, 1238)
+texture = null
+centered = false
+
+[node name="xtile_06_09" type="Sprite2D" parent="tile" unique_id=860623296]
+position = Vector2(2016, 1238)
+texture = null
+centered = false
+
+[node name="xtile_07_00" type="Sprite2D" parent="tile" unique_id=369424897]
+position = Vector2(0, 1398)
+texture = null
+centered = false
+
+[node name="xtile_07_01" type="Sprite2D" parent="tile" unique_id=1899140201]
+position = Vector2(224, 1398)
+texture = null
+centered = false
+
+[node name="xtile_07_02" type="Sprite2D" parent="tile" unique_id=2138658350]
+position = Vector2(448, 1398)
+texture = null
+centered = false
+
+[node name="xtile_07_03" type="Sprite2D" parent="tile" unique_id=2137290015]
+position = Vector2(672, 1398)
+texture = null
+centered = false
+
+[node name="xtile_07_04" type="Sprite2D" parent="tile" unique_id=159043480]
+position = Vector2(896, 1398)
+texture = null
+centered = false
+
+[node name="xtile_07_05" type="Sprite2D" parent="tile" unique_id=1057875401]
+position = Vector2(1120, 1398)
+texture = null
+centered = false
+
+[node name="xtile_07_06" type="Sprite2D" parent="tile" unique_id=1950213270]
+position = Vector2(1344, 1398)
+texture = null
+centered = false
+
+[node name="xtile_07_07" type="Sprite2D" parent="tile" unique_id=1473267566]
+position = Vector2(1568, 1398)
+texture = null
+centered = false
+
+[node name="xtile_07_08" type="Sprite2D" parent="tile" unique_id=508248011]
+position = Vector2(1792, 1398)
+texture = null
+centered = false
+
+[node name="xtile_07_09" type="Sprite2D" parent="tile" unique_id=1145976213]
+position = Vector2(2016, 1398)
+texture = null
+centered = false
+
+[node name="closeback" type="Node2D" parent="." unique_id=1704788550]
+z_index = -20
+
+[node name="gate_25" type="Sprite2D" parent="closeback" unique_id=727368059]
+position = Vector2(1048, 116)
+texture = null
+centered = false
+
+[node name="serialight01_26" type="AnimatedSprite2D" parent="closeback" unique_id=67695147]
+position = Vector2(1201, 379)
+sprite_frames = null
+animation = &"idle"
+centered = false
+
+[node name="serialight00_27" type="AnimatedSprite2D" parent="closeback" unique_id=884091012]
+position = Vector2(1201, 379)
+sprite_frames = null
+animation = &"idle"
+centered = false
+
+[node name="backedge3_28" type="Sprite2D" parent="closeback" unique_id=312203848]
+position = Vector2(-110, 71)
+texture = null
+centered = false
+
+[node name="grocery_29" type="Sprite2D" parent="closeback" unique_id=162518019]
+position = Vector2(1438, 534)
+texture = null
+centered = false
+
+[node name="bottom" type="Node2D" parent="." unique_id=7826620]
+z_index = -10
+
+[node name="normal" type="Node2D" parent="." unique_id=2051697745]
+
+[node name="stormbattlegaterightr_00" type="Sprite2D" parent="normal" unique_id=1204148584]
+position = Vector2(48, 868)
+texture = null
+centered = false
+
+[node name="stormbattlegaterightlightr_01" type="AnimatedSprite2D" parent="normal" unique_id=2117965800]
+position = Vector2(48, 868)
+sprite_frames = null
+animation = &"idle"
+centered = false
+
+[node name="stormbattlegateleftr_02" type="Sprite2D" parent="normal" unique_id=790964568]
+position = Vector2(50, 749)
+texture = null
+centered = false
+
+[node name="stormbattlegateleftlightr_03" type="AnimatedSprite2D" parent="normal" unique_id=1901918324]
+position = Vector2(50, 749)
+sprite_frames = null
+animation = &"idle"
+centered = false
+
+[node name="frozentree4_04" type="Sprite2D" parent="normal" unique_id=731944439]
+position = Vector2(387, 668)
+texture = null
+centered = false
+
+[node name="frozentree3_05" type="Sprite2D" parent="normal" unique_id=1637332814]
+position = Vector2(442, 672)
+texture = null
+centered = false
+
+[node name="wolftotem_06" type="Sprite2D" parent="normal" unique_id=1057010119]
+position = Vector2(632, 666)
+texture = null
+centered = false
+
+[node name="wolftotem_07" type="Sprite2D" parent="normal" unique_id=1233592990]
+position = Vector2(859, 666)
+texture = null
+centered = false
+
+[node name="orcahouse_08" type="Sprite2D" parent="normal" unique_id=1910809079]
+position = Vector2(669, 685)
+texture = null
+centered = false
+
+[node name="orcahousedeco_09" type="AnimatedSprite2D" parent="normal" unique_id=240752334]
+position = Vector2(669, 685)
+sprite_frames = null
+animation = &"idle"
+centered = false
+
+[node name="stormrtw_10" type="Sprite2D" parent="normal" unique_id=1673966459]
+position = Vector2(2073, 488)
+texture = null
+centered = false
+
+[node name="rabbittotem_11" type="Sprite2D" parent="normal" unique_id=707886708]
+position = Vector2(1434, 542)
+texture = null
+centered = false
+
+[node name="frozentree3_12" type="Sprite2D" parent="normal" unique_id=1144898996]
+position = Vector2(1781, 554)
+texture = null
+centered = false
+
+[node name="cow_13" type="AnimatedSprite2D" parent="normal" unique_id=973845944]
+position = Vector2(1648, 623)
+sprite_frames = null
+animation = &"idle"
+centered = false
+
+[node name="cowsnort_14" type="AnimatedSprite2D" parent="normal" unique_id=1394066091]
+position = Vector2(1648, 623)
+sprite_frames = null
+animation = &"idle"
+centered = false
+
+[node name="stormbattlegaterightr_15" type="Sprite2D" parent="normal" unique_id=517439348]
+position = Vector2(81, 428)
+texture = null
+centered = false
+
+[node name="stormbattlegaterightlightr_16" type="AnimatedSprite2D" parent="normal" unique_id=740155940]
+position = Vector2(81, 428)
+sprite_frames = null
+animation = &"idle"
+centered = false
+
+[node name="frozentree6_17" type="Sprite2D" parent="normal" unique_id=532463556]
+position = Vector2(990, 356)
+texture = null
+centered = false
+
+[node name="cowtotem_18" type="Sprite2D" parent="normal" unique_id=1726172335]
+position = Vector2(915, 256)
+texture = null
+centered = false
+
+[node name="blacksmith_19" type="Sprite2D" parent="normal" unique_id=2067086182]
+position = Vector2(591, 250)
+texture = null
+centered = false
+
+[node name="armorshop_20" type="Sprite2D" parent="normal" unique_id=2107359843]
+position = Vector2(275, 233)
+texture = null
+centered = false
+
+[node name="stormbattlegateleftr_21" type="Sprite2D" parent="normal" unique_id=1528375034]
+position = Vector2(47, 296)
+texture = null
+centered = false
+
+[node name="stormbattlegateleftlightr_22" type="AnimatedSprite2D" parent="normal" unique_id=896775988]
+position = Vector2(47, 296)
+sprite_frames = null
+animation = &"idle"
+centered = false
+
+[node name="frozentree1_23" type="Sprite2D" parent="normal" unique_id=173693440]
+position = Vector2(179, 153)
+texture = null
+centered = false
+
+[node name="cowtotem_24" type="Sprite2D" parent="normal" unique_id=907039258]
+position = Vector2(539, 202)
+texture = null
+centered = false
+
+[node name="frozentree1_30" type="Sprite2D" parent="normal" unique_id=1715704851]
+position = Vector2(-24, 595)
+texture = null
+centered = false
+
+[node name="close" type="Node2D" parent="." unique_id=572326442]
+z_index = -15
+
+[node name="NpcContainer" type="Node2D" parent="." unique_id=1254948757]
+
+[node name="npc_41" type="Node2D" parent="NpcContainer" unique_id=1673539004]
+position = Vector2(450, 342)
+metadata/npc_id = "41"
+metadata/facing = "left"
+metadata/display_name = "巴尔雷娜"
+
+[node name="Sprite" type="AnimatedSprite2D" parent="NpcContainer/npc_41" unique_id=1931808125]
+position = Vector2(-1, -1)
+sprite_frames = null
+animation = &"idle"
+centered = false
+flip_h = true
+
+[node name="NameTag" type="Label" parent="NpcContainer/npc_41" unique_id=924509579]
+z_index = 10
+offset_left = -49.0
+offset_top = -26.0
+offset_right = 91.0
+offset_bottom = -3.0
+theme_override_font_sizes/font_size = 14
+theme_override_colors/font_color = Color(1, 0.92, 0.6, 1)
+theme_override_colors/font_outline_color = Color(0, 0, 0, 0.9)
+theme_override_constants/outline_size = 5
+text = "巴尔雷娜"
+horizontal_alignment = 1
+
+[node name="npc_42" type="Node2D" parent="NpcContainer" unique_id=2023066037]
+position = Vector2(719, 334)
+metadata/npc_id = "42"
+metadata/facing = "left"
+metadata/display_name = "雷诺"
+
+[node name="Sprite" type="AnimatedSprite2D" parent="NpcContainer/npc_42" unique_id=1128928081]
+position = Vector2(-1, -1)
+sprite_frames = null
+animation = &"idle"
+centered = false
+flip_h = true
+
+[node name="NameTag" type="Label" parent="NpcContainer/npc_42" unique_id=2010954900]
+z_index = 10
+offset_left = -28.0
+offset_top = -26.0
+offset_right = 112.0
+offset_bottom = -3.0
+theme_override_font_sizes/font_size = 14
+theme_override_colors/font_color = Color(1, 0.92, 0.6, 1)
+theme_override_colors/font_outline_color = Color(0, 0, 0, 0.9)
+theme_override_constants/outline_size = 5
+text = "雷诺"
+horizontal_alignment = 1
+
+[node name="npc_39" type="Node2D" parent="NpcContainer" unique_id=1754470117]
+position = Vector2(1541, 654)
+metadata/npc_id = "39"
+metadata/facing = "left"
+metadata/display_name = "敏泰"
+
+[node name="Sprite" type="AnimatedSprite2D" parent="NpcContainer/npc_39" unique_id=557209789]
+position = Vector2(-3, -5)
+sprite_frames = null
+animation = &"idle"
+centered = false
+flip_h = true
+
+[node name="NameTag" type="Label" parent="NpcContainer/npc_39" unique_id=883026776]
+z_index = 10
+offset_left = -45.0
+offset_top = -26.0
+offset_right = 95.0
+offset_bottom = -3.0
+theme_override_font_sizes/font_size = 14
+theme_override_colors/font_color = Color(1, 0.92, 0.6, 1)
+theme_override_colors/font_outline_color = Color(0, 0, 0, 0.9)
+theme_override_constants/outline_size = 5
+text = "敏泰"
+horizontal_alignment = 1
+
+[node name="npc_40" type="Node2D" parent="NpcContainer" unique_id=1770436330]
+position = Vector2(743, 733)
+metadata/npc_id = "40"
+metadata/facing = "left"
+metadata/display_name = "奥尔卡"
+
+[node name="Sprite" type="AnimatedSprite2D" parent="NpcContainer/npc_40" unique_id=905572763]
+position = Vector2(-1, -1)
+sprite_frames = null
+animation = &"idle"
+centered = false
+flip_h = true
+
+[node name="NameTag" type="Label" parent="NpcContainer/npc_40" unique_id=499630294]
+z_index = 10
+offset_left = -38.5
+offset_top = -26.0
+offset_right = 101.5
+offset_bottom = -3.0
+theme_override_font_sizes/font_size = 14
+theme_override_colors/font_color = Color(1, 0.92, 0.6, 1)
+theme_override_colors/font_outline_color = Color(0, 0, 0, 0.9)
+theme_override_constants/outline_size = 5
+text = "奥尔卡"
+horizontal_alignment = 1
+
+[node name="PlayerContainer" type="Node2D" parent="." unique_id=1763493225]
+
+[node name="Camera2D" type="Camera2D" parent="." unique_id=569495399]
+position = Vector2(559.5, 300)
+position_smoothing_enabled = true
+position_smoothing_speed = 8.0
+
+[node name="ExitArea_0" type="Area2D" parent="." unique_id=1023341944]
+collision_layer = 0
+
+[node name="@CollisionShape2D@2" type="CollisionShape2D" parent="ExitArea_0" unique_id=1486427459]
+position = Vector2(2202.5, 803.5)
+shape = SubResource("RectangleShape2D_ua1dr")
+
+[node name="ExitArea_1" type="Area2D" parent="." unique_id=1836507591]
+collision_layer = 0
+
+[node name="@CollisionShape2D@3" type="CollisionShape2D" parent="ExitArea_1" unique_id=27498621]
+position = Vector2(40.5, 399)
+shape = SubResource("RectangleShape2D_5j4lq")
+
+[node name="ExitArea_2" type="Area2D" parent="." unique_id=552623247]
+collision_layer = 0
+
+[node name="@CollisionShape2D@4" type="CollisionShape2D" parent="ExitArea_2" unique_id=791718321]
+position = Vector2(41, 857)
+shape = SubResource("RectangleShape2D_au021")
+
+[node name="ExitArea_3" type="Area2D" parent="." unique_id=507453637]
+collision_layer = 0
+
+[node name="@CollisionShape2D@5" type="CollisionShape2D" parent="ExitArea_3" unique_id=1246197377]
+position = Vector2(1272.5, 448.5)
+shape = SubResource("RectangleShape2D_jvjv1")
