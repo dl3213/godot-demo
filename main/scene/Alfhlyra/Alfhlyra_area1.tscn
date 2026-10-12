@@ -1,0 +1,350 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://main/scene/Alfhlyra/Alfhlyra.gd" id="1_town"]
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_i1rvl"]
+size = Vector2(289, 24)
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_xa6og"]
+size = Vector2(78, 61)
+
+[node name="Alfhlyra" type="Node2D" unique_id=884976881]
+script = ExtResource("1_town")
+area_id = 1
+metadata/baked = true
+
+[node name="far" type="Parallax2D" parent="." unique_id=290911576]
+z_index = -40
+
+[node name="middle" type="Parallax2D" parent="." unique_id=1031647666]
+z_index = -35
+
+[node name="near" type="Parallax2D" parent="." unique_id=1003732795]
+z_index = 10
+
+[node name="distantback" type="Node2D" parent="." unique_id=123407472]
+z_index = -40
+
+[node name="backgruond_01" type="Sprite2D" parent="distantback" unique_id=744613475]
+position = Vector2(-29, -120)
+texture = null
+centered = false
+
+[node name="middleback" type="Node2D" parent="." unique_id=1904086533]
+z_index = -35
+
+[node name="tile" type="Node2D" parent="." unique_id=875676745]
+z_index = -30
+
+[node name="RoomFloorFill" type="Sprite2D" parent="tile" unique_id=1475725307]
+position = Vector2(-29, 480)
+texture = null
+centered = false
+
+[node name="closeback" type="Node2D" parent="." unique_id=1529605351]
+z_index = -20
+
+[node name="close" type="Node2D" parent="." unique_id=554952948]
+z_index = -15
+
+[node name="gate_new_23" type="Sprite2D" parent="close" unique_id=848351390]
+position = Vector2(480, 234)
+texture = null
+centered = false
+
+[node name="gate_new_glow_24" type="AnimatedSprite2D" parent="close" unique_id=881191652]
+position = Vector2(480, 234)
+sprite_frames = null
+animation = &"idle"
+centered = false
+metadata/frame_offsets = Array[Vector2]([Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0)])
+
+[node name="bottom" type="Node2D" parent="." unique_id=1952135162]
+z_index = -10
+
+[node name="backgruond_eff_00" type="Sprite2D" parent="bottom" unique_id=1255500785]
+position = Vector2(-30, -119)
+texture = null
+centered = false
+
+[node name="backgruond_40px_04" type="Sprite2D" parent="bottom" unique_id=1929513360]
+position = Vector2(-29, 440)
+texture = null
+centered = false
+
+[node name="below" type="Node2D" parent="." unique_id=493365166]
+z_index = -5
+
+[node name="normal" type="Node2D" parent="." unique_id=789268203]
+
+[node name="serialight01_left_02" type="AnimatedSprite2D" parent="normal" unique_id=646525623]
+position = Vector2(881, 153)
+sprite_frames = null
+animation = &"idle"
+centered = false
+metadata/frame_offsets = Array[Vector2]([Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0)])
+
+[node name="serialight00_left_03" type="AnimatedSprite2D" parent="normal" unique_id=645225992]
+position = Vector2(881, 144)
+sprite_frames = null
+animation = &"idle"
+centered = false
+metadata/frame_offsets = Array[Vector2]([Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0)])
+
+[node name="backgruond_light_05" type="AnimatedSprite2D" parent="normal" unique_id=841876578]
+position = Vector2(-39, -116)
+sprite_frames = null
+animation = &"idle"
+centered = false
+metadata/frame_offsets = Array[Vector2]([Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0)])
+
+[node name="flower_1_06" type="AnimatedSprite2D" parent="normal" unique_id=289795433]
+position = Vector2(675, -107)
+sprite_frames = null
+animation = &"idle"
+centered = false
+metadata/frame_offsets = Array[Vector2]([Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0)])
+
+[node name="flower_2_07" type="AnimatedSprite2D" parent="normal" unique_id=751053272]
+position = Vector2(245, -96)
+sprite_frames = null
+animation = &"idle"
+centered = false
+metadata/frame_offsets = Array[Vector2]([Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0)])
+
+[node name="flower_2_08" type="AnimatedSprite2D" parent="normal" unique_id=569730686]
+position = Vector2(110, -74)
+sprite_frames = null
+animation = &"idle"
+centered = false
+metadata/frame_offsets = Array[Vector2]([Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0)])
+
+[node name="leaf_1_09" type="AnimatedSprite2D" parent="normal" unique_id=1231568100]
+position = Vector2(680, -94)
+sprite_frames = null
+animation = &"idle"
+centered = false
+metadata/frame_offsets = Array[Vector2]([Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0)])
+
+[node name="leaf_1_10" type="AnimatedSprite2D" parent="normal" unique_id=801035016]
+position = Vector2(774, -104)
+sprite_frames = null
+animation = &"idle"
+centered = false
+metadata/frame_offsets = Array[Vector2]([Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0)])
+
+[node name="leaf_2_11" type="AnimatedSprite2D" parent="normal" unique_id=1634865556]
+position = Vector2(654, -96)
+sprite_frames = null
+animation = &"idle"
+centered = false
+metadata/frame_offsets = Array[Vector2]([Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0)])
+
+[node name="leaf_2_12" type="AnimatedSprite2D" parent="normal" unique_id=1054116875]
+position = Vector2(602, -107)
+sprite_frames = null
+animation = &"idle"
+centered = false
+metadata/frame_offsets = Array[Vector2]([Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0)])
+
+[node name="leaf_3_13" type="AnimatedSprite2D" parent="normal" unique_id=1225100993]
+position = Vector2(180, -80)
+sprite_frames = null
+animation = &"idle"
+centered = false
+metadata/frame_offsets = Array[Vector2]([Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0)])
+
+[node name="leaf_3_14" type="AnimatedSprite2D" parent="normal" unique_id=321223989]
+position = Vector2(124, -114)
+sprite_frames = null
+animation = &"idle"
+centered = false
+metadata/frame_offsets = Array[Vector2]([Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0)])
+
+[node name="leaf_3_15" type="AnimatedSprite2D" parent="normal" unique_id=323794547]
+position = Vector2(21, -110)
+sprite_frames = null
+animation = &"idle"
+centered = false
+metadata/frame_offsets = Array[Vector2]([Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0)])
+
+[node name="leaf_1_16" type="AnimatedSprite2D" parent="normal" unique_id=14749397]
+position = Vector2(624, -110)
+sprite_frames = null
+animation = &"idle"
+centered = false
+metadata/frame_offsets = Array[Vector2]([Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0)])
+
+[node name="leaf_1_17" type="AnimatedSprite2D" parent="normal" unique_id=1207120613]
+position = Vector2(220, -105)
+sprite_frames = null
+animation = &"idle"
+centered = false
+metadata/frame_offsets = Array[Vector2]([Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0)])
+
+[node name="backgruond_light_18" type="AnimatedSprite2D" parent="normal" unique_id=1726978868]
+position = Vector2(-39, -116)
+sprite_frames = null
+animation = &"idle"
+centered = false
+metadata/frame_offsets = Array[Vector2]([Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0)])
+
+[node name="backgruond_light_1_19" type="AnimatedSprite2D" parent="normal" unique_id=1119409777]
+position = Vector2(-39, -117)
+sprite_frames = null
+animation = &"idle"
+centered = false
+metadata/frame_offsets = Array[Vector2]([Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0)])
+
+[node name="backgruond_light_2_20" type="AnimatedSprite2D" parent="normal" unique_id=1781240607]
+position = Vector2(-39, -117)
+sprite_frames = null
+animation = &"idle"
+centered = false
+metadata/frame_offsets = Array[Vector2]([Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0)])
+
+[node name="NpcContainer" type="Node2D" parent="." unique_id=2067399913]
+
+[node name="NPC_2" type="Node2D" parent="NpcContainer" unique_id=1754578799]
+position = Vector2(533, 180)
+metadata/npc_id = 2
+metadata/display_name = "赛丽亚·克鲁敏"
+
+[node name="Sprite" type="AnimatedSprite2D" parent="NpcContainer/NPC_2" unique_id=637490215]
+position = Vector2(-51, -162)
+sprite_frames = null
+animation = &"idle"
+centered = false
+flip_h = true
+metadata/frame_offsets = Array[Vector2]([Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0)])
+
+[node name="NameTag" type="Label" parent="NpcContainer/NPC_2" unique_id=755254166]
+z_index = 10
+offset_left = -88.0
+offset_top = -188.0
+offset_right = 92.0
+offset_bottom = -165.0
+theme_override_font_sizes/font_size = 14
+theme_override_colors/font_color = Color(1, 0.92, 0.6, 1)
+theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
+theme_override_constants/outline_size = 5
+text = "赛丽亚·克鲁敏"
+horizontal_alignment = 1
+
+[node name="NPC_32" type="Node2D" parent="NpcContainer" unique_id=99375170]
+position = Vector2(820, 270)
+metadata/npc_id = 32
+metadata/display_name = "邮件箱"
+
+[node name="Sprite" type="Sprite2D" parent="NpcContainer/NPC_32" unique_id=1344136875]
+position = Vector2(-45, -55)
+texture = null
+centered = false
+
+[node name="NameTag" type="Label" parent="NpcContainer/NPC_32" unique_id=683485796]
+z_index = 10
+offset_left = -87.0
+offset_top = -81.0
+offset_right = 93.0
+offset_bottom = -58.0
+theme_override_font_sizes/font_size = 14
+theme_override_colors/font_color = Color(1, 0.92, 0.6, 1)
+theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
+theme_override_constants/outline_size = 5
+text = "邮件箱"
+horizontal_alignment = 1
+
+[node name="NPC_22" type="Node2D" parent="NpcContainer" unique_id=605991405]
+position = Vector2(337, 280)
+metadata/npc_id = 22
+metadata/display_name = "仓库"
+
+[node name="Sprite" type="AnimatedSprite2D" parent="NpcContainer/NPC_22" unique_id=704714558]
+position = Vector2(-60, -64)
+sprite_frames = null
+animation = &"idle"
+centered = false
+metadata/frame_offsets = Array[Vector2]([Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0)])
+
+[node name="NameTag" type="Label" parent="NpcContainer/NPC_22" unique_id=1897465899]
+z_index = 10
+offset_left = -99.0
+offset_top = -90.0
+offset_right = 81.0
+offset_bottom = -67.0
+theme_override_font_sizes/font_size = 14
+theme_override_colors/font_color = Color(1, 0.92, 0.6, 1)
+theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
+theme_override_constants/outline_size = 5
+text = "仓库"
+horizontal_alignment = 1
+
+[node name="NPC_99666" type="Node2D" parent="NpcContainer" unique_id=164051274]
+position = Vector2(190, 365)
+metadata/npc_id = 99666
+metadata/display_name = "猪猪侠"
+
+[node name="Sprite" type="AnimatedSprite2D" parent="NpcContainer/NPC_99666" unique_id=459947365]
+position = Vector2(-159, -156)
+sprite_frames = null
+animation = &"idle"
+centered = false
+metadata/frame_offsets = Array[Vector2]([Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0)])
+
+[node name="NameTag" type="Label" parent="NpcContainer/NPC_99666" unique_id=814848808]
+z_index = 10
+offset_left = -99.0
+offset_top = -182.0
+offset_right = 81.0
+offset_bottom = -159.0
+theme_override_font_sizes/font_size = 14
+theme_override_colors/font_color = Color(1, 0.92, 0.6, 1)
+theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
+theme_override_constants/outline_size = 5
+text = "猪猪侠"
+horizontal_alignment = 1
+
+[node name="NPC_1125" type="Node2D" parent="NpcContainer" unique_id=1575255600]
+position = Vector2(245, 66)
+metadata/npc_id = 1125
+metadata/display_name = "湍流"
+
+[node name="Sprite" type="AnimatedSprite2D" parent="NpcContainer/NPC_1125" unique_id=237029055]
+position = Vector2(-138, -179)
+sprite_frames = null
+animation = &"idle"
+centered = false
+metadata/frame_offsets = Array[Vector2]([Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 1), Vector2(0, 2), Vector2(0, 1), Vector2(0, 0), Vector2(0, 1), Vector2(0, 2), Vector2(0, 1), Vector2(0, 0), Vector2(0, 3), Vector2(0, 2), Vector2(0, 1), Vector2(0, 1), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0)])
+
+[node name="NameTag" type="Label" parent="NpcContainer/NPC_1125" unique_id=376446055]
+z_index = 10
+offset_left = -78.0
+offset_top = -205.0
+offset_right = 102.0
+offset_bottom = -182.0
+theme_override_font_sizes/font_size = 14
+theme_override_colors/font_color = Color(1, 0.92, 0.6, 1)
+theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
+theme_override_constants/outline_size = 5
+text = "湍流"
+horizontal_alignment = 1
+
+[node name="PlayerContainer" type="Node2D" parent="." unique_id=1016024936]
+
+[node name="Camera2D" type="Camera2D" parent="." unique_id=662963038]
+position = Vector2(560, 300)
+position_smoothing_enabled = true
+position_smoothing_speed = 8.0
+
+[node name="ExitArea_0" type="Area2D" parent="." unique_id=603857740]
+collision_layer = 0
+
+[node name="@CollisionShape2D@7" type="CollisionShape2D" parent="ExitArea_0" unique_id=20069804]
+position = Vector2(499.5, 336)
+shape = SubResource("RectangleShape2D_i1rvl")
+
+[node name="ExitArea_1" type="Area2D" parent="." unique_id=872912962]
+collision_layer = 0
+
+[node name="@CollisionShape2D@8" type="CollisionShape2D" parent="ExitArea_1" unique_id=1977195162]
+position = Vector2(872, 226.5)
+shape = SubResource("RectangleShape2D_xa6og")

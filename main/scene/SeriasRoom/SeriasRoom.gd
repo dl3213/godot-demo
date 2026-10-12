@@ -30,6 +30,7 @@ const LEGS_HALF: Vector2 = Vector2(22.5, 24.5)  # size 45×49 的一半
 var _player_instance: Node = null
 var _exit_triggered := false
 var _player_in_exit_zone := false
+var _exit_playlist_index := -1
 
 
 func _ready() -> void:
@@ -96,9 +97,13 @@ func _start_bgm() -> void:
 
 
 func _on_before_exit() -> void:
-	var idx: int = AudioManager.get_playlist_index()
-	ConfigStore.write_text("res://serias_bgm.cfg", str(idx), false)
-	AudioManager.stop_playlist(0.5)
+	var stream := AudioManager.bgm_player.stream
+	var owns_bgm := stream != null and stream.resource_path in BGM_LIST
+	var idx := AudioManager.get_playlist_index() if owns_bgm else _exit_playlist_index
+	if idx >= 0:
+		ConfigStore.write_text("res://serias_bgm.cfg", str(idx), false)
+	if owns_bgm:
+		AudioManager.stop_playlist(0.5)
 
 
 func _process(_delta: float) -> void:
@@ -188,9 +193,10 @@ func _exit_to_elvengard() -> void:
 		return
 	_exit_triggered = true
 	log.info("SeriasRoom: 返回艾尔文防线, 玩家位置={}", _player_instance.position if is_instance_valid(_player_instance) else "null")
-	# 从赛利亚房间返回时出生在房门口正下方
-	# EntranceArea 中心 (877, 295), Y 用地面行走边界
-	Global.player_spawn_override = Vector2(877, 328)
+	# 兼容现有角色选择入口；回程使用修复后的艾尔文原生房门下方落点。
+	var elven_cfg := ConfigStore.read_dict("res://config/elvengard_areas.json")
+	var spawn: Array = elven_cfg["return_spawns"]["serias_room"]
+	Global.player_spawn_override = Vector2(spawn[0], spawn[1])
 	# 绕过缓存重新加载场景
 	var packed = ResourceLoader.load("res://main/scene/Elvengard/Elvengard.tscn", "PackedScene", ResourceLoader.CACHE_MODE_IGNORE) as PackedScene
 	if packed == null:
@@ -200,6 +206,7 @@ func _exit_to_elvengard() -> void:
 	if elvengard == null:
 		push_error("SeriasRoom: 实例化 Elvengard.tscn 失败! 返回 null")
 		return
+	_exit_playlist_index = AudioManager.get_playlist_index()
 	AudioManager.stop_playlist(0.5)
 	await get_tree().create_timer(0.55).timeout
 	SceneManager.goto(elvengard, "elvengard")

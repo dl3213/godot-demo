@@ -20,6 +20,10 @@ func goto(scene_node: Node, scene_id: String = "") -> void:
 	if scene_node == null:
 		push_error("SceneManager.goto: 新场景参数为 null! scene_id=" + scene_id)
 		return
+	# 新场景生成玩家后重新绑定；先清旧绑定，开场/选择/加载界面不残留战斗 HUD。
+	var hud := tree.root.get_node_or_null("GameHUD")
+	if hud != null:
+		hud.call("clear_player")
 
 	log.info("SceneManager.goto: 旧场景=[{}] id=[{}], 新场景=[{}] 子节点=[{}]",
 		tree.current_scene.name if tree.current_scene else "null",

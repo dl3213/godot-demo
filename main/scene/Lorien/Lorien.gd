@@ -33,7 +33,7 @@ const DOOR_TELEPORT_OVERRIDE := {
 
 const GOBLIN_SCENE := preload("res://main/enemy/Goblin/Goblin.tscn")
 const THROWER_SCENE := preload("res://main/enemy/Goblin/GoblinThrower.tscn")
-const ELVENGARD_SCENE := preload("res://main/scene/Elvengard/Elvengard.tscn")
+const ELVENGARD_SCENE := "res://main/scene/Elvengard/Elvengard_area2.tscn"
 const MINIMAP_HUD := preload("res://main/scene/Lorien/MinimapHUD.gd")
 ## 静态房间表（房间文件 key → tscn 节点名；编辑器摆好的固定房间，所见即所得）
 ## 仅静态房可进入；未列入映射的格走门不传送（待后续房间静态化后补充映射）
@@ -560,6 +560,12 @@ func _on_cleared() -> void:
 
 func _return_town() -> void:
 	_clear_panel.visible = false
-	# 出生点：副本门触发区西侧（防回城即重触发）
-	Global.player_spawn_override = Vector2(2260.0, 328.0)
-	SceneManager.goto(ELVENGARD_SCENE.instantiate(), "elvengard_return")
+	# 回原生洛兰入口区，落点取艾尔文配置，避开副本选择门。
+	var cfg := ConfigStore.read_dict("res://config/elvengard_areas.json")
+	var spawn: Array = cfg["return_spawns"]["lorien"]
+	var packed := load(ELVENGARD_SCENE) as PackedScene
+	if packed == null:
+		push_error("Lorien: 艾尔文入口区加载失败")
+		return
+	Global.player_spawn_override = Vector2(spawn[0], spawn[1])
+	SceneManager.goto(packed.instantiate(), "elvengard_area2")

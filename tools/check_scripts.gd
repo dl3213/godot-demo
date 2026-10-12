@@ -28,6 +28,8 @@ const SCRIPTS := [
 	"res://main/combat/HurtBox.gd",
 	"res://main/scene/WestCoast/WestCoast.gd",
 	"res://main/scene/StormPass/StormPass.gd",
+	"res://main/scene/Alfhlyra/Alfhlyra.gd",
+	"res://main/scene/Elvengard/Elvengard.gd",
 ]
 
 const SCENES := [
@@ -52,6 +54,15 @@ const SCENES := [
 	"res://main/scene/StormPass/StormPass_area1.tscn",
 	"res://main/scene/StormPass/StormPass_area2.tscn",
 	"res://main/scene/StormPass/StormPass_area3.tscn",
+	"res://main/scene/Alfhlyra/Alfhlyra.tscn",
+	"res://main/scene/Alfhlyra/Alfhlyra_area1.tscn",
+	"res://main/scene/Alfhlyra/Alfhlyra_area2.tscn",
+	"res://main/scene/Alfhlyra/Alfhlyra_area3.tscn",
+	"res://main/scene/Alfhlyra/Alfhlyra_area4.tscn",
+	"res://main/scene/Alfhlyra/Alfhlyra_area5.tscn",
+	"res://main/scene/Elvengard/Elvengard.tscn",
+	"res://main/scene/Elvengard/Elvengard_area1.tscn",
+	"res://main/scene/Elvengard/Elvengard_area2.tscn",
 ]
 
 ## 按**脚本文件名**认节点（不按节点名；敌人场景里节点也叫 HitboxDebug 但脚本是 EnemyHitboxDebug.gd）

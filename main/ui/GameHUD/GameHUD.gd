@@ -16,7 +16,10 @@ var _hotbar: Dictionary = {}
 
 
 func _ready() -> void:
-	# 保持可见（F6 单独运行 GameHUD.tscn 直接显示）；绑定后由玩家生命周期控制显示/隐藏
+	# autoload 启动时没有玩家；F6 独立实例保留 HUD 预览。
+	var preview := get_tree().root.get_node_or_null("GameHUD") != self
+	visible = preview
+	_skill_bar.set_process_unhandled_input(preview)
 	if _skill_bar != null and _skill_bar.has_method("refresh_hotbar"):
 		_skill_bar.refresh_hotbar({})
 	_refresh_values()
@@ -24,10 +27,11 @@ func _ready() -> void:
 
 ## 场景生成玩家后调用（_player 可为 null，容错）
 func bind_player(player: Node) -> void:
-	_disconnect_player()
+	clear_player()
 	_player = player
 	if not is_instance_valid(_player):
 		return
+	_player.tree_exiting.connect(clear_player)
 	if _player.has_signal("hp_changed"):
 		_player.hp_changed.connect(_on_hp_changed)
 	if _player.has_signal("mp_changed"):
@@ -43,6 +47,7 @@ func bind_player(player: Node) -> void:
 			and not _skill_bar.skill_released.is_connected(_on_skill_released):
 		_skill_bar.skill_released.connect(_on_skill_released)
 	show()
+	_skill_bar.set_process_unhandled_input(true)
 	_refresh_values()
 
 
@@ -50,6 +55,14 @@ func bind_player(player: Node) -> void:
 func ensure_bound(player: Node) -> void:
 	if player and is_instance_valid(player):
 		bind_player(player)
+
+
+## 场景切换前/玩家出树时立即解绑，避免旧 HUD 留到下一帧或暂停期间。
+func clear_player() -> void:
+	_disconnect_player()
+	_player = null
+	hide()
+	_skill_bar.set_process_unhandled_input(false)
 
 
 func _disconnect_player() -> void:
@@ -65,6 +78,8 @@ func _disconnect_player() -> void:
 		_skill_bar.refresh_hotbar({})
 	if not is_instance_valid(_player):
 		return
+	if _player.tree_exiting.is_connected(clear_player):
+		_player.tree_exiting.disconnect(clear_player)
 	if _player.has_signal("hp_changed") and _player.hp_changed.is_connected(_on_hp_changed):
 		_player.hp_changed.disconnect(_on_hp_changed)
 	if _player.has_signal("mp_changed") and _player.mp_changed.is_connected(_on_mp_changed):
@@ -125,7 +140,6 @@ func _set_value(label: Label, value: float, max_value: float) -> void:
 
 func _process(_delta: float) -> void:
 	if _player == null:
-		return  # 未绑定（含单独预览）：保持可见
+		return
 	if not is_instance_valid(_player):
-		hide()
-		_player = null
+		clear_player()

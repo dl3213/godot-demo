@@ -1155,7 +1155,7 @@ func _on_exit_body_entered(body: Node, row: Dictionary) -> void:
 	match exit_action(row):
 		"goto":
 			_transitioning = true
-			_goto_elvengard()
+			call_deferred("_goto_elvengard")
 		"goto_area":
 			# T1-3 区间传送（结构与 "goto" 分支镜像：先置防重入再跳，A9 失败会复位）
 			_transitioning = true
@@ -1197,20 +1197,17 @@ func _goto_stormpass() -> void:
 ## P0 唯一跳转：to.town=1 回 Elvengard（D1 + T1-2 复议：area1 pvf 真实行也走此路）；
 ## goto 前写落点 override（T0-9 消费 entry_from.spawn——area1 行无 entry_from → 默认出生点+A9 告警）。
 ## scene_id="elvengard_return" = Lorien.gd:565 回城同名（当前无消费方，仅语义记录）；
-## BGM 交接不用管：本场景 tree_exiting 守卫停我们的曲，Elvengard tscn $BGM 自己起。
+## BGM 交接：本场景只停自己的曲，艾尔文统一通过 AudioManager 接棒。
 func _goto_elvengard() -> void:
 	var packed := ResourceLoader.load("res://main/scene/Elvengard/Elvengard.tscn", "PackedScene", ResourceLoader.CACHE_MODE_IGNORE) as PackedScene
 	if packed == null:
 		push_warning("HendonMyre: Elvengard.tscn 加载失败，出口 goto 未执行")
 		_transitioning = false
 		return
-	# T0-9 回程落点：写 override（Elvengard._spawn_player 取用即复位范式 :214）；
-	# A9 缺 entry_from.spawn → 不写走默认出生点 (533,328)，不猜坐标
-	var spawn := return_spawn_override(_areas_cfg, area_id)
-	if spawn != Vector2(-1, -1):
-		Global.player_spawn_override = spawn
-	else:
-		push_warning("HendonMyre: engineered 行缺 entry_from.spawn（A9）→ 回程走 Elvengard 默认出生点")
+	# 原生城市区与历史工程出口共用艾尔文配置中的安全回程点。
+	var elven_cfg := ConfigStore.read_dict("res://config/elvengard_areas.json")
+	var arrival: Array = elven_cfg["return_spawns"]["hendonmyre"]
+	Global.player_spawn_override = Vector2(arrival[0], arrival[1])
 	SceneManager.goto(packed.instantiate(), "elvengard_return")
 
 
