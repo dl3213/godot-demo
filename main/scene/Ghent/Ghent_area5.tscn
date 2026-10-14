@@ -1,0 +1,236 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://main/scene/Ghent/Ghent.gd" id="1_town"]
+[sub_resource type="CanvasItemMaterial" id="CanvasItemMaterial_ddq4l"]
+blend_mode = 1
+
+[sub_resource type="CanvasItemMaterial" id="CanvasItemMaterial_rcurj"]
+blend_mode = 1
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_hy1pf"]
+size = Vector2(20, 48)
+
+[node name="Ghent" type="Node2D" unique_id=1422344284]
+script = ExtResource("1_town")
+area_id = 5
+metadata/baked = true
+
+[node name="far" type="Parallax2D" parent="." unique_id=663088906]
+z_index = -40
+
+[node name="middle" type="Parallax2D" parent="." unique_id=1025809138]
+z_index = -35
+
+[node name="near" type="Parallax2D" parent="." unique_id=356881779]
+z_index = 10
+
+[node name="distantback" type="Node2D" parent="." unique_id=415437784]
+z_index = -40
+
+[node name="middleback" type="Node2D" parent="." unique_id=991799679]
+z_index = -35
+
+[node name="tile" type="Node2D" parent="." unique_id=2093646166]
+z_index = -30
+
+[node name="Tile_00" type="Sprite2D" parent="tile" unique_id=792285893]
+position = Vector2(0, -120)
+texture = null
+centered = false
+
+[node name="Tile_01" type="Sprite2D" parent="tile" unique_id=217234095]
+position = Vector2(224, -120)
+texture = null
+centered = false
+
+[node name="Tile_02" type="Sprite2D" parent="tile" unique_id=251184305]
+position = Vector2(448, -120)
+texture = null
+centered = false
+
+[node name="Tile_03" type="Sprite2D" parent="tile" unique_id=98150768]
+position = Vector2(672, -120)
+texture = null
+centered = false
+
+[node name="Tile_04" type="Sprite2D" parent="tile" unique_id=358627031]
+position = Vector2(896, -120)
+texture = null
+centered = false
+
+[node name="closeback" type="Node2D" parent="." unique_id=637808106]
+z_index = -20
+
+[node name="imperial_palace_ceiling_00" type="Sprite2D" parent="closeback" unique_id=852046794]
+material = SubResource("CanvasItemMaterial_ddq4l")
+position = Vector2(0, -120)
+texture = null
+centered = false
+
+[node name="imperial_palace_light_01" type="Sprite2D" parent="closeback" unique_id=1841283414]
+material = SubResource("CanvasItemMaterial_rcurj")
+position = Vector2(0, -120)
+texture = null
+centered = false
+
+[node name="close" type="Node2D" parent="." unique_id=1692851216]
+z_index = -15
+
+[node name="bottom" type="Node2D" parent="." unique_id=1573119710]
+z_index = -10
+
+[node name="below" type="Node2D" parent="." unique_id=400150053]
+z_index = -5
+
+[node name="normal" type="Node2D" parent="." unique_id=114365583]
+
+[node name="NpcContainer" type="Node2D" parent="." unique_id=1079730722]
+
+[node name="NPC_133" type="Node2D" parent="NpcContainer" unique_id=1299717172]
+position = Vector2(561, 179)
+metadata/npc_id = 133
+metadata/display_name = "皇女艾丽婕"
+metadata/visible_bounds = Rect2(-19, -97, -48, -46)
+
+[node name="Sprite" type="AnimatedSprite2D" parent="NpcContainer/NPC_133" unique_id=1751022490]
+position = Vector2(-104, -240)
+sprite_frames = null
+animation = &"idle"
+centered = false
+metadata/frame_offsets = Array[Vector2]([Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0)])
+metadata/native_frames = [{
+"delay": 360.0,
+"effect": "",
+"img": "map/npc/npc_erje.img",
+"index": 0.0,
+"interpolation": false,
+"no": 0.0,
+"ox": -104.0,
+"oy": -240.0,
+"rect": {
+"atlas": 4.0,
+"h": 346.0,
+"w": 200.0,
+"x": 1.0,
+"y": 1078.0
+},
+"rgba": [255.0, 255.0, 255.0, 255.0],
+"visible_rect": [85.0, 143.0, 37.0, 97.0]
+}, {
+"delay": 360.0,
+"effect": "",
+"img": "map/npc/npc_erje.img",
+"index": 1.0,
+"interpolation": false,
+"no": 1.0,
+"ox": -104.0,
+"oy": -240.0,
+"rect": {
+"atlas": 4.0,
+"h": 346.0,
+"w": 200.0,
+"x": 202.0,
+"y": 1078.0
+},
+"rgba": [255.0, 255.0, 255.0, 255.0],
+"visible_rect": [85.0, 143.0, 122.0, 240.0]
+}, {
+"delay": 360.0,
+"effect": "",
+"img": "map/npc/npc_erje.img",
+"index": 2.0,
+"interpolation": false,
+"no": 2.0,
+"ox": -104.0,
+"oy": -240.0,
+"rect": {
+"atlas": 4.0,
+"h": 346.0,
+"w": 200.0,
+"x": 403.0,
+"y": 1078.0
+},
+"rgba": [255.0, 255.0, 255.0, 255.0],
+"visible_rect": [85.0, 143.0, 122.0, 240.0]
+}, {
+"delay": 360.0,
+"effect": "",
+"img": "map/npc/npc_erje.img",
+"index": 3.0,
+"interpolation": false,
+"no": 3.0,
+"ox": -104.0,
+"oy": -240.0,
+"rect": {
+"atlas": 4.0,
+"h": 346.0,
+"w": 200.0,
+"x": 604.0,
+"y": 1078.0
+},
+"rgba": [255.0, 255.0, 255.0, 255.0],
+"visible_rect": [85.0, 143.0, 122.0, 240.0]
+}, {
+"delay": 360.0,
+"effect": "",
+"img": "map/npc/npc_erje.img",
+"index": 4.0,
+"interpolation": false,
+"no": 4.0,
+"ox": -104.0,
+"oy": -240.0,
+"rect": {
+"atlas": 4.0,
+"h": 346.0,
+"w": 200.0,
+"x": 805.0,
+"y": 1078.0
+},
+"rgba": [255.0, 255.0, 255.0, 255.0],
+"visible_rect": [85.0, 143.0, 122.0, 240.0]
+}, {
+"delay": 1020.0,
+"effect": "",
+"img": "map/npc/npc_erje.img",
+"index": 5.0,
+"interpolation": false,
+"no": 5.0,
+"ox": -104.0,
+"oy": -240.0,
+"rect": {
+"atlas": 4.0,
+"h": 346.0,
+"w": 200.0,
+"x": 1006.0,
+"y": 1078.0
+},
+"rgba": [255.0, 255.0, 255.0, 255.0],
+"visible_rect": [85.0, 143.0, 122.0, 240.0]
+}]
+
+[node name="NameTag" type="Label" parent="NpcContainer/NPC_133" unique_id=2104652197]
+z_index = 10
+offset_left = -133.0
+offset_top = -123.0
+offset_right = 47.0
+offset_bottom = -100.0
+theme_override_font_sizes/font_size = 14
+theme_override_colors/font_color = Color(1, 0.92, 0.6, 1)
+theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
+theme_override_constants/outline_size = 5
+text = "皇女艾丽婕"
+horizontal_alignment = 1
+
+[node name="PlayerContainer" type="Node2D" parent="." unique_id=67216125]
+
+[node name="Camera2D" type="Camera2D" parent="." unique_id=563493043]
+position = Vector2(560, 300)
+position_smoothing_enabled = true
+position_smoothing_speed = 8.0
+
+[node name="ExitArea_0" type="Area2D" parent="." unique_id=1498543461]
+collision_layer = 0
+
+[node name="@CollisionShape2D@15" type="CollisionShape2D" parent="ExitArea_0" unique_id=1943658408]
+position = Vector2(1120, 349)
+shape = SubResource("RectangleShape2D_hy1pf")

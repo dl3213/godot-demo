@@ -15,6 +15,10 @@ func _initialize() -> void:
 			fails += 1
 			continue
 		var node := scene.instantiate()
+		if node != null and node.get_script().resource_path.ends_with("SharedSeriasRoom.gd"):
+			node.free()
+			print("area%d uses shared SeriasRoom; keep inherited scene" % aid)
+			continue
 		if node == null or not node.has_method("bake_build"):
 			fails += 1
 			if node != null:

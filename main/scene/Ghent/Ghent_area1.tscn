@@ -1,0 +1,1040 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://main/scene/Ghent/Ghent.gd" id="1_town"]
+[sub_resource type="CanvasItemMaterial" id="CanvasItemMaterial_wwj3e"]
+blend_mode = 1
+
+[sub_resource type="CanvasItemMaterial" id="CanvasItemMaterial_t0tx0"]
+blend_mode = 1
+
+[sub_resource type="CanvasItemMaterial" id="CanvasItemMaterial_3rby5"]
+blend_mode = 1
+
+[sub_resource type="CanvasItemMaterial" id="CanvasItemMaterial_eaymw"]
+blend_mode = 1
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_8ait3"]
+size = Vector2(28, 75)
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_1ub1y"]
+size = Vector2(96, 23)
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_fuoau"]
+size = Vector2(30, 121)
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_w7tyq"]
+size = Vector2(97, 21)
+
+[node name="Ghent" type="Node2D" unique_id=1575326648]
+script = ExtResource("1_town")
+area_id = 1
+metadata/baked = true
+
+[node name="far" type="Parallax2D" parent="." unique_id=1322891438]
+z_index = -40
+scroll_scale = Vector2(0.5, 1)
+
+[node name="Background_00" type="Sprite2D" parent="far" unique_id=823702838]
+position = Vector2(0, -120)
+texture = null
+centered = false
+
+[node name="Background_01" type="Sprite2D" parent="far" unique_id=945675838]
+position = Vector2(640, -120)
+texture = null
+centered = false
+
+[node name="Background_02" type="Sprite2D" parent="far" unique_id=1690820750]
+position = Vector2(1280, -120)
+texture = null
+centered = false
+
+[node name="Background_03" type="Sprite2D" parent="far" unique_id=683896835]
+position = Vector2(1920, -120)
+texture = null
+centered = false
+
+[node name="Background_04" type="Sprite2D" parent="far" unique_id=2003536774]
+position = Vector2(2560, -120)
+texture = null
+centered = false
+
+[node name="middle" type="Parallax2D" parent="." unique_id=1247292293]
+z_index = -35
+scroll_scale = Vector2(0.9, 1)
+
+[node name="Background_00" type="Sprite2D" parent="middle" unique_id=1093518818]
+position = Vector2(0, -120)
+texture = null
+centered = false
+
+[node name="Background_01" type="Sprite2D" parent="middle" unique_id=1312246036]
+position = Vector2(895, -120)
+texture = null
+centered = false
+
+[node name="Background_02" type="Sprite2D" parent="middle" unique_id=316809420]
+position = Vector2(1790, -120)
+texture = null
+centered = false
+
+[node name="Background_03" type="Sprite2D" parent="middle" unique_id=282680844]
+position = Vector2(2685, -120)
+texture = null
+centered = false
+
+[node name="near" type="Parallax2D" parent="." unique_id=452851457]
+z_index = 10
+
+[node name="distantback" type="Node2D" parent="." unique_id=883481037]
+z_index = -40
+
+[node name="middleback" type="Node2D" parent="." unique_id=111613564]
+z_index = -35
+
+[node name="tile" type="Node2D" parent="." unique_id=300079696]
+z_index = -30
+
+[node name="Tile_00" type="Sprite2D" parent="tile" unique_id=1310360655]
+position = Vector2(0, -40)
+texture = null
+centered = false
+
+[node name="Tile_01" type="Sprite2D" parent="tile" unique_id=503265056]
+position = Vector2(224, -40)
+texture = null
+centered = false
+
+[node name="Tile_02" type="Sprite2D" parent="tile" unique_id=938285593]
+position = Vector2(448, -40)
+texture = null
+centered = false
+
+[node name="Tile_03" type="Sprite2D" parent="tile" unique_id=39659600]
+position = Vector2(672, -40)
+texture = null
+centered = false
+
+[node name="Tile_04" type="Sprite2D" parent="tile" unique_id=789036988]
+position = Vector2(896, -40)
+texture = null
+centered = false
+
+[node name="Tile_05" type="Sprite2D" parent="tile" unique_id=164802199]
+position = Vector2(1120, -40)
+texture = null
+centered = false
+
+[node name="Tile_06" type="Sprite2D" parent="tile" unique_id=1288703615]
+position = Vector2(1344, -40)
+texture = null
+centered = false
+
+[node name="Tile_07" type="Sprite2D" parent="tile" unique_id=561606818]
+position = Vector2(1568, -40)
+texture = null
+centered = false
+
+[node name="Tile_08" type="Sprite2D" parent="tile" unique_id=1589930324]
+position = Vector2(1792, -40)
+texture = null
+centered = false
+
+[node name="closeback" type="Node2D" parent="." unique_id=54509155]
+z_index = -20
+
+[node name="npc_haitaismoke_09" type="AnimatedSprite2D" parent="closeback" unique_id=120426491]
+position = Vector2(450, 147)
+sprite_frames = null
+animation = &"idle"
+centered = false
+metadata/frame_offsets = Array[Vector2]([Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0)])
+metadata/native_frames = [{
+"delay": 180.0,
+"effect": "",
+"img": "map/npc/npc_haitaismoke.img",
+"index": 0.0,
+"interpolation": false,
+"no": 0.0,
+"ox": -43.0,
+"oy": -87.0,
+"rect": {
+"atlas": 4.0,
+"h": 150.0,
+"w": 149.0,
+"x": 1.0,
+"y": 1425.0
+},
+"rgba": [255.0, 255.0, 255.0, 255.0],
+"visible_rect": [0.0, 45.0, 77.0, 90.0]
+}, {
+"delay": 180.0,
+"effect": "",
+"img": "map/npc/npc_haitaismoke.img",
+"index": 1.0,
+"interpolation": false,
+"no": 1.0,
+"ox": -43.0,
+"oy": -87.0,
+"rect": {
+"atlas": 4.0,
+"h": 150.0,
+"w": 149.0,
+"x": 151.0,
+"y": 1425.0
+},
+"rgba": [255.0, 255.0, 255.0, 255.0],
+"visible_rect": [0.0, 50.0, 77.0, 91.0]
+}, {
+"delay": 180.0,
+"effect": "",
+"img": "map/npc/npc_haitaismoke.img",
+"index": 2.0,
+"interpolation": false,
+"no": 2.0,
+"ox": -43.0,
+"oy": -87.0,
+"rect": {
+"atlas": 4.0,
+"h": 150.0,
+"w": 149.0,
+"x": 301.0,
+"y": 1425.0
+},
+"rgba": [255.0, 255.0, 255.0, 255.0],
+"visible_rect": [0.0, 47.0, 77.0, 91.0]
+}, {
+"delay": 180.0,
+"effect": "",
+"img": "map/npc/npc_haitaismoke.img",
+"index": 3.0,
+"interpolation": false,
+"no": 3.0,
+"ox": -43.0,
+"oy": -87.0,
+"rect": {
+"atlas": 4.0,
+"h": 150.0,
+"w": 149.0,
+"x": 451.0,
+"y": 1425.0
+},
+"rgba": [255.0, 255.0, 255.0, 255.0],
+"visible_rect": [0.0, 45.0, 78.0, 90.0]
+}]
+
+[node name="lowwall_10" type="Sprite2D" parent="closeback" unique_id=707518263]
+position = Vector2(896, -40)
+texture = null
+centered = false
+
+[node name="lowwall_11" type="Sprite2D" parent="closeback" unique_id=480767009]
+position = Vector2(0, -40)
+texture = null
+centered = false
+
+[node name="lowwall_12" type="Sprite2D" parent="closeback" unique_id=1744298077]
+position = Vector2(224, -40)
+texture = null
+centered = false
+
+[node name="lowwall_13" type="Sprite2D" parent="closeback" unique_id=1637271025]
+position = Vector2(1120, -40)
+texture = null
+centered = false
+
+[node name="lowwall_14" type="Sprite2D" parent="closeback" unique_id=748515290]
+position = Vector2(1344, -40)
+texture = null
+centered = false
+
+[node name="lowwall_15" type="Sprite2D" parent="closeback" unique_id=154244341]
+position = Vector2(448, -40)
+texture = null
+centered = false
+
+[node name="lowwall_16" type="Sprite2D" parent="closeback" unique_id=341560367]
+position = Vector2(672, -40)
+texture = null
+centered = false
+
+[node name="lowwall_17" type="Sprite2D" parent="closeback" unique_id=1487009840]
+position = Vector2(1568, -39)
+texture = null
+centered = false
+
+[node name="lowwall_18" type="Sprite2D" parent="closeback" unique_id=986358745]
+position = Vector2(1792, -39)
+texture = null
+centered = false
+
+[node name="heavenbattlegate_19" type="Sprite2D" parent="closeback" unique_id=798140506]
+position = Vector2(1875, -34)
+texture = null
+centered = false
+
+[node name="armory_20" type="Sprite2D" parent="closeback" unique_id=1022002941]
+position = Vector2(257, -83)
+texture = null
+centered = false
+
+[node name="generalshop_21" type="Sprite2D" parent="closeback" unique_id=1673137611]
+position = Vector2(1395, -134)
+texture = null
+centered = false
+
+[node name="seriagate_22" type="Sprite2D" parent="closeback" unique_id=1237568903]
+position = Vector2(936, -128)
+texture = null
+centered = false
+
+[node name="serialight01_23" type="AnimatedSprite2D" parent="closeback" unique_id=1807186695]
+material = SubResource("CanvasItemMaterial_wwj3e")
+position = Vector2(1090, 99)
+sprite_frames = null
+animation = &"idle"
+centered = false
+metadata/frame_offsets = Array[Vector2]([Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0)])
+metadata/native_frames = [{
+"delay": 150.0,
+"effect": "LINEARDODGE",
+"img": "map/seriahousewave01.img",
+"index": 8.0,
+"interpolation": true,
+"no": 0.0,
+"ox": -66.0,
+"oy": -146.0,
+"rect": {
+"atlas": 5.0,
+"h": 158.0,
+"w": 154.0,
+"x": 1241.0,
+"y": 563.0
+},
+"rgba": [255.0, 255.0, 255.0, 255.0],
+"visible_rect": [32.0, 0.0, 114.0, 144.0]
+}, {
+"delay": 150.0,
+"effect": "LINEARDODGE",
+"img": "map/seriahousewave01.img",
+"index": 7.0,
+"interpolation": true,
+"no": 1.0,
+"ox": -66.0,
+"oy": -146.0,
+"rect": {
+"atlas": 5.0,
+"h": 158.0,
+"w": 154.0,
+"x": 1086.0,
+"y": 563.0
+},
+"rgba": [255.0, 255.0, 255.0, 255.0],
+"visible_rect": [32.0, 5.0, 114.0, 147.0]
+}, {
+"delay": 150.0,
+"effect": "LINEARDODGE",
+"img": "map/seriahousewave01.img",
+"index": 6.0,
+"interpolation": true,
+"no": 2.0,
+"ox": -66.0,
+"oy": -146.0,
+"rect": {
+"atlas": 5.0,
+"h": 158.0,
+"w": 154.0,
+"x": 931.0,
+"y": 563.0
+},
+"rgba": [255.0, 255.0, 255.0, 255.0],
+"visible_rect": [30.0, 5.0, 113.0, 146.0]
+}, {
+"delay": 150.0,
+"effect": "LINEARDODGE",
+"img": "map/seriahousewave01.img",
+"index": 5.0,
+"interpolation": true,
+"no": 3.0,
+"ox": -66.0,
+"oy": -146.0,
+"rect": {
+"atlas": 5.0,
+"h": 158.0,
+"w": 154.0,
+"x": 776.0,
+"y": 563.0
+},
+"rgba": [255.0, 255.0, 255.0, 255.0],
+"visible_rect": [32.0, 3.0, 112.0, 140.0]
+}, {
+"delay": 150.0,
+"effect": "LINEARDODGE",
+"img": "map/seriahousewave01.img",
+"index": 4.0,
+"interpolation": true,
+"no": 4.0,
+"ox": -66.0,
+"oy": -146.0,
+"rect": {
+"atlas": 5.0,
+"h": 158.0,
+"w": 154.0,
+"x": 621.0,
+"y": 563.0
+},
+"rgba": [255.0, 255.0, 255.0, 255.0],
+"visible_rect": [32.0, 1.0, 112.0, 142.0]
+}, {
+"delay": 150.0,
+"effect": "LINEARDODGE",
+"img": "map/seriahousewave01.img",
+"index": 3.0,
+"interpolation": true,
+"no": 5.0,
+"ox": -66.0,
+"oy": -146.0,
+"rect": {
+"atlas": 5.0,
+"h": 158.0,
+"w": 154.0,
+"x": 466.0,
+"y": 563.0
+},
+"rgba": [255.0, 255.0, 255.0, 255.0],
+"visible_rect": [32.0, 7.0, 112.0, 145.0]
+}, {
+"delay": 150.0,
+"effect": "LINEARDODGE",
+"img": "map/seriahousewave01.img",
+"index": 2.0,
+"interpolation": true,
+"no": 6.0,
+"ox": -66.0,
+"oy": -146.0,
+"rect": {
+"atlas": 5.0,
+"h": 158.0,
+"w": 154.0,
+"x": 311.0,
+"y": 563.0
+},
+"rgba": [255.0, 255.0, 255.0, 255.0],
+"visible_rect": [32.0, 5.0, 112.0, 147.0]
+}, {
+"delay": 150.0,
+"effect": "LINEARDODGE",
+"img": "map/seriahousewave01.img",
+"index": 1.0,
+"interpolation": true,
+"no": 7.0,
+"ox": -66.0,
+"oy": -146.0,
+"rect": {
+"atlas": 5.0,
+"h": 158.0,
+"w": 154.0,
+"x": 156.0,
+"y": 563.0
+},
+"rgba": [255.0, 255.0, 255.0, 255.0],
+"visible_rect": [31.0, 5.0, 112.0, 140.0]
+}, {
+"delay": 150.0,
+"effect": "LINEARDODGE",
+"img": "map/seriahousewave01.img",
+"index": 0.0,
+"interpolation": true,
+"no": 8.0,
+"ox": -66.0,
+"oy": -146.0,
+"rect": {
+"atlas": 5.0,
+"h": 158.0,
+"w": 154.0,
+"x": 1.0,
+"y": 563.0
+},
+"rgba": [255.0, 255.0, 255.0, 255.0],
+"visible_rect": [31.0, 1.0, 112.0, 141.0]
+}]
+
+[node name="serialight00_24" type="AnimatedSprite2D" parent="closeback" unique_id=855975921]
+material = SubResource("CanvasItemMaterial_t0tx0")
+position = Vector2(1090, 99)
+sprite_frames = null
+animation = &"idle"
+centered = false
+metadata/frame_offsets = Array[Vector2]([Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0)])
+metadata/native_frames = [{
+"delay": 120.0,
+"effect": "LINEARDODGE",
+"img": "map/seriahousewave00.img",
+"index": 0.0,
+"interpolation": true,
+"no": 0.0,
+"ox": -66.0,
+"oy": -146.0,
+"rect": {
+"atlas": 5.0,
+"h": 158.0,
+"w": 154.0,
+"x": 1.0,
+"y": 404.0
+},
+"rgba": [255.0, 255.0, 255.0, 255.0],
+"visible_rect": [26.0, 5.0, 154.0, 136.0]
+}, {
+"delay": 120.0,
+"effect": "LINEARDODGE",
+"img": "map/seriahousewave00.img",
+"index": 1.0,
+"interpolation": true,
+"no": 1.0,
+"ox": -66.0,
+"oy": -146.0,
+"rect": {
+"atlas": 5.0,
+"h": 158.0,
+"w": 154.0,
+"x": 156.0,
+"y": 404.0
+},
+"rgba": [255.0, 255.0, 255.0, 255.0],
+"visible_rect": [31.0, 5.0, 149.0, 131.0]
+}, {
+"delay": 120.0,
+"effect": "LINEARDODGE",
+"img": "map/seriahousewave00.img",
+"index": 2.0,
+"interpolation": true,
+"no": 2.0,
+"ox": -66.0,
+"oy": -146.0,
+"rect": {
+"atlas": 5.0,
+"h": 158.0,
+"w": 154.0,
+"x": 311.0,
+"y": 404.0
+},
+"rgba": [255.0, 255.0, 255.0, 255.0],
+"visible_rect": [34.0, 9.0, 143.0, 127.0]
+}, {
+"delay": 120.0,
+"effect": "LINEARDODGE",
+"img": "map/seriahousewave00.img",
+"index": 3.0,
+"interpolation": true,
+"no": 3.0,
+"ox": -66.0,
+"oy": -146.0,
+"rect": {
+"atlas": 5.0,
+"h": 158.0,
+"w": 154.0,
+"x": 466.0,
+"y": 404.0
+},
+"rgba": [255.0, 255.0, 255.0, 255.0],
+"visible_rect": [36.0, 15.0, 138.0, 122.0]
+}, {
+"delay": 120.0,
+"effect": "LINEARDODGE",
+"img": "map/seriahousewave00.img",
+"index": 4.0,
+"interpolation": true,
+"no": 4.0,
+"ox": -66.0,
+"oy": -146.0,
+"rect": {
+"atlas": 5.0,
+"h": 158.0,
+"w": 154.0,
+"x": 621.0,
+"y": 404.0
+},
+"rgba": [255.0, 255.0, 255.0, 255.0],
+"visible_rect": [0.0, 17.0, 141.0, 157.0]
+}, {
+"delay": 120.0,
+"effect": "LINEARDODGE",
+"img": "map/seriahousewave00.img",
+"index": 5.0,
+"interpolation": true,
+"no": 5.0,
+"ox": -66.0,
+"oy": -146.0,
+"rect": {
+"atlas": 5.0,
+"h": 158.0,
+"w": 154.0,
+"x": 776.0,
+"y": 404.0
+},
+"rgba": [255.0, 255.0, 255.0, 255.0],
+"visible_rect": [5.0, 18.0, 135.0, 149.0]
+}, {
+"delay": 120.0,
+"effect": "LINEARDODGE",
+"img": "map/seriahousewave00.img",
+"index": 6.0,
+"interpolation": true,
+"no": 6.0,
+"ox": -66.0,
+"oy": -146.0,
+"rect": {
+"atlas": 5.0,
+"h": 158.0,
+"w": 154.0,
+"x": 931.0,
+"y": 404.0
+},
+"rgba": [255.0, 255.0, 255.0, 255.0],
+"visible_rect": [10.0, 18.0, 128.0, 141.0]
+}, {
+"delay": 120.0,
+"effect": "LINEARDODGE",
+"img": "map/seriahousewave00.img",
+"index": 7.0,
+"interpolation": true,
+"no": 7.0,
+"ox": -66.0,
+"oy": -146.0,
+"rect": {
+"atlas": 5.0,
+"h": 158.0,
+"w": 154.0,
+"x": 1086.0,
+"y": 404.0
+},
+"rgba": [255.0, 255.0, 255.0, 255.0],
+"visible_rect": [15.0, 22.0, 125.0, 133.0]
+}, {
+"delay": 120.0,
+"effect": "LINEARDODGE",
+"img": "map/seriahousewave00.img",
+"index": 8.0,
+"interpolation": true,
+"no": 8.0,
+"ox": -66.0,
+"oy": -146.0,
+"rect": {
+"atlas": 5.0,
+"h": 158.0,
+"w": 154.0,
+"x": 1241.0,
+"y": 404.0
+},
+"rgba": [255.0, 255.0, 255.0, 255.0],
+"visible_rect": [21.0, 27.0, 120.0, 130.0]
+}]
+
+[node name="close" type="Node2D" parent="." unique_id=1244127938]
+z_index = -15
+
+[node name="gatedown_00" type="Sprite2D" parent="close" unique_id=1664541171]
+position = Vector2(756, -40)
+texture = null
+centered = false
+
+[node name="gatedownlight_01" type="AnimatedSprite2D" parent="close" unique_id=902665123]
+self_modulate = Color(1, 1, 1, 0.39215687)
+material = SubResource("CanvasItemMaterial_3rby5")
+position = Vector2(756, -41)
+sprite_frames = null
+animation = &"idle"
+centered = false
+metadata/frame_offsets = Array[Vector2]([Vector2(0, 0), Vector2(0, 0), Vector2(0, 0)])
+metadata/native_frames = [{
+"delay": 700.0,
+"effect": "LINEARDODGE",
+"img": "map/gent/gatedownlight.img",
+"index": 0.0,
+"interpolation": true,
+"no": 0.0,
+"ox": -79.0,
+"oy": -477.0,
+"rect": {
+"atlas": 1.0,
+"h": 480.0,
+"w": 157.0,
+"x": 1.0,
+"y": 1926.0
+},
+"rgba": [255.0, 255.0, 255.0, 100.0],
+"visible_rect": [31.0, 330.0, 133.0, 383.0]
+}, {
+"delay": 700.0,
+"effect": "LINEARDODGE",
+"img": "map/gent/gatedownlight.img",
+"index": 0.0,
+"interpolation": true,
+"no": 1.0,
+"ox": -79.0,
+"oy": -477.0,
+"rect": {
+"atlas": 1.0,
+"h": 480.0,
+"w": 157.0,
+"x": 1.0,
+"y": 1926.0
+},
+"rgba": [255.0, 255.0, 255.0, 255.0],
+"visible_rect": [31.0, 330.0, 133.0, 383.0]
+}, {
+"delay": 700.0,
+"effect": "LINEARDODGE",
+"img": "map/gent/gatedownlight.img",
+"index": 0.0,
+"interpolation": true,
+"no": 2.0,
+"ox": -79.0,
+"oy": -477.0,
+"rect": {
+"atlas": 1.0,
+"h": 480.0,
+"w": 157.0,
+"x": 1.0,
+"y": 1926.0
+},
+"rgba": [255.0, 255.0, 255.0, 100.0],
+"visible_rect": [31.0, 330.0, 133.0, 383.0]
+}]
+
+[node name="bottom" type="Node2D" parent="." unique_id=2113967589]
+z_index = -10
+
+[node name="below" type="Node2D" parent="." unique_id=1447479109]
+z_index = -5
+
+[node name="normal" type="Node2D" parent="." unique_id=285900453]
+
+[node name="heavenbattlegatelight_02" type="AnimatedSprite2D" parent="normal" unique_id=36476653]
+self_modulate = Color(1, 1, 1, 0.39215687)
+material = SubResource("CanvasItemMaterial_eaymw")
+position = Vector2(1874, -36)
+sprite_frames = null
+animation = &"idle"
+centered = false
+metadata/frame_offsets = Array[Vector2]([Vector2(0, 0), Vector2(0, 0), Vector2(0, 0)])
+metadata/native_frames = [{
+"delay": 700.0,
+"effect": "LINEARDODGE",
+"img": "map/gent/heavenbattlegatelight.img",
+"index": 0.0,
+"interpolation": true,
+"no": 0.0,
+"ox": -77.0,
+"oy": -179.0,
+"rect": {
+"atlas": 3.0,
+"h": 379.0,
+"w": 107.0,
+"x": 1.0,
+"y": 1283.0
+},
+"rgba": [255.0, 255.0, 255.0, 100.0],
+"visible_rect": [24.0, 98.0, 84.0, 182.0]
+}, {
+"delay": 700.0,
+"effect": "LINEARDODGE",
+"img": "map/gent/heavenbattlegatelight.img",
+"index": 0.0,
+"interpolation": true,
+"no": 1.0,
+"ox": -77.0,
+"oy": -179.0,
+"rect": {
+"atlas": 3.0,
+"h": 379.0,
+"w": 107.0,
+"x": 1.0,
+"y": 1283.0
+},
+"rgba": [255.0, 255.0, 255.0, 255.0],
+"visible_rect": [24.0, 98.0, 84.0, 182.0]
+}, {
+"delay": 700.0,
+"effect": "LINEARDODGE",
+"img": "map/gent/heavenbattlegatelight.img",
+"index": 0.0,
+"interpolation": true,
+"no": 2.0,
+"ox": -77.0,
+"oy": -179.0,
+"rect": {
+"atlas": 3.0,
+"h": 379.0,
+"w": 107.0,
+"x": 1.0,
+"y": 1283.0
+},
+"rgba": [255.0, 255.0, 255.0, 100.0],
+"visible_rect": [24.0, 98.0, 84.0, 182.0]
+}]
+
+[node name="gent_workshopsign_03" type="Sprite2D" parent="normal" unique_id=773222176]
+position = Vector2(734, -7)
+texture = null
+centered = false
+
+[node name="pinetree_04" type="Sprite2D" parent="normal" unique_id=1461106599]
+position = Vector2(31, -29)
+texture = null
+centered = false
+
+[node name="roadguide_05" type="Sprite2D" parent="normal" unique_id=618658602]
+position = Vector2(524, -40)
+texture = null
+centered = false
+
+[node name="roadguide_06" type="Sprite2D" parent="normal" unique_id=2142841146]
+position = Vector2(300, -40)
+texture = null
+centered = false
+
+[node name="roadguide_07" type="Sprite2D" parent="normal" unique_id=741909441]
+position = Vector2(1608, -40)
+texture = null
+centered = false
+
+[node name="roadguide_08" type="Sprite2D" parent="normal" unique_id=1452261912]
+position = Vector2(1384, -40)
+texture = null
+centered = false
+
+[node name="NpcContainer" type="Node2D" parent="." unique_id=1747661741]
+
+[node name="NPC_58" type="Node2D" parent="NpcContainer" unique_id=1557832292]
+position = Vector2(1593, 270)
+metadata/npc_id = 58
+metadata/display_name = "泽丁·施奈德"
+metadata/visible_bounds = Rect2(-39, -91, 73, 102)
+
+[node name="Sprite" type="AnimatedSprite2D" parent="NpcContainer/NPC_58" unique_id=1790941790]
+position = Vector2(-40, -93)
+sprite_frames = null
+animation = &"idle"
+centered = false
+metadata/frame_offsets = Array[Vector2]([Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0)])
+metadata/native_frames = [{
+"delay": 180.0,
+"effect": "",
+"img": "map/npc/npc_zeldin.img",
+"index": 0.0,
+"interpolation": false,
+"no": 0.0,
+"ox": -40.0,
+"oy": -93.0,
+"rect": {
+"atlas": 4.0,
+"h": 107.0,
+"w": 76.0,
+"x": 1.0,
+"y": 2204.0
+},
+"rgba": [255.0, 255.0, 255.0, 255.0],
+"visible_rect": [1.0, 2.0, 74.0, 104.0]
+}, {
+"delay": 180.0,
+"effect": "",
+"img": "map/npc/npc_zeldin.img",
+"index": 1.0,
+"interpolation": false,
+"no": 1.0,
+"ox": -40.0,
+"oy": -93.0,
+"rect": {
+"atlas": 4.0,
+"h": 107.0,
+"w": 76.0,
+"x": 78.0,
+"y": 2204.0
+},
+"rgba": [255.0, 255.0, 255.0, 255.0],
+"visible_rect": [1.0, 2.0, 75.0, 106.0]
+}, {
+"delay": 180.0,
+"effect": "",
+"img": "map/npc/npc_zeldin.img",
+"index": 2.0,
+"interpolation": false,
+"no": 2.0,
+"ox": -40.0,
+"oy": -93.0,
+"rect": {
+"atlas": 4.0,
+"h": 107.0,
+"w": 76.0,
+"x": 155.0,
+"y": 2204.0
+},
+"rgba": [255.0, 255.0, 255.0, 255.0],
+"visible_rect": [1.0, 2.0, 75.0, 106.0]
+}, {
+"delay": 180.0,
+"effect": "",
+"img": "map/npc/npc_zeldin.img",
+"index": 3.0,
+"interpolation": false,
+"no": 3.0,
+"ox": -40.0,
+"oy": -93.0,
+"rect": {
+"atlas": 4.0,
+"h": 107.0,
+"w": 76.0,
+"x": 232.0,
+"y": 2204.0
+},
+"rgba": [255.0, 255.0, 255.0, 255.0],
+"visible_rect": [1.0, 1.0, 75.0, 106.0]
+}]
+
+[node name="NameTag" type="Label" parent="NpcContainer/NPC_58" unique_id=657587683]
+z_index = 10
+offset_left = -92.5
+offset_top = -117.0
+offset_right = 87.5
+offset_bottom = -94.0
+theme_override_font_sizes/font_size = 14
+theme_override_colors/font_color = Color(1, 0.92, 0.6, 1)
+theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
+theme_override_constants/outline_size = 5
+text = "泽丁·施奈德"
+horizontal_alignment = 1
+
+[node name="NPC_59" type="Node2D" parent="NpcContainer" unique_id=255450755]
+position = Vector2(528, 282)
+metadata/npc_id = 59
+metadata/display_name = "梅尔文·里克特"
+metadata/visible_bounds = Rect2(-73, -115, 121, 103)
+
+[node name="Sprite" type="AnimatedSprite2D" parent="NpcContainer/NPC_59" unique_id=309355943]
+position = Vector2(-78, -137)
+sprite_frames = null
+animation = &"idle"
+centered = false
+metadata/frame_offsets = Array[Vector2]([Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0)])
+metadata/native_frames = [{
+"delay": 180.0,
+"effect": "",
+"img": "map/npc/npc_melvin.img",
+"index": 0.0,
+"interpolation": false,
+"no": 0.0,
+"ox": -78.0,
+"oy": -137.0,
+"rect": {
+"atlas": 4.0,
+"h": 150.0,
+"w": 149.0,
+"x": 1.0,
+"y": 1708.0
+},
+"rgba": [255.0, 255.0, 255.0, 255.0],
+"visible_rect": [5.0, 22.0, 126.0, 125.0]
+}, {
+"delay": 180.0,
+"effect": "",
+"img": "map/npc/npc_melvin.img",
+"index": 1.0,
+"interpolation": false,
+"no": 1.0,
+"ox": -78.0,
+"oy": -137.0,
+"rect": {
+"atlas": 4.0,
+"h": 150.0,
+"w": 149.0,
+"x": 151.0,
+"y": 1708.0
+},
+"rgba": [255.0, 255.0, 255.0, 255.0],
+"visible_rect": [5.0, 23.0, 131.0, 147.0]
+}, {
+"delay": 180.0,
+"effect": "",
+"img": "map/npc/npc_melvin.img",
+"index": 2.0,
+"interpolation": false,
+"no": 2.0,
+"ox": -78.0,
+"oy": -137.0,
+"rect": {
+"atlas": 4.0,
+"h": 150.0,
+"w": 149.0,
+"x": 301.0,
+"y": 1708.0
+},
+"rgba": [255.0, 255.0, 255.0, 255.0],
+"visible_rect": [5.0, 23.0, 131.0, 147.0]
+}, {
+"delay": 180.0,
+"effect": "",
+"img": "map/npc/npc_melvin.img",
+"index": 3.0,
+"interpolation": false,
+"no": 3.0,
+"ox": -78.0,
+"oy": -137.0,
+"rect": {
+"atlas": 4.0,
+"h": 150.0,
+"w": 149.0,
+"x": 451.0,
+"y": 1708.0
+},
+"rgba": [255.0, 255.0, 255.0, 255.0],
+"visible_rect": [5.0, 22.0, 131.0, 147.0]
+}]
+
+[node name="NameTag" type="Label" parent="NpcContainer/NPC_59" unique_id=2080219432]
+z_index = 10
+offset_left = -102.5
+offset_top = -141.0
+offset_right = 77.5
+offset_bottom = -118.0
+theme_override_font_sizes/font_size = 14
+theme_override_colors/font_color = Color(1, 0.92, 0.6, 1)
+theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
+theme_override_constants/outline_size = 5
+text = "梅尔文·里克特"
+horizontal_alignment = 1
+
+[node name="PlayerContainer" type="Node2D" parent="." unique_id=1066089017]
+
+[node name="Camera2D" type="Camera2D" parent="." unique_id=2100954513]
+position = Vector2(560, 300)
+position_smoothing_enabled = true
+position_smoothing_speed = 8.0
+
+[node name="ExitArea_0" type="Area2D" parent="." unique_id=1203841162]
+collision_layer = 0
+
+[node name="@CollisionShape2D@5" type="CollisionShape2D" parent="ExitArea_0" unique_id=1721218206]
+position = Vector2(16, 269.5)
+shape = SubResource("RectangleShape2D_8ait3")
+
+[node name="ExitArea_1" type="Area2D" parent="." unique_id=1093340970]
+collision_layer = 0
+
+[node name="@CollisionShape2D@6" type="CollisionShape2D" parent="ExitArea_1" unique_id=729625706]
+position = Vector2(832, 349.5)
+shape = SubResource("RectangleShape2D_1ub1y")
+
+[node name="ExitArea_2" type="Area2D" parent="." unique_id=207507938]
+collision_layer = 0
+
+[node name="@CollisionShape2D@7" type="CollisionShape2D" parent="ExitArea_2" unique_id=1438180454]
+position = Vector2(1995, 270.5)
+shape = SubResource("RectangleShape2D_fuoau")
+
+[node name="ExitArea_3" type="Area2D" parent="." unique_id=694433236]
+collision_layer = 0
+
+[node name="@CollisionShape2D@8" type="CollisionShape2D" parent="ExitArea_3" unique_id=1367760079]
+position = Vector2(1160.5, 155.5)
+shape = SubResource("RectangleShape2D_w7tyq")

@@ -81,7 +81,7 @@ func run() -> void:
 			var source: Array = content["town_movable"][i]
 			check(row["rect"] == source.slice(0, 4), "source exit rectangle area%d row%d" % [aid, i])
 			check(int(row["to"]["town"]) == int(source[4]) and int(row["to"]["area"]) == int(source[5]), "source target area%d row%d" % [aid, i])
-			var name: String = scene.call("_exit_name", row, i)
+			var name: String = scene.call("_exit_name", row, i) if scene.has_method("_exit_name") else "ExitArea_%d" % i
 			var exit := scene.get_node(NodePath(name)) as Area2D
 			var col := exit.get_child(0) as CollisionShape2D
 			var r: Array = row["rect"]
@@ -144,7 +144,8 @@ func run() -> void:
 	var legacy := (load("res://main/scene/SeriasRoom/SeriasRoom.tscn") as PackedScene).instantiate()
 	manager.call("goto", legacy, "serias_room")
 	await settle()
-	legacy.call("_exit_to_elvengard")
+	var legacy_player: Node2D = legacy.get("_player_instance")
+	legacy_player.position = Vector2(499.5,336)
 	await create_timer(0.8).timeout
 	await settle()
 	check(current_scene.scene_file_path.ends_with("Elvengard.tscn"), "legacy room returns main town")

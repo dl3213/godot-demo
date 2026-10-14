@@ -52,6 +52,8 @@ var _town_gate_inside := false
 ## B 烘焙态（离线工具 bake_westcoast_scene.gd 设 true）：抑制 body_entered 连线（bind dict 存不进 tscn）
 var _baking := false
 var _native_animations: Array[Dictionary] = []
+var _travel_menu: PopupMenu
+var _ghent_travel: Dictionary = {}
 
 
 func _ready() -> void:
@@ -76,6 +78,7 @@ func _ready() -> void:
 	if _scene_data.get("native_frame_graphics",false):
 		_setup_native_prop_animations()
 	_spawn_player()
+	_setup_ghent_travel()
 	if _area.has("camera_follow_y"):
 		_update_camera_position()
 		_camera.reset_smoothing()
@@ -426,6 +429,68 @@ func _make_nametag(display: String, content_w: float) -> Label:
 	return tag
 
 
+## 马琳原生[move town] 60→56，GUI点击可见人物后选择区域传送。
+func _setup_ghent_travel() -> void:
+	var cfg := ConfigStore.read_dict_optional("res://config/ghent_areas.json")
+	_ghent_travel = cfg.get("travel", {})
+	if _ghent_travel.is_empty() or area_id != int(_ghent_travel["westcoast_area"]):
+		return
+	var npc: Node2D
+	for node in $NpcContainer.get_children():
+		if int(float(node.get_meta("npc_id", -1))) == int(_ghent_travel["westcoast_npc"]):
+			npc = node as Node2D
+			break
+	if npc == null:
+		return
+	var sprite := npc.get_node("Sprite") as Sprite2D
+	var bounds := Rect2(sprite.texture.get_image().get_used_rect())
+	if sprite.flip_h:
+		bounds.position.x = sprite.texture.get_width() - bounds.end.x
+	var hit := Control.new()
+	hit.name = "TravelInteraction"
+	hit.position = sprite.position + sprite.offset + bounds.position
+	hit.size = bounds.size
+	hit.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	hit.mouse_filter = Control.MOUSE_FILTER_STOP
+	npc.add_child(hit)
+	hit.gui_input.connect(_on_ghent_travel_input)
+
+
+func _on_ghent_travel_input(event: InputEvent) -> void:
+	if _transitioning or not (event is InputEventMouseButton):
+		return
+	var click := event as InputEventMouseButton
+	if not click.pressed or click.button_index != MOUSE_BUTTON_LEFT:
+		return
+	if _travel_menu == null:
+		_travel_menu = PopupMenu.new()
+		_travel_menu.add_item("区域传送：根特", 0)
+		_travel_menu.id_pressed.connect(_on_ghent_travel_selected)
+		add_child(_travel_menu)
+	_travel_menu.position = get_window().position + Vector2i(get_viewport().get_mouse_position())
+	_travel_menu.popup()
+	get_viewport().set_input_as_handled()
+
+
+func _on_ghent_travel_selected(_id: int) -> void:
+	if _transitioning:
+		return
+	_transitioning = true
+	call_deferred("_goto_ghent")
+
+
+func _goto_ghent() -> void:
+	var path := "res://main/scene/Ghent/Ghent.tscn"
+	var scene := ResourceLoader.load(path, "PackedScene", ResourceLoader.CACHE_MODE_IGNORE) as PackedScene
+	if scene == null:
+		_transitioning = false
+		push_error("WestCoast: 根特场景加载失败")
+		return
+	var land: Array = _ghent_travel["to_ghent"]
+	Global.player_spawn_override = Vector2(float(land[0]), float(land[1]))
+	SceneManager.goto(scene.instantiate(), "ghent")
+
+
 # ── 玩家 / HUD ────────────────────────────────────────
 func _spawn_player() -> void:
 	var pos := _spawn_pos()
@@ -481,6 +546,9 @@ func _ambient() -> void:
 
 
 func _on_before_exit() -> void:
+	var successor := get_tree().current_scene
+	if successor != null and successor != self:
+		return # 接棒场景已选择音轨，不能无条件停掉根特/共享房间的新音乐。
 	AudioManager.stop_playlist(0.5)
 	EventBus.ambient_stop.emit(0.5)
 

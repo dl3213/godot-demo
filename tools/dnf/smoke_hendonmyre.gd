@@ -138,7 +138,7 @@ func run() -> void:
 		if aid == 5:
 			check(scene.call("_clamp_to_walk", Vector2(50,0)) == Vector2(50,275), "room avoids phantom walk area in northwest corner")
 			check(scene.get_node("tile").has_node("RoomFloorFill"), "room floor fills viewport")
-			check(scene.get_node("NpcContainer/npc_22/NameTag").text == "仓库", "storage field name")
+			check(scene.get_node("NpcContainer/NPC_22/NameTag").text == "仓库", "shared storage field name")
 		print("AREA%d PASS" % aid)
 	# Follow real collision signals for every directed internal connection.
 	var links := 0

@@ -1,0 +1,69 @@
+extends SceneTree
+
+var fails := 0
+var manager: Node
+var global: Node
+const ENTRIES := [[1,"Elvengard",1],[2,"HendonMyre",5],[3,"WestCoast",2],[4,"Alfhlyra",1],[5,"StormPass",1],[6,"Ghent",4],[1,"SeriasRoom",-1]]
+
+
+func _initialize() -> void: call_deferred("run")
+
+
+func check(value: bool,label: String) -> void:
+	if not value:
+		fails += 1
+		print("FAIL "+label)
+
+
+func settle() -> void:
+	await create_timer(0.23).timeout
+	for i in 4: await physics_frame
+	await process_frame
+
+
+func run() -> void:
+	root.size = Vector2i(1119,600)
+	manager = root.get_node("SceneManager")
+	global = root.get_node("Global")
+	var audio := root.get_node("AudioManager")
+	for entry in ENTRIES:
+		var prefix: String = entry[1]
+		var path := "res://main/scene/%s/%s%s.tscn" % [prefix,prefix,"" if entry[2] == -1 else "_area%d" % entry[2]]
+		for cid in ["swordman","f_swordman","f_gunner"]:
+			global.set("current_character_id",cid)
+			global.set("player_spawn_override",Vector2(-1,-1))
+			var scene := (load(path) as PackedScene).instantiate() as Node2D
+			manager.call("goto",scene,"room_test")
+			await settle()
+			check(current_scene == scene,"safe shared spawn %s %s" % [prefix,cid])
+			check(scene.get_script().resource_path == "res://main/scene/SeriasRoom/SharedSeriasRoom.gd","one shared controller "+prefix)
+			check(int(scene.get("town_id")) == entry[0],"context town "+prefix)
+			check(scene.has_node("WorldMap") and scene.has_node("TownMenu"),"shared map/menu retained "+prefix)
+			var container := scene.get_node("NpcContainer")
+			check(container.get_child_count() == 5,"one room NPC set "+prefix)
+			check(container.get_node("NPC_22/NameTag").text == "仓库","storage field name "+prefix)
+			check(scene.get_node("tile").has_node("RoomFloorFill"),"shared own floor fills lower viewport "+prefix)
+			var path_playing: String = audio.get("_bgm_current_path")
+			check(scene.get("INITIAL_BGM").has(path_playing) if prefix == "SeriasRoom" else path_playing == "res://main/scene/SeriasRoom/assets/shared/bgm/gate_new.ogg","room context BGM "+prefix)
+			var area: Dictionary = scene.get("_area")
+			var row: Dictionary = area["movable"][0]
+			var r: Array = row["rect"]
+			var player: Node2D = scene.get("_player_instance")
+			player.position = scene.call("_clamp_to_walk",Vector2(float(r[0])+float(r[2])*0.5,float(r[1])+float(r[3])*0.5))
+			await settle()
+			var target_prefix := "Elvengard" if prefix == "SeriasRoom" else prefix
+			var aid := int(row["to"]["area"])
+			var expected := "%s%s.tscn" % [target_prefix,"" if aid == 0 else "_area%d" % aid]
+			check(current_scene != scene and current_scene.scene_file_path.ends_with(expected),"real contextual return %s %s→%s" % [prefix,cid,expected])
+			if current_scene == scene:
+				var body := player.get_node("BodyShape") as CollisionShape2D
+				print("SHARED DEBUG ",prefix," ",cid," root=",player.position," body=",body.global_transform * body.shape.get_rect()," exit overlaps=",scene.get_node("ExitArea_0").get_overlapping_bodies())
+			check(root.get_node("GameHUD").get("_player") == current_scene.get("_player_instance"),"HUD return "+prefix)
+			check(audio.get("bgm_player").playing and audio.get("bgm_player").stream.resource_path != "res://main/scene/SeriasRoom/assets/shared/bgm/gate_new.ogg","room exit preserves town BGM "+prefix)
+		print("SHARED %s 3 roles PASS" % prefix)
+	global.set("current_character_id","swordman")
+	print("DONE fail=%d" % fails)
+	current_scene.queue_free()
+	await process_frame
+	await process_frame
+	call_deferred("quit",0 if fails == 0 else 1)

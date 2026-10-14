@@ -14,6 +14,8 @@ extends SceneTree
 ## 判据：全部 OK 且 `DONE fail=0`（退出码 0）；任何 FAIL / ⚠ / Parser Error / SCRIPT ERROR 都要处理。
 
 const SCRIPTS := [
+	"res://main/scene/Ghent/Ghent.gd",
+	"res://main/scene/SeriasRoom/SharedSeriasRoom.gd",
 	"res://main/player/BasePlayerCharacter.gd",
 	"res://main/player/GhostKnight_male/GhostKnight_male.gd",
 	"res://main/player/GhostKnight_female/GhostKnight_female.gd",
@@ -34,6 +36,13 @@ const SCRIPTS := [
 ]
 
 const SCENES := [
+	"res://main/scene/Ghent/Ghent.tscn",
+	"res://main/scene/Ghent/Ghent_area1.tscn",
+	"res://main/scene/Ghent/Ghent_area2.tscn",
+	"res://main/scene/Ghent/Ghent_area3.tscn",
+	"res://main/scene/Ghent/Ghent_area4.tscn",
+	"res://main/scene/Ghent/Ghent_area5.tscn",
+	"res://main/scene/SeriasRoom/SharedSeriasRoom.tscn",
 	"res://main/player/GhostKnight_male/GhostKnight_male.tscn",
 	"res://main/player/GhostKnight_female/GhostKnight_female.tscn",
 	"res://main/player/Gunner_female/Gunner_female.tscn",

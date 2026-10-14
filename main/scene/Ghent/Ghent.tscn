@@ -1,0 +1,713 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://main/scene/Ghent/Ghent.gd" id="1_town"]
+[sub_resource type="CanvasItemMaterial" id="CanvasItemMaterial_h3l35"]
+blend_mode = 1
+
+[sub_resource type="CanvasItemMaterial" id="CanvasItemMaterial_3eatm"]
+blend_mode = 1
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_xey4p"]
+size = Vector2(106, 18)
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_w4u1k"]
+size = Vector2(28, 148)
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_muh7b"]
+size = Vector2(41, 91)
+
+[node name="Ghent" type="Node2D" unique_id=1001487207]
+script = ExtResource("1_town")
+metadata/baked = true
+
+[node name="far" type="Parallax2D" parent="." unique_id=326291161]
+z_index = -40
+scroll_scale = Vector2(0.5, 1)
+
+[node name="Background_00" type="Sprite2D" parent="far" unique_id=1313250607]
+position = Vector2(0, -120)
+texture = null
+centered = false
+
+[node name="Background_01" type="Sprite2D" parent="far" unique_id=45723273]
+position = Vector2(640, -120)
+texture = null
+centered = false
+
+[node name="Background_02" type="Sprite2D" parent="far" unique_id=2109408981]
+position = Vector2(1280, -120)
+texture = null
+centered = false
+
+[node name="Background_03" type="Sprite2D" parent="far" unique_id=1754627540]
+position = Vector2(1920, -120)
+texture = null
+centered = false
+
+[node name="Background_04" type="Sprite2D" parent="far" unique_id=997270856]
+position = Vector2(2560, -120)
+texture = null
+centered = false
+
+[node name="Background_05" type="Sprite2D" parent="far" unique_id=353021350]
+position = Vector2(3200, -120)
+texture = null
+centered = false
+
+[node name="middle" type="Parallax2D" parent="." unique_id=1365986300]
+z_index = -35
+scroll_scale = Vector2(0.9, 1)
+
+[node name="Background_00" type="Sprite2D" parent="middle" unique_id=958084128]
+position = Vector2(0, -120)
+texture = null
+centered = false
+
+[node name="Background_01" type="Sprite2D" parent="middle" unique_id=108698583]
+position = Vector2(895, -120)
+texture = null
+centered = false
+
+[node name="Background_02" type="Sprite2D" parent="middle" unique_id=147090865]
+position = Vector2(1790, -120)
+texture = null
+centered = false
+
+[node name="Background_03" type="Sprite2D" parent="middle" unique_id=848564705]
+position = Vector2(2685, -120)
+texture = null
+centered = false
+
+[node name="Background_04" type="Sprite2D" parent="middle" unique_id=1956565448]
+position = Vector2(3580, -120)
+texture = null
+centered = false
+
+[node name="near" type="Parallax2D" parent="." unique_id=2009202065]
+z_index = 10
+
+[node name="distantback" type="Node2D" parent="." unique_id=1955264073]
+z_index = -40
+
+[node name="middleback" type="Node2D" parent="." unique_id=165891266]
+z_index = -35
+
+[node name="tile" type="Node2D" parent="." unique_id=1642413473]
+z_index = -30
+
+[node name="Tile_00" type="Sprite2D" parent="tile" unique_id=1020620553]
+position = Vector2(0, -40)
+texture = null
+centered = false
+
+[node name="Tile_01" type="Sprite2D" parent="tile" unique_id=243490702]
+position = Vector2(224, -40)
+texture = null
+centered = false
+
+[node name="Tile_02" type="Sprite2D" parent="tile" unique_id=1057989114]
+position = Vector2(448, -40)
+texture = null
+centered = false
+
+[node name="Tile_03" type="Sprite2D" parent="tile" unique_id=2100224308]
+position = Vector2(672, -40)
+texture = null
+centered = false
+
+[node name="Tile_04" type="Sprite2D" parent="tile" unique_id=944729898]
+position = Vector2(896, -40)
+texture = null
+centered = false
+
+[node name="Tile_05" type="Sprite2D" parent="tile" unique_id=1949434792]
+position = Vector2(1120, -40)
+texture = null
+centered = false
+
+[node name="Tile_06" type="Sprite2D" parent="tile" unique_id=1395958709]
+position = Vector2(1344, -40)
+texture = null
+centered = false
+
+[node name="Tile_07" type="Sprite2D" parent="tile" unique_id=893334949]
+position = Vector2(1568, -40)
+texture = null
+centered = false
+
+[node name="Tile_08" type="Sprite2D" parent="tile" unique_id=1965576107]
+position = Vector2(1792, -40)
+texture = null
+centered = false
+
+[node name="Tile_09" type="Sprite2D" parent="tile" unique_id=1228583225]
+position = Vector2(2016, -40)
+texture = null
+centered = false
+
+[node name="Tile_10" type="Sprite2D" parent="tile" unique_id=777309279]
+position = Vector2(2240, -40)
+texture = null
+centered = false
+
+[node name="Tile_11" type="Sprite2D" parent="tile" unique_id=1208380750]
+position = Vector2(2464, -40)
+texture = null
+centered = false
+
+[node name="closeback" type="Node2D" parent="." unique_id=28119174]
+z_index = -20
+
+[node name="gateup_19" type="Sprite2D" parent="closeback" unique_id=1421722978]
+position = Vector2(1792, -40)
+texture = null
+centered = false
+
+[node name="lowwall_20" type="Sprite2D" parent="closeback" unique_id=786083644]
+position = Vector2(448, -40)
+texture = null
+centered = false
+
+[node name="lowwall_21" type="Sprite2D" parent="closeback" unique_id=453727136]
+position = Vector2(224, -40)
+texture = null
+centered = false
+
+[node name="lowwall_22" type="Sprite2D" parent="closeback" unique_id=1951318543]
+position = Vector2(672, -40)
+texture = null
+centered = false
+
+[node name="lowwall_23" type="Sprite2D" parent="closeback" unique_id=267574603]
+position = Vector2(896, -40)
+texture = null
+centered = false
+
+[node name="lowwall_24" type="Sprite2D" parent="closeback" unique_id=1421171675]
+position = Vector2(1120, -40)
+texture = null
+centered = false
+
+[node name="lowwall_25" type="Sprite2D" parent="closeback" unique_id=1135774421]
+position = Vector2(1568, -40)
+texture = null
+centered = false
+
+[node name="lowwall_26" type="Sprite2D" parent="closeback" unique_id=1295546306]
+position = Vector2(1344, -40)
+texture = null
+centered = false
+
+[node name="lowwall_27" type="Sprite2D" parent="closeback" unique_id=56748519]
+position = Vector2(2240, -40)
+texture = null
+centered = false
+
+[node name="lowwall_28" type="Sprite2D" parent="closeback" unique_id=1605350123]
+position = Vector2(2464, -40)
+texture = null
+centered = false
+
+[node name="heavenbattlegate_29" type="Sprite2D" parent="closeback" unique_id=668401938]
+position = Vector2(2522, -33)
+texture = null
+centered = false
+
+[node name="house2_30" type="Sprite2D" parent="closeback" unique_id=1652464273]
+position = Vector2(2186, -63)
+texture = null
+centered = false
+
+[node name="pinetree_31" type="Sprite2D" parent="closeback" unique_id=955860507]
+position = Vector2(249, -40)
+texture = null
+centered = false
+
+[node name="pinetree_32" type="Sprite2D" parent="closeback" unique_id=1832574381]
+position = Vector2(715, -27)
+texture = null
+centered = false
+
+[node name="pinetree_33" type="Sprite2D" parent="closeback" unique_id=911657784]
+position = Vector2(387, -35)
+texture = null
+centered = false
+
+[node name="pinetree_34" type="Sprite2D" parent="closeback" unique_id=2048895588]
+position = Vector2(1074, -35)
+texture = null
+centered = false
+
+[node name="imperial_palace_entrance01_35" type="Sprite2D" parent="closeback" unique_id=385642975]
+position = Vector2(0, -129)
+texture = null
+centered = false
+
+[node name="imperial_palace_entrance02_36" type="Sprite2D" parent="closeback" unique_id=1958547214]
+position = Vector2(361, -129)
+texture = null
+centered = false
+
+[node name="marlenebackground01_37" type="Sprite2D" parent="closeback" unique_id=188372381]
+position = Vector2(1042, -121)
+texture = null
+centered = false
+
+[node name="marlenebackground02_38" type="Sprite2D" parent="closeback" unique_id=86034507]
+position = Vector2(1370, -121)
+texture = null
+centered = false
+
+[node name="close" type="Node2D" parent="." unique_id=1323138324]
+z_index = -15
+
+[node name="imperial_palace_entrance03_00" type="Sprite2D" parent="close" unique_id=2031486439]
+position = Vector2(0, -129)
+texture = null
+centered = false
+
+[node name="bottom" type="Node2D" parent="." unique_id=1713660352]
+z_index = -10
+
+[node name="below" type="Node2D" parent="." unique_id=51684136]
+z_index = -5
+
+[node name="normal" type="Node2D" parent="." unique_id=1785316408]
+
+[node name="heavenbattlegatelight_01" type="AnimatedSprite2D" parent="normal" unique_id=1571945203]
+self_modulate = Color(1, 1, 1, 0.39215687)
+material = SubResource("CanvasItemMaterial_h3l35")
+position = Vector2(2521, -34)
+sprite_frames = null
+animation = &"idle"
+centered = false
+metadata/frame_offsets = Array[Vector2]([Vector2(0, 0), Vector2(0, 0), Vector2(0, 0)])
+metadata/native_frames = [{
+"delay": 700.0,
+"effect": "LINEARDODGE",
+"img": "map/gent/heavenbattlegatelight.img",
+"index": 0.0,
+"interpolation": true,
+"no": 0.0,
+"ox": -77.0,
+"oy": -179.0,
+"rect": {
+"atlas": 3.0,
+"h": 379.0,
+"w": 107.0,
+"x": 1.0,
+"y": 1283.0
+},
+"rgba": [255.0, 255.0, 255.0, 100.0],
+"visible_rect": [24.0, 98.0, 84.0, 182.0]
+}, {
+"delay": 700.0,
+"effect": "LINEARDODGE",
+"img": "map/gent/heavenbattlegatelight.img",
+"index": 0.0,
+"interpolation": true,
+"no": 1.0,
+"ox": -77.0,
+"oy": -179.0,
+"rect": {
+"atlas": 3.0,
+"h": 379.0,
+"w": 107.0,
+"x": 1.0,
+"y": 1283.0
+},
+"rgba": [255.0, 255.0, 255.0, 255.0],
+"visible_rect": [24.0, 98.0, 84.0, 182.0]
+}, {
+"delay": 700.0,
+"effect": "LINEARDODGE",
+"img": "map/gent/heavenbattlegatelight.img",
+"index": 0.0,
+"interpolation": true,
+"no": 2.0,
+"ox": -77.0,
+"oy": -179.0,
+"rect": {
+"atlas": 3.0,
+"h": 379.0,
+"w": 107.0,
+"x": 1.0,
+"y": 1283.0
+},
+"rgba": [255.0, 255.0, 255.0, 100.0],
+"visible_rect": [24.0, 98.0, 84.0, 182.0]
+}]
+
+[node name="gent_marketsign_02" type="Sprite2D" parent="normal" unique_id=559305910]
+position = Vector2(1712, -8)
+texture = null
+centered = false
+
+[node name="gateuplight_03" type="AnimatedSprite2D" parent="normal" unique_id=1060487448]
+self_modulate = Color(1, 1, 1, 0.39215687)
+material = SubResource("CanvasItemMaterial_3eatm")
+position = Vector2(1792, -40)
+sprite_frames = null
+animation = &"idle"
+centered = false
+metadata/frame_offsets = Array[Vector2]([Vector2(0, 0), Vector2(0, 0), Vector2(0, 0)])
+metadata/native_frames = [{
+"delay": 700.0,
+"effect": "LINEARDODGE",
+"img": "map/gent/gateuplight.img",
+"index": 0.0,
+"interpolation": true,
+"no": 0.0,
+"ox": -213.0,
+"oy": -251.0,
+"rect": {
+"atlas": 1.0,
+"h": 480.0,
+"w": 448.0,
+"x": 1.0,
+"y": 2964.0
+},
+"rgba": [255.0, 255.0, 255.0, 100.0],
+"visible_rect": [165.0, 64.0, 267.0, 117.0]
+}, {
+"delay": 700.0,
+"effect": "LINEARDODGE",
+"img": "map/gent/gateuplight.img",
+"index": 0.0,
+"interpolation": true,
+"no": 1.0,
+"ox": -213.0,
+"oy": -251.0,
+"rect": {
+"atlas": 1.0,
+"h": 480.0,
+"w": 448.0,
+"x": 1.0,
+"y": 2964.0
+},
+"rgba": [255.0, 255.0, 255.0, 255.0],
+"visible_rect": [165.0, 64.0, 267.0, 117.0]
+}, {
+"delay": 700.0,
+"effect": "LINEARDODGE",
+"img": "map/gent/gateuplight.img",
+"index": 0.0,
+"interpolation": true,
+"no": 2.0,
+"ox": -213.0,
+"oy": -251.0,
+"rect": {
+"atlas": 1.0,
+"h": 480.0,
+"w": 448.0,
+"x": 1.0,
+"y": 2964.0
+},
+"rgba": [255.0, 255.0, 255.0, 100.0],
+"visible_rect": [165.0, 64.0, 267.0, 117.0]
+}]
+
+[node name="roadlamp_04" type="Sprite2D" parent="normal" unique_id=630475052]
+position = Vector2(1615, -25)
+texture = null
+centered = false
+
+[node name="roadlamp_05" type="Sprite2D" parent="normal" unique_id=199129073]
+position = Vector2(954, -25)
+texture = null
+centered = false
+
+[node name="roadlamp_06" type="Sprite2D" parent="normal" unique_id=1916587164]
+position = Vector2(704, -25)
+texture = null
+centered = false
+
+[node name="roadguide_07" type="Sprite2D" parent="normal" unique_id=847111695]
+position = Vector2(2131, -40)
+texture = null
+centered = false
+
+[node name="roadguide_08" type="Sprite2D" parent="normal" unique_id=1301707732]
+position = Vector2(2334, -40)
+texture = null
+centered = false
+
+[node name="roadguide_09" type="Sprite2D" parent="normal" unique_id=1956633402]
+position = Vector2(1438, -40)
+texture = null
+centered = false
+
+[node name="roadguide_10" type="Sprite2D" parent="normal" unique_id=1450830157]
+position = Vector2(1214, -40)
+texture = null
+centered = false
+
+[node name="westmsafetybar_11" type="Sprite2D" parent="normal" unique_id=1659311739]
+position = Vector2(967, 400)
+texture = null
+centered = false
+
+[node name="westmsafetybar_12" type="Sprite2D" parent="normal" unique_id=91595583]
+position = Vector2(1026, 400)
+texture = null
+centered = false
+
+[node name="westmsafetybar01_13" type="Sprite2D" parent="normal" unique_id=1301113485]
+position = Vector2(1380, 400)
+texture = null
+centered = false
+
+[node name="westmsafetybar_14" type="Sprite2D" parent="normal" unique_id=914060303]
+position = Vector2(1085, 400)
+texture = null
+centered = false
+
+[node name="westmsafetybar_15" type="Sprite2D" parent="normal" unique_id=38876316]
+position = Vector2(1144, 400)
+texture = null
+centered = false
+
+[node name="westmsafetybar_16" type="Sprite2D" parent="normal" unique_id=968773663]
+position = Vector2(1203, 400)
+texture = null
+centered = false
+
+[node name="westmsafetybar_17" type="Sprite2D" parent="normal" unique_id=431709872]
+position = Vector2(1262, 400)
+texture = null
+centered = false
+
+[node name="westmsafetybar_18" type="Sprite2D" parent="normal" unique_id=376072039]
+position = Vector2(1321, 400)
+texture = null
+centered = false
+
+[node name="NpcContainer" type="Node2D" parent="." unique_id=317237302]
+
+[node name="NPC_56" type="Node2D" parent="NpcContainer" unique_id=240444390]
+position = Vector2(1431, 262)
+metadata/npc_id = 56
+metadata/display_name = "马琳·基希卡"
+metadata/visible_bounds = Rect2(-18, -125, 48, 128)
+
+[node name="Sprite" type="AnimatedSprite2D" parent="NpcContainer/NPC_56" unique_id=2082927523]
+position = Vector2(-20, -126)
+sprite_frames = null
+animation = &"idle"
+centered = false
+flip_h = true
+metadata/frame_offsets = Array[Vector2]([Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0)])
+metadata/native_frames = [{
+"delay": 180.0,
+"effect": "",
+"img": "map/npc/npc_marlene.img",
+"index": 0.0,
+"interpolation": false,
+"no": 0.0,
+"ox": -20.0,
+"oy": -126.0,
+"rect": {
+"atlas": 4.0,
+"h": 131.0,
+"w": 51.0,
+"x": 1.0,
+"y": 1576.0
+},
+"rgba": [255.0, 255.0, 255.0, 255.0],
+"visible_rect": [1.0, 1.0, 49.0, 129.0]
+}, {
+"delay": 180.0,
+"effect": "",
+"img": "map/npc/npc_marlene.img",
+"index": 1.0,
+"interpolation": false,
+"no": 1.0,
+"ox": -20.0,
+"oy": -126.0,
+"rect": {
+"atlas": 4.0,
+"h": 131.0,
+"w": 51.0,
+"x": 53.0,
+"y": 1576.0
+},
+"rgba": [255.0, 255.0, 255.0, 255.0],
+"visible_rect": [1.0, 1.0, 50.0, 130.0]
+}, {
+"delay": 180.0,
+"effect": "",
+"img": "map/npc/npc_marlene.img",
+"index": 2.0,
+"interpolation": false,
+"no": 2.0,
+"ox": -20.0,
+"oy": -126.0,
+"rect": {
+"atlas": 4.0,
+"h": 131.0,
+"w": 51.0,
+"x": 105.0,
+"y": 1576.0
+},
+"rgba": [255.0, 255.0, 255.0, 255.0],
+"visible_rect": [1.0, 1.0, 50.0, 130.0]
+}, {
+"delay": 180.0,
+"effect": "",
+"img": "map/npc/npc_marlene.img",
+"index": 3.0,
+"interpolation": false,
+"no": 3.0,
+"ox": -20.0,
+"oy": -126.0,
+"rect": {
+"atlas": 4.0,
+"h": 131.0,
+"w": 51.0,
+"x": 157.0,
+"y": 1576.0
+},
+"rgba": [255.0, 255.0, 255.0, 255.0],
+"visible_rect": [1.0, 1.0, 50.0, 130.0]
+}]
+
+[node name="NameTag" type="Label" parent="NpcContainer/NPC_56" unique_id=1850576626]
+z_index = 10
+offset_left = -84.0
+offset_top = -151.0
+offset_right = 96.0
+offset_bottom = -128.0
+theme_override_font_sizes/font_size = 14
+theme_override_colors/font_color = Color(1, 0.92, 0.6, 1)
+theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
+theme_override_constants/outline_size = 5
+text = "马琳·基希卡"
+horizontal_alignment = 1
+
+[node name="NPC_57" type="Node2D" parent="NpcContainer" unique_id=833209177]
+position = Vector2(2334, 264)
+metadata/npc_id = 57
+metadata/display_name = "沙影贝利特"
+metadata/visible_bounds = Rect2(-34, -136, 59, 140)
+
+[node name="Sprite" type="AnimatedSprite2D" parent="NpcContainer/NPC_57" unique_id=294707596]
+position = Vector2(-36, -137)
+sprite_frames = null
+animation = &"idle"
+centered = false
+flip_h = true
+metadata/frame_offsets = Array[Vector2]([Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0)])
+metadata/native_frames = [{
+"delay": 180.0,
+"effect": "",
+"img": "map/npc/npc_verrickt.img",
+"index": 0.0,
+"interpolation": false,
+"no": 0.0,
+"ox": -36.0,
+"oy": -137.0,
+"rect": {
+"atlas": 4.0,
+"h": 143.0,
+"w": 62.0,
+"x": 1.0,
+"y": 2060.0
+},
+"rgba": [255.0, 255.0, 255.0, 255.0],
+"visible_rect": [1.0, 1.0, 60.0, 141.0]
+}, {
+"delay": 180.0,
+"effect": "",
+"img": "map/npc/npc_verrickt.img",
+"index": 1.0,
+"interpolation": false,
+"no": 1.0,
+"ox": -36.0,
+"oy": -137.0,
+"rect": {
+"atlas": 4.0,
+"h": 143.0,
+"w": 62.0,
+"x": 64.0,
+"y": 2060.0
+},
+"rgba": [255.0, 255.0, 255.0, 255.0],
+"visible_rect": [1.0, 1.0, 61.0, 142.0]
+}, {
+"delay": 180.0,
+"effect": "",
+"img": "map/npc/npc_verrickt.img",
+"index": 2.0,
+"interpolation": false,
+"no": 2.0,
+"ox": -36.0,
+"oy": -137.0,
+"rect": {
+"atlas": 4.0,
+"h": 143.0,
+"w": 62.0,
+"x": 127.0,
+"y": 2060.0
+},
+"rgba": [255.0, 255.0, 255.0, 255.0],
+"visible_rect": [1.0, 1.0, 61.0, 142.0]
+}, {
+"delay": 180.0,
+"effect": "",
+"img": "map/npc/npc_verrickt.img",
+"index": 3.0,
+"interpolation": false,
+"no": 3.0,
+"ox": -36.0,
+"oy": -137.0,
+"rect": {
+"atlas": 4.0,
+"h": 143.0,
+"w": 62.0,
+"x": 190.0,
+"y": 2060.0
+},
+"rgba": [255.0, 255.0, 255.0, 255.0],
+"visible_rect": [1.0, 1.0, 61.0, 142.0]
+}]
+
+[node name="NameTag" type="Label" parent="NpcContainer/NPC_57" unique_id=1612002768]
+z_index = 10
+offset_left = -94.5
+offset_top = -162.0
+offset_right = 85.5
+offset_bottom = -139.0
+theme_override_font_sizes/font_size = 14
+theme_override_colors/font_color = Color(1, 0.92, 0.6, 1)
+theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
+theme_override_constants/outline_size = 5
+text = "沙影贝利特"
+horizontal_alignment = 1
+
+[node name="PlayerContainer" type="Node2D" parent="." unique_id=369590131]
+
+[node name="Camera2D" type="Camera2D" parent="." unique_id=204451838]
+position = Vector2(560, 300)
+position_smoothing_enabled = true
+position_smoothing_speed = 8.0
+
+[node name="ExitArea_0" type="Area2D" parent="." unique_id=2077027561]
+collision_layer = 0
+
+[node name="@CollisionShape2D@2" type="CollisionShape2D" parent="ExitArea_0" unique_id=924546088]
+position = Vector2(2005, 130)
+shape = SubResource("RectangleShape2D_xey4p")
+
+[node name="ExitArea_1" type="Area2D" parent="." unique_id=1304089887]
+collision_layer = 0
+
+[node name="@CollisionShape2D@3" type="CollisionShape2D" parent="ExitArea_1" unique_id=498269405]
+position = Vector2(2672, 277)
+shape = SubResource("RectangleShape2D_w4u1k")
+
+[node name="ExitArea_2" type="Area2D" parent="." unique_id=1831212581]
+collision_layer = 0
+
+[node name="@CollisionShape2D@4" type="CollisionShape2D" parent="ExitArea_2" unique_id=1669292636]
+position = Vector2(71.5, 263.5)
+shape = SubResource("RectangleShape2D_muh7b")

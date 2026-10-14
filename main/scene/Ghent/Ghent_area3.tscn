@@ -1,0 +1,176 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://main/scene/Ghent/Ghent.gd" id="1_town"]
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_ov6xo"]
+size = Vector2(17, 59)
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_m7dbt"]
+size = Vector2(20, 72)
+
+[node name="Ghent" type="Node2D" unique_id=613170599]
+script = ExtResource("1_town")
+area_id = 3
+metadata/baked = true
+
+[node name="far" type="Parallax2D" parent="." unique_id=632803177]
+z_index = -40
+scroll_scale = Vector2(0.5, 1)
+
+[node name="Background_00" type="Sprite2D" parent="far" unique_id=1542355207]
+position = Vector2(0, -120)
+texture = null
+centered = false
+
+[node name="Background_01" type="Sprite2D" parent="far" unique_id=1314758130]
+position = Vector2(640, -120)
+texture = null
+centered = false
+
+[node name="Background_02" type="Sprite2D" parent="far" unique_id=487097765]
+position = Vector2(1280, -120)
+texture = null
+centered = false
+
+[node name="Background_03" type="Sprite2D" parent="far" unique_id=1205189276]
+position = Vector2(1920, -120)
+texture = null
+centered = false
+
+[node name="middle" type="Parallax2D" parent="." unique_id=734690439]
+z_index = -35
+scroll_scale = Vector2(0.9, 1)
+
+[node name="Background_00" type="Sprite2D" parent="middle" unique_id=2093128662]
+position = Vector2(0, -120)
+texture = null
+centered = false
+
+[node name="Background_01" type="Sprite2D" parent="middle" unique_id=2054939815]
+position = Vector2(895, -120)
+texture = null
+centered = false
+
+[node name="Background_02" type="Sprite2D" parent="middle" unique_id=441558311]
+position = Vector2(1790, -120)
+texture = null
+centered = false
+
+[node name="near" type="Parallax2D" parent="." unique_id=880202664]
+z_index = 10
+scroll_scale = Vector2(1.1, 1)
+
+[node name="distantback" type="Node2D" parent="." unique_id=2083254263]
+z_index = -40
+
+[node name="middleback" type="Node2D" parent="." unique_id=2035802532]
+z_index = -35
+
+[node name="tile" type="Node2D" parent="." unique_id=816213540]
+z_index = -30
+
+[node name="Tile_00" type="Sprite2D" parent="tile" unique_id=150372881]
+position = Vector2(0, -120)
+texture = null
+centered = false
+
+[node name="Tile_01" type="Sprite2D" parent="tile" unique_id=1905362858]
+position = Vector2(224, -120)
+texture = null
+centered = false
+
+[node name="Tile_02" type="Sprite2D" parent="tile" unique_id=1086009884]
+position = Vector2(448, -120)
+texture = null
+centered = false
+
+[node name="Tile_03" type="Sprite2D" parent="tile" unique_id=1095138177]
+position = Vector2(672, -120)
+texture = null
+centered = false
+
+[node name="Tile_04" type="Sprite2D" parent="tile" unique_id=1403620814]
+position = Vector2(896, -120)
+texture = null
+centered = false
+
+[node name="closeback" type="Node2D" parent="." unique_id=1041793923]
+z_index = -20
+
+[node name="close" type="Node2D" parent="." unique_id=548962203]
+z_index = -15
+
+[node name="bottom" type="Node2D" parent="." unique_id=1496495723]
+z_index = -10
+
+[node name="below" type="Node2D" parent="." unique_id=1642907961]
+z_index = -5
+
+[node name="normal" type="Node2D" parent="." unique_id=629161947]
+
+[node name="battleouter1fwfencer1_00" type="Sprite2D" parent="normal" unique_id=349078171]
+position = Vector2(223, -40)
+texture = null
+centered = false
+
+[node name="battleinner1fwfencer2_01" type="Sprite2D" parent="normal" unique_id=568499048]
+position = Vector2(892, -39)
+texture = null
+centered = false
+
+[node name="battleinner1fwfencer1_02" type="Sprite2D" parent="normal" unique_id=862904666]
+position = Vector2(892, -40)
+texture = null
+centered = false
+
+[node name="battlemidfwfencer_03" type="Sprite2D" parent="normal" unique_id=50584659]
+position = Vector2(669, -40)
+texture = null
+centered = false
+
+[node name="battlemidfwfencer_04" type="Sprite2D" parent="normal" unique_id=918097299]
+position = Vector2(446, -40)
+texture = null
+centered = false
+
+[node name="battleouter1fwfencer2_05" type="Sprite2D" parent="normal" unique_id=1333988358]
+position = Vector2(223, -40)
+texture = null
+centered = false
+
+[node name="battleouter1fwfencer3_06" type="Sprite2D" parent="normal" unique_id=1072335789]
+position = Vector2(223, -40)
+texture = null
+centered = false
+
+[node name="battleinner1fwfencer3_07" type="Sprite2D" parent="normal" unique_id=2027447578]
+position = Vector2(892, -39)
+texture = null
+centered = false
+
+[node name="battleouter2fwfencer_08" type="Sprite2D" parent="normal" unique_id=870316351]
+position = Vector2(0, -40)
+texture = null
+centered = false
+
+[node name="NpcContainer" type="Node2D" parent="." unique_id=987356178]
+
+[node name="PlayerContainer" type="Node2D" parent="." unique_id=771560203]
+
+[node name="Camera2D" type="Camera2D" parent="." unique_id=557107975]
+position = Vector2(560, 300)
+position_smoothing_enabled = true
+position_smoothing_speed = 8.0
+
+[node name="ExitArea_0" type="Area2D" parent="." unique_id=837732951]
+collision_layer = 0
+
+[node name="@CollisionShape2D@11" type="CollisionShape2D" parent="ExitArea_0" unique_id=531201007]
+position = Vector2(11.5, 190.5)
+shape = SubResource("RectangleShape2D_ov6xo")
+
+[node name="DungeonGateArea" type="Area2D" parent="." unique_id=269603759]
+collision_layer = 0
+
+[node name="@CollisionShape2D@12" type="CollisionShape2D" parent="DungeonGateArea" unique_id=1303803618]
+position = Vector2(999, 191)
+shape = SubResource("RectangleShape2D_m7dbt")

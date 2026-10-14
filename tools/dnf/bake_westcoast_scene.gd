@@ -57,6 +57,10 @@ func _bake_one(aid: int, tscn: String) -> bool:
 		print("BAKE FAIL area%d: tscn 加载失败 %s" % [aid, tscn])
 		return false
 	var src: Node = ps.instantiate()
+	if src != null and src.get_script().resource_path.ends_with("SharedSeriasRoom.gd"):
+		src.free()
+		print("area%d uses shared SeriasRoom; keep inherited scene" % aid)
+		return true
 	if src == null:
 		print("BAKE FAIL area%d: instantiate 失败 %s" % [aid, tscn])
 		return false
