@@ -54,13 +54,13 @@ extends Node2D
 ##     → 身体 AABB 底 446+53=499 ≥ 456 可达 ✓；若当脚底带则 AABB 底 446 < 456 永不可达 ✗（数据自证原点语义）；
 ##     ② [NPC] y 184..210 ＋ 半高≈53 → 脚底 237..263 落墙基线 222 内侧 ✓（脚底语义则 NPC 飘墙上 ✗）；
 ##     ③ Elvengard 交叉：其 map 带 (10,196,1548,142) ＋ 场景位移≈+132 → 场景带 328..500 ＝ 其常量值（同构）。
-##   纵向相机：real_rect y 跨度 307 < 视口高 600 —— 那是**行走带不是取景带**（拿它当 limit 会把视野裁到 307px）；
-##     相机 y 固定 300（tscn）→ 视野 0..600 覆盖地面内容 222..559，底部 560..600 被 HUD 底栏遮挡（t04 截屏逐像素取样无灰边）→ 锁 0/600。
+##   纵向相机不能拿real_rect走带充当画幅。2026-10-13原版确认：广场纵向跟随，其他区固定；
+##     config area0.camera_follow_y将玩家地面原点保持在画面约400，画幅限制为-120..600。
 const WALK_LEFT := 9.0
 const WALK_RIGHT := 3564.0
 const WALK_TOP := 226.0
 const WALK_BOTTOM := 446.0
-## 相机纵向取景（视口 1119×600、相机 y 固定 300 → 0..600；非 real_rect y）
+## 未单独标定区域的固定纵向取景默认值；广场/城市区由config覆写。
 const VIEW_TOP := 0
 const VIEW_BOTTOM := 600
 
@@ -139,6 +139,7 @@ const MAP_Y := 80.0
 @onready var _camera: Camera2D = $Camera2D
 
 var _player_instance: Node = null
+var _swap_window: CanvasLayer
 ## T0-8 出口 config（_ready 里 load_areas() 读取，先于 _spawn_player）；缺/空 = A9 只告警不建出口
 var _areas_cfg: Dictionary = {}
 ## T1-1 行走带（_resolve_walk_rect 解析；初值 = area0 常量，area0 路径逐值等价）
@@ -157,6 +158,7 @@ var _town_gate_inside := false
 ## B 烘焙态（离线工具 tools/dnf/bake_hendonmyre_scene.gd 置 true）：跳过信号连线，
 ## 避免把 `body_entered.bind(row)` 这类带参 Callable 写进 tscn（PackedScene 存不了 bind 参数）。
 var _baking := false
+var _rgba_sprites: Array[AnimatedSprite2D] = []
 
 
 func _ready() -> void:
@@ -169,12 +171,21 @@ func _ready() -> void:
 	# 原时序「config 在 _spawn_player 前即可」放宽为最早——limit/clamp 都要 _walk_rect
 	_areas_cfg = load_areas(AREAS_CONFIG_PATH)
 	_resolve_walk_rect()
+	if _walk_rects.is_empty():
+		return
 
-	# T0-5 相机 limit（Elvengard:57-58 同范式，取值独立标定：横向 = 行走带 x，纵向视口取景 0/600 不随区变）
-	_camera.limit_left = int(_walk_rect.position.x)
-	_camera.limit_right = int(_walk_rect.end.x)
-	_camera.limit_top = VIEW_TOP
-	_camera.limit_bottom = VIEW_BOTTOM
+	# 画幅与走带分开；只有广场配置camera_follow_y，其余区域固定纵向取景。
+	var area := _scene_area_dict(_areas_cfg)
+	var camera_x: Array = area["camera_x"]
+	_camera.limit_left = int(camera_x[0])
+	_camera.limit_right = int(camera_x[1])
+	var sight: Dictionary = area["sight"]
+	for name in ["far", "middle", "near"]:
+		(get_node(NodePath(name)) as Parallax2D).scroll_scale = Vector2(float(sight[name])/100.0, 1.0)
+	var view_y: Array = area.get("view_y", [VIEW_TOP, VIEW_BOTTOM])
+	_camera.limit_top = int(view_y[0])
+	_camera.limit_bottom = int(view_y[1])
+	_camera.position.y = (float(view_y[0]) + float(view_y[1])) * 0.5
 
 	# B（2026-10-08）：已烘焙场景（tscn 静态持有 tile/背景/摆件/NPC/出口区/门区）→ 跳过现建，
 	# 仅按名补信号连线（exit 的 `body_entered.bind(row)` 存不进 tscn）；未烘焙 → 原运行期现建路径逐字不变。
@@ -184,14 +195,20 @@ func _ready() -> void:
 	else:
 		# 内容子精灵（tile 平铺/视差底图/摆件）——必须先于 _play_animations（后者扫 AnimatedSprite2D）
 		_build_scene_content()
+	_ensure_room_floor_fill()
+	_apply_native_graphics()
+	if area.has("tile_y"):
+		RenderingServer.frame_pre_draw.connect(_snap_parallax_offsets)
 
 	# 动画节点统一播 idle（扫摆件 + T0-6 村民 NPC 的 AnimatedSprite2D）
 	_play_animations()
 
 	# 玩家生成（含 Global.player_spawn_override 取用即复位，Elvengard._spawn_player 同范式）
-	# T3-1：进区前捕获 override（非 (-1,-1) = 从别的 Hendon 区传送来 → 不播进城插画）
-	var came_with_override := Global.player_spawn_override != Vector2(-1, -1)
+	# 首次从任意区进入城镇播插画；同城与回程不重复。
 	_spawn_player()
+	if area.has("camera_follow_y"):
+		_update_camera_position()
+		_camera.reset_smoothing()
 
 	# HUD 绑定错峰：等 root 装载完成后一帧
 	call_deferred("_bind_hud")
@@ -203,76 +220,198 @@ func _ready() -> void:
 		_setup_exits()
 		_setup_dungeon_gate_areas()  # T1-4：副本门占位区（D2，不接入副本）
 		_setup_town_gate_area()      # T3-4：跨城 gate 占位（西海岸等，D3）
-	if area_id == 0 and not came_with_override:
+	if not Global.has_meta("hendonmyre_title_seen"):
+		Global.set_meta("hendonmyre_title_seen", true)
 		_play_entering_title()  # T3-1
 
-	# TODO(计划未列，待补): 反引号 ` 换角色窗口（Elvengard.gd:_unhandled_input 同范式）
 	log.info("HendonMyre._ready: 骨架就绪, 子节点={}", get_child_count())
 
 
 func _play_animations() -> void:
+	var names: Dictionary = _areas_cfg.get("npc_names", {})
+	for npc in $NpcContainer.get_children():
+		var id := str(int(npc.get_meta("npc_id", -1)))
+		if names.has(id) and npc.has_node("NameTag"):
+			npc.get_node("NameTag").text = names[id]
+			npc.set_meta("display_name", names[id])
+	var mf := ConfigStore.read_dict_optional(_manifest_path())
+	var offsets_by_product: Dictionary = {}
+	var rgba_by_product: Dictionary = {}
+	var interpolation_by_product: Dictionary = {}
+	for entry in _refs(mf, "ani").values():
+		var frames: Array = entry.get("frames", [])
+		var offsets: Array[Vector2] = []
+		var origin := _image_pos(entry)
+		var colors: Array[Color] = []
+		var interpolation: Array[bool] = []
+		var has_rgba := false
+		for frame in frames:
+			var pos: Variant = frame.get("imagePos")
+			offsets.append(Vector2(float(pos[0]), float(pos[1])) - origin if pos is Array and pos.size() >= 2 else Vector2.ZERO)
+			var rgba: Array = frame.get("rgba", [255,255,255,255])
+			colors.append(Color(float(rgba[0])/255.0,float(rgba[1])/255.0,float(rgba[2])/255.0,float(rgba[3])/255.0))
+			interpolation.append(bool(frame.get("interpolation",false)))
+			has_rgba = has_rgba or frame.has("rgba")
+		offsets_by_product[_product_path(entry.get("product"))] = offsets
+		if has_rgba:
+			rgba_by_product[_product_path(entry.get("product"))] = colors
+			interpolation_by_product[_product_path(entry.get("product"))] = interpolation
+	_rgba_sprites.clear()
 	for child in find_children("*", "AnimatedSprite2D", true, false):
+		var sprite := child as AnimatedSprite2D
+		var product := sprite.sprite_frames.resource_path
+		if rgba_by_product.has(product) and rgba_by_product[product].size() == sprite.sprite_frames.get_frame_count("idle"):
+			sprite.set_meta("rgba_colors",rgba_by_product[product])
+			sprite.set_meta("rgba_interpolation",interpolation_by_product[product])
+			_rgba_sprites.append(sprite)
+		var offsets: Array = offsets_by_product.get(sprite.sprite_frames.resource_path, [])
+		if offsets.size() == sprite.sprite_frames.get_frame_count("idle"):
+			sprite.set_meta("frame_offsets", offsets)
+			sprite.set_meta("frame_base_offset", sprite.offset)
+			sprite.frame_changed.connect(_sync_frame_offset.bind(sprite))
+			_sync_frame_offset(sprite)
 		child.play("idle")
 
 
-## T1-1 行走带解析（_ready：config 加载后、相机 limit 前调用）：
-##   area0 = T0-5 WALK_* 常量（零变化）；非 0 区 = config areas[area_id].walk_rect 两角点 [x1,y1,x2,y2]
-##   （口径同 continents real_rect 与 area0 T0-5 实证；audit_a5 ⑦ 裁决 area5=[30,152,1019,382]、
-##   audit_a1 ⑦ 裁决 area1=[13,158,3787,331]（三 movable bbox，非 continents 主矩形））。
-##   ⚠️ 纵向 limit 与行走带分离（area0 同结论）：limit_top/bottom 恒 VIEW_TOP/BOTTOM，walk y 只夹玩家。
-##   A9：缺区/缺字段 → push_warning + 退 area0 常量（可玩性兜底，不猜新值）。
+func _apply_native_graphics() -> void:
+	var mf := ConfigStore.read_dict_optional(_manifest_path())
+	if not mf.has("calibration_20261013"):
+		return
+	for path in _refs(mf, "ani"):
+		var entry: Dictionary = _refs(mf, "ani")[path]
+		var frames: Array = entry.get("frames", [])
+		var additive := not frames.is_empty()
+		var rgba: Array = frames[0].get("rgba", [255,255,255,255]) if not frames.is_empty() else [255,255,255,255]
+		for frame in frames:
+			if frame.get("effect") != "LINEARDODGE":
+				additive = false
+		for placement in entry.get("placements", []):
+			if placement.get("kind") != "animation":
+				continue
+			var group := _group_for(str(placement["layer"]))
+			var name := "%s_%02d" % [str(path).get_file().get_basename(), int(placement["order"])]
+			var node := group.get_node_or_null(NodePath(name)) as CanvasItem
+			if node == null:
+				continue
+			node.self_modulate = Color(float(rgba[0])/255.0, float(rgba[1])/255.0, float(rgba[2])/255.0, float(rgba[3])/255.0)
+			if (entry.get("product") as Dictionary).get("full_canvas", false) and node is AnimatedSprite2D:
+				(node as AnimatedSprite2D).sprite_frames = load(_product_path(entry["product"])) as SpriteFrames
+			if additive:
+				var material := CanvasItemMaterial.new()
+				material.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
+				node.material = material
+
+
+func _snap_parallax_offsets() -> void:
+	var left := _camera.get_screen_center_position().x - get_viewport_rect().size.x * 0.5
+	for name in ["far", "middle", "near"]:
+		var layer := get_node(NodePath(name)) as Parallax2D
+		layer.scroll_offset.x = fposmod(left * layer.scroll_scale.x, 1.0)
+
+
+func _sync_frame_offset(sprite: AnimatedSprite2D) -> void:
+	var offsets: Array = sprite.get_meta("frame_offsets", [])
+	if sprite.frame < offsets.size():
+		sprite.offset = sprite.get_meta("frame_base_offset", Vector2.ZERO) + offsets[sprite.frame]
+	_sync_frame_color(sprite)
+
+
+func _sync_frame_color(sprite: AnimatedSprite2D) -> void:
+	var colors: Array = sprite.get_meta("rgba_colors", [])
+	if colors.is_empty():
+		return
+	var index := sprite.frame
+	var color: Color = colors[index]
+	var interpolate: Array = sprite.get_meta("rgba_interpolation", [])
+	if interpolate[index]:
+		var next := index+1
+		if next >= colors.size():
+			next = 0 if sprite.sprite_frames.get_animation_loop(sprite.animation) else index
+		color = color.lerp(colors[next], sprite.frame_progress)
+	sprite.self_modulate = color
+
+
+func _ensure_room_floor_fill() -> void:
+	if area_id != 5 or $tile.has_node("RoomFloorFill"):
+		return
+	var mf := ConfigStore.read_dict_optional(_manifest_path())
+	for path in _refs(mf, "ani"):
+		if not str(path).ends_with("/backgruond.ani"):
+			continue
+		var entry: Dictionary = _refs(mf, "ani")[path]
+		var source := _product_texture(entry.get("product"))
+		if source == null:
+			return
+		var placement: Dictionary = entry["placements"][0]
+		var origin := Vector2(float(placement["x"]), float(placement["y"]) + MAP_Y) + _image_pos(entry)
+		var bottom := origin.y + source.get_height()
+		var height := minf(VIEW_BOTTOM - bottom, source.get_height())
+		if height <= 0.0:
+			return
+		var texture := AtlasTexture.new()
+		texture.atlas = source
+		texture.region = Rect2(0, source.get_height() - height, source.get_width(), height)
+		texture.filter_clip = true
+		var sprite := Sprite2D.new()
+		sprite.name = "RoomFloorFill"
+		sprite.texture = texture
+		sprite.centered = false
+		sprite.position = Vector2(origin.x, bottom)
+		$tile.add_child(sprite)
+		return
+
+
+## 全11区读取PVF原生矩形与包络；相机使用独立画幅，不由走带决定。
 func _resolve_walk_rect() -> void:
-	if area_id == 0:
-		_walk_rect = Rect2(WALK_LEFT, WALK_TOP, WALK_RIGHT - WALK_LEFT, WALK_BOTTOM - WALK_TOP)
-	else:
-		var area := _scene_area_dict(_areas_cfg)
-		var wr: Variant = area.get("walk_rect")
-		if wr is Array and (wr as Array).size() >= 4:
-			var w := wr as Array
-			_walk_rect = Rect2(float(w[0]), float(w[1]), float(w[2]) - float(w[0]), float(w[3]) - float(w[1]))
-		else:
-			push_warning("HendonMyre: area_id=%d 缺 walk_rect（A9 退 area0 行走带）→ %s" % [area_id, AREAS_CONFIG_PATH])
-			_walk_rect = Rect2(WALK_LEFT, WALK_TOP, WALK_RIGHT - WALK_LEFT, WALK_BOTTOM - WALK_TOP)
-	# T1-3 行走并集：PVF [virtual movable area] 是多矩形（area0 实测 7 条，主矩形＋上凸平台＋下探），
-	# config areas[id].walk_rects（两角点，口径同 walk_rect）；缺字段 → 回落 [walk_rect] 单矩形
-	#（area1/area5 现状；t11/t12 夹取断言逐值不变）。矩形与 config 逐项等值铁律不动——并集只影响 y clamp。
-	_walk_rects = [_walk_rect]
-	var area0d := _scene_area_dict(_areas_cfg)
-	var wrs: Variant = area0d.get("walk_rects")
-	if wrs is Array and not (wrs as Array).is_empty():
-		var arr: Array[Rect2] = []
-		for r in (wrs as Array):
-			if r is Array and (r as Array).size() >= 4:
-				var q := r as Array
-				arr.append(Rect2(float(q[0]), float(q[1]), float(q[2]) - float(q[0]), float(q[3]) - float(q[1])))
-		if not arr.is_empty():
-			_walk_rects = arr
+	var area := _scene_area_dict(_areas_cfg)
+	var bounds: Array = area.get("walk_rect", [])
+	_walk_rects.clear()
+	if bounds.size() != 4:
+		push_error("HendonMyre: 原生行走边界缺失 → area%d" % area_id)
+		return
+	_walk_rect = Rect2(float(bounds[0]), float(bounds[1]), float(bounds[2])-float(bounds[0]), float(bounds[3])-float(bounds[1]))
+	for raw in area.get("walk_rects", []):
+		var r: Array = raw
+		if r.size() == 4:
+			_walk_rects.append(Rect2(float(r[0]), float(r[1]), float(r[2])-float(r[0]), float(r[3])-float(r[1])))
 
 
-## T1-3 行走并集夹取（取代旧 position.clamp(_walk_rect)）：
-##   x 恒夹 _walk_rect x 区间（=相机 limit 同源，越界回夹行为与 T0-5 逐值等价）；
-##   y 夹「覆盖该 x 的所有矩形的 y 并集」——各子矩形与主矩形 y 重叠 → 每 x 单段 [min top, max bottom]。
-##   效果：area0 顶部出口平台（如 1552,186..1630,230 ↔ ExitArea_5）成为合法站位，带内可达；
-##   不覆盖 x 处回落主矩形带 [226,446]（旧口径）。出口 Area2D rect 不动（:627 铁律）。
+## 每个x仅取覆盖它的原生y区间，选择最近合法点，不填满矩形之间的空白。
 func _clamp_to_walk(p: Vector2) -> Vector2:
 	var x := clampf(p.x, _walk_rect.position.x, _walk_rect.end.x)
-	var y_top := _walk_rect.position.y
-	var y_bot := _walk_rect.end.y
+	var closest_y := p.y
+	var distance := INF
 	for r in _walk_rects:
-		if x >= r.position.x and x <= r.end.x:
-			y_top = minf(y_top, r.position.y)
-			y_bot = maxf(y_bot, r.end.y)
-	return Vector2(x, clampf(p.y, y_top, y_bot))
+		if x < r.position.x or x > r.end.x:
+			continue
+		var y := clampf(p.y, r.position.y, r.end.y)
+		if absf(y-p.y) < distance:
+			closest_y = y
+			distance = absf(y-p.y)
+	return Vector2(x, closest_y)
 
 
-## T0-5 场景级行走带 + 相机跟随（Elvengard.gd:114-122 同范式；值 = _walk_rect，area0 与 WALK_* 常量逐值等价）
+## 场景级原生行走带夹取；水平跟随和仅广场启用的纵向跟随。
 func _process(_delta: float) -> void:
+	for sprite in _rgba_sprites:
+		if is_instance_valid(sprite):
+			_sync_frame_color(sprite)
 	if is_instance_valid(_player_instance):
 		# 玩家 position（原点=角色中心）clamp 至行走带（T1-3 起 y 走并集 _clamp_to_walk：
 		# area0 顶部出口平台为合法站位；area1/5 回落单矩形 = 旧 clamp 逐值等价）
 		_player_instance.position = _clamp_to_walk(_player_instance.position)
-		# 相机水平跟随玩家（垂直固定 tscn y=300，limit 0/600 锁取景）
-		_camera.position.x = _player_instance.position.x
+		_update_camera_position()
+
+
+func _update_camera_position() -> void:
+	_camera.position.x = _player_instance.position.x
+	var follow: Dictionary = _scene_area_dict(_areas_cfg).get("camera_follow_y", {})
+	if follow.is_empty():
+		return
+	# 用玩家地面原点，跳跃视觉高度不参与取景；边缘停止滚动避免露出画幅外。
+	var half_height := get_viewport_rect().size.y * 0.5
+	var target: float = _player_instance.position.y + half_height - float(follow["anchor_y"])
+	_camera.position.y = clampf(target, _camera.limit_top + half_height, _camera.limit_bottom - half_height)
 
 
 ## ── T0-4：内容子精灵（读 manifest 运行期建；A9 = 缺素材 push_warning 不建，不回落不占位）──
@@ -293,6 +432,7 @@ func _build_scene_content() -> void:
 	var n_bg := _build_backgrounds(mf)
 	var n_prop := _build_props(mf)
 	var n_npc := _build_npcs(mf)
+	_ensure_room_floor_fill()
 	log.info("HendonMyre: 内容就绪 tile={} 背景={} 摆件={} NPC={}", n_tile, n_bg, n_prop, n_npc)
 
 
@@ -336,6 +476,8 @@ func _build_tiles(mf: Dictionary) -> int:
 	var max_order := -1
 	var base_h := 0.0
 	var has_ext := false
+	var grid_h := 0.0
+	var tile_y := float(_scene_area_dict(_areas_cfg).get("tile_y", TILE_Y))
 	for path in til:
 		var t: Dictionary = til[path]
 		var rect_h := _til_rect_h(t)
@@ -344,6 +486,7 @@ func _build_tiles(mf: Dictionary) -> int:
 			if section == "tile":
 				max_order = maxi(max_order, int(occ.get("order", -1)))
 				base_h = maxf(base_h, rect_h)
+				grid_h = maxf(grid_h, float((t.get("pass", {}) as Dictionary).get("rows", 0)) * 16.0)
 			elif section == "extended_tile":
 				has_ext = true
 	var count := 0
@@ -359,10 +502,10 @@ func _build_tiles(mf: Dictionary) -> int:
 			var y := 0.0
 			if section == "tile":
 				prefix = "tile_"
-				y = TILE_Y
+				y = tile_y
 			elif section == "extended_tile":
 				prefix = "xtile_"
-				y = EXT_TILE_Y
+				y = tile_y + grid_h
 			else:
 				push_warning("HendonMyre: 未知 tile section（A9 跳过）→ " + section)
 				continue
@@ -394,8 +537,10 @@ func _build_ground_fill(max_order: int, base_h: float) -> int:
 		return 0
 	var count := 0
 	var row := 0
-	var y := TILE_Y + base_h
-	while y < GROUND_FILL_BOTTOM:
+	var area := _scene_area_dict(_areas_cfg)
+	var view_y: Array = area.get("view_y", [VIEW_TOP, VIEW_BOTTOM])
+	var y := float(area.get("tile_y", TILE_Y)) + base_h
+	while y < float(view_y[1]):
 		for col in (max_order + 1):
 			var s := Sprite2D.new()
 			s.name = "gfill_%02d_%02d" % [row, col]
@@ -453,8 +598,10 @@ func _build_backgrounds(mf: Dictionary) -> int:
 				s.name = "%s_%02d" % [base, i]
 				s.texture = tex
 				s.centered = false
-				# A2：顶对齐 BG_Y=0（忽略 .ani imagePos.y），x 仍用 imagePos.x + 平铺
-				s.position = Vector2(img_pos.x + i * w, BG_Y)
+				# 背景基准独立于地板；600高整幅地板与520高室外地板不能共用tile_y。
+				var area := _scene_area_dict(_areas_cfg)
+				var y := float(area.get("background_y", area.get("tile_y", TILE_Y))) + img_pos.y if area.has("tile_y") else BG_Y
+				s.position = Vector2(img_pos.x + i * w, y)
 				parent.add_child(s)
 				count += 1
 	return count
@@ -764,6 +911,11 @@ static func _is_reuse_bgm(aid: int) -> bool:
 
 
 func _start_bgm() -> void:
+	var sounds: Array = _scene_area_dict(_areas_cfg).get("sound", [])
+	if sounds.has("AMB_TOWN_03") and FileAccess.file_exists(AMB_PATH):
+		EventBus.ambient_play.emit(AMB_PATH, BGM_FADE_IN)
+	else:
+		EventBus.ambient_stop.emit(0.5)
 	# T1-1/T1-2 分区：area5 = 城门曲；area1 = area0 同曲（M_HENDONMYRE 复用，落 area0 分支同文件同列表）；
 	# 未注册区 A9 不播；area0 分支与 T0-7 逐字一致
 	if area_id == 5:
@@ -791,37 +943,19 @@ func _start_bgm() -> void:
 		push_warning("HendonMyre: BGM 文件缺失（A9 无回落）→ " + BGM_PATH)
 		return
 	AudioManager.start_playlist(BGM_LIST, BGM_FADE_IN)
-	if FileAccess.file_exists(AMB_PATH):
-		EventBus.ambient_play.emit(AMB_PATH, BGM_FADE_IN)
 
 
-## 离场/切区停（SeriasRoom.gd:62/101 tree_exiting → stop_playlist 范式，但加「是否仍是本场景那条」守卫）：
-## 为什么必须守卫——SceneManager.goto 是「queue_free 旧场景 → 立即 add_child 新场景（_ready 当帧跑，start_playlist
-## 已换流）→ 帧末旧场景才出树触发 tree_exiting」；无条件 stop 会把下一场景刚起的 BGM 误杀（SeriasRoom 现状
-## 无症状只因它的下一站 Elvengard 走节点 autoplay、不用播放列表）。守卫 = 只在当前流仍是本场景路径时停。
-## 为什么要显式停（而不是「下一场景 start_playlist 自然顶掉」）——本场景下一站 Elvengard 的 BGM 是 tscn $BGM
-## autoplay 节点、不进 AudioManager 播放列表，没人来顶 → 不停就是双 BGM。
-## 切区（P1 跨区/同场景换区）：换场景 → 同一守卫；同场景内换区由目标区 start_playlist 顶流
-## （AudioManager._on_bgm_play 路径不同即 stop+换流，Lorien._build_cell 同段不重启范式）。
-## T1-3 补：换场景且**目标区与本区同曲**（area0↔area1）时，路径判据会把接棒曲当成本场景曲误停
-##   → 函数体加「接棒者是本脚本另一区实例 → 不停」第二层守卫（见 _on_before_exit 体内注释）。
+## 接棒场景已选择音轨；分别检查BGM与环境音归属，避免漏停或误停。
 func _on_before_exit() -> void:
-	# T1-1：按当前区路径守卫（area0 与 T0-7 逐值等价；未注册区没起过曲 → 直接返回）
-	var own := _bgm_path()
-	if own.is_empty():
+	var successor := get_tree().current_scene
+	if successor != null and successor != self and successor.get_script() == get_script():
 		return
 	var cur := AudioManager.bgm_player.stream
-	if cur == null or str(cur.resource_path) != own:
-		return
-	# T1-3 同曲接力守卫（area0↔area1 同为 hendonmyre_new，_bgm_path 相同 → 路径判据无法区分
-	#   「流已被目标区换过」与「流还是我们那条」）：SceneManager.goto 同帧已把 current_scene 置为接棒场景，
-	#   接棒者是本脚本的另一区实例 → 曲归它，不停（否则 stop_playlist 会把它的曲 fade 到 -80 静音，
-	#   且 _bgm_current_path 被清空）；接棒者是外来场景（Elvengard 等）→ 照旧停，保持 T0-7「避免双 BGM」语义。
-	var cs: Node = get_tree().current_scene
-	if cs != null and cs != self and cs.get_script() == get_script():
-		return
-	AudioManager.stop_playlist(0.5)
-	EventBus.ambient_stop.emit(0.5)
+	if cur != null and cur.resource_path == _bgm_path():
+		AudioManager.stop_playlist(0.5)
+	var ambient := AudioManager.ambient_player.stream
+	if ambient != null and ambient.resource_path == AMB_PATH:
+		EventBus.ambient_stop.emit(0.5)
 
 
 ## ── T0-8：出口触发框架（数据=config/hendonmyre_areas.json → 运行期 Area2D，Elvengard.gd:83-96 门区同范式）──
@@ -890,21 +1024,21 @@ func _play_entering_title() -> void:
 	if not (FileAccess.file_exists(CUTSCENE_PNG) and FileAccess.file_exists(TITLE_PNG)):
 		push_warning("HendonMyre: 进城插画/标题素材缺失（A9 不显示）")
 		return
-	var cut_img := Image.load_from_file(ProjectSettings.globalize_path(CUTSCENE_PNG))
-	var ttl_img := Image.load_from_file(ProjectSettings.globalize_path(TITLE_PNG))
+	var cut_img := load(CUTSCENE_PNG) as Texture2D
+	var ttl_img := load(TITLE_PNG) as Texture2D
 	if cut_img == null or ttl_img == null:
 		return
 	var layer := CanvasLayer.new()
 	layer.name = "EnteringTitle"
 	layer.layer = 90
 	var cut := TextureRect.new()
-	cut.texture = ImageTexture.create_from_image(cut_img)
+	cut.texture = cut_img
 	cut.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	cut.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	cut.set_anchors_preset(Control.PRESET_FULL_RECT)
 	layer.add_child(cut)
 	var ttl := TextureRect.new()
-	ttl.texture = ImageTexture.create_from_image(ttl_img)
+	ttl.texture = ttl_img
 	ttl.set_anchors_preset(Control.PRESET_CENTER_TOP)
 	layer.add_child(ttl)
 	add_child(layer)
@@ -1159,14 +1293,14 @@ func _on_exit_body_entered(body: Node, row: Dictionary) -> void:
 		"goto_area":
 			# T1-3 区间传送（结构与 "goto" 分支镜像：先置防重入再跳，A9 失败会复位）
 			_transitioning = true
-			_goto_area(row)
+			call_deferred("_goto_area", row)
 		"goto_westcoast":
 			_transitioning = true
-			_goto_westcoast()
+			call_deferred("_goto_westcoast")
 		"goto_stormpass":
 			# T0-10 跨城（结构与 "goto_westcoast" 分支镜像：先置防重入再跳，A9 失败会复位）
 			_transitioning = true
-			_goto_stormpass()
+			call_deferred("_goto_stormpass")
 		"placeholder":
 			_show_exit_toast(_exit_label(row))
 
@@ -1357,3 +1491,26 @@ func _show_exit_toast(msg: String) -> void:
 	tw.tween_interval(1.4)
 	tw.tween_property(label, "modulate:a", 0.0, 0.4)
 	tw.tween_callback(layer.queue_free)
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if event.is_action_pressed("ui_switch_character"):
+		var player := _player_instance as BasePlayerCharacter
+		if _transitioning or player == null or player.current_state == BasePlayerCharacter.State.Dead:
+			return
+		if _swap_window == null:
+			_swap_window = preload("res://main/ui/CharacterSwapWindow.tscn").instantiate()
+			add_child(_swap_window)
+			_swap_window.character_selected.connect(_on_character_selected)
+		_swap_window.open(PlayerFactory.current_cid())
+		get_viewport().set_input_as_handled()
+
+
+func _on_character_selected(cid: String) -> void:
+	if cid == PlayerFactory.current_cid():
+		return
+	var player := PlayerFactory.swap_player(_player_instance, cid, false)
+	if player != null:
+		Global.current_character_id = cid
+		_player_instance = player
+		GameHUD.ensure_bound(player)

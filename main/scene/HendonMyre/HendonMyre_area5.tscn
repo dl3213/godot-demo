@@ -1,18 +1,3 @@
-; 赫顿玛尔 城门区（area5）—— T1-1 变体场景（与 area0 HendonMyre.tscn 同一脚本，@export area_id=5 分发）
-; 差异仅三点（其余与 area0 蓝本逐节点一致）：
-;   ① 根节点 area_id = 5 → HendonMyre.gd 分发行走带(config areas[5].walk_rect)/manifest(manifest_a5.json)/
-;      BGM(gate_new.ogg)/出生点(499,250)/出口(area_id=5 区字典)
-;   ② 新增 close 组（a5 首次引入的 PVF 层标签，area0 无此层 → 蓝本无此组）
-;   ③ 注释
-; area0 的 HendonMyre.tscn 不受本文件影响（area_id 默认 0）。
-; 分组节点名 = PVF 层标签（manifest placements[*].layer），勿自创同义词、勿改名。
-;
-; ── close 组 z=-10（**T1-1 截图裁定定稿 2026-10-08**）：介于 closeback -20 与 normal 0；与 bottom 同 z、树序在其后
-;    → 盖住地面阴影、被玩家/normal(z0) 遮。依据：洛兰素材来源.md「close 与 normal/bottom 同族=地面装饰、无 y 偏移」；
-;    a5 close 内容 = ../loopgate/gate_new.ani(278×254 单帧门体) + ../loopeffect/gate_new_glow.ani(24 帧光效)，
-;    placement (530,400)、imagePos [-50,-246] → 场景内容盒 x570..679 y233..399；出生点 (499,250) 在门体不透明区外。
-;    裁定证据（.tmp/t11_shot.gd 三拍渲染截图 + 像素探针）：玩家站门前 (600,315) 时世界 (600,280) 探针 = 玩家精灵
-;    蓝紫像素，玩家不在该处时 = 黑门体 → 玩家(z0) 画于门体(close z-10) 之上；详见 素材来源.md §9.2。
 [gd_scene format=3]
 
 [ext_resource type="Script" path="res://main/scene/HendonMyre/HendonMyre.gd" id="1"]
@@ -32,15 +17,12 @@ metadata/baked = true
 
 [node name="far" type="Parallax2D" parent="." unique_id=770989675]
 z_index = -40
-scroll_scale = Vector2(0.5, 1)
 
 [node name="middle" type="Parallax2D" parent="." unique_id=230474557]
 z_index = -35
-scroll_scale = Vector2(0.9, 1)
 
 [node name="near" type="Parallax2D" parent="." unique_id=79244428]
 z_index = 10
-scroll_scale = Vector2(1.1, 1)
 
 [node name="distantback" type="Node2D" parent="." unique_id=1413520765]
 z_index = -40
@@ -55,6 +37,11 @@ z_index = -35
 
 [node name="tile" type="Node2D" parent="." unique_id=751528852]
 z_index = -30
+
+[node name="RoomFloorFill" type="Sprite2D" parent="tile" unique_id=860951480]
+position = Vector2(-29, 480)
+texture = null
+centered = false
 
 [node name="closeback" type="Node2D" parent="." unique_id=1498223791]
 z_index = -20
@@ -205,7 +192,7 @@ centered = false
 position = Vector2(479, 65)
 metadata/npc_id = "2"
 metadata/facing = "left"
-metadata/display_name = "赛丽亚·克鲁敏"
+metadata/display_name = "赛丽亚"
 
 [node name="Sprite" type="AnimatedSprite2D" parent="NpcContainer/npc_2" unique_id=86300967]
 position = Vector2(3, -47)
@@ -224,7 +211,7 @@ theme_override_font_sizes/font_size = 14
 theme_override_colors/font_color = Color(1, 0.92, 0.6, 1)
 theme_override_colors/font_outline_color = Color(0, 0, 0, 0.9)
 theme_override_constants/outline_size = 5
-text = "赛丽亚·克鲁敏"
+text = "赛丽亚"
 horizontal_alignment = 1
 
 [node name="npc_32" type="Node2D" parent="NpcContainer" unique_id=1784568465]
@@ -255,7 +242,7 @@ horizontal_alignment = 1
 position = Vector2(283, 223)
 metadata/npc_id = "22"
 metadata/facing = "right"
-metadata/display_name = "[storage]"
+metadata/display_name = "仓库"
 
 [node name="Sprite" type="AnimatedSprite2D" parent="NpcContainer/npc_22" unique_id=461214333]
 position = Vector2(-6, -7)
@@ -273,7 +260,7 @@ theme_override_font_sizes/font_size = 14
 theme_override_colors/font_color = Color(1, 0.92, 0.6, 1)
 theme_override_colors/font_outline_color = Color(0, 0, 0, 0.9)
 theme_override_constants/outline_size = 5
-text = "[storage]"
+text = "仓库"
 horizontal_alignment = 1
 
 [node name="npc_99666" type="Node2D" parent="NpcContainer" unique_id=1532304435]
@@ -330,6 +317,8 @@ horizontal_alignment = 1
 
 [node name="Camera2D" type="Camera2D" parent="." unique_id=1459593441]
 position = Vector2(559.5, 300)
+limit_left = -29
+limit_right = 1171
 position_smoothing_enabled = true
 position_smoothing_speed = 8.0
 

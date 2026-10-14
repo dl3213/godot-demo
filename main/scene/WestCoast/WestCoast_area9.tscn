@@ -1,8 +1,3 @@
-; 西海岸（WestCoast）场景骨架（area_id 分发；11 区由此派生）
-; 层标签→z_index（back→front）：far -40 / middle -35 / near +10 / distantback -40 / middleback -35 /
-;   tile -30 / closeback -20 / close -15 / bottom -10 / below -5 / normal 0
-; 内容（tile/背景/摆件/NPC/出口区）由 tools/dnf/bake_westcoast_scene.gd 离线烘焙进本 tscn；
-; 运行期见 has_meta("baked") → 跳过现建，仅补出口信号连线。⚠️ 改 builder 后须重跑烘焙。
 [gd_scene format=3]
 
 [ext_resource type="Script" path="res://main/scene/WestCoast/WestCoast.gd" id="1_wc"]
@@ -22,21 +17,22 @@ z_index = -40
 scroll_scale = Vector2(0.5, 1)
 
 [node name="backstreetfar00_00" type="Sprite2D" parent="far" unique_id=1800057526]
+position = Vector2(0, -120)
 texture = null
 centered = false
 
 [node name="backstreetfar00_01" type="Sprite2D" parent="far" unique_id=1523528295]
-position = Vector2(640, 0)
+position = Vector2(640, -120)
 texture = null
 centered = false
 
 [node name="backstreetfar00_02" type="Sprite2D" parent="far" unique_id=136438426]
-position = Vector2(1280, 0)
+position = Vector2(1280, -120)
 texture = null
 centered = false
 
 [node name="backstreetfar00_03" type="Sprite2D" parent="far" unique_id=882161958]
-position = Vector2(1920, 0)
+position = Vector2(1920, -120)
 texture = null
 centered = false
 
@@ -45,16 +41,17 @@ z_index = -35
 scroll_scale = Vector2(0.9, 1)
 
 [node name="backstreetmid00_00" type="Sprite2D" parent="middle" unique_id=395022717]
+position = Vector2(0, -40)
 texture = null
 centered = false
 
 [node name="backstreetmid00_01" type="Sprite2D" parent="middle" unique_id=1172370249]
-position = Vector2(895, 0)
+position = Vector2(895, -40)
 texture = null
 centered = false
 
 [node name="backstreetmid00_02" type="Sprite2D" parent="middle" unique_id=379108071]
-position = Vector2(1790, 0)
+position = Vector2(1790, -40)
 texture = null
 centered = false
 
@@ -72,52 +69,27 @@ z_index = -35
 z_index = -30
 
 [node name="tile_00" type="Sprite2D" parent="tile" unique_id=1043442832]
-position = Vector2(0, -42)
+position = Vector2(0, -70)
 texture = null
 centered = false
 
 [node name="tile_01" type="Sprite2D" parent="tile" unique_id=1448145922]
-position = Vector2(224, -42)
+position = Vector2(224, -70)
 texture = null
 centered = false
 
 [node name="tile_02" type="Sprite2D" parent="tile" unique_id=619410195]
-position = Vector2(448, -42)
+position = Vector2(448, -70)
 texture = null
 centered = false
 
 [node name="tile_03" type="Sprite2D" parent="tile" unique_id=943458868]
-position = Vector2(672, -42)
+position = Vector2(672, -70)
 texture = null
 centered = false
 
 [node name="tile_04" type="Sprite2D" parent="tile" unique_id=531030426]
-position = Vector2(896, -42)
-texture = null
-centered = false
-
-[node name="xtile_00" type="Sprite2D" parent="tile" unique_id=833071699]
-position = Vector2(0, 478)
-texture = null
-centered = false
-
-[node name="xtile_01" type="Sprite2D" parent="tile" unique_id=2033742091]
-position = Vector2(224, 478)
-texture = null
-centered = false
-
-[node name="xtile_02" type="Sprite2D" parent="tile" unique_id=1828731430]
-position = Vector2(448, 478)
-texture = null
-centered = false
-
-[node name="xtile_03" type="Sprite2D" parent="tile" unique_id=428718015]
-position = Vector2(672, 478)
-texture = null
-centered = false
-
-[node name="xtile_04" type="Sprite2D" parent="tile" unique_id=1216147622]
-position = Vector2(896, 478)
+position = Vector2(896, -70)
 texture = null
 centered = false
 
@@ -128,6 +100,7 @@ z_index = -20
 position = Vector2(0, -52)
 texture = null
 centered = false
+metadata/native_canvas_shift = Vector2(0, 0)
 
 [node name="close" type="Node2D" parent="." unique_id=1678605825]
 z_index = -15
@@ -139,6 +112,7 @@ z_index = -10
 position = Vector2(57, 397)
 texture = null
 centered = false
+metadata/native_canvas_shift = Vector2(0, 0)
 
 [node name="@Sprite2D@106" type="Sprite2D" parent="bottom" unique_id=625568332]
 position = Vector2(325, 337)
@@ -165,11 +139,11 @@ z_index = -5
 [node name="PlayerContainer" type="Node2D" parent="." unique_id=572042420]
 
 [node name="Camera2D" type="Camera2D" parent="." unique_id=31916889]
-position = Vector2(0, 300)
+position = Vector2(0, 180)
 limit_left = 0
-limit_top = 0
-limit_right = 3584
-limit_bottom = 600
+limit_top = -120
+limit_right = 1120
+limit_bottom = 480
 
 [node name="ExitArea_0" type="Area2D" parent="." unique_id=1839147132]
 collision_layer = 0

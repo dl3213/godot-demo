@@ -51,6 +51,7 @@ var _dungeon_gate_inside := false
 var _town_gate_inside := false
 ## B 烘焙态（离线工具 bake_westcoast_scene.gd 设 true）：抑制 body_entered 连线（bind dict 存不进 tscn）
 var _baking := false
+var _native_animations: Array[Dictionary] = []
 
 
 func _ready() -> void:
@@ -60,16 +61,24 @@ func _ready() -> void:
 	_area = _scene_area()
 	_content = _area_entry()
 	_resolve_walk_rect()
-	_camera.limit_left = int(_walk_rect.position.x)
-	_camera.limit_right = int(_walk_rect.end.x)
-	_camera.limit_top = VIEW_TOP
-	_camera.limit_bottom = VIEW_BOTTOM
+	var camera_x: Array = _area.get("camera_x", [_walk_rect.position.x,_walk_rect.end.x])
+	_camera.limit_left = int(camera_x[0])
+	_camera.limit_right = int(camera_x[1])
+	var view_y: Array = _area.get("view_y",[VIEW_TOP,VIEW_BOTTOM])
+	_camera.limit_top = int(view_y[0])
+	_camera.limit_bottom = int(view_y[1])
+	_camera.position.y = (float(view_y[0])+float(view_y[1]))*0.5
 	var baked := has_meta("baked")
 	if baked:
 		_wire_baked_signals()
 	else:
 		_build_content()
+	if _scene_data.get("native_frame_graphics",false):
+		_setup_native_prop_animations()
 	_spawn_player()
+	if _area.has("camera_follow_y"):
+		_update_camera_position()
+		_camera.reset_smoothing()
 	call_deferred("_bind_hud")
 	_start_bgm()
 	tree_exiting.connect(_on_before_exit)
@@ -111,9 +120,33 @@ func _resolve_walk_rect() -> void:
 
 
 func _process(_delta: float) -> void:
+	for state in _native_animations:
+		var elapsed: float = float(state["elapsed"])+_delta
+		var total: float = state["total"]
+		elapsed = fmod(elapsed,total) if state["loop"] else minf(elapsed,total)
+		state["elapsed"]=elapsed
+		var index := 0
+		var remaining := elapsed
+		var durations: Array = state["durations"]
+		while index<durations.size()-1 and remaining>=float(durations[index]):
+			remaining-=float(durations[index])
+			index+=1
+		var progress := remaining/float(durations[index]) if float(durations[index])>0.0 else 0.0
+		_apply_native_frame(state,index,progress)
 	if is_instance_valid(_player_instance):
 		_player_instance.position = _clamp_to_walk(_player_instance.position)
-		_camera.position.x = _player_instance.position.x
+		_update_camera_position()
+
+
+func _update_camera_position() -> void:
+	_camera.position.x = _player_instance.position.x
+	var follow: Dictionary = _area.get("camera_follow_y",{})
+	if follow.is_empty():
+		return
+	# 跟随地面原点；跳跃视觉高度不参与，边缘夹取避免露出画幅外。
+	var half_height := get_viewport_rect().size.y*0.5
+	var target: float = _player_instance.position.y + half_height - float(follow["anchor_y"])
+	_camera.position.y = clampf(target,_camera.limit_top+half_height,_camera.limit_bottom-half_height)
 
 
 func _clamp_to_walk(p: Vector2) -> Vector2:
@@ -210,10 +243,28 @@ func _build_tiles() -> int:
 		s.name = "tile_%02d" % int(entry.get("order", 0))
 		s.texture = tex
 		s.centered = false
-		s.position = Vector2(int(entry.get("order", 0)) * TILE_W, TILE_Y)
+		s.position = Vector2(int(entry.get("order", 0)) * TILE_W, float(_area.get("tile_y",TILE_Y)))
 		$tile.add_child(s)
 		count += 1
+	# 码头的原生4列只有896宽，但原生走带到1102；用自身末列补到第5列。
+	var base_tiles := _arr(_content,"tile")
+	var columns := int(_area.get("ground_columns",base_tiles.size()))
+	if columns>base_tiles.size() and not base_tiles.is_empty():
+		var last: Dictionary = base_tiles[-1]
+		var tex := _atlas_tex(last.get("rect"))
+		if tex!=null:
+			for col in range(base_tiles.size(),columns):
+				var tail := Sprite2D.new()
+				tail.name="floor_tail_%02d" % col
+				tail.texture=tex
+				tail.centered=false
+				tail.position=Vector2(col*TILE_W,float(_area.get("tile_y",TILE_Y)))
+				$tile.add_child(tail)
+				count+=1
 	for entry_v in _arr(_content, "extended_tile"):
+		# 旧生成器曾给无原生extended的区追加石板；仅按已核验区域配置移除。
+		if _area.get("extension_mode", "legacy") == "none":
+			continue
 		var entry: Dictionary = entry_v
 		var tex := _atlas_tex(entry.get("rect"))
 		if tex == null:
@@ -222,10 +273,26 @@ func _build_tiles() -> int:
 		s.name = "xtile_%02d" % int(entry.get("order", 0))
 		s.texture = tex
 		s.centered = false
-		s.position = Vector2(int(entry.get("order", 0)) * TILE_W, EXT_TILE_Y)
+		var y := _extended_tile_y(int(entry.get("order",0)))
+		if not is_finite(y):
+			continue
+		s.position = Vector2(int(entry.get("order", 0)) * TILE_W, y)
 		$tile.add_child(s)
 		count += 1
 	return count
+
+
+func _extended_tile_y(order: int) -> float:
+	if _area.get("extension_mode", "legacy") != "native_grid":
+		return EXT_TILE_Y
+	for base in _arr(_content,"tile"):
+		if int(base.get("order",-1)) != order:
+			continue
+		var grid: Array = base.get("passGrid",[])
+		if not grid.is_empty():
+			return float(_area.get("tile_y",TILE_Y)) + grid.size()*16.0
+	push_warning("WestCoast: 原生地板网格缺失 → 列%d" % order)
+	return NAN
 
 
 func _one_bg(a: Dictionary) -> int:
@@ -247,7 +314,8 @@ func _one_bg(a: Dictionary) -> int:
 		s.name = "%s_%02d" % [base, i]
 		s.texture = tex
 		s.centered = false
-		s.position = Vector2(ip.x + i * w, BG_Y)
+		var y := float(_area["background_y"])+ip.y if _area.has("background_y") else BG_Y
+		s.position = Vector2(ip.x + i * w, y)
 		parent.add_child(s)
 	return copies
 
@@ -267,6 +335,53 @@ func _one_prop(a: Dictionary) -> int:
 	s.position = Vector2(float(a.get("x", 0.0)), float(a.get("y", 0.0)) + MAP_Y) + _img_pos(a.get("frames"))
 	parent.add_child(s)
 	return 1
+
+
+func _setup_native_prop_animations() -> void:
+	_native_animations.clear()
+	for entry in _arr(_content,"animation"):
+		var frames: Array = entry.get("frames",[])
+		if frames.is_empty():continue
+		var group := _group_for(str(entry["layer"]))
+		if group==null:continue
+		var name := "%s_%02d" % [str(entry["ref"]).get_file().get_basename(),int(entry["order"])]
+		var node := group.get_node_or_null(NodePath(name)) as Sprite2D
+		if node==null:continue
+		var textures: Array[Texture2D] = []
+		var durations: Array[float] = []
+		var total := 0.0
+		for frame in frames:
+			textures.append(_atlas_tex(frame.get("rect")))
+			var duration := float(frame.get("delay",0))/1000.0
+			durations.append(duration)
+			total+=duration
+		var add := CanvasItemMaterial.new()
+		add.blend_mode=CanvasItemMaterial.BLEND_MODE_ADD
+		var base_offset: Vector2 = node.offset-node.get_meta("native_canvas_shift",Vector2.ZERO)
+		var state := {"node":node,"frames":frames,"textures":textures,"durations":durations,"elapsed":0.0,"total":total,"loop":int(entry.get("loop") if entry.get("loop")!=null else 0)==1,"origin":node.position,"offset":_img_pos(frames),"base_offset":base_offset,"add":add,"material":node.material}
+		_apply_native_frame(state,0,0.0)
+		if frames.size()>1 and total>0.0:_native_animations.append(state)
+
+
+func _apply_native_frame(state: Dictionary, index: int, progress: float) -> void:
+	var node := state["node"] as Sprite2D
+	if not is_instance_valid(node):return
+	var frames: Array = state["frames"]
+	var frame: Dictionary = frames[index]
+	node.texture=state["textures"][index]
+	node.position=state["origin"]+Vector2(float(frame.get("ox",0)),float(frame.get("oy",0)))-state["offset"]
+	var shift: Array = frame.get("canvas_shift",[0,0])
+	var canvas_shift := Vector2(float(shift[0]),float(shift[1]))
+	node.offset=state["base_offset"]+canvas_shift
+	node.set_meta("native_canvas_shift",canvas_shift)
+	var rgba: Array = frame.get("rgba",[255,255,255,255])
+	var color := Color(float(rgba[0])/255.0,float(rgba[1])/255.0,float(rgba[2])/255.0,float(rgba[3])/255.0)
+	if frame.get("interpolation",false) and frames.size()>1:
+		var next := index+1 if index+1<frames.size() else (0 if state["loop"] else index)
+		var next_rgba: Array = frames[next].get("rgba",[255,255,255,255])
+		color=color.lerp(Color(float(next_rgba[0])/255.0,float(next_rgba[1])/255.0,float(next_rgba[2])/255.0,float(next_rgba[3])/255.0),clampf(progress,0.0,1.0))
+	node.self_modulate=color
+	node.material=state["add"] if frame.get("effect")=="LINEARDODGE" else state["material"]
 
 
 func _one_npc(x: Dictionary) -> int:
@@ -412,10 +527,10 @@ func _on_exit_body_entered(body: Node, row: Dictionary) -> void:
 	var tarea := int(to.get("area", -999))
 	if town == TOWN_HENDONMYRE:
 		_transitioning = true
-		_goto_hendonmyre()
+		call_deferred("_goto_hendonmyre")
 	elif town == TOWN_WESTCOAST:
 		_transitioning = true
-		_goto_area(tarea)
+		call_deferred("_goto_area",tarea)
 	elif town == -1:
 		_show_toast("副本：暂未开放")
 	else:
@@ -476,6 +591,8 @@ func bake_build() -> void:
 	_content = _area_entry()
 	_resolve_walk_rect()
 	_build_content()
+	if _scene_data.get("native_frame_graphics",false):
+		_setup_native_prop_animations()
 	_setup_exits()
 
 

@@ -1,10 +1,9 @@
-; 赫顿玛尔 变体场景 area3（P2；与 area0 HendonMyre.tscn 同一脚本，@export area_id=3 分发）
-;   根 area_id = 3 → HendonMyre.gd 分发行走带(config areas[3].walk_rect)/manifest(manifest_a3.json)/BGM/出生点/出口。
-;   保留 close 组（本图若不用则空置；与 area5 蓝本同结构）。
-; 分组节点名 = PVF 层标签，勿改名。area0 的 HendonMyre.tscn 不受影响。
 [gd_scene format=3]
 
 [ext_resource type="Script" path="res://main/scene/HendonMyre/HendonMyre.gd" id="1"]
+[sub_resource type="CanvasItemMaterial" id="CanvasItemMaterial_naatp"]
+blend_mode = 1
+
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_q8dqc"]
 size = Vector2(91, 20)
 
@@ -21,41 +20,42 @@ z_index = -40
 scroll_scale = Vector2(0.5, 1)
 
 [node name="backstreetfar00_00" type="Sprite2D" parent="far" unique_id=435839154]
+position = Vector2(0, -120)
 texture = null
 centered = false
 
 [node name="backstreetfar00_01" type="Sprite2D" parent="far" unique_id=1181662163]
-position = Vector2(640, 0)
+position = Vector2(640, -120)
 texture = null
 centered = false
 
 [node name="backstreetfar00_02" type="Sprite2D" parent="far" unique_id=414154102]
-position = Vector2(1280, 0)
+position = Vector2(1280, -120)
 texture = null
 centered = false
 
 [node name="backstreetfar00_03" type="Sprite2D" parent="far" unique_id=1063635076]
-position = Vector2(1920, 0)
+position = Vector2(1920, -120)
 texture = null
 centered = false
 
 [node name="backstreetfar00_04" type="Sprite2D" parent="far" unique_id=1673463221]
-position = Vector2(2560, 0)
+position = Vector2(2560, -120)
 texture = null
 centered = false
 
 [node name="backstreetfar00_05" type="Sprite2D" parent="far" unique_id=738271783]
-position = Vector2(3200, 0)
+position = Vector2(3200, -120)
 texture = null
 centered = false
 
 [node name="backstreetfar00_06" type="Sprite2D" parent="far" unique_id=635668226]
-position = Vector2(3840, 0)
+position = Vector2(3840, -120)
 texture = null
 centered = false
 
 [node name="backstreetfar00_07" type="Sprite2D" parent="far" unique_id=1277448333]
-position = Vector2(4480, 0)
+position = Vector2(4480, -120)
 texture = null
 centered = false
 
@@ -64,31 +64,32 @@ z_index = -35
 scroll_scale = Vector2(0.9, 1)
 
 [node name="backstreetmid00_00" type="Sprite2D" parent="middle" unique_id=691413564]
+position = Vector2(0, -40)
 texture = null
 centered = false
 
 [node name="backstreetmid00_01" type="Sprite2D" parent="middle" unique_id=2011969315]
-position = Vector2(895, 0)
+position = Vector2(895, -40)
 texture = null
 centered = false
 
 [node name="backstreetmid00_02" type="Sprite2D" parent="middle" unique_id=966288081]
-position = Vector2(1790, 0)
+position = Vector2(1790, -40)
 texture = null
 centered = false
 
 [node name="backstreetmid00_03" type="Sprite2D" parent="middle" unique_id=56171459]
-position = Vector2(2685, 0)
+position = Vector2(2685, -40)
 texture = null
 centered = false
 
 [node name="backstreetmid00_04" type="Sprite2D" parent="middle" unique_id=140273967]
-position = Vector2(3580, 0)
+position = Vector2(3580, -40)
 texture = null
 centered = false
 
 [node name="backstreetmid00_05" type="Sprite2D" parent="middle" unique_id=438197349]
-position = Vector2(4475, 0)
+position = Vector2(4475, -40)
 texture = null
 centered = false
 
@@ -106,52 +107,27 @@ z_index = -35
 z_index = -30
 
 [node name="tile_00" type="Sprite2D" parent="tile" unique_id=298407945]
-position = Vector2(0, -42)
+position = Vector2(0, -70)
 texture = null
 centered = false
 
 [node name="tile_01" type="Sprite2D" parent="tile" unique_id=902154152]
-position = Vector2(224, -42)
+position = Vector2(224, -70)
 texture = null
 centered = false
 
 [node name="tile_02" type="Sprite2D" parent="tile" unique_id=1599118988]
-position = Vector2(448, -42)
+position = Vector2(448, -70)
 texture = null
 centered = false
 
 [node name="tile_03" type="Sprite2D" parent="tile" unique_id=561877501]
-position = Vector2(672, -42)
+position = Vector2(672, -70)
 texture = null
 centered = false
 
 [node name="tile_04" type="Sprite2D" parent="tile" unique_id=233725313]
-position = Vector2(896, -42)
-texture = null
-centered = false
-
-[node name="gfill_00_00" type="Sprite2D" parent="tile" unique_id=1810698783]
-position = Vector2(0, 558)
-texture = null
-centered = false
-
-[node name="gfill_00_01" type="Sprite2D" parent="tile" unique_id=2111529811]
-position = Vector2(224, 558)
-texture = null
-centered = false
-
-[node name="gfill_00_02" type="Sprite2D" parent="tile" unique_id=1197521093]
-position = Vector2(448, 558)
-texture = null
-centered = false
-
-[node name="gfill_00_03" type="Sprite2D" parent="tile" unique_id=1087250361]
-position = Vector2(672, 558)
-texture = null
-centered = false
-
-[node name="gfill_00_04" type="Sprite2D" parent="tile" unique_id=2039657027]
-position = Vector2(896, 558)
+position = Vector2(896, -70)
 texture = null
 centered = false
 
@@ -205,6 +181,7 @@ texture = null
 centered = false
 
 [node name="hmlight01_00" type="AnimatedSprite2D" parent="normal" unique_id=196880578]
+material = SubResource("CanvasItemMaterial_naatp")
 position = Vector2(429, -40)
 sprite_frames = null
 animation = &"idle"
@@ -266,7 +243,9 @@ horizontal_alignment = 1
 [node name="PlayerContainer" type="Node2D" parent="." unique_id=2013540115]
 
 [node name="Camera2D" type="Camera2D" parent="." unique_id=237758721]
-position = Vector2(559.5, 300)
+position = Vector2(559.5, 180)
+limit_top = -120
+limit_bottom = 480
 position_smoothing_enabled = true
 position_smoothing_speed = 8.0
 

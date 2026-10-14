@@ -1,15 +1,12 @@
-; 斯顿雪域（StormPass）—— P1 area3（副本门区2 D_StormPass2）骨架（T1-1）；
-; 内容由 bake_stormpass_scene.gd（SCENES 含 area3）离线烘焙进本文件 → 根节点 metadata/baked=true。
-; ⚠️ 未烘焙前直接运行也有完整行为（无 baked meta → 运行期现建 content + 出口区 + 副本门）。
-; 分组节点名 = PVF 层标签（4 区 map 实测集合），勿自创同义词、勿改名。
-; 层序映射（沿 area0 T0-4 定稿）：far/distantback -40 · middle/middleback -35 · tile -30 ·
-;   closeback -20 · close -15 · bottom -10 · normal 0 · near +10。
-; area3 raw = d_stormpass2.map：[tile] 5×emptytile + [extended tile] 20 条（同 area2 同构）·
-;   [background animation] 一条（far01-380[distantback]）· 摆件 7 条 · 无 NPC ·
-;   副本门行 town==-1 → DungeonGateArea 占位（运行期/bake_build 建，非 tscn 静态节点）。
 [gd_scene format=3]
 
 [ext_resource type="Script" path="res://main/scene/StormPass/StormPass.gd" id="1"]
+[sub_resource type="CanvasItemMaterial" id="CanvasItemMaterial_ftvjt"]
+blend_mode = 1
+
+[sub_resource type="CanvasItemMaterial" id="CanvasItemMaterial_mo3hx"]
+blend_mode = 1
+
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_sll6q"]
 size = Vector2(20, 124)
 
@@ -26,21 +23,22 @@ z_index = -40
 scroll_scale = Vector2(0.5, 1)
 
 [node name="far01-380_00" type="Sprite2D" parent="far" unique_id=913173088]
+position = Vector2(0, -420)
 texture = null
 centered = false
 
 [node name="far01-380_01" type="Sprite2D" parent="far" unique_id=423884457]
-position = Vector2(721, 0)
+position = Vector2(721, -420)
 texture = null
 centered = false
 
 [node name="far01-380_02" type="Sprite2D" parent="far" unique_id=1850187785]
-position = Vector2(1442, 0)
+position = Vector2(1442, -420)
 texture = null
 centered = false
 
 [node name="far01-380_03" type="Sprite2D" parent="far" unique_id=855519344]
-position = Vector2(2163, 0)
+position = Vector2(2163, -420)
 texture = null
 centered = false
 
@@ -62,102 +60,102 @@ z_index = -35
 z_index = -30
 
 [node name="xtile_00_00" type="Sprite2D" parent="tile" unique_id=614102271]
-position = Vector2(0, 278)
+position = Vector2(0, 320)
 texture = null
 centered = false
 
 [node name="xtile_00_01" type="Sprite2D" parent="tile" unique_id=1904884113]
-position = Vector2(224, 278)
+position = Vector2(224, 320)
 texture = null
 centered = false
 
 [node name="xtile_00_02" type="Sprite2D" parent="tile" unique_id=685200159]
-position = Vector2(448, 278)
+position = Vector2(448, 320)
 texture = null
 centered = false
 
 [node name="xtile_00_03" type="Sprite2D" parent="tile" unique_id=2015363443]
-position = Vector2(672, 278)
+position = Vector2(672, 320)
 texture = null
 centered = false
 
 [node name="xtile_00_04" type="Sprite2D" parent="tile" unique_id=1407321880]
-position = Vector2(896, 278)
+position = Vector2(896, 320)
 texture = null
 centered = false
 
 [node name="xtile_01_00" type="Sprite2D" parent="tile" unique_id=250551105]
-position = Vector2(0, 438)
+position = Vector2(0, 440)
 texture = null
 centered = false
 
 [node name="xtile_01_01" type="Sprite2D" parent="tile" unique_id=2076211466]
-position = Vector2(224, 438)
+position = Vector2(224, 440)
 texture = null
 centered = false
 
 [node name="xtile_01_02" type="Sprite2D" parent="tile" unique_id=238660155]
-position = Vector2(448, 438)
+position = Vector2(448, 440)
 texture = null
 centered = false
 
 [node name="xtile_01_03" type="Sprite2D" parent="tile" unique_id=1761623894]
-position = Vector2(672, 438)
+position = Vector2(672, 440)
 texture = null
 centered = false
 
 [node name="xtile_01_04" type="Sprite2D" parent="tile" unique_id=1616922828]
-position = Vector2(896, 438)
+position = Vector2(896, 440)
 texture = null
 centered = false
 
 [node name="xtile_02_00" type="Sprite2D" parent="tile" unique_id=1087901910]
-position = Vector2(0, 598)
+position = Vector2(0, 560)
 texture = null
 centered = false
 
 [node name="xtile_02_01" type="Sprite2D" parent="tile" unique_id=2130503838]
-position = Vector2(224, 598)
+position = Vector2(224, 560)
 texture = null
 centered = false
 
 [node name="xtile_02_02" type="Sprite2D" parent="tile" unique_id=200573144]
-position = Vector2(448, 598)
+position = Vector2(448, 560)
 texture = null
 centered = false
 
 [node name="xtile_02_03" type="Sprite2D" parent="tile" unique_id=351125071]
-position = Vector2(672, 598)
+position = Vector2(672, 560)
 texture = null
 centered = false
 
 [node name="xtile_02_04" type="Sprite2D" parent="tile" unique_id=948596878]
-position = Vector2(896, 598)
+position = Vector2(896, 560)
 texture = null
 centered = false
 
 [node name="xtile_03_00" type="Sprite2D" parent="tile" unique_id=2060828723]
-position = Vector2(0, 758)
+position = Vector2(0, 680)
 texture = null
 centered = false
 
 [node name="xtile_03_01" type="Sprite2D" parent="tile" unique_id=724961730]
-position = Vector2(224, 758)
+position = Vector2(224, 680)
 texture = null
 centered = false
 
 [node name="xtile_03_02" type="Sprite2D" parent="tile" unique_id=512752649]
-position = Vector2(448, 758)
+position = Vector2(448, 680)
 texture = null
 centered = false
 
 [node name="xtile_03_03" type="Sprite2D" parent="tile" unique_id=1565422682]
-position = Vector2(672, 758)
+position = Vector2(672, 680)
 texture = null
 centered = false
 
 [node name="xtile_03_04" type="Sprite2D" parent="tile" unique_id=435307259]
-position = Vector2(896, 758)
+position = Vector2(896, 680)
 texture = null
 centered = false
 
@@ -180,6 +178,8 @@ texture = null
 centered = false
 
 [node name="stormbattlegaterightlightr_01" type="AnimatedSprite2D" parent="normal" unique_id=886477338]
+modulate = Color(1, 1, 1, 0.39215687)
+material = SubResource("CanvasItemMaterial_ftvjt")
 position = Vector2(53, 448)
 sprite_frames = null
 animation = &"idle"
@@ -191,6 +191,8 @@ texture = null
 centered = false
 
 [node name="stormbattlegateleftlightr_03" type="AnimatedSprite2D" parent="normal" unique_id=1091991945]
+modulate = Color(1, 1, 1, 0.39215687)
+material = SubResource("CanvasItemMaterial_mo3hx")
 position = Vector2(40, 306)
 sprite_frames = null
 animation = &"idle"
@@ -216,6 +218,10 @@ z_index = -15
 
 [node name="Camera2D" type="Camera2D" parent="." unique_id=1689123820]
 position = Vector2(559.5, 300)
+limit_left = 0
+limit_top = 0
+limit_right = 1120
+limit_bottom = 823
 position_smoothing_enabled = true
 position_smoothing_speed = 8.0
 

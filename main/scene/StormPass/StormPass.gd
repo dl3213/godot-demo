@@ -1,56 +1,17 @@
 extends Node2D
-# 斯顿雪域（StormPass）—— 第五个城镇子包（4 区 area0-3；PVF `(r)stormpass` 系 map 复刻）
-#
-# T0-5（本文件）：area0 内容 builder——消费 assets/manifest.json（T0-2）+ raw map 原文
-# （`assets/raw/stormpass.map`，PVF map 段落文本；T2-3 自 .tmp/stormpass_raw/ 出清），向 tscn 既有分组填充
-# extended tile 平铺 + 视差背景 + 摆件。area1-3 内容 = P1 按赫顿多区范式派生（本任务不建）。
-# T0-6/T0-7（同文件追加）：行走带 clamp（config walk_rects 并集）+ 相机 limit 独立标定（内容实测
-#   0..1558：top=视差顶对齐 / bottom=tile 8 行末；2026-10-11 问题③ 曾改 997 藏带下淡块、同日二修
-#   回滚——997 把相机 y 上限压到 697，下半区「相机不跟随」实锤为该修复引入的回归；详见常量注释）
-#   + 玩家生成（config spawn 三级范式）+ area0 NPC×4（manifest references.npc，
-#   NameTag/朝向/HendonMyre._make_npc_node 同款落位公式）。
-# T0-8b/T0-9（同文件追加）：BGM+环境音（config sound/env 的音频 id 经 SOUND_OGG 映射表 →
-#   AudioManager 单曲 playlist 轮播=循环 + EventBus.ambient_play 第 4 通道，离场停带双守卫）+
-#   出口框架（config movable → ExitArea_0..3 rect 零 mutation + exit_action 四态分发）。
-# P1（2026-10-11）：多区泛化——area1-3 tscn（StormPass_area{N}.tscn）+ AREA_SCENES 四区注册表 +
-#   区间传送 _goto_area（落点三级 land→目标 spawn→门行 door_land，绝不猜坐标）+ 副本门占位
-#   （config dungeon_gates 名表 + town==-1 movable 行 → DungeonGateArea → toast「猛毒雷鸣废墟：副本暂未开放」）+
-#   逐区 raw map/camera/BGM/NPC（AREA_RAW_MAP/AREA_VIEW_Y per-area 字典；SPAWN_POS/VIEW_TOP/BOTTOM 仅 area0）。
-#   exit_action 四态：skip（town==-1 副本门行）/ goto_area（town==5 且 AREA_SCENES.has）/
-#   goto_town（跨城白名单 CROSS_TOWNS=[2] 赫顿玛尔）/ placeholder（公会大厅 town==8 等占位）。
-# 范式 = `main/scene/HendonMyre/HendonMyre.gd`（无 class_name，extends Node2D，@export area_id 多区分发；
-#   manifest helpers/_make_prop_node/_play_animations 逐函数复刻，A9 语义不变）。
-#
-# ⚠️ 摆位事实源 = raw map 原文（**不是** manifest.placements）：manifest placements 跨全 4 区、
-#   不带 area 字段（t05_probe2 实测 gates 4 条摆放跨 (125,967)/(158,527)/(130,547)×2），
-#   area0 逐条坐标只有 raw map 的 [extended tile]/[animation]/[background animation] 段可信；
-#   manifest 只负责 references.til|ani → product（贴图/帧表）解析。
-# ⚠️ raw 路径在 assets/raw/（T0-1 自 pvfUtility 抽取，原在 .tmp/stormpass_raw/、T2-3 出清；
-#   assets/ 本地保留 git 忽略）。烘焙态（tscn 带 baked meta）运行期**不读 raw**——仅未烘焙/重跑
-#   builder 时消费；assets 缺失时 builder 降级为「无内容 + push_warning」（A9 单路不回落）。
+# 斯顿雪域四区：原生map/manifest建内容，config维护行走与相机，tscn保留编辑器摆位。
+# 2026-10-14截图返修：雪地224列宽/120行距，160高图片重叠40px；扩展首行world320。
+# 主区恢复PVF七个行走矩形，悬崖空隙不可走；相机独立按原游戏取景范围夹取。
+# 摆件=placement(x,y+80-z)+ANI IMAGE POS；背景=-40+ANI IMAGE POS。
+# 烘焙场景仅同步已确认属性，整体重建会覆盖用户微调。
 
 @export var area_id: int = 0
 
 ## ── T0-6：行走带/相机/出生点 config（areas[area_id] 是行走带/出口/出生点唯一事实源）──
 const AREAS_CONFIG_PATH := "res://config/stormpass_areas.json"
-## T0-6 相机纵向 limit（⚠️ 独立标定，绝不抄赫顿 0/600）：内容实测——
-##   bg far01 顶对齐 BG_Y=0 覆盖 0..999 → limit_top=0（bg 内容顶）。
-##   VIEW_BOTTOM=1558（tile 8 行末 278+8×160；2026-10-11 二修回滚）：问题③ 曾改 997 想藏带下
-##     row4-5 淡块，结果相机 y 上限 = 997−300 = 697 → 玩家下行过 697 后相机冻结、角色沉向屏底
-##     （y915=屏 518=HUD 顶，半身入 HUD）——用户复报「这片区域相机不跟随」实锤为该修复引入的回归。
-##     回滚后相机 y=clampf(player.y,300,1258)：玩家 ≤1258 恒 = player.y 全程跟随居中（q2c 修前实测）；
-##     行走带 2026-10-11 用户授权扩至 1558（config 第 8 矩形 [40,915,2203,1558]，PVF 原底=915）
-##     → 1258..1558 段相机钉 1258、view 底 = 1558 恰贴 tile 底不露灰，玩家沉向屏底/HUD 带
-##     （带底取舍：屏幕 600=底边，q3_bottom_1558 待人工对照；如观感不佳收第 8 条底值即可
-##     ——全身位于 HUD 顶之上的极值 = 1476，改 config 一处 + 门禁复跑）。
-##   带下 997..1215 条带（row4-5 雪地接缝/淡块）重新可见——用户已拍「算了地板先这样」接受。
-##   viewport 极值校验：x=[40,2203] ⊆ tile 全宽 0..2240；y 跟随 clamp [300,1258] →
-##     实际相机 ≤1258 → view ∈ [54,654]..[958,1558] ⊆ bg[0,999]∪tile[278,1558] → 不露灰。
-##   band y 跨 1204（354..1558，扩界后）+ 头顶 NameTag/脚下余量 ≈1264 > 视口 600 → 固定 y 取景不可行 →
-##   相机 y 垂直跟随玩家（_process，clamp [半视口, VIEW_BOTTOM-半视口]）。
-const VIEW_TOP := 0
-const VIEW_BOTTOM := 1558
-## 视口高（project.godot 1119×600）；垂直跟随半高 = VIEW_H/2（相机 y clamp 内缩量）
+## 默认取景边界仅作config缺项兼容；实际每区view_y/camera_x独立维护。
+const VIEW_TOP := 120
+const VIEW_BOTTOM := 1155
 const VIEW_H := 600.0
 ## T0-6 出生点 A9 兜底（config spawn 缺失才用；与 config area0 spawn 同值，推导链见 config spawn_note）
 const SPAWN_POS := Vector2(1966, 804)
@@ -75,119 +36,69 @@ var _toast_layer: CanvasLayer = null
 var _exit_rows: Array = []
 var _exit_areas: Array[Area2D] = []
 var _exits_wired := false
-## P1：逐区相机纵向 limit 实值（AREA_VIEW_Y[area_id] → _ready 赋值；_process clamp 消费）
-var _view_top := 0.0
-var _view_bottom := 1558.0
-## P1：烘焙侧标记（bake_build 置 true → 副本门 Area2D 不连线——连接随 pack 存进 tscn 语义不稳，
-##   统一由运行时 _wire_baked_signals 补；与出口区「本就不连线」同思路不同机制）
+var _view_top := 120.0
+var _view_bottom := 1155.0
 var _baking := false
-## P1：副本门占位防重入（玩家驻留门区时只 toast 一次；HendonMyre 同款护栏）
 var _dungeon_gate_inside := false
+var _frame_sprites: Array[AnimatedSprite2D] = []
+var _last_walk_position := Vector2.ZERO
+var _last_walk_player_id := 0
+var _ground_shift := 0.0
 
-## ── 数据源（唯一）──
 const MANIFEST_PATH := "res://main/scene/StormPass/assets/manifest.json"
-# raw map 按区查 AREA_RAW_MAP（P1 四区四图；无独立常量——消费方 area_id 分发）
-
-## ── tile 落位（y 锚点定夺 2026-10-11，双重验证）──
-## EXT_ROW0_Y=278 = 赫顿 [tile] 锚点 TILE_Y(-42) + 斯顿 [tile] emptytile 的 passGrid 20×16=320：
-##   验证① area2（同构 2 行 ext）行走带 y 353..583 ⊇ 行窗 278..598；A=-42 与 D=478 均不可行
-##   验证② area0 行窗 278..1558 ⊇ 行走带（PVF 354..915 → 2026-10-11 扩界 354..1558，恰与行窗底齐平）；
-##     地面接缝 918≈915(3px)、438≈444(6px)（PVF 带底时代的标定记录，接缝事实不变）
-## 残留 gap（写报告不阻塞）：行窗口分析 [284,287]、col9 未调和区 ≤213px、hm01 passGrid≠图高、C=300 备选。
-## 网格 = row-major，cols = raw [tile] 段条数（area0 实测 10；「base 列数决定延伸列数」赫顿同语义）；
-##   行主序 i → row=i/cols col=i%cols；单格 224×160（manifest til rect 实测全 224×160）。
+## 雪地160高图块实际每行推进120，末40像素由下一行覆盖。
 const TILE_W := 224.0
-const TILE_H := 160.0
-const EXT_ROW0_Y := 278.0
-## map `[background pos]`（raw L3-4 实测 80；manifest mapMeta."0".backgroundPos 同值）——
-##   props 相对地图基准，渲染 +MAP_Y（HendonMyre A3 同款公式）。
+const TILE_H := 120.0
+const EXT_ROW0_Y := 320.0
 const MAP_Y := 80.0
-## 背景顶对齐 y=0（HendonMyre A2 同范式）：far01 高 999 → 覆盖 0..999；walk 扩界后 354..1558
-##   超出 bg 的 999..1558 段由 tile 层 278..1558 遮挡（bg 只承担上半视差；tile 已知缝隙在低取景
-##   会透缺口 → P3 目检项）。若用 .ani imagePos.y=-200 → 底 799 更窄（报告记录此取舍）。
-const BG_Y := 0.0
-## 视差底图铺满「地图宽 + 一屏」（HendonMyre 同值 1119 = project.godot viewport 宽）
+const BG_Y := -40.0
 const VIEW_W := 1119.0
-
-## ── T0-8b：BGM + 环境音常量 ──
-## 音频 id → ogg 散文件唯一映射表（config 只存 PVF [sound]/env 的 id，绝不存路径；config JSON 零改动）：
-##   M_STORMPASS → 客户端根 audio.xml `MUSIC ID=M_STORMPASS FILE=music\storm_pass.ogg`
-##     （散文件不打包 NPK——Lorien 素材来源.md「BGM 破案」同规律）→ assets/bgm/storm_pass.ogg；
-##   AMB_SNOWWIND_01 → 客户端 SoundPacks 抽出散文件 → assets/bgm/amb_snowwind_01.ogg（计划 A5 口径）。
-## A9 单路：id 不在表/文件缺失 → push_warning 不播不回落（该音轨静默）。
 const SOUND_OGG := {
 	"M_STORMPASS": "res://main/scene/StormPass/assets/bgm/storm_pass.ogg",
-	# P1：area1 门区 BGM（PVF gate_storm.map [sound] 唯一 id；客户端 music\gate_new.ogg
-	#   ——赫顿 A5（BGM_PATH_A5）/西海岸 同文件各存一份，斯顿自包含同款复制入 assets/bgm/）
 	"M_GATE_NEW": "res://main/scene/StormPass/assets/bgm/gate_new.ogg",
 	"AMB_SNOWWIND_01": "res://main/scene/StormPass/assets/bgm/amb_snowwind_01.ogg",
 }
-## 淡入秒数 = 洛兰/HendonMyre._start_bgm 同值 1.5（环境音 -14dB 目标音量在 AudioManager._on_ambient_play 内写死）
 const BGM_FADE_IN := 1.5
-## 离场停带淡出 = HendonMyre._on_before_exit 同值 0.5
 const BGM_FADE_OUT := 0.5
-
-## ── T2-2 进城插画 + 标题（首次进入 area0 时叠加 ~2s，非跨城/跨区传送落位；HendonMyre T3-1 逐点复刻）──
-## 素材溯源（PVF 原文）：town/stormpass.twn `[cutscene image]` → `Map/CutScene/StormPass.img` 帧 0
-##   + town/title/stormpass.ani `[FRAME000][IMAGE]` → `Map/Title/Townstormpass.img` 帧 0（[FRAME MAX] 1）
-## 提取链（.tmp/extract_t22.gd，extract_t31.gd 范式）：客户端 ImagePacks2
-##   sprite_map_cutscene_output/…/stormpass.img + sprite_map_title_output/…/townstormpass.img
-##   → DnfImgDecoder 逐帧 PNG → assets/cutscene/cutscene_png|title_png/（各 1 帧）。
-## A9 单路：文件缺失/解码失败 → push_warning 跳过，无回落（该次进城无插画）。
 const CUTSCENE_PNG := "res://main/scene/StormPass/assets/cutscene/cutscene_png/cutscene_f000.png"
 const TITLE_PNG := "res://main/scene/StormPass/assets/cutscene/title_png/title_f000.png"
-
-## ── T0-9：出口分发常量 ──
-## 本城 id（config scene_town；"goto_town" 分发判据——town != 本城 = 跨城）
 const TOWN_STORMPASS := 5
-## ── T0-10：跨城真跳（赫顿玛尔 area8；PVF 原生双向 (2,8)↔(5,0)）──
-## 目标场景 = HendonMyre_area8.tscn（同一 HendonMyre.gd、@export area_id=8 分发；**不是** area0 的
-##   HendonMyre.tscn——落点 override (200,290) 是赫顿 areas[8].spawn，落 area0 会把人放错城区；
-##   路径注册 = HendonMyre.AREA_SCENES[8] 同值）；scene_id = "hendonmyre_area8"
-##   （HendonMyre._area_scene_id 同约定：area0 才叫 "hendonmyre"，其余 "hendonmyre_area{N}"）。
 const HENDON_AREA8_SCENE := "res://main/scene/HendonMyre/HendonMyre_area8.tscn"
-## 落点 spawn 事实源 = 赫顿自己的 config（跨城落点只能读目标城 config——WestCoast._return_spawn
-##   读本城行 land 字段、HendonMyre.area_land_override 读目标区 spawn；本城 (2,8) 行无 land
-##   → 走「目标区 spawn」同语义：读 hendonmyre_areas.json areas[to.area].spawn，绝不硬编码）。
 const HENDON_AREAS_CONFIG_PATH := "res://config/hendonmyre_areas.json"
-## 本城已建区注册表（HendonMyre.AREA_SCENES 同位范式；P1 四区全注册 → "goto_area" 真传送）。
-## scene_id 约定：area0="stormpass"、其余 "stormpass_area{N}"（_area_scene_id 同款赫顿约定）。
 const AREA_SCENES: Dictionary = {
 	0: "res://main/scene/StormPass/StormPass.tscn",
 	1: "res://main/scene/StormPass/StormPass_area1.tscn",
 	2: "res://main/scene/StormPass/StormPass_area2.tscn",
 	3: "res://main/scene/StormPass/StormPass_area3.tscn",
 }
-## P1：跨城真跳白名单（town 值；town==TOWN_STORMPASS 之外只有白名单里的才 goto_town，
-##   其余——公会大厅 town==8 等——一律 placeholder 占位，area1 (8,1) 行即此例）。
-const CROSS_TOWNS: Array[int] = [2]  # 2=赫顿玛尔（(2,8)↔(5,0) PVF 原生双向，T0-10）
-## P1：逐区 raw map（四区四图，绝不共用；缺条目 = A9 告警不建内容）：
-##   area1 gate_storm.map（门区，Seria 房改造）/ area2 d_stormpass.map / area3 d_stormpass2.map（副本门区）。
+const CROSS_TOWNS: Array[int] = [2]
 const AREA_RAW_MAP := {
 	0: "res://main/scene/StormPass/assets/raw/stormpass.map",
 	1: "res://main/scene/StormPass/assets/raw/gate_storm.map",
 	2: "res://main/scene/StormPass/assets/raw/d_stormpass.map",
 	3: "res://main/scene/StormPass/assets/raw/d_stormpass2.map",
 }
-## P1：逐区相机纵向 limit（area0=VIEW_TOP/VIEW_BOTTOM 内容实测 0/1558（T0-6 二修定稿）；
-##   area1-3 门区/副本门区视差高 ≤600 → 0/600（赫顿同款）。⚠️ 绝不把 area0 的 0/1558 复用到其他区
-##   ——area1 walk 底 382、area2/3 walk 底 583，1558 会让相机钉在内容带下方露灰。
+## 默认画幅：雪村纵向跟随；门房固定；副本入口同样允许纵向取景。
 const AREA_VIEW_Y := {
 	0: [VIEW_TOP, VIEW_BOTTOM],
 	1: [0, 600],
-	2: [0, 600],
-	3: [0, 600],
+	2: [0, 823],
+	3: [0, 823],
 }
 
 
 func _ready() -> void:
+	# 玩家先应用输入位移，场景随后夹取；避免每帧越界一小步。
+	process_priority = 100
 	_camera.make_current()  # scene/AGENTS：每个场景 _ready 显式激活相机
 	# T0-6：config → 行走带 → 相机 limit（x=包络同源 / y=逐区标定 AREA_VIEW_Y[area_id]）→ 内容+NPC → 玩家生成
 	_areas_cfg = load_areas(AREAS_CONFIG_PATH)
 	_resolve_walk_rect()
-	_camera.limit_left = int(_walk_rect.position.x)
-	_camera.limit_right = int(_walk_rect.end.x)
-	var vy: Array = AREA_VIEW_Y.get(area_id, [VIEW_TOP, VIEW_BOTTOM])
+	var area := _scene_area_dict(_areas_cfg)
+	var cx: Array = area.get("camera_x", [_walk_rect.position.x, _walk_rect.end.x])
+	_camera.limit_left = int(cx[0])
+	_camera.limit_right = int(cx[1])
+	var vy: Array = area.get("view_y", AREA_VIEW_Y.get(area_id, [VIEW_TOP, VIEW_BOTTOM]))
 	_view_top = float(vy[0])
 	_view_bottom = float(vy[1])
 	_camera.limit_top = int(_view_top)
@@ -199,11 +110,17 @@ func _ready() -> void:
 		get_tree().create_timer(0.15).timeout.connect(_wire_baked_signals, CONNECT_ONE_SHOT)
 	else:
 		_build_scene_content()  # T0-5 内容（tile/背景/摆件）+ T0-7 NPC×4（_build_npcs）
-	_play_animations()      # 摆件 + NPC 的 AnimatedSprite2D 统一播 idle（烘焙态同样需要：tscn 只存帧不存播放态）
+	_setup_prop_graphics()
+	_play_animations()      # 烘焙态同样需要恢复播放与原生帧色
 	# T2-2：进区前捕获 override（非 (-1,-1) = 从别的斯顿区/赫顿玛尔传送来 → 不播进城插画；
 	#   HendonMyre._ready 同款语义——flag 存放处 = Global.player_spawn_override，_spawn_player 取用即复位）
 	var came_with_override := Global.player_spawn_override != Vector2(-1, -1)
 	_spawn_player()         # T0-6：override → config spawn → SPAWN_POS（三级范式）
+	_player_instance.position = _clamp_to_walk(_player_instance.position)
+	_reset_walk_position()
+	_update_camera_position()
+	_camera.reset_smoothing()
+	RenderingServer.frame_pre_draw.connect(_snap_parallax_offsets)
 	call_deferred("_bind_hud")
 	# T0-8b：BGM（config sound[0] id → SOUND_OGG → AudioManager 单曲 playlist 轮播=循环）
 	#   + 环境音（config env id → EventBus.ambient_play 第 4 通道）；音频只在 _ready 末段（内容/玩家就绪后）
@@ -214,6 +131,7 @@ func _ready() -> void:
 	if not baked:
 		_setup_exits()
 		_setup_dungeon_gate_areas()
+	_sync_ground_origin()
 	if area_id == 0 and not came_with_override:
 		_play_entering_title()  # T2-2（HendonMyre._ready 同位：BGM/出口接线之后、_ready 末段）
 
@@ -296,6 +214,7 @@ static func _parse_raw_map(text: String) -> Dictionary:
 						"layer": parts[1].replace("`", "").replace("[", "").replace("]", ""),
 						"x": parts[2].strip_edges().to_float(),
 						"y": parts[3].strip_edges().to_float(),
+						"z": parts[4].strip_edges().to_float() if parts.size() > 4 else 0.0,
 						# parts[4]=placement.z：语义未验证（backedge3 z=840 异常）→ 忽略，HendonMyre 同决策
 					})
 	# bg 收尾 flush（最后一条 [ani info]）
@@ -318,7 +237,7 @@ static func _norm_key(ref: String) -> String:
 
 
 ## [extended tile] → tile 层平铺（Sprite2D，centered=false；emptytile/emptytileex 跳过计数）。
-## area0 实测 80 条 → 跳 10 EMP → 实铺 70（计划口径 84，差异写报告）。
+## 图块顺序与占位均保留；每行覆盖前一行底部40像素。
 func _build_tiles(mf: Dictionary, parsed: Dictionary) -> int:
 	var til := _refs(mf, "til")
 	var cols: int = int(parsed.get("cols", 0))
@@ -347,7 +266,8 @@ func _build_tiles(mf: Dictionary, parsed: Dictionary) -> int:
 					s.name = "xtile_%02d_%02d" % [row, col]
 					s.texture = tex
 					s.centered = false
-					s.position = Vector2(col * TILE_W, EXT_ROW0_Y + row * TILE_H)
+					var area := _scene_area_dict(_areas_cfg)
+					s.position = Vector2(col * TILE_W, float(area.get("tile_origin_y", EXT_ROW0_Y)) + row * float(area.get("tile_step_y", TILE_H)))
 					$tile.add_child(s)
 					count += 1
 		# 行主序推进（row=i/cols col=i%cols 等价；避免 INTEGER_DIVISION 警告）
@@ -360,7 +280,7 @@ func _build_tiles(mf: Dictionary, parsed: Dictionary) -> int:
 
 ## [background animation] → 视差底图逐条平铺（P1：bg 数组循环——area0 1 条 [distantback]→far 行为不变；
 ##   area2 两条 far[distantback]→far + mid[middleback]→middle；area3 一条 far01-380→far）。
-## 横铺满地图宽+一屏（VIEW_W）；顶对齐 BG_Y=0。
+## 横铺满地图宽+一屏（VIEW_W），纵向基准由config独立维护。
 func _build_background(mf: Dictionary, parsed: Dictionary) -> int:
 	var count := 0
 	var ani := _refs(mf, "ani")
@@ -396,7 +316,7 @@ func _build_background(mf: Dictionary, parsed: Dictionary) -> int:
 			s.name = "%s_%02d" % [base, i]
 			s.texture = tex
 			s.centered = false
-			s.position = Vector2(img_pos.x + i * w, BG_Y)  # 顶对齐 BG_Y=0（忽略 imagePos.y，见常量注释）
+			s.position = Vector2(img_pos.x + i * w, float(_scene_area_dict(_areas_cfg).get("background_y", BG_Y)) + img_pos.y)
 			parent.add_child(s)
 			count += 1
 	return count
@@ -426,7 +346,7 @@ func _build_props(mf: Dictionary, parsed: Dictionary) -> int:
 		if node == null:
 			continue
 		node.name = "%s_%02d" % [key.get_file().get_basename(), idx]
-		node.position = Vector2(float(p.get("x", 0.0)), float(p.get("y", 0.0)) + MAP_Y) + _image_pos(ad)
+		node.position = Vector2(float(p.get("x", 0.0)), float(p.get("y", 0.0)) + MAP_Y - float(p.get("z", 0.0))) + _image_pos(ad)
 		parent.add_child(node)
 		count += 1
 	return count
@@ -526,15 +446,160 @@ func _play_animations() -> void:
 		child.play("idle")
 
 
+## 烘焙节点恢复原生ANI帧色/加法材质，绑定时保留建筑根位置。
+func _setup_prop_graphics() -> void:
+	_frame_sprites.clear()
+	var mf := ConfigStore.read_dict_optional(MANIFEST_PATH)
+	var ani := _refs(mf, "ani")
+	var raw := ConfigStore.read_text_optional(str(AREA_RAW_MAP.get(area_id, "")))
+	var parsed := _parse_raw_map(raw)
+	var index := -1
+	for p: Dictionary in parsed.get("anim", []):
+		index += 1
+		var key := _norm_key(str(p["ref"]))
+		var node := get_node_or_null("%s/%s_%02d" % [p["layer"], key.get_file().get_basename(), index])
+		if not node is Sprite2D and not node is AnimatedSprite2D:
+			continue
+		var frames: Array = ani.get(key, {}).get("frames", [])
+		if frames.is_empty():
+			continue
+		node.set_meta("native_frames", frames)
+		if node is AnimatedSprite2D:
+			_frame_sprites.append(node)
+			_sync_prop_frame(node)
+		else:
+			_apply_prop_color(node, frames[0], 0.0, frames[0])
+
+
+func _sync_prop_frame(sprite: AnimatedSprite2D) -> void:
+	var frames: Array = sprite.get_meta("native_frames", [])
+	if frames.is_empty():
+		return
+	var index := mini(sprite.frame, frames.size() - 1)
+	var next := (index + 1) % frames.size()
+	_apply_prop_color(sprite, frames[index], sprite.frame_progress, frames[next])
+	var origin: Array = frames[0].get("imagePos", [0, 0])
+	var current: Array = frames[index].get("imagePos", origin)
+	sprite.offset = Vector2(float(current[0]) - float(origin[0]), float(current[1]) - float(origin[1]))
+
+
+func _apply_prop_color(sprite: CanvasItem, frame: Dictionary, progress: float, next: Dictionary) -> void:
+	var rgba: Array = frame.get("rgba", [255, 255, 255, 255])
+	var color := Color(float(rgba[0])/255.0, float(rgba[1])/255.0, float(rgba[2])/255.0, float(rgba[3])/255.0)
+	if frame.get("interpolation", false):
+		var nr: Array = next.get("rgba", [255, 255, 255, 255])
+		color = color.lerp(Color(float(nr[0])/255.0, float(nr[1])/255.0, float(nr[2])/255.0, float(nr[3])/255.0), progress)
+	sprite.modulate = color
+	if frame.get("effect") == "LINEARDODGE":
+		if not sprite.material is CanvasItemMaterial or (sprite.material as CanvasItemMaterial).blend_mode != CanvasItemMaterial.BLEND_MODE_ADD:
+			var material := CanvasItemMaterial.new()
+			material.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
+			sprite.material = material
+	else:
+		sprite.material = null
+
+
 ## ── T0-6：行走带 / 相机跟随 / 玩家生成（WestCoast/HendonMyre 范式；area0 独立标定）──
 func _process(_delta: float) -> void:
+	for sprite in _frame_sprites:
+		if is_instance_valid(sprite):
+			_sync_prop_frame(sprite)
 	if is_instance_valid(_player_instance):
-		_player_instance.position = _clamp_to_walk(_player_instance.position)
-		# 相机：x 恒随玩家（limit 与 clamp 同源包络）；y 跟随 + 半视口内缩（band 跨 561+头顶余量
-		# ≈703 > 视口 600，固定 y 取景不可行——常量注释有完整推导）
-		_camera.position.x = _player_instance.position.x
-		_camera.position.y = clampf(_player_instance.position.y,
-			_view_top + VIEW_H * 0.5, _view_bottom - VIEW_H * 0.5)
+		if _last_walk_player_id != _player_instance.get_instance_id():
+			_player_instance.position = _clamp_to_walk(_player_instance.position)
+			_reset_walk_position()
+		_player_instance.position = _move_inside_walk(_last_walk_position, _player_instance.position)
+		_last_walk_position = _player_instance.position
+		_sync_ground_origin()
+		_update_camera_position()
+
+
+## 出生/明确传送可重置起点；正常输入不能用最近矩形投影，避免跨崖闪现。
+func _reset_walk_position() -> void:
+	_last_walk_position = _player_instance.position
+	_last_walk_player_id = _player_instance.get_instance_id()
+
+
+## PVF actor原点是地面，玩家根是身体参考中心。只在雪地三区转换，保持本地走带原值。
+## Stay IMAGE POS + body reference center 是现有角色渲染的DNF坐标转换；不取跳跃/当前帧脚底。
+func _sync_ground_origin() -> void:
+	if area_id == 1:
+		return
+	if not _player_instance.get("_body_ref_ready"):
+		return
+	var center: Vector2 = _player_instance.get("_body_ref_center")
+	var clips: Dictionary = _player_instance.get("_anim_clips_data")
+	var default_anim: String = _player_instance.get("_default_anim")
+	var image_pos: Array = clips[default_anim]["image_pos"]
+	var shift := MAP_Y + center.y + float(image_pos[1])
+	var delta := shift - _ground_shift
+	if is_zero_approx(delta):
+		return
+	_player_container.position.y += delta
+	# 玩家整体世界坐标变化，出口的物理坐标同量转换；PVF rect和本地出生点不改。
+	for node in get_children():
+		if node is Area2D and (String(node.name).begins_with("ExitArea_") or String(node.name).begins_with("DungeonGateArea")):
+			node.position.y += delta
+	_ground_shift = shift
+
+
+## 求线段从合法起点能连续走到的最远点：合并矩形内的参数区间，绝不跨越空白。
+func _clip_walk_segment(start: Vector2, end: Vector2) -> Vector2:
+	var movement := end - start
+	var intervals: Array[Vector2] = []
+	for rect in _walk_rects:
+		var lo := 0.0
+		var hi := 1.0
+		var valid := true
+		for axis in 2:
+			if is_zero_approx(movement[axis]):
+				if start[axis] < rect.position[axis] - 0.001 or start[axis] > rect.end[axis] + 0.001:
+					valid = false
+					break
+			else:
+				var a := (rect.position[axis] - start[axis]) / movement[axis]
+				var b := (rect.end[axis] - start[axis]) / movement[axis]
+				lo = maxf(lo, minf(a, b))
+				hi = minf(hi, maxf(a, b))
+		if valid and hi >= lo:
+			intervals.append(Vector2(lo, hi))
+	intervals.sort_custom(func(a: Vector2, b: Vector2) -> bool: return a.x < b.x)
+	var reach := 0.0
+	for interval in intervals:
+		if interval.x > reach + 0.00001:
+			break
+		reach = maxf(reach, interval.y)
+	return start + movement * clampf(reach, 0.0, 1.0)
+
+
+## 先截住越界位移，再沿边界滑动；两个轴顺序择近，不把角色推到另一层平台。
+func _move_inside_walk(start: Vector2, end: Vector2) -> Vector2:
+	var hit := _clip_walk_segment(start, end)
+	var remaining := end - hit
+	if remaining.is_zero_approx():
+		return end
+	var x_first := _clip_walk_segment(hit, hit + Vector2(remaining.x, 0))
+	x_first = _clip_walk_segment(x_first, x_first + Vector2(0, remaining.y))
+	var y_first := _clip_walk_segment(hit, hit + Vector2(0, remaining.y))
+	y_first = _clip_walk_segment(y_first, y_first + Vector2(remaining.x, 0))
+	return x_first if x_first.distance_squared_to(end) <= y_first.distance_squared_to(end) else y_first
+
+
+func _update_camera_position() -> void:
+	_camera.position.x = _player_instance.position.x
+	var follow: Dictionary = _scene_area_dict(_areas_cfg).get("camera_follow_y", {})
+	var half_height := get_viewport_rect().size.y * 0.5
+	var anchor := float(follow.get("anchor_y", half_height))
+	_camera.position.y = clampf(_player_instance.position.y + half_height - anchor,
+		_view_top + half_height, _view_bottom - half_height)
+
+
+## 整数采样防止半像素视差在两张相接背景之间露出细线。
+func _snap_parallax_offsets() -> void:
+	var left := -get_canvas_transform().origin.x
+	for name in ["far", "middle", "near"]:
+		var layer := get_node(NodePath(name)) as Parallax2D
+		layer.scroll_offset.x = fposmod(left * layer.scroll_scale.x, 1.0)
 
 
 ## 行走带解析（config areas[area_id]：walk_rect 包络 + walk_rects 多矩形并集；缺 → A9 告警不夹）
@@ -558,16 +623,18 @@ func _resolve_walk_rect() -> void:
 			_walk_rects = arr
 
 
-## 行走并集夹取（HendonMyre._clamp_to_walk 同款）：x 恒夹包络；y 夹「覆盖该 x 的矩形 y 并集」
+## 取覆盖当前x的最近合法y区间，保留平台之间的不可走空隙。
 func _clamp_to_walk(p: Vector2) -> Vector2:
 	var x := clampf(p.x, _walk_rect.position.x, _walk_rect.end.x)
-	var y_top := _walk_rect.position.y
-	var y_bot := _walk_rect.end.y
+	var closest_y := p.y
+	var distance := INF
 	for r in _walk_rects:
 		if x >= r.position.x and x <= r.end.x:
-			y_top = minf(y_top, r.position.y)
-			y_bot = maxf(y_bot, r.end.y)
-	return Vector2(x, clampf(p.y, y_top, y_bot))
+			var y := clampf(p.y, r.position.y, r.end.y)
+			if absf(y - p.y) < distance:
+				closest_y = y
+				distance = absf(y - p.y)
+	return Vector2(x, closest_y)
 
 
 ## 玩家生成（HendonMyre._spawn_player 同范式，三级：override → config spawn → SPAWN_POS；
@@ -915,6 +982,7 @@ func bake_build() -> void:
 	_baking = true  # 副本门 Area2D 不连线（连接存不进 tscn 语义 → 运行时 _wire_baked_signals 补）
 	_areas_cfg = load_areas(AREAS_CONFIG_PATH)
 	_build_scene_content()
+	_setup_prop_graphics()
 	var built := _build_exit_areas(_areas_cfg)
 	_setup_dungeon_gate_areas()
 	log.info("StormPass: bake_build 内容+出口区+副本门就绪 exit={}", built)
@@ -1076,12 +1144,12 @@ func _on_exit_body_entered(body: Node, row: Dictionary) -> void:
 			# / WestCoast._goto_hendonmyre 逐款：先置防重入 → 落点 override → ResourceLoader.CACHE_MODE_IGNORE
 			# 载 tscn → SceneManager.goto；失败路径复位 _transitioning 防卡死。
 			_transitioning = true
-			_goto_hendonmyre(row)
+			call_deferred("_goto_hendonmyre", row)
 		"goto_area":
 			# P1 T1-3 接线：真跳本城目标区（_goto_area：落点 override → 载 tscn → SceneManager.goto；
 			#   失败路径复位 _transitioning 防卡死——HendonMyre._goto_area 同款护栏）。
 			_transitioning = true
-			_goto_area(row)
+			call_deferred("_goto_area", row)
 		"placeholder":
 			_show_exit_toast(_exit_label(row))
 

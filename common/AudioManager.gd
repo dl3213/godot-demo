@@ -45,6 +45,7 @@ var _loop_sfx_id: int = -1
 # BGM 播放列表
 var _bgm_current_path: String = ""
 var _ambient_current_path: String = ""  # T3-2
+var _ambient_tween: Tween
 var _bgm_playlist: Array[String] = []
 var _bgm_playlist_index: int = -1
 var _bgm_playlist_fade_in: float = 2.0
@@ -318,19 +319,24 @@ func _on_ambient_play(path: String, fade_in: float = 1.5) -> void:
 	var audio := _load_audio(path)
 	if not audio:
 		return
+	if _ambient_tween != null and _ambient_tween.is_valid():
+		_ambient_tween.kill()
 	audio.loop = true
 	_ambient_current_path = path
 	ambient_player.stop()
 	ambient_player.stream = audio
 	ambient_player.volume_db = -80.0
 	ambient_player.play()
-	var tween := ambient_player.create_tween()
-	tween.tween_property(ambient_player, "volume_db", -14.0, fade_in).set_ease(Tween.EASE_OUT)
+	_ambient_tween = ambient_player.create_tween()
+	_ambient_tween.tween_property(ambient_player, "volume_db", -14.0, fade_in).set_ease(Tween.EASE_OUT)
 
 
 func _on_ambient_stop(fade_out: float = 1.0) -> void:
 	_ambient_current_path = ""
+	if _ambient_tween != null and _ambient_tween.is_valid():
+		_ambient_tween.kill()
 	if not ambient_player.playing:
 		return
-	var tween := ambient_player.create_tween()
-	tween.tween_property(ambient_player, "volume_db", -80.0, fade_out).set_ease(Tween.EASE_IN)
+	_ambient_tween = ambient_player.create_tween()
+	_ambient_tween.tween_property(ambient_player, "volume_db", -80.0, fade_out).set_ease(Tween.EASE_IN)
+	_ambient_tween.tween_callback(ambient_player.stop)

@@ -1,8 +1,3 @@
-; 西海岸（WestCoast）场景骨架（area_id 分发；11 区由此派生）
-; 层标签→z_index（back→front）：far -40 / middle -35 / near +10 / distantback -40 / middleback -35 /
-;   tile -30 / closeback -20 / close -15 / bottom -10 / below -5 / normal 0
-; 内容（tile/背景/摆件/NPC/出口区）由 tools/dnf/bake_westcoast_scene.gd 离线烘焙进本 tscn；
-; 运行期见 has_meta("baked") → 跳过现建，仅补出口信号连线。⚠️ 改 builder 后须重跑烘焙。
 [gd_scene format=3]
 
 [ext_resource type="Script" path="res://main/scene/WestCoast/WestCoast.gd" id="1_wc"]
@@ -22,11 +17,12 @@ z_index = -40
 scroll_scale = Vector2(0.5, 1)
 
 [node name="westfar00_00" type="Sprite2D" parent="far" unique_id=1922939547]
+position = Vector2(0, -120)
 texture = null
 centered = false
 
 [node name="westfar00_01" type="Sprite2D" parent="far" unique_id=111324408]
-position = Vector2(1188, 0)
+position = Vector2(1188, -120)
 texture = null
 centered = false
 
@@ -48,47 +44,33 @@ z_index = -35
 position = Vector2(0, 38)
 texture = null
 centered = false
+metadata/native_canvas_shift = Vector2(0, 0)
 
 [node name="tile" type="Node2D" parent="." unique_id=114660669]
 z_index = -30
 
 [node name="tile_00" type="Sprite2D" parent="tile" unique_id=1153662741]
-position = Vector2(0, -42)
+position = Vector2(0, -20)
 texture = null
 centered = false
 
 [node name="tile_01" type="Sprite2D" parent="tile" unique_id=1919931888]
-position = Vector2(224, -42)
+position = Vector2(224, -20)
 texture = null
 centered = false
 
 [node name="tile_02" type="Sprite2D" parent="tile" unique_id=170359394]
-position = Vector2(448, -42)
+position = Vector2(448, -20)
 texture = null
 centered = false
 
 [node name="tile_03" type="Sprite2D" parent="tile" unique_id=454150747]
-position = Vector2(672, -42)
+position = Vector2(672, -20)
 texture = null
 centered = false
 
-[node name="xtile_00" type="Sprite2D" parent="tile" unique_id=1610814584]
-position = Vector2(0, 478)
-texture = null
-centered = false
-
-[node name="xtile_01" type="Sprite2D" parent="tile" unique_id=1253689969]
-position = Vector2(224, 478)
-texture = null
-centered = false
-
-[node name="xtile_02" type="Sprite2D" parent="tile" unique_id=732520444]
-position = Vector2(448, 478)
-texture = null
-centered = false
-
-[node name="xtile_03" type="Sprite2D" parent="tile" unique_id=1183105553]
-position = Vector2(672, 478)
+[node name="floor_tail_04" type="Sprite2D" parent="tile" unique_id=333562957]
+position = Vector2(896, -20)
 texture = null
 centered = false
 
@@ -105,46 +87,55 @@ z_index = -10
 position = Vector2(821, -139)
 texture = null
 centered = false
+metadata/native_canvas_shift = Vector2(0, 0)
 
 [node name="skyclose00_00" type="Sprite2D" parent="bottom" unique_id=1526136427]
 position = Vector2(224, 157)
 texture = null
 centered = false
+metadata/native_canvas_shift = Vector2(0, 0)
 
 [node name="westile00_00" type="Sprite2D" parent="bottom" unique_id=1896830656]
 position = Vector2(0, 36)
 texture = null
 centered = false
+metadata/native_canvas_shift = Vector2(0, 0)
 
 [node name="westile01_00" type="Sprite2D" parent="bottom" unique_id=683381983]
 position = Vector2(224, 36)
 texture = null
 centered = false
+metadata/native_canvas_shift = Vector2(0, 0)
 
 [node name="westile02_00" type="Sprite2D" parent="bottom" unique_id=2100905673]
 position = Vector2(448, 36)
 texture = null
 centered = false
+metadata/native_canvas_shift = Vector2(0, 0)
 
 [node name="westile03_00" type="Sprite2D" parent="bottom" unique_id=789126384]
 position = Vector2(672, 36)
 texture = null
 centered = false
+metadata/native_canvas_shift = Vector2(0, 0)
 
 [node name="westnearship_00" type="Sprite2D" parent="bottom" unique_id=1717518540]
 position = Vector2(773, 64)
 texture = null
 centered = false
+metadata/native_canvas_shift = Vector2(0, 0)
 
 [node name="westile04_00" type="Sprite2D" parent="bottom" unique_id=1376153315]
 position = Vector2(591, 255)
 texture = null
 centered = false
+metadata/native_canvas_shift = Vector2(0, 0)
 
 [node name="westile05_00" type="Sprite2D" parent="bottom" unique_id=608338272]
 position = Vector2(896, 255)
 texture = null
 centered = false
+metadata/native_canvas_shift = Vector2(0, 0)
 
 [node name="below" type="Node2D" parent="." unique_id=159605262]
 z_index = -5
@@ -155,6 +146,7 @@ z_index = -5
 position = Vector2(507, 64)
 texture = null
 centered = false
+metadata/native_canvas_shift = Vector2(0, 0)
 
 [node name="NpcContainer" type="Node2D" parent="." unique_id=389966390]
 
@@ -185,11 +177,11 @@ horizontal_alignment = 1
 [node name="PlayerContainer" type="Node2D" parent="." unique_id=1524787117]
 
 [node name="Camera2D" type="Camera2D" parent="." unique_id=2115819204]
-position = Vector2(0, 300)
+position = Vector2(0, 180)
 limit_left = 0
-limit_top = 0
-limit_right = 3584
-limit_bottom = 600
+limit_top = -120
+limit_right = 1120
+limit_bottom = 480
 
 [node name="ExitArea_0" type="Area2D" parent="." unique_id=1854544819]
 collision_layer = 0

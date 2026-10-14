@@ -30,6 +30,7 @@ const SCRIPTS := [
 	"res://main/scene/StormPass/StormPass.gd",
 	"res://main/scene/Alfhlyra/Alfhlyra.gd",
 	"res://main/scene/Elvengard/Elvengard.gd",
+	"res://main/scene/HendonMyre/HendonMyre.gd",
 ]
 
 const SCENES := [
@@ -63,6 +64,17 @@ const SCENES := [
 	"res://main/scene/Elvengard/Elvengard.tscn",
 	"res://main/scene/Elvengard/Elvengard_area1.tscn",
 	"res://main/scene/Elvengard/Elvengard_area2.tscn",
+	"res://main/scene/HendonMyre/HendonMyre.tscn",
+	"res://main/scene/HendonMyre/HendonMyre_area1.tscn",
+	"res://main/scene/HendonMyre/HendonMyre_area2.tscn",
+	"res://main/scene/HendonMyre/HendonMyre_area3.tscn",
+	"res://main/scene/HendonMyre/HendonMyre_area4.tscn",
+	"res://main/scene/HendonMyre/HendonMyre_area5.tscn",
+	"res://main/scene/HendonMyre/HendonMyre_area6.tscn",
+	"res://main/scene/HendonMyre/HendonMyre_area7.tscn",
+	"res://main/scene/HendonMyre/HendonMyre_area8.tscn",
+	"res://main/scene/HendonMyre/HendonMyre_area9.tscn",
+	"res://main/scene/HendonMyre/HendonMyre_area10.tscn",
 ]
 
 ## 按**脚本文件名**认节点（不按节点名；敌人场景里节点也叫 HitboxDebug 但脚本是 EnemyHitboxDebug.gd）
