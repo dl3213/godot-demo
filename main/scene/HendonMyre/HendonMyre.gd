@@ -159,6 +159,8 @@ var _town_gate_inside := false
 ## 避免把 `body_entered.bind(row)` 这类带参 Callable 写进 tscn（PackedScene 存不了 bind 参数）。
 var _baking := false
 var _rgba_sprites: Array[AnimatedSprite2D] = []
+var _shonan_travel: Dictionary = {}
+var _shonan_travel_menu: PopupMenu
 
 
 func _ready() -> void:
@@ -202,6 +204,7 @@ func _ready() -> void:
 
 	# 动画节点统一播 idle（扫摆件 + T0-6 村民 NPC 的 AnimatedSprite2D）
 	_play_animations()
+	_setup_shonan_travel()
 
 	# 玩家生成（含 Global.player_spawn_override 取用即复位，Elvengard._spawn_player 同范式）
 	# 首次从任意区进入城镇播插画；同城与回程不重复。
@@ -946,6 +949,69 @@ func _start_bgm() -> void:
 
 
 ## 接棒场景已选择音轨；分别检查BGM与环境音归属，避免漏停或误停。
+func _setup_shonan_travel() -> void:
+	# 诺羽区域传送读取同一配置；保留既有烘焙NPC位置和朝向。
+	if area_id != 6:
+		return
+	var cfg := ConfigStore.read_dict("res://config/shonan_areas.json")
+	_shonan_travel = cfg.get("travel", {})
+	if area_id != int(_shonan_travel.get("hendon_area", -1)):
+		return
+	for npc in $NpcContainer.get_children():
+		if int(float(npc.get_meta("npc_id", -1))) != int(_shonan_travel["hendon_npc"]):
+			continue
+		var sprite := npc.get_node("Sprite") as AnimatedSprite2D
+		var texture := sprite.sprite_frames.get_frame_texture("idle", 0)
+		var visible := texture.get_image().get_used_rect()
+		var left := float(texture.get_width() - visible.end.x) if sprite.flip_h else float(visible.position.x)
+		var hit := Control.new()
+		hit.name = "TravelInteraction"
+		hit.position = sprite.position + Vector2(left, float(visible.position.y))
+		hit.size = Vector2(visible.size)
+		hit.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+		hit.mouse_filter = Control.MOUSE_FILTER_STOP
+		npc.add_child(hit)
+		hit.gui_input.connect(_on_shonan_travel_input)
+		return
+	push_warning("HendonMyre: 诺羽传送NPC缺失")
+
+
+func _on_shonan_travel_input(event: InputEvent) -> void:
+	if _transitioning or not (event is InputEventMouseButton):
+		return
+	var click := event as InputEventMouseButton
+	if not click.pressed or click.button_index != MOUSE_BUTTON_LEFT:
+		return
+	if _shonan_travel_menu == null:
+		_shonan_travel_menu = PopupMenu.new()
+		_shonan_travel_menu.add_item("区域传送：虚祖首都·素喃", 0)
+		_shonan_travel_menu.id_pressed.connect(_on_shonan_travel_selected)
+		add_child(_shonan_travel_menu)
+	_shonan_travel_menu.position = get_window().position + Vector2i(get_viewport().get_mouse_position())
+	_shonan_travel_menu.popup()
+	get_viewport().set_input_as_handled()
+
+
+func _on_shonan_travel_selected(_id: int) -> void:
+	if _transitioning:
+		return
+	_transitioning = true
+	call_deferred("_perform_shonan_travel")
+
+
+func _perform_shonan_travel() -> void:
+	var aid := int(_shonan_travel["shonan_area"])
+	var path := "res://main/scene/Shonan/Shonan%s.tscn" % ("" if aid == 0 else "_area%d" % aid)
+	var scene := load(path) as PackedScene
+	if scene == null:
+		push_error("HendonMyre: 素喃目标场景缺失")
+		_transitioning = false
+		return
+	var land: Array = _shonan_travel["to_shonan"]
+	Global.player_spawn_override = Vector2(float(land[0]), float(land[1]))
+	SceneManager.goto(scene.instantiate(), "shonan" if aid == 0 else "shonan_area%d" % aid)
+
+
 func _on_before_exit() -> void:
 	var successor := get_tree().current_scene
 	if successor != null and successor != self and successor.get_script() == get_script():

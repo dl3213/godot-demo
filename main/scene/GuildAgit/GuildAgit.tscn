@@ -1,0 +1,3172 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://main/scene/GuildAgit/GuildAgit.gd" id="1_town"]
+[sub_resource type="CanvasItemMaterial" id="CanvasItemMaterial_8342g"]
+blend_mode = 1
+
+[sub_resource type="CanvasItemMaterial" id="CanvasItemMaterial_0soon"]
+blend_mode = 1
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_edr0s"]
+size = Vector2(120, 50)
+
+[node name="GuildAgit" type="Node2D" unique_id=254766046]
+script = ExtResource("1_town")
+config_path = "res://config/guildagit_areas.json"
+metadata/baked = true
+
+[node name="far" type="Parallax2D" parent="." unique_id=575719623]
+z_index = -40
+
+[node name="middle" type="Parallax2D" parent="." unique_id=1300780479]
+z_index = -35
+
+[node name="near" type="Parallax2D" parent="." unique_id=1144949494]
+z_index = 10
+
+[node name="distantback" type="Node2D" parent="." unique_id=419592924]
+z_index = -40
+
+[node name="middleback" type="Node2D" parent="." unique_id=186260662]
+z_index = -35
+
+[node name="tile" type="Node2D" parent="." unique_id=1963753439]
+z_index = -30
+
+[node name="Tile_00" type="Sprite2D" parent="tile" unique_id=1844798669]
+position = Vector2(0, -160)
+texture = null
+centered = false
+
+[node name="Tile_01" type="Sprite2D" parent="tile" unique_id=534386497]
+position = Vector2(224, -160)
+texture = null
+centered = false
+
+[node name="Tile_02" type="Sprite2D" parent="tile" unique_id=899090003]
+position = Vector2(448, -160)
+texture = null
+centered = false
+
+[node name="Tile_03" type="Sprite2D" parent="tile" unique_id=2139419587]
+position = Vector2(672, -160)
+texture = null
+centered = false
+
+[node name="Tile_04" type="Sprite2D" parent="tile" unique_id=1081851136]
+position = Vector2(896, -160)
+texture = null
+centered = false
+
+[node name="ExtendedTile_00" type="Sprite2D" parent="tile" unique_id=617179084]
+position = Vector2(0, 440)
+texture = null
+centered = false
+
+[node name="ExtendedTile_01" type="Sprite2D" parent="tile" unique_id=575751952]
+position = Vector2(224, 440)
+texture = null
+centered = false
+
+[node name="ExtendedTile_02" type="Sprite2D" parent="tile" unique_id=861040199]
+position = Vector2(448, 440)
+texture = null
+centered = false
+
+[node name="ExtendedTile_03" type="Sprite2D" parent="tile" unique_id=1080900728]
+position = Vector2(672, 440)
+texture = null
+centered = false
+
+[node name="ExtendedTile_04" type="Sprite2D" parent="tile" unique_id=153154783]
+position = Vector2(896, 440)
+texture = null
+centered = false
+
+[node name="closeback" type="Node2D" parent="." unique_id=323556538]
+z_index = -20
+
+[node name="close" type="Node2D" parent="." unique_id=2082457232]
+z_index = -15
+
+[node name="bottom" type="Node2D" parent="." unique_id=1910930752]
+z_index = -10
+
+[node name="below" type="Node2D" parent="." unique_id=764303304]
+z_index = -5
+
+[node name="normal" type="Node2D" parent="." unique_id=658679088]
+
+[node name="gateall_02_00" type="AnimatedSprite2D" parent="normal" unique_id=694402467]
+material = SubResource("CanvasItemMaterial_8342g")
+position = Vector2(438, 266)
+sprite_frames = null
+animation = &"idle"
+centered = false
+metadata/frame_offsets = Array[Vector2]([Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0)])
+metadata/native_frames = [{
+"delay": 60.0,
+"effect": "LINEARDODGE",
+"img": "common/commoneffect/gate/gatedown.img",
+"index": 0.0,
+"interpolation": false,
+"no": 0.0,
+"ox": -209.0,
+"oy": -268.0,
+"rect": {
+"atlas": 0.0,
+"h": 404.0,
+"w": 428.0,
+"x": 1.0,
+"y": 2874.0
+},
+"rgba": [255.0, 255.0, 255.0, 255.0],
+"visible_rect": [166.0, 253.0, 252.0, 284.0]
+}, {
+"delay": 60.0,
+"effect": "LINEARDODGE",
+"img": "common/commoneffect/gate/gatedown.img",
+"index": 1.0,
+"interpolation": false,
+"no": 1.0,
+"ox": -209.0,
+"oy": -268.0,
+"rect": {
+"atlas": 0.0,
+"h": 404.0,
+"w": 428.0,
+"x": 430.0,
+"y": 2874.0
+},
+"rgba": [255.0, 255.0, 255.0, 255.0],
+"visible_rect": [164.0, 252.0, 255.0, 285.0]
+}, {
+"delay": 60.0,
+"effect": "LINEARDODGE",
+"img": "common/commoneffect/gate/gatedown.img",
+"index": 2.0,
+"interpolation": false,
+"no": 2.0,
+"ox": -209.0,
+"oy": -268.0,
+"rect": {
+"atlas": 0.0,
+"h": 404.0,
+"w": 428.0,
+"x": 859.0,
+"y": 2874.0
+},
+"rgba": [255.0, 255.0, 255.0, 255.0],
+"visible_rect": [162.0, 252.0, 257.0, 285.0]
+}, {
+"delay": 60.0,
+"effect": "LINEARDODGE",
+"img": "common/commoneffect/gate/gatedown.img",
+"index": 3.0,
+"interpolation": false,
+"no": 3.0,
+"ox": -209.0,
+"oy": -268.0,
+"rect": {
+"atlas": 0.0,
+"h": 404.0,
+"w": 428.0,
+"x": 1288.0,
+"y": 2874.0
+},
+"rgba": [255.0, 255.0, 255.0, 255.0],
+"visible_rect": [161.0, 251.0, 258.0, 286.0]
+}, {
+"delay": 60.0,
+"effect": "LINEARDODGE",
+"img": "common/commoneffect/gate/gatedown.img",
+"index": 4.0,
+"interpolation": false,
+"no": 4.0,
+"ox": -209.0,
+"oy": -268.0,
+"rect": {
+"atlas": 0.0,
+"h": 404.0,
+"w": 428.0,
+"x": 1717.0,
+"y": 2874.0
+},
+"rgba": [255.0, 255.0, 255.0, 255.0],
+"visible_rect": [160.0, 251.0, 259.0, 286.0]
+}, {
+"delay": 60.0,
+"effect": "LINEARDODGE",
+"img": "common/commoneffect/gate/gatedown.img",
+"index": 5.0,
+"interpolation": false,
+"no": 5.0,
+"ox": -209.0,
+"oy": -268.0,
+"rect": {
+"atlas": 0.0,
+"h": 404.0,
+"w": 428.0,
+"x": 2146.0,
+"y": 2874.0
+},
+"rgba": [255.0, 255.0, 255.0, 255.0],
+"visible_rect": [159.0, 251.0, 259.0, 287.0]
+}, {
+"delay": 60.0,
+"effect": "LINEARDODGE",
+"img": "common/commoneffect/gate/gatedown.img",
+"index": 6.0,
+"interpolation": false,
+"no": 6.0,
+"ox": -209.0,
+"oy": -268.0,
+"rect": {
+"atlas": 0.0,
+"h": 404.0,
+"w": 428.0,
+"x": 2575.0,
+"y": 2874.0
+},
+"rgba": [255.0, 255.0, 255.0, 255.0],
+"visible_rect": [158.0, 251.0, 260.0, 287.0]
+}, {
+"delay": 60.0,
+"effect": "LINEARDODGE",
+"img": "common/commoneffect/gate/gatedown.img",
+"index": 7.0,
+"interpolation": false,
+"no": 7.0,
+"ox": -209.0,
+"oy": -268.0,
+"rect": {
+"atlas": 0.0,
+"h": 404.0,
+"w": 428.0,
+"x": 3004.0,
+"y": 2874.0
+},
+"rgba": [255.0, 255.0, 255.0, 255.0],
+"visible_rect": [157.0, 250.0, 261.0, 287.0]
+}, {
+"delay": 60.0,
+"effect": "LINEARDODGE",
+"img": "common/commoneffect/gate/gatedown.img",
+"index": 8.0,
+"interpolation": false,
+"no": 8.0,
+"ox": -209.0,
+"oy": -268.0,
+"rect": {
+"atlas": 0.0,
+"h": 404.0,
+"w": 428.0,
+"x": 3433.0,
+"y": 2874.0
+},
+"rgba": [255.0, 255.0, 255.0, 255.0],
+"visible_rect": [157.0, 250.0, 261.0, 287.0]
+}, {
+"delay": 60.0,
+"effect": "LINEARDODGE",
+"img": "common/commoneffect/gate/gatedown.img",
+"index": 9.0,
+"interpolation": false,
+"no": 9.0,
+"ox": -209.0,
+"oy": -268.0,
+"rect": {
+"atlas": 0.0,
+"h": 404.0,
+"w": 428.0,
+"x": 1.0,
+"y": 3279.0
+},
+"rgba": [255.0, 255.0, 255.0, 255.0],
+"visible_rect": [157.0, 250.0, 262.0, 287.0]
+}, {
+"delay": 60.0,
+"effect": "LINEARDODGE",
+"img": "common/commoneffect/gate/gatedown.img",
+"index": 10.0,
+"interpolation": false,
+"no": 10.0,
+"ox": -209.0,
+"oy": -268.0,
+"rect": {
+"atlas": 0.0,
+"h": 404.0,
+"w": 428.0,
+"x": 430.0,
+"y": 3279.0
+},
+"rgba": [255.0, 255.0, 255.0, 255.0],
+"visible_rect": [157.0, 250.0, 262.0, 287.0]
+}, {
+"delay": 60.0,
+"effect": "LINEARDODGE",
+"img": "common/commoneffect/gate/gatedown.img",
+"index": 11.0,
+"interpolation": false,
+"no": 11.0,
+"ox": -209.0,
+"oy": -268.0,
+"rect": {
+"atlas": 0.0,
+"h": 404.0,
+"w": 428.0,
+"x": 859.0,
+"y": 3279.0
+},
+"rgba": [255.0, 255.0, 255.0, 255.0],
+"visible_rect": [157.0, 250.0, 262.0, 287.0]
+}, {
+"delay": 60.0,
+"effect": "LINEARDODGE",
+"img": "common/commoneffect/gate/gatedown.img",
+"index": 12.0,
+"interpolation": false,
+"no": 12.0,
+"ox": -209.0,
+"oy": -268.0,
+"rect": {
+"atlas": 0.0,
+"h": 404.0,
+"w": 428.0,
+"x": 1288.0,
+"y": 3279.0
+},
+"rgba": [255.0, 255.0, 255.0, 255.0],
+"visible_rect": [157.0, 250.0, 262.0, 287.0]
+}, {
+"delay": 60.0,
+"effect": "LINEARDODGE",
+"img": "common/commoneffect/gate/gatedown.img",
+"index": 13.0,
+"interpolation": false,
+"no": 13.0,
+"ox": -209.0,
+"oy": -268.0,
+"rect": {
+"atlas": 0.0,
+"h": 404.0,
+"w": 428.0,
+"x": 1717.0,
+"y": 3279.0
+},
+"rgba": [255.0, 255.0, 255.0, 255.0],
+"visible_rect": [157.0, 250.0, 262.0, 287.0]
+}, {
+"delay": 60.0,
+"effect": "LINEARDODGE",
+"img": "common/commoneffect/gate/gatedown.img",
+"index": 14.0,
+"interpolation": false,
+"no": 14.0,
+"ox": -209.0,
+"oy": -268.0,
+"rect": {
+"atlas": 0.0,
+"h": 404.0,
+"w": 428.0,
+"x": 2146.0,
+"y": 3279.0
+},
+"rgba": [255.0, 255.0, 255.0, 255.0],
+"visible_rect": [157.0, 250.0, 262.0, 287.0]
+}, {
+"delay": 60.0,
+"effect": "LINEARDODGE",
+"img": "common/commoneffect/gate/gatedown.img",
+"index": 15.0,
+"interpolation": false,
+"no": 15.0,
+"ox": -209.0,
+"oy": -268.0,
+"rect": {
+"atlas": 0.0,
+"h": 404.0,
+"w": 428.0,
+"x": 2575.0,
+"y": 3279.0
+},
+"rgba": [255.0, 255.0, 255.0, 255.0],
+"visible_rect": [157.0, 250.0, 262.0, 287.0]
+}, {
+"delay": 60.0,
+"effect": "LINEARDODGE",
+"img": "common/commoneffect/gate/gatedown.img",
+"index": 16.0,
+"interpolation": false,
+"no": 16.0,
+"ox": -209.0,
+"oy": -268.0,
+"rect": {
+"atlas": 0.0,
+"h": 404.0,
+"w": 428.0,
+"x": 3004.0,
+"y": 3279.0
+},
+"rgba": [255.0, 255.0, 255.0, 255.0],
+"visible_rect": [157.0, 250.0, 262.0, 287.0]
+}, {
+"delay": 60.0,
+"effect": "LINEARDODGE",
+"img": "common/commoneffect/gate/gatedown.img",
+"index": 17.0,
+"interpolation": false,
+"no": 17.0,
+"ox": -209.0,
+"oy": -268.0,
+"rect": {
+"atlas": 0.0,
+"h": 404.0,
+"w": 428.0,
+"x": 3433.0,
+"y": 3279.0
+},
+"rgba": [255.0, 255.0, 255.0, 255.0],
+"visible_rect": [157.0, 250.0, 262.0, 287.0]
+}, {
+"delay": 60.0,
+"effect": "LINEARDODGE",
+"img": "common/commoneffect/gate/gatedown.img",
+"index": 18.0,
+"interpolation": false,
+"no": 18.0,
+"ox": -209.0,
+"oy": -268.0,
+"rect": {
+"atlas": 0.0,
+"h": 404.0,
+"w": 428.0,
+"x": 1.0,
+"y": 3684.0
+},
+"rgba": [255.0, 255.0, 255.0, 255.0],
+"visible_rect": [157.0, 250.0, 262.0, 287.0]
+}, {
+"delay": 60.0,
+"effect": "LINEARDODGE",
+"img": "common/commoneffect/gate/gatedown.img",
+"index": 19.0,
+"interpolation": false,
+"no": 19.0,
+"ox": -209.0,
+"oy": -268.0,
+"rect": {
+"atlas": 0.0,
+"h": 404.0,
+"w": 428.0,
+"x": 430.0,
+"y": 3684.0
+},
+"rgba": [255.0, 255.0, 255.0, 255.0],
+"visible_rect": [157.0, 250.0, 262.0, 287.0]
+}, {
+"delay": 60.0,
+"effect": "LINEARDODGE",
+"img": "common/commoneffect/gate/gatedown.img",
+"index": 20.0,
+"interpolation": false,
+"no": 20.0,
+"ox": -209.0,
+"oy": -268.0,
+"rect": {
+"atlas": 0.0,
+"h": 404.0,
+"w": 428.0,
+"x": 859.0,
+"y": 3684.0
+},
+"rgba": [255.0, 255.0, 255.0, 255.0],
+"visible_rect": [157.0, 250.0, 261.0, 287.0]
+}, {
+"delay": 60.0,
+"effect": "LINEARDODGE",
+"img": "common/commoneffect/gate/gatedown.img",
+"index": 21.0,
+"interpolation": false,
+"no": 21.0,
+"ox": -209.0,
+"oy": -268.0,
+"rect": {
+"atlas": 0.0,
+"h": 404.0,
+"w": 428.0,
+"x": 1288.0,
+"y": 3684.0
+},
+"rgba": [255.0, 255.0, 255.0, 255.0],
+"visible_rect": [157.0, 250.0, 261.0, 287.0]
+}, {
+"delay": 60.0,
+"effect": "LINEARDODGE",
+"img": "common/commoneffect/gate/gatedown.img",
+"index": 22.0,
+"interpolation": false,
+"no": 22.0,
+"ox": -209.0,
+"oy": -268.0,
+"rect": {
+"atlas": 0.0,
+"h": 404.0,
+"w": 428.0,
+"x": 1717.0,
+"y": 3684.0
+},
+"rgba": [255.0, 255.0, 255.0, 255.0],
+"visible_rect": [158.0, 250.0, 261.0, 287.0]
+}, {
+"delay": 60.0,
+"effect": "LINEARDODGE",
+"img": "common/commoneffect/gate/gatedown.img",
+"index": 23.0,
+"interpolation": false,
+"no": 23.0,
+"ox": -209.0,
+"oy": -268.0,
+"rect": {
+"atlas": 0.0,
+"h": 404.0,
+"w": 428.0,
+"x": 2146.0,
+"y": 3684.0
+},
+"rgba": [255.0, 255.0, 255.0, 255.0],
+"visible_rect": [158.0, 250.0, 260.0, 287.0]
+}, {
+"delay": 60.0,
+"effect": "LINEARDODGE",
+"img": "common/commoneffect/gate/gatedown.img",
+"index": 24.0,
+"interpolation": false,
+"no": 24.0,
+"ox": -209.0,
+"oy": -268.0,
+"rect": {
+"atlas": 0.0,
+"h": 404.0,
+"w": 428.0,
+"x": 2575.0,
+"y": 3684.0
+},
+"rgba": [255.0, 255.0, 255.0, 255.0],
+"visible_rect": [159.0, 251.0, 259.0, 287.0]
+}, {
+"delay": 60.0,
+"effect": "LINEARDODGE",
+"img": "common/commoneffect/gate/gatedown.img",
+"index": 25.0,
+"interpolation": false,
+"no": 25.0,
+"ox": -209.0,
+"oy": -268.0,
+"rect": {
+"atlas": 0.0,
+"h": 404.0,
+"w": 428.0,
+"x": 3004.0,
+"y": 3684.0
+},
+"rgba": [255.0, 255.0, 255.0, 255.0],
+"visible_rect": [160.0, 251.0, 259.0, 286.0]
+}, {
+"delay": 60.0,
+"effect": "LINEARDODGE",
+"img": "common/commoneffect/gate/gatedown.img",
+"index": 26.0,
+"interpolation": false,
+"no": 26.0,
+"ox": -209.0,
+"oy": -268.0,
+"rect": {
+"atlas": 0.0,
+"h": 404.0,
+"w": 428.0,
+"x": 3433.0,
+"y": 3684.0
+},
+"rgba": [255.0, 255.0, 255.0, 255.0],
+"visible_rect": [161.0, 251.0, 258.0, 286.0]
+}, {
+"delay": 60.0,
+"effect": "LINEARDODGE",
+"img": "common/commoneffect/gate/gatedown.img",
+"index": 27.0,
+"interpolation": false,
+"no": 27.0,
+"ox": -209.0,
+"oy": -268.0,
+"rect": {
+"atlas": 1.0,
+"h": 404.0,
+"w": 428.0,
+"x": 1.0,
+"y": 0.0
+},
+"rgba": [255.0, 255.0, 255.0, 255.0],
+"visible_rect": [161.0, 252.0, 256.0, 286.0]
+}, {
+"delay": 60.0,
+"effect": "LINEARDODGE",
+"img": "common/commoneffect/gate/gatedown.img",
+"index": 28.0,
+"interpolation": false,
+"no": 28.0,
+"ox": -209.0,
+"oy": -268.0,
+"rect": {
+"atlas": 1.0,
+"h": 404.0,
+"w": 428.0,
+"x": 430.0,
+"y": 0.0
+},
+"rgba": [255.0, 255.0, 255.0, 255.0],
+"visible_rect": [164.0, 253.0, 253.0, 285.0]
+}]
+
+[node name="table_03_01" type="Sprite2D" parent="normal" unique_id=407134593]
+position = Vector2(933, 342)
+texture = null
+centered = false
+
+[node name="table_04_02" type="Sprite2D" parent="normal" unique_id=1496489103]
+position = Vector2(-96, 350)
+texture = null
+centered = false
+
+[node name="gatedown_03" type="Sprite2D" parent="normal" unique_id=131298399]
+position = Vector2(548, 437)
+texture = null
+centered = false
+
+[node name="gatedown_light_04" type="AnimatedSprite2D" parent="normal" unique_id=1932881398]
+material = SubResource("CanvasItemMaterial_0soon")
+position = Vector2(549, 435)
+sprite_frames = null
+animation = &"idle"
+centered = false
+metadata/frame_offsets = Array[Vector2]([Vector2(0, 0), Vector2(0, 0), Vector2(0, 0)])
+metadata/native_frames = [{
+"delay": 80.0,
+"effect": "LINEARDODGE",
+"img": "map/guildagit/hud/pathgate/hub_gate_down_light.img",
+"index": 0.0,
+"interpolation": false,
+"no": 0.0,
+"ox": 0.0,
+"oy": -120.0,
+"rect": {
+"atlas": 2.0,
+"h": 123.0,
+"w": 172.0,
+"x": 1.0,
+"y": 540.0
+},
+"rgba": [255.0, 255.0, 255.0, 255.0],
+"visible_rect": [7.0, 77.0, 131.0, 123.0]
+}, {
+"delay": 80.0,
+"effect": "LINEARDODGE",
+"img": "map/guildagit/hud/pathgate/hub_gate_down_light.img",
+"index": 0.0,
+"interpolation": false,
+"no": 1.0,
+"ox": 0.0,
+"oy": -120.0,
+"rect": {
+"atlas": 2.0,
+"h": 123.0,
+"w": 172.0,
+"x": 1.0,
+"y": 540.0
+},
+"rgba": [255.0, 255.0, 255.0, 230.0],
+"visible_rect": [7.0, 77.0, 131.0, 123.0]
+}, {
+"delay": 80.0,
+"effect": "LINEARDODGE",
+"img": "map/guildagit/hud/pathgate/hub_gate_down_light.img",
+"index": 0.0,
+"interpolation": false,
+"no": 2.0,
+"ox": 0.0,
+"oy": -120.0,
+"rect": {
+"atlas": 2.0,
+"h": 123.0,
+"w": 172.0,
+"x": 1.0,
+"y": 540.0
+},
+"rgba": [255.0, 255.0, 255.0, 255.0],
+"visible_rect": [7.0, 77.0, 131.0, 123.0]
+}]
+
+[node name="pillar_02_05" type="Sprite2D" parent="normal" unique_id=447935345]
+position = Vector2(405, 464)
+texture = null
+centered = false
+
+[node name="sidepillar01_06" type="Sprite2D" parent="normal" unique_id=1989840789]
+position = Vector2(-14, 224)
+texture = null
+centered = false
+
+[node name="sidepillar02_07" type="Sprite2D" parent="normal" unique_id=40385538]
+position = Vector2(1052, 230)
+texture = null
+centered = false
+
+[node name="pillar_02_08" type="Sprite2D" parent="normal" unique_id=1444945186]
+position = Vector2(235, 464)
+texture = null
+centered = false
+
+[node name="pillar_02_09" type="Sprite2D" parent="normal" unique_id=1665340497]
+position = Vector2(65, 464)
+texture = null
+centered = false
+
+[node name="pillar_02_10" type="Sprite2D" parent="normal" unique_id=1424038737]
+position = Vector2(981, 464)
+texture = null
+centered = false
+
+[node name="pillar_02_11" type="Sprite2D" parent="normal" unique_id=173797645]
+position = Vector2(811, 464)
+texture = null
+centered = false
+
+[node name="NpcContainer" type="Node2D" parent="." unique_id=1185231307]
+
+[node name="NPC_22" type="Node2D" parent="NpcContainer" unique_id=1162272172]
+position = Vector2(902, 314)
+metadata/npc_id = 22
+metadata/display_name = "仓库"
+metadata/visible_bounds = Rect2(-56, -57, 92, 67)
+
+[node name="Sprite" type="AnimatedSprite2D" parent="NpcContainer/NPC_22" unique_id=1597627034]
+position = Vector2(-60, -64)
+sprite_frames = null
+animation = &"idle"
+centered = false
+flip_h = true
+metadata/frame_offsets = Array[Vector2]([Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0)])
+metadata/native_frames = [{
+"delay": 20.0,
+"effect": "",
+"img": "map/gatestorage.img",
+"index": 0.0,
+"interpolation": false,
+"no": 0.0,
+"ox": -60.0,
+"oy": -64.0,
+"rect": {
+"atlas": 1.0,
+"h": 75.0,
+"w": 102.0,
+"x": 1.0,
+"y": 405.0
+},
+"rgba": [255.0, 255.0, 255.0, 255.0],
+"visible_rect": [6.0, 7.0, 98.0, 74.0]
+}, {
+"delay": 20.0,
+"effect": "",
+"img": "map/gatestorage.img",
+"index": 1.0,
+"interpolation": false,
+"no": 1.0,
+"ox": -60.0,
+"oy": -64.0,
+"rect": {
+"atlas": 1.0,
+"h": 75.0,
+"w": 102.0,
+"x": 104.0,
+"y": 405.0
+},
+"rgba": [255.0, 255.0, 255.0, 255.0],
+"visible_rect": [6.0, 7.0, 98.0, 74.0]
+}, {
+"delay": 20.0,
+"effect": "",
+"img": "map/gatestorage.img",
+"index": 2.0,
+"interpolation": false,
+"no": 2.0,
+"ox": -60.0,
+"oy": -64.0,
+"rect": {
+"atlas": 1.0,
+"h": 75.0,
+"w": 102.0,
+"x": 207.0,
+"y": 405.0
+},
+"rgba": [255.0, 255.0, 255.0, 255.0],
+"visible_rect": [6.0, 7.0, 98.0, 74.0]
+}, {
+"delay": 20.0,
+"effect": "",
+"img": "map/gatestorage.img",
+"index": 3.0,
+"interpolation": false,
+"no": 3.0,
+"ox": -60.0,
+"oy": -64.0,
+"rect": {
+"atlas": 1.0,
+"h": 75.0,
+"w": 102.0,
+"x": 310.0,
+"y": 405.0
+},
+"rgba": [255.0, 255.0, 255.0, 255.0],
+"visible_rect": [6.0, 7.0, 98.0, 74.0]
+}, {
+"delay": 20.0,
+"effect": "",
+"img": "map/gatestorage.img",
+"index": 4.0,
+"interpolation": false,
+"no": 4.0,
+"ox": -60.0,
+"oy": -64.0,
+"rect": {
+"atlas": 1.0,
+"h": 75.0,
+"w": 102.0,
+"x": 413.0,
+"y": 405.0
+},
+"rgba": [255.0, 255.0, 255.0, 255.0],
+"visible_rect": [6.0, 7.0, 98.0, 74.0]
+}, {
+"delay": 20.0,
+"effect": "",
+"img": "map/gatestorage.img",
+"index": 5.0,
+"interpolation": false,
+"no": 5.0,
+"ox": -60.0,
+"oy": -64.0,
+"rect": {
+"atlas": 1.0,
+"h": 75.0,
+"w": 102.0,
+"x": 516.0,
+"y": 405.0
+},
+"rgba": [255.0, 255.0, 255.0, 255.0],
+"visible_rect": [6.0, 7.0, 98.0, 74.0]
+}, {
+"delay": 20.0,
+"effect": "",
+"img": "map/gatestorage.img",
+"index": 6.0,
+"interpolation": false,
+"no": 6.0,
+"ox": -60.0,
+"oy": -64.0,
+"rect": {
+"atlas": 1.0,
+"h": 75.0,
+"w": 102.0,
+"x": 619.0,
+"y": 405.0
+},
+"rgba": [255.0, 255.0, 255.0, 255.0],
+"visible_rect": [6.0, 7.0, 98.0, 74.0]
+}]
+
+[node name="NameTag" type="Label" parent="NpcContainer/NPC_22" unique_id=660981459]
+z_index = 10
+offset_left = -100.0
+offset_top = -83.0
+offset_right = 80.0
+offset_bottom = -60.0
+theme_override_font_sizes/font_size = 14
+theme_override_colors/font_color = Color(1, 0.92, 0.6, 1)
+theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
+theme_override_constants/outline_size = 5
+text = "仓库"
+horizontal_alignment = 1
+
+[node name="NPC_41056" type="Node2D" parent="NpcContainer" unique_id=417060019]
+position = Vector2(620, 259)
+metadata/npc_id = 41056
+metadata/display_name = "白银守护石"
+metadata/visible_bounds = Rect2(-36, -116, 84, 110)
+
+[node name="Sprite" type="AnimatedSprite2D" parent="NpcContainer/NPC_41056" unique_id=628189069]
+position = Vector2(-59, -146)
+sprite_frames = null
+animation = &"idle"
+centered = false
+flip_h = true
+metadata/frame_offsets = Array[Vector2]([Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0)])
+metadata/native_frames = [{
+"delay": 192.0,
+"effect": "",
+"img": "map/npc/chn_guild_renewal_2019/m1_gstone.img",
+"index": 0.0,
+"interpolation": false,
+"no": 0.0,
+"ox": -59.0,
+"oy": -146.0,
+"rect": {
+"atlas": 2.0,
+"h": 169.0,
+"w": 125.0,
+"x": 1.0,
+"y": 1371.0
+},
+"rgba": [255.0, 255.0, 255.0, 255.0],
+"visible_rect": [18.0, 30.0, 102.0, 140.0]
+}, {
+"delay": 192.0,
+"effect": "",
+"img": "map/npc/chn_guild_renewal_2019/m1_gstone.img",
+"index": 1.0,
+"interpolation": false,
+"no": 1.0,
+"ox": -59.0,
+"oy": -146.0,
+"rect": {
+"atlas": 2.0,
+"h": 169.0,
+"w": 125.0,
+"x": 127.0,
+"y": 1371.0
+},
+"rgba": [255.0, 255.0, 255.0, 255.0],
+"visible_rect": [18.0, 30.0, 102.0, 139.0]
+}, {
+"delay": 192.0,
+"effect": "",
+"img": "map/npc/chn_guild_renewal_2019/m1_gstone.img",
+"index": 2.0,
+"interpolation": false,
+"no": 2.0,
+"ox": -59.0,
+"oy": -146.0,
+"rect": {
+"atlas": 2.0,
+"h": 169.0,
+"w": 125.0,
+"x": 253.0,
+"y": 1371.0
+},
+"rgba": [255.0, 255.0, 255.0, 255.0],
+"visible_rect": [18.0, 29.0, 102.0, 138.0]
+}, {
+"delay": 192.0,
+"effect": "",
+"img": "map/npc/chn_guild_renewal_2019/m1_gstone.img",
+"index": 3.0,
+"interpolation": false,
+"no": 3.0,
+"ox": -59.0,
+"oy": -146.0,
+"rect": {
+"atlas": 2.0,
+"h": 169.0,
+"w": 125.0,
+"x": 379.0,
+"y": 1371.0
+},
+"rgba": [255.0, 255.0, 255.0, 255.0],
+"visible_rect": [18.0, 28.0, 102.0, 138.0]
+}, {
+"delay": 192.0,
+"effect": "",
+"img": "map/npc/chn_guild_renewal_2019/m1_gstone.img",
+"index": 4.0,
+"interpolation": false,
+"no": 4.0,
+"ox": -59.0,
+"oy": -146.0,
+"rect": {
+"atlas": 2.0,
+"h": 169.0,
+"w": 125.0,
+"x": 505.0,
+"y": 1371.0
+},
+"rgba": [255.0, 255.0, 255.0, 255.0],
+"visible_rect": [18.0, 27.0, 102.0, 139.0]
+}, {
+"delay": 192.0,
+"effect": "",
+"img": "map/npc/chn_guild_renewal_2019/m1_gstone.img",
+"index": 5.0,
+"interpolation": false,
+"no": 5.0,
+"ox": -59.0,
+"oy": -146.0,
+"rect": {
+"atlas": 2.0,
+"h": 169.0,
+"w": 125.0,
+"x": 631.0,
+"y": 1371.0
+},
+"rgba": [255.0, 255.0, 255.0, 255.0],
+"visible_rect": [18.0, 27.0, 102.0, 140.0]
+}, {
+"delay": 192.0,
+"effect": "",
+"img": "map/npc/chn_guild_renewal_2019/m1_gstone.img",
+"index": 6.0,
+"interpolation": false,
+"no": 6.0,
+"ox": -59.0,
+"oy": -146.0,
+"rect": {
+"atlas": 2.0,
+"h": 169.0,
+"w": 125.0,
+"x": 757.0,
+"y": 1371.0
+},
+"rgba": [255.0, 255.0, 255.0, 255.0],
+"visible_rect": [18.0, 28.0, 102.0, 141.0]
+}, {
+"delay": 192.0,
+"effect": "",
+"img": "map/npc/chn_guild_renewal_2019/m1_gstone.img",
+"index": 7.0,
+"interpolation": false,
+"no": 7.0,
+"ox": -59.0,
+"oy": -146.0,
+"rect": {
+"atlas": 2.0,
+"h": 169.0,
+"w": 125.0,
+"x": 883.0,
+"y": 1371.0
+},
+"rgba": [255.0, 255.0, 255.0, 255.0],
+"visible_rect": [18.0, 29.0, 102.0, 142.0]
+}, {
+"delay": 192.0,
+"effect": "",
+"img": "map/npc/chn_guild_renewal_2019/m1_gstone.img",
+"index": 8.0,
+"interpolation": false,
+"no": 8.0,
+"ox": -59.0,
+"oy": -146.0,
+"rect": {
+"atlas": 2.0,
+"h": 169.0,
+"w": 125.0,
+"x": 1009.0,
+"y": 1371.0
+},
+"rgba": [255.0, 255.0, 255.0, 255.0],
+"visible_rect": [18.0, 30.0, 102.0, 141.0]
+}, {
+"delay": 192.0,
+"effect": "",
+"img": "map/npc/chn_guild_renewal_2019/m1_gstone.img",
+"index": 9.0,
+"interpolation": false,
+"no": 9.0,
+"ox": -59.0,
+"oy": -146.0,
+"rect": {
+"atlas": 2.0,
+"h": 169.0,
+"w": 125.0,
+"x": 1135.0,
+"y": 1371.0
+},
+"rgba": [255.0, 255.0, 255.0, 255.0],
+"visible_rect": [18.0, 31.0, 102.0, 140.0]
+}, {
+"delay": 192.0,
+"effect": "",
+"img": "map/npc/chn_guild_renewal_2019/m1_gstone.img",
+"index": 0.0,
+"interpolation": false,
+"no": 10.0,
+"ox": -59.0,
+"oy": -146.0,
+"rect": {
+"atlas": 2.0,
+"h": 169.0,
+"w": 125.0,
+"x": 1.0,
+"y": 1371.0
+},
+"rgba": [255.0, 255.0, 255.0, 255.0],
+"visible_rect": [18.0, 30.0, 102.0, 140.0]
+}, {
+"delay": 192.0,
+"effect": "",
+"img": "map/npc/chn_guild_renewal_2019/m1_gstone.img",
+"index": 1.0,
+"interpolation": false,
+"no": 11.0,
+"ox": -59.0,
+"oy": -146.0,
+"rect": {
+"atlas": 2.0,
+"h": 169.0,
+"w": 125.0,
+"x": 127.0,
+"y": 1371.0
+},
+"rgba": [255.0, 255.0, 255.0, 255.0],
+"visible_rect": [18.0, 30.0, 102.0, 139.0]
+}, {
+"delay": 192.0,
+"effect": "",
+"img": "map/npc/chn_guild_renewal_2019/m1_gstone.img",
+"index": 2.0,
+"interpolation": false,
+"no": 12.0,
+"ox": -59.0,
+"oy": -146.0,
+"rect": {
+"atlas": 2.0,
+"h": 169.0,
+"w": 125.0,
+"x": 253.0,
+"y": 1371.0
+},
+"rgba": [255.0, 255.0, 255.0, 255.0],
+"visible_rect": [18.0, 29.0, 102.0, 138.0]
+}, {
+"delay": 192.0,
+"effect": "",
+"img": "map/npc/chn_guild_renewal_2019/m1_gstone.img",
+"index": 3.0,
+"interpolation": false,
+"no": 13.0,
+"ox": -59.0,
+"oy": -146.0,
+"rect": {
+"atlas": 2.0,
+"h": 169.0,
+"w": 125.0,
+"x": 379.0,
+"y": 1371.0
+},
+"rgba": [255.0, 255.0, 255.0, 255.0],
+"visible_rect": [18.0, 28.0, 102.0, 138.0]
+}, {
+"delay": 192.0,
+"effect": "",
+"img": "map/npc/chn_guild_renewal_2019/m1_gstone.img",
+"index": 4.0,
+"interpolation": false,
+"no": 14.0,
+"ox": -59.0,
+"oy": -146.0,
+"rect": {
+"atlas": 2.0,
+"h": 169.0,
+"w": 125.0,
+"x": 505.0,
+"y": 1371.0
+},
+"rgba": [255.0, 255.0, 255.0, 255.0],
+"visible_rect": [18.0, 27.0, 102.0, 139.0]
+}, {
+"delay": 192.0,
+"effect": "",
+"img": "map/npc/chn_guild_renewal_2019/m1_gstone.img",
+"index": 5.0,
+"interpolation": false,
+"no": 15.0,
+"ox": -59.0,
+"oy": -146.0,
+"rect": {
+"atlas": 2.0,
+"h": 169.0,
+"w": 125.0,
+"x": 631.0,
+"y": 1371.0
+},
+"rgba": [255.0, 255.0, 255.0, 255.0],
+"visible_rect": [18.0, 27.0, 102.0, 140.0]
+}, {
+"delay": 192.0,
+"effect": "",
+"img": "map/npc/chn_guild_renewal_2019/m1_gstone.img",
+"index": 6.0,
+"interpolation": false,
+"no": 16.0,
+"ox": -59.0,
+"oy": -146.0,
+"rect": {
+"atlas": 2.0,
+"h": 169.0,
+"w": 125.0,
+"x": 757.0,
+"y": 1371.0
+},
+"rgba": [255.0, 255.0, 255.0, 255.0],
+"visible_rect": [18.0, 28.0, 102.0, 141.0]
+}, {
+"delay": 192.0,
+"effect": "",
+"img": "map/npc/chn_guild_renewal_2019/m1_gstone.img",
+"index": 7.0,
+"interpolation": false,
+"no": 17.0,
+"ox": -59.0,
+"oy": -146.0,
+"rect": {
+"atlas": 2.0,
+"h": 169.0,
+"w": 125.0,
+"x": 883.0,
+"y": 1371.0
+},
+"rgba": [255.0, 255.0, 255.0, 255.0],
+"visible_rect": [18.0, 29.0, 102.0, 142.0]
+}, {
+"delay": 192.0,
+"effect": "",
+"img": "map/npc/chn_guild_renewal_2019/m1_gstone.img",
+"index": 8.0,
+"interpolation": false,
+"no": 18.0,
+"ox": -59.0,
+"oy": -146.0,
+"rect": {
+"atlas": 2.0,
+"h": 169.0,
+"w": 125.0,
+"x": 1009.0,
+"y": 1371.0
+},
+"rgba": [255.0, 255.0, 255.0, 255.0],
+"visible_rect": [18.0, 30.0, 102.0, 141.0]
+}, {
+"delay": 192.0,
+"effect": "",
+"img": "map/npc/chn_guild_renewal_2019/m1_gstone.img",
+"index": 9.0,
+"interpolation": false,
+"no": 19.0,
+"ox": -59.0,
+"oy": -146.0,
+"rect": {
+"atlas": 2.0,
+"h": 169.0,
+"w": 125.0,
+"x": 1135.0,
+"y": 1371.0
+},
+"rgba": [255.0, 255.0, 255.0, 255.0],
+"visible_rect": [18.0, 31.0, 102.0, 140.0]
+}]
+
+[node name="NameTag" type="Label" parent="NpcContainer/NPC_41056" unique_id=920415022]
+z_index = 10
+offset_left = -84.0
+offset_top = -142.0
+offset_right = 96.0
+offset_bottom = -119.0
+theme_override_font_sizes/font_size = 14
+theme_override_colors/font_color = Color(1, 0.92, 0.6, 1)
+theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
+theme_override_constants/outline_size = 5
+text = "白银守护石"
+horizontal_alignment = 1
+
+[node name="NPC_41057" type="Node2D" parent="NpcContainer" unique_id=2066966778]
+visible = false
+position = Vector2(620, 259)
+metadata/npc_id = 41057
+metadata/display_name = "铂金守护石"
+metadata/visible_bounds = Rect2(-32, -145, 63, 143)
+
+[node name="Sprite" type="AnimatedSprite2D" parent="NpcContainer/NPC_41057" unique_id=1331196379]
+position = Vector2(-44, -170)
+sprite_frames = null
+animation = &"idle"
+centered = false
+flip_h = true
+metadata/frame_offsets = Array[Vector2]([Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0)])
+metadata/native_frames = [{
+"delay": 192.0,
+"effect": "",
+"img": "map/npc/chn_guild_renewal_2019/m2_gstone.img",
+"index": 0.0,
+"interpolation": false,
+"no": 0.0,
+"ox": -44.0,
+"oy": -170.0,
+"rect": {
+"atlas": 2.0,
+"h": 184.0,
+"w": 88.0,
+"x": 1.0,
+"y": 1541.0
+},
+"rgba": [255.0, 255.0, 255.0, 255.0],
+"visible_rect": [13.0, 25.0, 76.0, 168.0]
+}, {
+"delay": 192.0,
+"effect": "",
+"img": "map/npc/chn_guild_renewal_2019/m2_gstone.img",
+"index": 1.0,
+"interpolation": false,
+"no": 1.0,
+"ox": -44.0,
+"oy": -170.0,
+"rect": {
+"atlas": 2.0,
+"h": 184.0,
+"w": 88.0,
+"x": 90.0,
+"y": 1541.0
+},
+"rgba": [255.0, 255.0, 255.0, 255.0],
+"visible_rect": [13.0, 24.0, 76.0, 167.0]
+}, {
+"delay": 192.0,
+"effect": "",
+"img": "map/npc/chn_guild_renewal_2019/m2_gstone.img",
+"index": 2.0,
+"interpolation": false,
+"no": 2.0,
+"ox": -44.0,
+"oy": -170.0,
+"rect": {
+"atlas": 2.0,
+"h": 184.0,
+"w": 88.0,
+"x": 179.0,
+"y": 1541.0
+},
+"rgba": [255.0, 255.0, 255.0, 255.0],
+"visible_rect": [13.0, 23.0, 76.0, 166.0]
+}, {
+"delay": 192.0,
+"effect": "",
+"img": "map/npc/chn_guild_renewal_2019/m2_gstone.img",
+"index": 3.0,
+"interpolation": false,
+"no": 3.0,
+"ox": -44.0,
+"oy": -170.0,
+"rect": {
+"atlas": 2.0,
+"h": 184.0,
+"w": 88.0,
+"x": 268.0,
+"y": 1541.0
+},
+"rgba": [255.0, 255.0, 255.0, 255.0],
+"visible_rect": [13.0, 23.0, 76.0, 166.0]
+}, {
+"delay": 192.0,
+"effect": "",
+"img": "map/npc/chn_guild_renewal_2019/m2_gstone.img",
+"index": 4.0,
+"interpolation": false,
+"no": 4.0,
+"ox": -44.0,
+"oy": -170.0,
+"rect": {
+"atlas": 2.0,
+"h": 184.0,
+"w": 88.0,
+"x": 357.0,
+"y": 1541.0
+},
+"rgba": [255.0, 255.0, 255.0, 255.0],
+"visible_rect": [13.0, 24.0, 76.0, 167.0]
+}, {
+"delay": 192.0,
+"effect": "",
+"img": "map/npc/chn_guild_renewal_2019/m2_gstone.img",
+"index": 5.0,
+"interpolation": false,
+"no": 5.0,
+"ox": -44.0,
+"oy": -170.0,
+"rect": {
+"atlas": 2.0,
+"h": 184.0,
+"w": 88.0,
+"x": 446.0,
+"y": 1541.0
+},
+"rgba": [255.0, 255.0, 255.0, 255.0],
+"visible_rect": [13.0, 25.0, 76.0, 168.0]
+}, {
+"delay": 192.0,
+"effect": "",
+"img": "map/npc/chn_guild_renewal_2019/m2_gstone.img",
+"index": 6.0,
+"interpolation": false,
+"no": 6.0,
+"ox": -44.0,
+"oy": -170.0,
+"rect": {
+"atlas": 2.0,
+"h": 184.0,
+"w": 88.0,
+"x": 535.0,
+"y": 1541.0
+},
+"rgba": [255.0, 255.0, 255.0, 255.0],
+"visible_rect": [13.0, 26.0, 76.0, 169.0]
+}, {
+"delay": 192.0,
+"effect": "",
+"img": "map/npc/chn_guild_renewal_2019/m2_gstone.img",
+"index": 7.0,
+"interpolation": false,
+"no": 7.0,
+"ox": -44.0,
+"oy": -170.0,
+"rect": {
+"atlas": 2.0,
+"h": 184.0,
+"w": 88.0,
+"x": 624.0,
+"y": 1541.0
+},
+"rgba": [255.0, 255.0, 255.0, 255.0],
+"visible_rect": [13.0, 27.0, 76.0, 170.0]
+}, {
+"delay": 192.0,
+"effect": "",
+"img": "map/npc/chn_guild_renewal_2019/m2_gstone.img",
+"index": 8.0,
+"interpolation": false,
+"no": 8.0,
+"ox": -44.0,
+"oy": -170.0,
+"rect": {
+"atlas": 2.0,
+"h": 184.0,
+"w": 88.0,
+"x": 713.0,
+"y": 1541.0
+},
+"rgba": [255.0, 255.0, 255.0, 255.0],
+"visible_rect": [13.0, 26.0, 76.0, 169.0]
+}, {
+"delay": 192.0,
+"effect": "",
+"img": "map/npc/chn_guild_renewal_2019/m2_gstone.img",
+"index": 9.0,
+"interpolation": false,
+"no": 9.0,
+"ox": -44.0,
+"oy": -170.0,
+"rect": {
+"atlas": 2.0,
+"h": 184.0,
+"w": 88.0,
+"x": 802.0,
+"y": 1541.0
+},
+"rgba": [255.0, 255.0, 255.0, 255.0],
+"visible_rect": [13.0, 25.0, 76.0, 168.0]
+}, {
+"delay": 192.0,
+"effect": "",
+"img": "map/npc/chn_guild_renewal_2019/m2_gstone.img",
+"index": 0.0,
+"interpolation": false,
+"no": 10.0,
+"ox": -44.0,
+"oy": -170.0,
+"rect": {
+"atlas": 2.0,
+"h": 184.0,
+"w": 88.0,
+"x": 1.0,
+"y": 1541.0
+},
+"rgba": [255.0, 255.0, 255.0, 255.0],
+"visible_rect": [13.0, 25.0, 76.0, 168.0]
+}, {
+"delay": 192.0,
+"effect": "",
+"img": "map/npc/chn_guild_renewal_2019/m2_gstone.img",
+"index": 1.0,
+"interpolation": false,
+"no": 11.0,
+"ox": -44.0,
+"oy": -170.0,
+"rect": {
+"atlas": 2.0,
+"h": 184.0,
+"w": 88.0,
+"x": 90.0,
+"y": 1541.0
+},
+"rgba": [255.0, 255.0, 255.0, 255.0],
+"visible_rect": [13.0, 24.0, 76.0, 167.0]
+}, {
+"delay": 192.0,
+"effect": "",
+"img": "map/npc/chn_guild_renewal_2019/m2_gstone.img",
+"index": 2.0,
+"interpolation": false,
+"no": 12.0,
+"ox": -44.0,
+"oy": -170.0,
+"rect": {
+"atlas": 2.0,
+"h": 184.0,
+"w": 88.0,
+"x": 179.0,
+"y": 1541.0
+},
+"rgba": [255.0, 255.0, 255.0, 255.0],
+"visible_rect": [13.0, 23.0, 76.0, 166.0]
+}, {
+"delay": 192.0,
+"effect": "",
+"img": "map/npc/chn_guild_renewal_2019/m2_gstone.img",
+"index": 3.0,
+"interpolation": false,
+"no": 13.0,
+"ox": -44.0,
+"oy": -170.0,
+"rect": {
+"atlas": 2.0,
+"h": 184.0,
+"w": 88.0,
+"x": 268.0,
+"y": 1541.0
+},
+"rgba": [255.0, 255.0, 255.0, 255.0],
+"visible_rect": [13.0, 23.0, 76.0, 166.0]
+}, {
+"delay": 192.0,
+"effect": "",
+"img": "map/npc/chn_guild_renewal_2019/m2_gstone.img",
+"index": 4.0,
+"interpolation": false,
+"no": 14.0,
+"ox": -44.0,
+"oy": -170.0,
+"rect": {
+"atlas": 2.0,
+"h": 184.0,
+"w": 88.0,
+"x": 357.0,
+"y": 1541.0
+},
+"rgba": [255.0, 255.0, 255.0, 255.0],
+"visible_rect": [13.0, 24.0, 76.0, 167.0]
+}, {
+"delay": 192.0,
+"effect": "",
+"img": "map/npc/chn_guild_renewal_2019/m2_gstone.img",
+"index": 5.0,
+"interpolation": false,
+"no": 15.0,
+"ox": -44.0,
+"oy": -170.0,
+"rect": {
+"atlas": 2.0,
+"h": 184.0,
+"w": 88.0,
+"x": 446.0,
+"y": 1541.0
+},
+"rgba": [255.0, 255.0, 255.0, 255.0],
+"visible_rect": [13.0, 25.0, 76.0, 168.0]
+}, {
+"delay": 192.0,
+"effect": "",
+"img": "map/npc/chn_guild_renewal_2019/m2_gstone.img",
+"index": 6.0,
+"interpolation": false,
+"no": 16.0,
+"ox": -44.0,
+"oy": -170.0,
+"rect": {
+"atlas": 2.0,
+"h": 184.0,
+"w": 88.0,
+"x": 535.0,
+"y": 1541.0
+},
+"rgba": [255.0, 255.0, 255.0, 255.0],
+"visible_rect": [13.0, 26.0, 76.0, 169.0]
+}, {
+"delay": 192.0,
+"effect": "",
+"img": "map/npc/chn_guild_renewal_2019/m2_gstone.img",
+"index": 7.0,
+"interpolation": false,
+"no": 17.0,
+"ox": -44.0,
+"oy": -170.0,
+"rect": {
+"atlas": 2.0,
+"h": 184.0,
+"w": 88.0,
+"x": 624.0,
+"y": 1541.0
+},
+"rgba": [255.0, 255.0, 255.0, 255.0],
+"visible_rect": [13.0, 27.0, 76.0, 170.0]
+}, {
+"delay": 192.0,
+"effect": "",
+"img": "map/npc/chn_guild_renewal_2019/m2_gstone.img",
+"index": 8.0,
+"interpolation": false,
+"no": 18.0,
+"ox": -44.0,
+"oy": -170.0,
+"rect": {
+"atlas": 2.0,
+"h": 184.0,
+"w": 88.0,
+"x": 713.0,
+"y": 1541.0
+},
+"rgba": [255.0, 255.0, 255.0, 255.0],
+"visible_rect": [13.0, 26.0, 76.0, 169.0]
+}, {
+"delay": 192.0,
+"effect": "",
+"img": "map/npc/chn_guild_renewal_2019/m2_gstone.img",
+"index": 9.0,
+"interpolation": false,
+"no": 19.0,
+"ox": -44.0,
+"oy": -170.0,
+"rect": {
+"atlas": 2.0,
+"h": 184.0,
+"w": 88.0,
+"x": 802.0,
+"y": 1541.0
+},
+"rgba": [255.0, 255.0, 255.0, 255.0],
+"visible_rect": [13.0, 25.0, 76.0, 168.0]
+}]
+
+[node name="NameTag" type="Label" parent="NpcContainer/NPC_41057" unique_id=1408237542]
+z_index = 10
+offset_left = -90.5
+offset_top = -171.0
+offset_right = 89.5
+offset_bottom = -148.0
+theme_override_font_sizes/font_size = 14
+theme_override_colors/font_color = Color(1, 0.92, 0.6, 1)
+theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
+theme_override_constants/outline_size = 5
+text = "铂金守护石"
+horizontal_alignment = 1
+
+[node name="NPC_41058" type="Node2D" parent="NpcContainer" unique_id=893739508]
+visible = false
+position = Vector2(620, 259)
+metadata/npc_id = 41058
+metadata/display_name = "精致守护石"
+metadata/visible_bounds = Rect2(-42, -183, 79, 179)
+
+[node name="Sprite" type="AnimatedSprite2D" parent="NpcContainer/NPC_41058" unique_id=1402417138]
+position = Vector2(-61, -212)
+sprite_frames = null
+animation = &"idle"
+centered = false
+flip_h = true
+metadata/frame_offsets = Array[Vector2]([Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0)])
+metadata/native_frames = [{
+"delay": 192.0,
+"effect": "",
+"img": "map/npc/chn_guild_renewal_2019/m3_gstone.img",
+"index": 0.0,
+"interpolation": false,
+"no": 0.0,
+"ox": -61.0,
+"oy": -212.0,
+"rect": {
+"atlas": 2.0,
+"h": 233.0,
+"w": 120.0,
+"x": 1.0,
+"y": 1726.0
+},
+"rgba": [255.0, 255.0, 255.0, 255.0],
+"visible_rect": [22.0, 29.0, 101.0, 208.0]
+}, {
+"delay": 192.0,
+"effect": "",
+"img": "map/npc/chn_guild_renewal_2019/m3_gstone.img",
+"index": 1.0,
+"interpolation": false,
+"no": 1.0,
+"ox": -61.0,
+"oy": -212.0,
+"rect": {
+"atlas": 2.0,
+"h": 233.0,
+"w": 120.0,
+"x": 122.0,
+"y": 1726.0
+},
+"rgba": [255.0, 255.0, 255.0, 255.0],
+"visible_rect": [22.0, 28.0, 101.0, 207.0]
+}, {
+"delay": 192.0,
+"effect": "",
+"img": "map/npc/chn_guild_renewal_2019/m3_gstone.img",
+"index": 2.0,
+"interpolation": false,
+"no": 2.0,
+"ox": -61.0,
+"oy": -212.0,
+"rect": {
+"atlas": 2.0,
+"h": 233.0,
+"w": 120.0,
+"x": 243.0,
+"y": 1726.0
+},
+"rgba": [255.0, 255.0, 255.0, 255.0],
+"visible_rect": [22.0, 27.0, 101.0, 206.0]
+}, {
+"delay": 192.0,
+"effect": "",
+"img": "map/npc/chn_guild_renewal_2019/m3_gstone.img",
+"index": 3.0,
+"interpolation": false,
+"no": 3.0,
+"ox": -61.0,
+"oy": -212.0,
+"rect": {
+"atlas": 2.0,
+"h": 233.0,
+"w": 120.0,
+"x": 364.0,
+"y": 1726.0
+},
+"rgba": [255.0, 255.0, 255.0, 255.0],
+"visible_rect": [22.0, 27.0, 101.0, 206.0]
+}, {
+"delay": 192.0,
+"effect": "",
+"img": "map/npc/chn_guild_renewal_2019/m3_gstone.img",
+"index": 4.0,
+"interpolation": false,
+"no": 4.0,
+"ox": -61.0,
+"oy": -212.0,
+"rect": {
+"atlas": 2.0,
+"h": 233.0,
+"w": 120.0,
+"x": 485.0,
+"y": 1726.0
+},
+"rgba": [255.0, 255.0, 255.0, 255.0],
+"visible_rect": [22.0, 28.0, 101.0, 207.0]
+}, {
+"delay": 192.0,
+"effect": "",
+"img": "map/npc/chn_guild_renewal_2019/m3_gstone.img",
+"index": 5.0,
+"interpolation": false,
+"no": 5.0,
+"ox": -61.0,
+"oy": -212.0,
+"rect": {
+"atlas": 2.0,
+"h": 233.0,
+"w": 120.0,
+"x": 606.0,
+"y": 1726.0
+},
+"rgba": [255.0, 255.0, 255.0, 255.0],
+"visible_rect": [22.0, 29.0, 101.0, 208.0]
+}, {
+"delay": 192.0,
+"effect": "",
+"img": "map/npc/chn_guild_renewal_2019/m3_gstone.img",
+"index": 6.0,
+"interpolation": false,
+"no": 6.0,
+"ox": -61.0,
+"oy": -212.0,
+"rect": {
+"atlas": 2.0,
+"h": 233.0,
+"w": 120.0,
+"x": 727.0,
+"y": 1726.0
+},
+"rgba": [255.0, 255.0, 255.0, 255.0],
+"visible_rect": [22.0, 30.0, 101.0, 209.0]
+}, {
+"delay": 192.0,
+"effect": "",
+"img": "map/npc/chn_guild_renewal_2019/m3_gstone.img",
+"index": 7.0,
+"interpolation": false,
+"no": 7.0,
+"ox": -61.0,
+"oy": -212.0,
+"rect": {
+"atlas": 2.0,
+"h": 233.0,
+"w": 120.0,
+"x": 848.0,
+"y": 1726.0
+},
+"rgba": [255.0, 255.0, 255.0, 255.0],
+"visible_rect": [22.0, 30.0, 101.0, 209.0]
+}, {
+"delay": 192.0,
+"effect": "",
+"img": "map/npc/chn_guild_renewal_2019/m3_gstone.img",
+"index": 8.0,
+"interpolation": false,
+"no": 8.0,
+"ox": -61.0,
+"oy": -212.0,
+"rect": {
+"atlas": 2.0,
+"h": 233.0,
+"w": 120.0,
+"x": 969.0,
+"y": 1726.0
+},
+"rgba": [255.0, 255.0, 255.0, 255.0],
+"visible_rect": [22.0, 30.0, 101.0, 209.0]
+}, {
+"delay": 192.0,
+"effect": "",
+"img": "map/npc/chn_guild_renewal_2019/m3_gstone.img",
+"index": 9.0,
+"interpolation": false,
+"no": 9.0,
+"ox": -61.0,
+"oy": -212.0,
+"rect": {
+"atlas": 2.0,
+"h": 233.0,
+"w": 120.0,
+"x": 1090.0,
+"y": 1726.0
+},
+"rgba": [255.0, 255.0, 255.0, 255.0],
+"visible_rect": [22.0, 29.0, 101.0, 208.0]
+}, {
+"delay": 192.0,
+"effect": "",
+"img": "map/npc/chn_guild_renewal_2019/m3_gstone.img",
+"index": 0.0,
+"interpolation": false,
+"no": 10.0,
+"ox": -61.0,
+"oy": -212.0,
+"rect": {
+"atlas": 2.0,
+"h": 233.0,
+"w": 120.0,
+"x": 1.0,
+"y": 1726.0
+},
+"rgba": [255.0, 255.0, 255.0, 255.0],
+"visible_rect": [22.0, 29.0, 101.0, 208.0]
+}, {
+"delay": 192.0,
+"effect": "",
+"img": "map/npc/chn_guild_renewal_2019/m3_gstone.img",
+"index": 1.0,
+"interpolation": false,
+"no": 11.0,
+"ox": -61.0,
+"oy": -212.0,
+"rect": {
+"atlas": 2.0,
+"h": 233.0,
+"w": 120.0,
+"x": 122.0,
+"y": 1726.0
+},
+"rgba": [255.0, 255.0, 255.0, 255.0],
+"visible_rect": [22.0, 28.0, 101.0, 207.0]
+}, {
+"delay": 192.0,
+"effect": "",
+"img": "map/npc/chn_guild_renewal_2019/m3_gstone.img",
+"index": 2.0,
+"interpolation": false,
+"no": 12.0,
+"ox": -61.0,
+"oy": -212.0,
+"rect": {
+"atlas": 2.0,
+"h": 233.0,
+"w": 120.0,
+"x": 243.0,
+"y": 1726.0
+},
+"rgba": [255.0, 255.0, 255.0, 255.0],
+"visible_rect": [22.0, 27.0, 101.0, 206.0]
+}, {
+"delay": 192.0,
+"effect": "",
+"img": "map/npc/chn_guild_renewal_2019/m3_gstone.img",
+"index": 3.0,
+"interpolation": false,
+"no": 13.0,
+"ox": -61.0,
+"oy": -212.0,
+"rect": {
+"atlas": 2.0,
+"h": 233.0,
+"w": 120.0,
+"x": 364.0,
+"y": 1726.0
+},
+"rgba": [255.0, 255.0, 255.0, 255.0],
+"visible_rect": [22.0, 27.0, 101.0, 206.0]
+}, {
+"delay": 192.0,
+"effect": "",
+"img": "map/npc/chn_guild_renewal_2019/m3_gstone.img",
+"index": 4.0,
+"interpolation": false,
+"no": 14.0,
+"ox": -61.0,
+"oy": -212.0,
+"rect": {
+"atlas": 2.0,
+"h": 233.0,
+"w": 120.0,
+"x": 485.0,
+"y": 1726.0
+},
+"rgba": [255.0, 255.0, 255.0, 255.0],
+"visible_rect": [22.0, 28.0, 101.0, 207.0]
+}, {
+"delay": 192.0,
+"effect": "",
+"img": "map/npc/chn_guild_renewal_2019/m3_gstone.img",
+"index": 5.0,
+"interpolation": false,
+"no": 15.0,
+"ox": -61.0,
+"oy": -212.0,
+"rect": {
+"atlas": 2.0,
+"h": 233.0,
+"w": 120.0,
+"x": 606.0,
+"y": 1726.0
+},
+"rgba": [255.0, 255.0, 255.0, 255.0],
+"visible_rect": [22.0, 29.0, 101.0, 208.0]
+}, {
+"delay": 192.0,
+"effect": "",
+"img": "map/npc/chn_guild_renewal_2019/m3_gstone.img",
+"index": 6.0,
+"interpolation": false,
+"no": 16.0,
+"ox": -61.0,
+"oy": -212.0,
+"rect": {
+"atlas": 2.0,
+"h": 233.0,
+"w": 120.0,
+"x": 727.0,
+"y": 1726.0
+},
+"rgba": [255.0, 255.0, 255.0, 255.0],
+"visible_rect": [22.0, 30.0, 101.0, 209.0]
+}, {
+"delay": 192.0,
+"effect": "",
+"img": "map/npc/chn_guild_renewal_2019/m3_gstone.img",
+"index": 7.0,
+"interpolation": false,
+"no": 17.0,
+"ox": -61.0,
+"oy": -212.0,
+"rect": {
+"atlas": 2.0,
+"h": 233.0,
+"w": 120.0,
+"x": 848.0,
+"y": 1726.0
+},
+"rgba": [255.0, 255.0, 255.0, 255.0],
+"visible_rect": [22.0, 30.0, 101.0, 209.0]
+}, {
+"delay": 192.0,
+"effect": "",
+"img": "map/npc/chn_guild_renewal_2019/m3_gstone.img",
+"index": 8.0,
+"interpolation": false,
+"no": 18.0,
+"ox": -61.0,
+"oy": -212.0,
+"rect": {
+"atlas": 2.0,
+"h": 233.0,
+"w": 120.0,
+"x": 969.0,
+"y": 1726.0
+},
+"rgba": [255.0, 255.0, 255.0, 255.0],
+"visible_rect": [22.0, 30.0, 101.0, 209.0]
+}, {
+"delay": 192.0,
+"effect": "",
+"img": "map/npc/chn_guild_renewal_2019/m3_gstone.img",
+"index": 9.0,
+"interpolation": false,
+"no": 19.0,
+"ox": -61.0,
+"oy": -212.0,
+"rect": {
+"atlas": 2.0,
+"h": 233.0,
+"w": 120.0,
+"x": 1090.0,
+"y": 1726.0
+},
+"rgba": [255.0, 255.0, 255.0, 255.0],
+"visible_rect": [22.0, 29.0, 101.0, 208.0]
+}]
+
+[node name="NameTag" type="Label" parent="NpcContainer/NPC_41058" unique_id=1588033128]
+z_index = 10
+offset_left = -92.5
+offset_top = -209.0
+offset_right = 87.5
+offset_bottom = -186.0
+theme_override_font_sizes/font_size = 14
+theme_override_colors/font_color = Color(1, 0.92, 0.6, 1)
+theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
+theme_override_constants/outline_size = 5
+text = "精致守护石"
+horizontal_alignment = 1
+
+[node name="NPC_41059" type="Node2D" parent="NpcContainer" unique_id=1552113870]
+visible = false
+position = Vector2(620, 259)
+metadata/npc_id = 41059
+metadata/display_name = "耀眼守护石"
+metadata/visible_bounds = Rect2(-39, -181, 79, 179)
+
+[node name="Sprite" type="AnimatedSprite2D" parent="NpcContainer/NPC_41059" unique_id=981882693]
+position = Vector2(-59, -201)
+sprite_frames = null
+animation = &"idle"
+centered = false
+flip_h = true
+metadata/frame_offsets = Array[Vector2]([Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0)])
+metadata/native_frames = [{
+"delay": 192.0,
+"effect": "",
+"img": "map/npc/chn_guild_renewal_2019/m4_gstone.img",
+"index": 0.0,
+"interpolation": false,
+"no": 0.0,
+"ox": -59.0,
+"oy": -201.0,
+"rect": {
+"atlas": 2.0,
+"h": 221.0,
+"w": 119.0,
+"x": 1.0,
+"y": 1960.0
+},
+"rgba": [255.0, 255.0, 255.0, 255.0],
+"visible_rect": [20.0, 20.0, 99.0, 199.0]
+}, {
+"delay": 192.0,
+"effect": "",
+"img": "map/npc/chn_guild_renewal_2019/m4_gstone.img",
+"index": 1.0,
+"interpolation": false,
+"no": 1.0,
+"ox": -59.0,
+"oy": -201.0,
+"rect": {
+"atlas": 2.0,
+"h": 221.0,
+"w": 119.0,
+"x": 121.0,
+"y": 1960.0
+},
+"rgba": [255.0, 255.0, 255.0, 255.0],
+"visible_rect": [20.0, 19.0, 99.0, 198.0]
+}, {
+"delay": 192.0,
+"effect": "",
+"img": "map/npc/chn_guild_renewal_2019/m4_gstone.img",
+"index": 2.0,
+"interpolation": false,
+"no": 2.0,
+"ox": -59.0,
+"oy": -201.0,
+"rect": {
+"atlas": 2.0,
+"h": 221.0,
+"w": 119.0,
+"x": 241.0,
+"y": 1960.0
+},
+"rgba": [255.0, 255.0, 255.0, 255.0],
+"visible_rect": [20.0, 18.0, 99.0, 197.0]
+}, {
+"delay": 192.0,
+"effect": "",
+"img": "map/npc/chn_guild_renewal_2019/m4_gstone.img",
+"index": 3.0,
+"interpolation": false,
+"no": 3.0,
+"ox": -59.0,
+"oy": -201.0,
+"rect": {
+"atlas": 2.0,
+"h": 221.0,
+"w": 119.0,
+"x": 361.0,
+"y": 1960.0
+},
+"rgba": [255.0, 255.0, 255.0, 255.0],
+"visible_rect": [20.0, 18.0, 99.0, 197.0]
+}, {
+"delay": 192.0,
+"effect": "",
+"img": "map/npc/chn_guild_renewal_2019/m4_gstone.img",
+"index": 4.0,
+"interpolation": false,
+"no": 4.0,
+"ox": -59.0,
+"oy": -201.0,
+"rect": {
+"atlas": 2.0,
+"h": 221.0,
+"w": 119.0,
+"x": 481.0,
+"y": 1960.0
+},
+"rgba": [255.0, 255.0, 255.0, 255.0],
+"visible_rect": [20.0, 19.0, 99.0, 198.0]
+}, {
+"delay": 192.0,
+"effect": "",
+"img": "map/npc/chn_guild_renewal_2019/m4_gstone.img",
+"index": 5.0,
+"interpolation": false,
+"no": 5.0,
+"ox": -59.0,
+"oy": -201.0,
+"rect": {
+"atlas": 2.0,
+"h": 221.0,
+"w": 119.0,
+"x": 601.0,
+"y": 1960.0
+},
+"rgba": [255.0, 255.0, 255.0, 255.0],
+"visible_rect": [20.0, 20.0, 99.0, 199.0]
+}, {
+"delay": 192.0,
+"effect": "",
+"img": "map/npc/chn_guild_renewal_2019/m4_gstone.img",
+"index": 6.0,
+"interpolation": false,
+"no": 6.0,
+"ox": -59.0,
+"oy": -201.0,
+"rect": {
+"atlas": 2.0,
+"h": 221.0,
+"w": 119.0,
+"x": 721.0,
+"y": 1960.0
+},
+"rgba": [255.0, 255.0, 255.0, 255.0],
+"visible_rect": [20.0, 21.0, 99.0, 200.0]
+}, {
+"delay": 192.0,
+"effect": "",
+"img": "map/npc/chn_guild_renewal_2019/m4_gstone.img",
+"index": 7.0,
+"interpolation": false,
+"no": 7.0,
+"ox": -59.0,
+"oy": -201.0,
+"rect": {
+"atlas": 2.0,
+"h": 221.0,
+"w": 119.0,
+"x": 841.0,
+"y": 1960.0
+},
+"rgba": [255.0, 255.0, 255.0, 255.0],
+"visible_rect": [20.0, 22.0, 99.0, 201.0]
+}, {
+"delay": 192.0,
+"effect": "",
+"img": "map/npc/chn_guild_renewal_2019/m4_gstone.img",
+"index": 8.0,
+"interpolation": false,
+"no": 8.0,
+"ox": -59.0,
+"oy": -201.0,
+"rect": {
+"atlas": 2.0,
+"h": 221.0,
+"w": 119.0,
+"x": 961.0,
+"y": 1960.0
+},
+"rgba": [255.0, 255.0, 255.0, 255.0],
+"visible_rect": [20.0, 21.0, 99.0, 200.0]
+}, {
+"delay": 192.0,
+"effect": "",
+"img": "map/npc/chn_guild_renewal_2019/m4_gstone.img",
+"index": 9.0,
+"interpolation": false,
+"no": 9.0,
+"ox": -59.0,
+"oy": -201.0,
+"rect": {
+"atlas": 2.0,
+"h": 221.0,
+"w": 119.0,
+"x": 1081.0,
+"y": 1960.0
+},
+"rgba": [255.0, 255.0, 255.0, 255.0],
+"visible_rect": [20.0, 20.0, 99.0, 199.0]
+}, {
+"delay": 192.0,
+"effect": "",
+"img": "map/npc/chn_guild_renewal_2019/m4_gstone.img",
+"index": 0.0,
+"interpolation": false,
+"no": 10.0,
+"ox": -59.0,
+"oy": -201.0,
+"rect": {
+"atlas": 2.0,
+"h": 221.0,
+"w": 119.0,
+"x": 1.0,
+"y": 1960.0
+},
+"rgba": [255.0, 255.0, 255.0, 255.0],
+"visible_rect": [20.0, 20.0, 99.0, 199.0]
+}, {
+"delay": 192.0,
+"effect": "",
+"img": "map/npc/chn_guild_renewal_2019/m4_gstone.img",
+"index": 1.0,
+"interpolation": false,
+"no": 11.0,
+"ox": -59.0,
+"oy": -201.0,
+"rect": {
+"atlas": 2.0,
+"h": 221.0,
+"w": 119.0,
+"x": 121.0,
+"y": 1960.0
+},
+"rgba": [255.0, 255.0, 255.0, 255.0],
+"visible_rect": [20.0, 19.0, 99.0, 198.0]
+}, {
+"delay": 192.0,
+"effect": "",
+"img": "map/npc/chn_guild_renewal_2019/m4_gstone.img",
+"index": 2.0,
+"interpolation": false,
+"no": 12.0,
+"ox": -59.0,
+"oy": -201.0,
+"rect": {
+"atlas": 2.0,
+"h": 221.0,
+"w": 119.0,
+"x": 241.0,
+"y": 1960.0
+},
+"rgba": [255.0, 255.0, 255.0, 255.0],
+"visible_rect": [20.0, 18.0, 99.0, 197.0]
+}, {
+"delay": 192.0,
+"effect": "",
+"img": "map/npc/chn_guild_renewal_2019/m4_gstone.img",
+"index": 3.0,
+"interpolation": false,
+"no": 13.0,
+"ox": -59.0,
+"oy": -201.0,
+"rect": {
+"atlas": 2.0,
+"h": 221.0,
+"w": 119.0,
+"x": 361.0,
+"y": 1960.0
+},
+"rgba": [255.0, 255.0, 255.0, 255.0],
+"visible_rect": [20.0, 18.0, 99.0, 197.0]
+}, {
+"delay": 192.0,
+"effect": "",
+"img": "map/npc/chn_guild_renewal_2019/m4_gstone.img",
+"index": 4.0,
+"interpolation": false,
+"no": 14.0,
+"ox": -59.0,
+"oy": -201.0,
+"rect": {
+"atlas": 2.0,
+"h": 221.0,
+"w": 119.0,
+"x": 481.0,
+"y": 1960.0
+},
+"rgba": [255.0, 255.0, 255.0, 255.0],
+"visible_rect": [20.0, 19.0, 99.0, 198.0]
+}, {
+"delay": 192.0,
+"effect": "",
+"img": "map/npc/chn_guild_renewal_2019/m4_gstone.img",
+"index": 5.0,
+"interpolation": false,
+"no": 15.0,
+"ox": -59.0,
+"oy": -201.0,
+"rect": {
+"atlas": 2.0,
+"h": 221.0,
+"w": 119.0,
+"x": 601.0,
+"y": 1960.0
+},
+"rgba": [255.0, 255.0, 255.0, 255.0],
+"visible_rect": [20.0, 20.0, 99.0, 199.0]
+}, {
+"delay": 192.0,
+"effect": "",
+"img": "map/npc/chn_guild_renewal_2019/m4_gstone.img",
+"index": 6.0,
+"interpolation": false,
+"no": 16.0,
+"ox": -59.0,
+"oy": -201.0,
+"rect": {
+"atlas": 2.0,
+"h": 221.0,
+"w": 119.0,
+"x": 721.0,
+"y": 1960.0
+},
+"rgba": [255.0, 255.0, 255.0, 255.0],
+"visible_rect": [20.0, 21.0, 99.0, 200.0]
+}, {
+"delay": 192.0,
+"effect": "",
+"img": "map/npc/chn_guild_renewal_2019/m4_gstone.img",
+"index": 7.0,
+"interpolation": false,
+"no": 17.0,
+"ox": -59.0,
+"oy": -201.0,
+"rect": {
+"atlas": 2.0,
+"h": 221.0,
+"w": 119.0,
+"x": 841.0,
+"y": 1960.0
+},
+"rgba": [255.0, 255.0, 255.0, 255.0],
+"visible_rect": [20.0, 22.0, 99.0, 201.0]
+}, {
+"delay": 192.0,
+"effect": "",
+"img": "map/npc/chn_guild_renewal_2019/m4_gstone.img",
+"index": 8.0,
+"interpolation": false,
+"no": 18.0,
+"ox": -59.0,
+"oy": -201.0,
+"rect": {
+"atlas": 2.0,
+"h": 221.0,
+"w": 119.0,
+"x": 961.0,
+"y": 1960.0
+},
+"rgba": [255.0, 255.0, 255.0, 255.0],
+"visible_rect": [20.0, 21.0, 99.0, 200.0]
+}, {
+"delay": 192.0,
+"effect": "",
+"img": "map/npc/chn_guild_renewal_2019/m4_gstone.img",
+"index": 9.0,
+"interpolation": false,
+"no": 19.0,
+"ox": -59.0,
+"oy": -201.0,
+"rect": {
+"atlas": 2.0,
+"h": 221.0,
+"w": 119.0,
+"x": 1081.0,
+"y": 1960.0
+},
+"rgba": [255.0, 255.0, 255.0, 255.0],
+"visible_rect": [20.0, 20.0, 99.0, 199.0]
+}]
+
+[node name="NameTag" type="Label" parent="NpcContainer/NPC_41059" unique_id=1835256407]
+z_index = 10
+offset_left = -89.5
+offset_top = -207.0
+offset_right = 90.5
+offset_bottom = -184.0
+theme_override_font_sizes/font_size = 14
+theme_override_colors/font_color = Color(1, 0.92, 0.6, 1)
+theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
+theme_override_constants/outline_size = 5
+text = "耀眼守护石"
+horizontal_alignment = 1
+
+[node name="NPC_41060" type="Node2D" parent="NpcContainer" unique_id=245837537]
+visible = false
+position = Vector2(620, 259)
+metadata/npc_id = 41060
+metadata/display_name = "无瑕守护石"
+metadata/visible_bounds = Rect2(-61, -232, 116, 231)
+
+[node name="Sprite" type="AnimatedSprite2D" parent="NpcContainer/NPC_41060" unique_id=1612902971]
+position = Vector2(-91, -268)
+sprite_frames = null
+animation = &"idle"
+centered = false
+flip_h = true
+metadata/frame_offsets = Array[Vector2]([Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0)])
+metadata/native_frames = [{
+"delay": 192.0,
+"effect": "",
+"img": "map/npc/chn_guild_renewal_2019/m5_gstone.img",
+"index": 0.0,
+"interpolation": false,
+"no": 0.0,
+"ox": -91.0,
+"oy": -268.0,
+"rect": {
+"atlas": 2.0,
+"h": 295.0,
+"w": 180.0,
+"x": 1.0,
+"y": 2182.0
+},
+"rgba": [255.0, 255.0, 255.0, 255.0],
+"visible_rect": [34.0, 36.0, 150.0, 267.0]
+}, {
+"delay": 192.0,
+"effect": "",
+"img": "map/npc/chn_guild_renewal_2019/m5_gstone.img",
+"index": 1.0,
+"interpolation": false,
+"no": 1.0,
+"ox": -91.0,
+"oy": -268.0,
+"rect": {
+"atlas": 2.0,
+"h": 295.0,
+"w": 180.0,
+"x": 182.0,
+"y": 2182.0
+},
+"rgba": [255.0, 255.0, 255.0, 255.0],
+"visible_rect": [34.0, 35.0, 150.0, 266.0]
+}, {
+"delay": 192.0,
+"effect": "",
+"img": "map/npc/chn_guild_renewal_2019/m5_gstone.img",
+"index": 2.0,
+"interpolation": false,
+"no": 2.0,
+"ox": -91.0,
+"oy": -268.0,
+"rect": {
+"atlas": 2.0,
+"h": 295.0,
+"w": 180.0,
+"x": 363.0,
+"y": 2182.0
+},
+"rgba": [255.0, 255.0, 255.0, 255.0],
+"visible_rect": [34.0, 34.0, 150.0, 265.0]
+}, {
+"delay": 192.0,
+"effect": "",
+"img": "map/npc/chn_guild_renewal_2019/m5_gstone.img",
+"index": 3.0,
+"interpolation": false,
+"no": 3.0,
+"ox": -91.0,
+"oy": -268.0,
+"rect": {
+"atlas": 2.0,
+"h": 295.0,
+"w": 180.0,
+"x": 544.0,
+"y": 2182.0
+},
+"rgba": [255.0, 255.0, 255.0, 255.0],
+"visible_rect": [34.0, 34.0, 150.0, 265.0]
+}, {
+"delay": 192.0,
+"effect": "",
+"img": "map/npc/chn_guild_renewal_2019/m5_gstone.img",
+"index": 4.0,
+"interpolation": false,
+"no": 4.0,
+"ox": -91.0,
+"oy": -268.0,
+"rect": {
+"atlas": 2.0,
+"h": 295.0,
+"w": 180.0,
+"x": 725.0,
+"y": 2182.0
+},
+"rgba": [255.0, 255.0, 255.0, 255.0],
+"visible_rect": [34.0, 35.0, 150.0, 266.0]
+}, {
+"delay": 192.0,
+"effect": "",
+"img": "map/npc/chn_guild_renewal_2019/m5_gstone.img",
+"index": 5.0,
+"interpolation": false,
+"no": 5.0,
+"ox": -91.0,
+"oy": -268.0,
+"rect": {
+"atlas": 2.0,
+"h": 295.0,
+"w": 180.0,
+"x": 906.0,
+"y": 2182.0
+},
+"rgba": [255.0, 255.0, 255.0, 255.0],
+"visible_rect": [34.0, 36.0, 150.0, 267.0]
+}, {
+"delay": 192.0,
+"effect": "",
+"img": "map/npc/chn_guild_renewal_2019/m5_gstone.img",
+"index": 6.0,
+"interpolation": false,
+"no": 6.0,
+"ox": -91.0,
+"oy": -268.0,
+"rect": {
+"atlas": 2.0,
+"h": 295.0,
+"w": 180.0,
+"x": 1087.0,
+"y": 2182.0
+},
+"rgba": [255.0, 255.0, 255.0, 255.0],
+"visible_rect": [34.0, 37.0, 150.0, 268.0]
+}, {
+"delay": 192.0,
+"effect": "",
+"img": "map/npc/chn_guild_renewal_2019/m5_gstone.img",
+"index": 7.0,
+"interpolation": false,
+"no": 7.0,
+"ox": -91.0,
+"oy": -268.0,
+"rect": {
+"atlas": 2.0,
+"h": 295.0,
+"w": 180.0,
+"x": 1268.0,
+"y": 2182.0
+},
+"rgba": [255.0, 255.0, 255.0, 255.0],
+"visible_rect": [34.0, 38.0, 150.0, 269.0]
+}, {
+"delay": 192.0,
+"effect": "",
+"img": "map/npc/chn_guild_renewal_2019/m5_gstone.img",
+"index": 8.0,
+"interpolation": false,
+"no": 8.0,
+"ox": -91.0,
+"oy": -268.0,
+"rect": {
+"atlas": 2.0,
+"h": 295.0,
+"w": 180.0,
+"x": 1449.0,
+"y": 2182.0
+},
+"rgba": [255.0, 255.0, 255.0, 255.0],
+"visible_rect": [34.0, 37.0, 150.0, 268.0]
+}, {
+"delay": 192.0,
+"effect": "",
+"img": "map/npc/chn_guild_renewal_2019/m5_gstone.img",
+"index": 9.0,
+"interpolation": false,
+"no": 9.0,
+"ox": -91.0,
+"oy": -268.0,
+"rect": {
+"atlas": 2.0,
+"h": 295.0,
+"w": 180.0,
+"x": 1630.0,
+"y": 2182.0
+},
+"rgba": [255.0, 255.0, 255.0, 255.0],
+"visible_rect": [34.0, 36.0, 150.0, 267.0]
+}, {
+"delay": 192.0,
+"effect": "",
+"img": "map/npc/chn_guild_renewal_2019/m5_gstone.img",
+"index": 0.0,
+"interpolation": false,
+"no": 10.0,
+"ox": -91.0,
+"oy": -268.0,
+"rect": {
+"atlas": 2.0,
+"h": 295.0,
+"w": 180.0,
+"x": 1.0,
+"y": 2182.0
+},
+"rgba": [255.0, 255.0, 255.0, 255.0],
+"visible_rect": [34.0, 36.0, 150.0, 267.0]
+}, {
+"delay": 192.0,
+"effect": "",
+"img": "map/npc/chn_guild_renewal_2019/m5_gstone.img",
+"index": 1.0,
+"interpolation": false,
+"no": 11.0,
+"ox": -91.0,
+"oy": -268.0,
+"rect": {
+"atlas": 2.0,
+"h": 295.0,
+"w": 180.0,
+"x": 182.0,
+"y": 2182.0
+},
+"rgba": [255.0, 255.0, 255.0, 255.0],
+"visible_rect": [34.0, 35.0, 150.0, 266.0]
+}, {
+"delay": 192.0,
+"effect": "",
+"img": "map/npc/chn_guild_renewal_2019/m5_gstone.img",
+"index": 2.0,
+"interpolation": false,
+"no": 12.0,
+"ox": -91.0,
+"oy": -268.0,
+"rect": {
+"atlas": 2.0,
+"h": 295.0,
+"w": 180.0,
+"x": 363.0,
+"y": 2182.0
+},
+"rgba": [255.0, 255.0, 255.0, 255.0],
+"visible_rect": [34.0, 34.0, 150.0, 265.0]
+}, {
+"delay": 192.0,
+"effect": "",
+"img": "map/npc/chn_guild_renewal_2019/m5_gstone.img",
+"index": 3.0,
+"interpolation": false,
+"no": 13.0,
+"ox": -91.0,
+"oy": -268.0,
+"rect": {
+"atlas": 2.0,
+"h": 295.0,
+"w": 180.0,
+"x": 544.0,
+"y": 2182.0
+},
+"rgba": [255.0, 255.0, 255.0, 255.0],
+"visible_rect": [34.0, 34.0, 150.0, 265.0]
+}, {
+"delay": 192.0,
+"effect": "",
+"img": "map/npc/chn_guild_renewal_2019/m5_gstone.img",
+"index": 4.0,
+"interpolation": false,
+"no": 14.0,
+"ox": -91.0,
+"oy": -268.0,
+"rect": {
+"atlas": 2.0,
+"h": 295.0,
+"w": 180.0,
+"x": 725.0,
+"y": 2182.0
+},
+"rgba": [255.0, 255.0, 255.0, 255.0],
+"visible_rect": [34.0, 35.0, 150.0, 266.0]
+}, {
+"delay": 192.0,
+"effect": "",
+"img": "map/npc/chn_guild_renewal_2019/m5_gstone.img",
+"index": 5.0,
+"interpolation": false,
+"no": 15.0,
+"ox": -91.0,
+"oy": -268.0,
+"rect": {
+"atlas": 2.0,
+"h": 295.0,
+"w": 180.0,
+"x": 906.0,
+"y": 2182.0
+},
+"rgba": [255.0, 255.0, 255.0, 255.0],
+"visible_rect": [34.0, 36.0, 150.0, 267.0]
+}, {
+"delay": 192.0,
+"effect": "",
+"img": "map/npc/chn_guild_renewal_2019/m5_gstone.img",
+"index": 6.0,
+"interpolation": false,
+"no": 16.0,
+"ox": -91.0,
+"oy": -268.0,
+"rect": {
+"atlas": 2.0,
+"h": 295.0,
+"w": 180.0,
+"x": 1087.0,
+"y": 2182.0
+},
+"rgba": [255.0, 255.0, 255.0, 255.0],
+"visible_rect": [34.0, 37.0, 150.0, 268.0]
+}, {
+"delay": 192.0,
+"effect": "",
+"img": "map/npc/chn_guild_renewal_2019/m5_gstone.img",
+"index": 7.0,
+"interpolation": false,
+"no": 17.0,
+"ox": -91.0,
+"oy": -268.0,
+"rect": {
+"atlas": 2.0,
+"h": 295.0,
+"w": 180.0,
+"x": 1268.0,
+"y": 2182.0
+},
+"rgba": [255.0, 255.0, 255.0, 255.0],
+"visible_rect": [34.0, 38.0, 150.0, 269.0]
+}, {
+"delay": 192.0,
+"effect": "",
+"img": "map/npc/chn_guild_renewal_2019/m5_gstone.img",
+"index": 8.0,
+"interpolation": false,
+"no": 18.0,
+"ox": -91.0,
+"oy": -268.0,
+"rect": {
+"atlas": 2.0,
+"h": 295.0,
+"w": 180.0,
+"x": 1449.0,
+"y": 2182.0
+},
+"rgba": [255.0, 255.0, 255.0, 255.0],
+"visible_rect": [34.0, 37.0, 150.0, 268.0]
+}, {
+"delay": 192.0,
+"effect": "",
+"img": "map/npc/chn_guild_renewal_2019/m5_gstone.img",
+"index": 9.0,
+"interpolation": false,
+"no": 19.0,
+"ox": -91.0,
+"oy": -268.0,
+"rect": {
+"atlas": 2.0,
+"h": 295.0,
+"w": 180.0,
+"x": 1630.0,
+"y": 2182.0
+},
+"rgba": [255.0, 255.0, 255.0, 255.0],
+"visible_rect": [34.0, 36.0, 150.0, 267.0]
+}]
+
+[node name="NameTag" type="Label" parent="NpcContainer/NPC_41060" unique_id=991486704]
+z_index = 10
+offset_left = -93.0
+offset_top = -258.0
+offset_right = 87.0
+offset_bottom = -235.0
+theme_override_font_sizes/font_size = 14
+theme_override_colors/font_color = Color(1, 0.92, 0.6, 1)
+theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
+theme_override_constants/outline_size = 5
+text = "无瑕守护石"
+horizontal_alignment = 1
+
+[node name="NPC_41061" type="Node2D" parent="NpcContainer" unique_id=941211969]
+position = Vector2(363, 261)
+metadata/npc_id = 41061
+metadata/display_name = "守护精灵"
+metadata/visible_bounds = Rect2(-67, -150, 65, 96)
+
+[node name="Sprite" type="AnimatedSprite2D" parent="NpcContainer/NPC_41061" unique_id=65963949]
+position = Vector2(-266, -350)
+sprite_frames = null
+animation = &"idle"
+centered = false
+flip_h = true
+metadata/frame_offsets = Array[Vector2]([Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0)])
+metadata/native_frames = [{
+"delay": 240.0,
+"effect": "",
+"img": "map/npc/chn_guild_renewal_2019/guardian_gap.img",
+"index": 0.0,
+"interpolation": false,
+"no": 0.0,
+"ox": -266.0,
+"oy": -350.0,
+"rect": {
+"atlas": 1.0,
+"h": 500.0,
+"w": 500.0,
+"x": 1.0,
+"y": 481.0
+},
+"rgba": [255.0, 255.0, 255.0, 255.0],
+"visible_rect": [236.0, 200.0, 301.0, 296.0]
+}, {
+"delay": 240.0,
+"effect": "",
+"img": "map/npc/chn_guild_renewal_2019/guardian_gap.img",
+"index": 1.0,
+"interpolation": false,
+"no": 1.0,
+"ox": -266.0,
+"oy": -350.0,
+"rect": {
+"atlas": 1.0,
+"h": 500.0,
+"w": 500.0,
+"x": 502.0,
+"y": 481.0
+},
+"rgba": [255.0, 255.0, 255.0, 255.0],
+"visible_rect": [236.0, 201.0, 301.0, 297.0]
+}, {
+"delay": 240.0,
+"effect": "",
+"img": "map/npc/chn_guild_renewal_2019/guardian_gap.img",
+"index": 2.0,
+"interpolation": false,
+"no": 2.0,
+"ox": -266.0,
+"oy": -350.0,
+"rect": {
+"atlas": 1.0,
+"h": 500.0,
+"w": 500.0,
+"x": 1003.0,
+"y": 481.0
+},
+"rgba": [255.0, 255.0, 255.0, 255.0],
+"visible_rect": [236.0, 203.0, 301.0, 300.0]
+}, {
+"delay": 240.0,
+"effect": "",
+"img": "map/npc/chn_guild_renewal_2019/guardian_gap.img",
+"index": 3.0,
+"interpolation": false,
+"no": 3.0,
+"ox": -266.0,
+"oy": -350.0,
+"rect": {
+"atlas": 1.0,
+"h": 500.0,
+"w": 500.0,
+"x": 1504.0,
+"y": 481.0
+},
+"rgba": [255.0, 255.0, 255.0, 255.0],
+"visible_rect": [236.0, 204.0, 301.0, 301.0]
+}, {
+"delay": 240.0,
+"effect": "",
+"img": "map/npc/chn_guild_renewal_2019/guardian_gap.img",
+"index": 4.0,
+"interpolation": false,
+"no": 4.0,
+"ox": -266.0,
+"oy": -350.0,
+"rect": {
+"atlas": 1.0,
+"h": 500.0,
+"w": 500.0,
+"x": 2005.0,
+"y": 481.0
+},
+"rgba": [255.0, 255.0, 255.0, 255.0],
+"visible_rect": [236.0, 203.0, 301.0, 300.0]
+}, {
+"delay": 240.0,
+"effect": "",
+"img": "map/npc/chn_guild_renewal_2019/guardian_gap.img",
+"index": 5.0,
+"interpolation": false,
+"no": 5.0,
+"ox": -266.0,
+"oy": -350.0,
+"rect": {
+"atlas": 1.0,
+"h": 500.0,
+"w": 500.0,
+"x": 2506.0,
+"y": 481.0
+},
+"rgba": [255.0, 255.0, 255.0, 255.0],
+"visible_rect": [236.0, 202.0, 301.0, 298.0]
+}, {
+"delay": 240.0,
+"effect": "",
+"img": "map/npc/chn_guild_renewal_2019/guardian_gap.img",
+"index": 6.0,
+"interpolation": false,
+"no": 6.0,
+"ox": -266.0,
+"oy": -350.0,
+"rect": {
+"atlas": 1.0,
+"h": 500.0,
+"w": 500.0,
+"x": 3007.0,
+"y": 481.0
+},
+"rgba": [255.0, 255.0, 255.0, 255.0],
+"visible_rect": [236.0, 200.0, 301.0, 296.0]
+}, {
+"delay": 240.0,
+"effect": "",
+"img": "map/npc/chn_guild_renewal_2019/guardian_gap.img",
+"index": 7.0,
+"interpolation": false,
+"no": 7.0,
+"ox": -266.0,
+"oy": -350.0,
+"rect": {
+"atlas": 1.0,
+"h": 500.0,
+"w": 500.0,
+"x": 3508.0,
+"y": 481.0
+},
+"rgba": [255.0, 255.0, 255.0, 255.0],
+"visible_rect": [236.0, 199.0, 301.0, 295.0]
+}, {
+"delay": 240.0,
+"effect": "",
+"img": "map/npc/chn_guild_renewal_2019/guardian_gap.img",
+"index": 0.0,
+"interpolation": false,
+"no": 8.0,
+"ox": -266.0,
+"oy": -350.0,
+"rect": {
+"atlas": 1.0,
+"h": 500.0,
+"w": 500.0,
+"x": 1.0,
+"y": 481.0
+},
+"rgba": [255.0, 255.0, 255.0, 255.0],
+"visible_rect": [236.0, 200.0, 301.0, 296.0]
+}, {
+"delay": 240.0,
+"effect": "",
+"img": "map/npc/chn_guild_renewal_2019/guardian_gap.img",
+"index": 1.0,
+"interpolation": false,
+"no": 9.0,
+"ox": -266.0,
+"oy": -350.0,
+"rect": {
+"atlas": 1.0,
+"h": 500.0,
+"w": 500.0,
+"x": 502.0,
+"y": 481.0
+},
+"rgba": [255.0, 255.0, 255.0, 255.0],
+"visible_rect": [236.0, 201.0, 301.0, 297.0]
+}, {
+"delay": 240.0,
+"effect": "",
+"img": "map/npc/chn_guild_renewal_2019/guardian_gap.img",
+"index": 2.0,
+"interpolation": false,
+"no": 10.0,
+"ox": -266.0,
+"oy": -350.0,
+"rect": {
+"atlas": 1.0,
+"h": 500.0,
+"w": 500.0,
+"x": 1003.0,
+"y": 481.0
+},
+"rgba": [255.0, 255.0, 255.0, 255.0],
+"visible_rect": [236.0, 203.0, 301.0, 300.0]
+}, {
+"delay": 240.0,
+"effect": "",
+"img": "map/npc/chn_guild_renewal_2019/guardian_gap.img",
+"index": 3.0,
+"interpolation": false,
+"no": 11.0,
+"ox": -266.0,
+"oy": -350.0,
+"rect": {
+"atlas": 1.0,
+"h": 500.0,
+"w": 500.0,
+"x": 1504.0,
+"y": 481.0
+},
+"rgba": [255.0, 255.0, 255.0, 255.0],
+"visible_rect": [236.0, 204.0, 301.0, 301.0]
+}, {
+"delay": 240.0,
+"effect": "",
+"img": "map/npc/chn_guild_renewal_2019/guardian_gap.img",
+"index": 4.0,
+"interpolation": false,
+"no": 12.0,
+"ox": -266.0,
+"oy": -350.0,
+"rect": {
+"atlas": 1.0,
+"h": 500.0,
+"w": 500.0,
+"x": 2005.0,
+"y": 481.0
+},
+"rgba": [255.0, 255.0, 255.0, 255.0],
+"visible_rect": [236.0, 203.0, 301.0, 300.0]
+}, {
+"delay": 240.0,
+"effect": "",
+"img": "map/npc/chn_guild_renewal_2019/guardian_gap.img",
+"index": 5.0,
+"interpolation": false,
+"no": 13.0,
+"ox": -266.0,
+"oy": -350.0,
+"rect": {
+"atlas": 1.0,
+"h": 500.0,
+"w": 500.0,
+"x": 2506.0,
+"y": 481.0
+},
+"rgba": [255.0, 255.0, 255.0, 255.0],
+"visible_rect": [236.0, 202.0, 301.0, 298.0]
+}, {
+"delay": 240.0,
+"effect": "",
+"img": "map/npc/chn_guild_renewal_2019/guardian_gap.img",
+"index": 6.0,
+"interpolation": false,
+"no": 14.0,
+"ox": -266.0,
+"oy": -350.0,
+"rect": {
+"atlas": 1.0,
+"h": 500.0,
+"w": 500.0,
+"x": 3007.0,
+"y": 481.0
+},
+"rgba": [255.0, 255.0, 255.0, 255.0],
+"visible_rect": [236.0, 200.0, 301.0, 296.0]
+}, {
+"delay": 240.0,
+"effect": "",
+"img": "map/npc/chn_guild_renewal_2019/guardian_gap.img",
+"index": 7.0,
+"interpolation": false,
+"no": 15.0,
+"ox": -266.0,
+"oy": -350.0,
+"rect": {
+"atlas": 1.0,
+"h": 500.0,
+"w": 500.0,
+"x": 3508.0,
+"y": 481.0
+},
+"rgba": [255.0, 255.0, 255.0, 255.0],
+"visible_rect": [236.0, 199.0, 301.0, 295.0]
+}]
+
+[node name="NameTag" type="Label" parent="NpcContainer/NPC_41061" unique_id=450911537]
+z_index = 10
+offset_left = -124.5
+offset_top = -176.0
+offset_right = 55.5
+offset_bottom = -153.0
+theme_override_font_sizes/font_size = 14
+theme_override_colors/font_color = Color(1, 0.92, 0.6, 1)
+theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
+theme_override_constants/outline_size = 5
+text = "守护精灵"
+horizontal_alignment = 1
+
+[node name="PlayerContainer" type="Node2D" parent="." unique_id=1544006569]
+
+[node name="Camera2D" type="Camera2D" parent="." unique_id=1133501348]
+position = Vector2(560, 300)
+position_smoothing_enabled = true
+position_smoothing_speed = 8.0
+
+[node name="ExitArea_0" type="Area2D" parent="." unique_id=574683736]
+collision_layer = 0
+
+[node name="@CollisionShape2D@2" type="CollisionShape2D" parent="ExitArea_0" unique_id=1261165038]
+position = Vector2(650, 453)
+shape = SubResource("RectangleShape2D_edr0s")

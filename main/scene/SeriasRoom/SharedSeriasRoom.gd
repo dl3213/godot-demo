@@ -6,8 +6,11 @@ const CONFIG_PATHS := {
 	1:"res://config/elvengard_areas.json", 2:"res://config/hendonmyre_areas.json",
 	3:"res://config/westcoast_areas.json", 4:"res://config/alfhlyra_areas.json",
 	5:"res://config/stormpass_areas.json", 6:"res://config/ghent_areas.json",
+	9:"res://config/lufthafen_areas.json",
+	11:"res://config/shonan_areas.json",
+	14:"res://config/slough_areas.json",
 }
-const TOWN_PACKAGES := {1:"Elvengard",2:"HendonMyre",3:"WestCoast",4:"Alfhlyra",5:"StormPass",6:"Ghent"}
+const TOWN_PACKAGES := {1:"Elvengard",2:"HendonMyre",3:"WestCoast",4:"Alfhlyra",5:"StormPass",6:"Ghent",9:"LuftHafen",11:"Shonan",14:"Slough"}
 const MANIFEST_PATH := "res://main/scene/SeriasRoom/assets/shared/manifest.json"
 const ASSETS := "res://main/scene/SeriasRoom/assets/shared/"
 const TILE_W := 224.0
@@ -422,6 +425,8 @@ func exit_action(row: Dictionary) -> String:
 	var aid := int(target.get("area", -1))
 	if town == -1:
 		return "dungeon"
+	if town == 8 and aid == 1:
+		return "guild"
 	if town == town_id and aid >= 0:
 		return "area"
 	return "placeholder"
@@ -473,6 +478,11 @@ func _on_exit_entered(body: Node, row: Dictionary) -> void:
 	if _transitioning or body != _player_instance:
 		return
 	match exit_action(row):
+		"guild":
+			var cfg := ConfigStore.read_dict("res://config/guildagit_areas.json")
+			var land: Array = _area.get("spawn") if _area.get("spawn") is Array else [499,250]
+			Global.set_meta("guild_return_context",{"town":town_id,"area":area_id,"path":scene_file_path,"land":land})
+			_transition_to(str(cfg["area_scenes"]["1"]),"guildagit_area1",{"land":cfg["entry_land"],"to":{"town":8,"area":1}})
 		"area":
 			var aid := int(row["to"]["area"])
 			var prefix: String = TOWN_PACKAGES[town_id]

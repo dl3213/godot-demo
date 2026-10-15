@@ -3,7 +3,7 @@ extends SceneTree
 var fails := 0
 var manager: Node
 var global: Node
-const ENTRIES := [[1,"Elvengard",1],[2,"HendonMyre",5],[3,"WestCoast",2],[4,"Alfhlyra",1],[5,"StormPass",1],[6,"Ghent",4],[1,"SeriasRoom",-1]]
+const ENTRIES := [[1,"Elvengard",1],[2,"HendonMyre",5],[3,"WestCoast",2],[4,"Alfhlyra",1],[5,"StormPass",1],[6,"Ghent",4],[9,"LuftHafen",2],[11,"Shonan",3],[14,"Slough",3],[1,"SeriasRoom",-1]]
 
 
 func _initialize() -> void: call_deferred("run")
@@ -43,6 +43,23 @@ func run() -> void:
 			check(container.get_child_count() == 5,"one room NPC set "+prefix)
 			check(container.get_node("NPC_22/NameTag").text == "仓库","storage field name "+prefix)
 			check(scene.get_node("tile").has_node("RoomFloorFill"),"shared own floor fills lower viewport "+prefix)
+			# 真实公会进出：进入来源跨内部公会切区仍保留，重复回城门只触发一次。
+			var guild_row: Dictionary = scene.get("_area")["movable"][1]
+			var guild_rect: Array = guild_row["rect"]
+			var room_player: Node2D = scene.get("_player_instance")
+			room_player.position = scene.call("_clamp_to_walk",Vector2(float(guild_rect[0])+float(guild_rect[2])*0.5,float(guild_rect[1])+float(guild_rect[3])*0.5))
+			scene.call("_reset_walk_position")
+			await settle()
+			check(current_scene.scene_file_path.ends_with("GuildAgit_area1.tscn"),"actual guild entry "+prefix+" "+cid)
+			var guild := current_scene as Node2D
+			if guild.scene_file_path.ends_with("GuildAgit_area1.tscn"):
+				var gp: Node2D = guild.get("_player_instance")
+				gp.position = Vector2(879,345)
+				guild.call("_reset_walk_position")
+				await settle()
+			check(current_scene.scene_file_path == path,"guild returns to exact source room "+prefix+" "+cid)
+			scene = current_scene as Node2D
+			await settle()
 			var path_playing: String = audio.get("_bgm_current_path")
 			check(scene.get("INITIAL_BGM").has(path_playing) if prefix == "SeriasRoom" else path_playing == "res://main/scene/SeriasRoom/assets/shared/bgm/gate_new.ogg","room context BGM "+prefix)
 			var area: Dictionary = scene.get("_area")

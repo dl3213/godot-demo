@@ -1,0 +1,402 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://main/scene/TimeGateRequiem/TimeGateRequiem.gd" id="1_town"]
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_c5a44"]
+size = Vector2(22, 163)
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_knrv2"]
+size = Vector2(112, 19)
+
+[node name="TimeGateRequiem" type="Node2D" unique_id=1738167152]
+script = ExtResource("1_town")
+config_path = "res://config/timegaterequiem_areas.json"
+metadata/baked = true
+
+[node name="far" type="Parallax2D" parent="." unique_id=208790576]
+z_index = -40
+scroll_scale = Vector2(0.5, 1)
+
+[node name="Background_00" type="Sprite2D" parent="far" unique_id=1390178868]
+position = Vector2(0, -120)
+texture = null
+centered = false
+
+[node name="Background_01" type="Sprite2D" parent="far" unique_id=1472184807]
+position = Vector2(700, -120)
+texture = null
+centered = false
+
+[node name="Background_02" type="Sprite2D" parent="far" unique_id=1430646339]
+position = Vector2(1400, -120)
+texture = null
+centered = false
+
+[node name="Background_03" type="Sprite2D" parent="far" unique_id=228347142]
+position = Vector2(2100, -120)
+texture = null
+centered = false
+
+[node name="middle" type="Parallax2D" parent="." unique_id=837870494]
+z_index = -35
+scroll_scale = Vector2(0.9, 1)
+
+[node name="near" type="Parallax2D" parent="." unique_id=1630325912]
+z_index = 10
+
+[node name="distantback" type="Node2D" parent="." unique_id=1627896850]
+z_index = -40
+
+[node name="middleback" type="Node2D" parent="." unique_id=1631725081]
+z_index = -35
+
+[node name="tile" type="Node2D" parent="." unique_id=1359329887]
+z_index = -30
+
+[node name="Tile_00" type="Sprite2D" parent="tile" unique_id=1336416379]
+position = Vector2(0, -120)
+texture = null
+centered = false
+
+[node name="Tile_01" type="Sprite2D" parent="tile" unique_id=1519184541]
+position = Vector2(224, -120)
+texture = null
+centered = false
+
+[node name="Tile_02" type="Sprite2D" parent="tile" unique_id=295469247]
+position = Vector2(448, -120)
+texture = null
+centered = false
+
+[node name="Tile_03" type="Sprite2D" parent="tile" unique_id=181075843]
+position = Vector2(672, -120)
+texture = null
+centered = false
+
+[node name="Tile_04" type="Sprite2D" parent="tile" unique_id=223912292]
+position = Vector2(896, -120)
+texture = null
+centered = false
+
+[node name="closeback" type="Node2D" parent="." unique_id=55835901]
+z_index = -20
+
+[node name="close" type="Node2D" parent="." unique_id=512498704]
+z_index = -15
+
+[node name="bottom" type="Node2D" parent="." unique_id=1900617006]
+z_index = -10
+
+[node name="below" type="Node2D" parent="." unique_id=1763887374]
+z_index = -5
+
+[node name="normal" type="Node2D" parent="." unique_id=48879175]
+
+[node name="timegate_00" type="AnimatedSprite2D" parent="normal" unique_id=542249240]
+position = Vector2(61, 17)
+sprite_frames = null
+animation = &"idle"
+centered = false
+metadata/frame_offsets = Array[Vector2]([Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0)])
+metadata/native_frames = [{
+"delay": 100.0,
+"effect": "",
+"img": "map/npc/siran_timegate.img",
+"index": 0.0,
+"interpolation": false,
+"no": 0.0,
+"ox": -89.0,
+"oy": -233.0,
+"rect": {
+"atlas": 0.0,
+"h": 248.0,
+"w": 179.0,
+"x": 1.0,
+"y": 802.0
+},
+"rgba": [255.0, 255.0, 255.0, 255.0],
+"visible_rect": [3.0, 4.0, 176.0, 245.0]
+}, {
+"delay": 100.0,
+"effect": "",
+"img": "map/npc/siran_timegate.img",
+"index": 1.0,
+"interpolation": false,
+"no": 1.0,
+"ox": -89.0,
+"oy": -233.0,
+"rect": {
+"atlas": 0.0,
+"h": 248.0,
+"w": 179.0,
+"x": 181.0,
+"y": 802.0
+},
+"rgba": [255.0, 255.0, 255.0, 255.0],
+"visible_rect": [3.0, 4.0, 176.0, 245.0]
+}, {
+"delay": 100.0,
+"effect": "",
+"img": "map/npc/siran_timegate.img",
+"index": 2.0,
+"interpolation": false,
+"no": 2.0,
+"ox": -89.0,
+"oy": -233.0,
+"rect": {
+"atlas": 0.0,
+"h": 248.0,
+"w": 179.0,
+"x": 361.0,
+"y": 802.0
+},
+"rgba": [255.0, 255.0, 255.0, 255.0],
+"visible_rect": [3.0, 4.0, 176.0, 245.0]
+}, {
+"delay": 100.0,
+"effect": "",
+"img": "map/npc/siran_timegate.img",
+"index": 3.0,
+"interpolation": false,
+"no": 3.0,
+"ox": -89.0,
+"oy": -233.0,
+"rect": {
+"atlas": 0.0,
+"h": 248.0,
+"w": 179.0,
+"x": 541.0,
+"y": 802.0
+},
+"rgba": [255.0, 255.0, 255.0, 255.0],
+"visible_rect": [3.0, 4.0, 176.0, 245.0]
+}, {
+"delay": 100.0,
+"effect": "",
+"img": "map/npc/siran_timegate.img",
+"index": 4.0,
+"interpolation": false,
+"no": 4.0,
+"ox": -89.0,
+"oy": -233.0,
+"rect": {
+"atlas": 0.0,
+"h": 248.0,
+"w": 179.0,
+"x": 721.0,
+"y": 802.0
+},
+"rgba": [255.0, 255.0, 255.0, 255.0],
+"visible_rect": [3.0, 4.0, 176.0, 245.0]
+}, {
+"delay": 100.0,
+"effect": "",
+"img": "map/npc/siran_timegate.img",
+"index": 5.0,
+"interpolation": false,
+"no": 5.0,
+"ox": -89.0,
+"oy": -233.0,
+"rect": {
+"atlas": 0.0,
+"h": 248.0,
+"w": 179.0,
+"x": 901.0,
+"y": 802.0
+},
+"rgba": [255.0, 255.0, 255.0, 255.0],
+"visible_rect": [3.0, 4.0, 176.0, 245.0]
+}, {
+"delay": 100.0,
+"effect": "",
+"img": "map/npc/siran_timegate.img",
+"index": 6.0,
+"interpolation": false,
+"no": 6.0,
+"ox": -89.0,
+"oy": -233.0,
+"rect": {
+"atlas": 0.0,
+"h": 248.0,
+"w": 179.0,
+"x": 1081.0,
+"y": 802.0
+},
+"rgba": [255.0, 255.0, 255.0, 255.0],
+"visible_rect": [3.0, 4.0, 176.0, 245.0]
+}, {
+"delay": 100.0,
+"effect": "",
+"img": "map/npc/siran_timegate.img",
+"index": 7.0,
+"interpolation": false,
+"no": 7.0,
+"ox": -89.0,
+"oy": -233.0,
+"rect": {
+"atlas": 0.0,
+"h": 248.0,
+"w": 179.0,
+"x": 1261.0,
+"y": 802.0
+},
+"rgba": [255.0, 255.0, 255.0, 255.0],
+"visible_rect": [3.0, 4.0, 176.0, 245.0]
+}, {
+"delay": 100.0,
+"effect": "",
+"img": "map/npc/siran_timegate.img",
+"index": 8.0,
+"interpolation": false,
+"no": 8.0,
+"ox": -89.0,
+"oy": -233.0,
+"rect": {
+"atlas": 0.0,
+"h": 248.0,
+"w": 179.0,
+"x": 1441.0,
+"y": 802.0
+},
+"rgba": [255.0, 255.0, 255.0, 255.0],
+"visible_rect": [3.0, 4.0, 176.0, 245.0]
+}]
+
+[node name="NpcContainer" type="Node2D" parent="." unique_id=444752318]
+
+[node name="NPC_132" type="Node2D" parent="NpcContainer" unique_id=1414786465]
+position = Vector2(410, 267)
+metadata/npc_id = 132
+metadata/display_name = "吟游诗人艾丽丝"
+metadata/visible_bounds = Rect2(-43, -113, 72, 115)
+
+[node name="Sprite" type="AnimatedSprite2D" parent="NpcContainer/NPC_132" unique_id=386130138]
+position = Vector2(-54, -156)
+sprite_frames = null
+animation = &"idle"
+centered = false
+metadata/frame_offsets = Array[Vector2]([Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0)])
+metadata/native_frames = [{
+"delay": 180.0,
+"effect": "",
+"img": "map/npc/npc_ir.img",
+"index": 0.0,
+"interpolation": false,
+"no": 0.0,
+"ox": -54.0,
+"oy": -156.0,
+"rect": {
+"atlas": 0.0,
+"h": 200.0,
+"w": 100.0,
+"x": 1.0,
+"y": 601.0
+},
+"rgba": [255.0, 255.0, 255.0, 255.0],
+"visible_rect": [11.0, 43.0, 83.0, 158.0]
+}, {
+"delay": 180.0,
+"effect": "",
+"img": "map/npc/npc_ir.img",
+"index": 1.0,
+"interpolation": false,
+"no": 1.0,
+"ox": -54.0,
+"oy": -156.0,
+"rect": {
+"atlas": 0.0,
+"h": 200.0,
+"w": 100.0,
+"x": 102.0,
+"y": 601.0
+},
+"rgba": [255.0, 255.0, 255.0, 255.0],
+"visible_rect": [10.0, 43.0, 83.0, 158.0]
+}, {
+"delay": 180.0,
+"effect": "",
+"img": "map/npc/npc_ir.img",
+"index": 2.0,
+"interpolation": false,
+"no": 2.0,
+"ox": -54.0,
+"oy": -156.0,
+"rect": {
+"atlas": 0.0,
+"h": 200.0,
+"w": 100.0,
+"x": 203.0,
+"y": 601.0
+},
+"rgba": [255.0, 255.0, 255.0, 255.0],
+"visible_rect": [10.0, 43.0, 83.0, 158.0]
+}, {
+"delay": 180.0,
+"effect": "",
+"img": "map/npc/npc_ir.img",
+"index": 3.0,
+"interpolation": false,
+"no": 3.0,
+"ox": -54.0,
+"oy": -156.0,
+"rect": {
+"atlas": 0.0,
+"h": 200.0,
+"w": 100.0,
+"x": 304.0,
+"y": 601.0
+},
+"rgba": [255.0, 255.0, 255.0, 255.0],
+"visible_rect": [11.0, 43.0, 83.0, 158.0]
+}, {
+"delay": 180.0,
+"effect": "",
+"img": "map/npc/npc_ir.img",
+"index": 4.0,
+"interpolation": false,
+"no": 4.0,
+"ox": -54.0,
+"oy": -156.0,
+"rect": {
+"atlas": 0.0,
+"h": 200.0,
+"w": 100.0,
+"x": 405.0,
+"y": 601.0
+},
+"rgba": [255.0, 255.0, 255.0, 255.0],
+"visible_rect": [12.0, 43.0, 83.0, 158.0]
+}]
+
+[node name="NameTag" type="Label" parent="NpcContainer/NPC_132" unique_id=520314857]
+z_index = 10
+offset_left = -97.0
+offset_top = -139.0
+offset_right = 83.0
+offset_bottom = -116.0
+theme_override_font_sizes/font_size = 14
+theme_override_colors/font_color = Color(1, 0.92, 0.6, 1)
+theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
+theme_override_constants/outline_size = 5
+text = "吟游诗人艾丽丝"
+horizontal_alignment = 1
+
+[node name="PlayerContainer" type="Node2D" parent="." unique_id=524614917]
+
+[node name="Camera2D" type="Camera2D" parent="." unique_id=1879463307]
+position = Vector2(560, 300)
+position_smoothing_enabled = true
+position_smoothing_speed = 8.0
+
+[node name="DungeonGateArea" type="Area2D" parent="." unique_id=1292719023]
+collision_layer = 0
+
+[node name="@CollisionShape2D@31" type="CollisionShape2D" parent="DungeonGateArea" unique_id=515819350]
+position = Vector2(1145, 278.5)
+shape = SubResource("RectangleShape2D_c5a44")
+
+[node name="ExitArea_1" type="Area2D" parent="." unique_id=1874073165]
+collision_layer = 0
+
+[node name="@CollisionShape2D@32" type="CollisionShape2D" parent="ExitArea_1" unique_id=647795669]
+position = Vector2(158, 182.5)
+shape = SubResource("RectangleShape2D_knrv2")

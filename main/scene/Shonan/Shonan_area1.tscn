@@ -1,0 +1,1852 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://main/scene/Shonan/Shonan.gd" id="1_town"]
+[sub_resource type="CanvasItemMaterial" id="CanvasItemMaterial_k4388"]
+blend_mode = 1
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_3jtk6"]
+size = Vector2(103, 21)
+
+[node name="Shonan" type="Node2D" unique_id=1925417526]
+script = ExtResource("1_town")
+area_id = 1
+metadata/baked = true
+
+[node name="far" type="Parallax2D" parent="." unique_id=1350541483]
+z_index = -40
+scroll_scale = Vector2(0.5, 1)
+
+[node name="Background_00" type="Sprite2D" parent="far" unique_id=75089780]
+position = Vector2(0, -120)
+texture = null
+centered = false
+
+[node name="Background_01" type="Sprite2D" parent="far" unique_id=126158431]
+position = Vector2(542, -120)
+texture = null
+centered = false
+
+[node name="Background_02" type="Sprite2D" parent="far" unique_id=2100930223]
+position = Vector2(1084, -120)
+texture = null
+centered = false
+
+[node name="Background_03" type="Sprite2D" parent="far" unique_id=2101258703]
+position = Vector2(1626, -120)
+texture = null
+centered = false
+
+[node name="Background_04" type="Sprite2D" parent="far" unique_id=2046343329]
+position = Vector2(2168, -120)
+texture = null
+centered = false
+
+[node name="middle" type="Parallax2D" parent="." unique_id=517081674]
+z_index = -35
+scroll_scale = Vector2(0.9, 1)
+
+[node name="Background_00" type="Sprite2D" parent="middle" unique_id=1155581098]
+position = Vector2(0, -120)
+texture = null
+centered = false
+
+[node name="Background_01" type="Sprite2D" parent="middle" unique_id=1625968737]
+position = Vector2(937, -120)
+texture = null
+centered = false
+
+[node name="Background_02" type="Sprite2D" parent="middle" unique_id=101850918]
+position = Vector2(1874, -120)
+texture = null
+centered = false
+
+[node name="near" type="Parallax2D" parent="." unique_id=1359882879]
+z_index = 10
+
+[node name="distantback" type="Node2D" parent="." unique_id=1246702068]
+z_index = -40
+
+[node name="middleback" type="Node2D" parent="." unique_id=1736903359]
+z_index = -35
+
+[node name="tile" type="Node2D" parent="." unique_id=1932483014]
+z_index = -30
+
+[node name="Tile_00" type="Sprite2D" parent="tile" unique_id=445550475]
+position = Vector2(0, -120)
+texture = null
+centered = false
+
+[node name="Tile_01" type="Sprite2D" parent="tile" unique_id=358128345]
+position = Vector2(224, -120)
+texture = null
+centered = false
+
+[node name="Tile_02" type="Sprite2D" parent="tile" unique_id=2054550413]
+position = Vector2(448, -120)
+texture = null
+centered = false
+
+[node name="Tile_03" type="Sprite2D" parent="tile" unique_id=1328447767]
+position = Vector2(672, -120)
+texture = null
+centered = false
+
+[node name="Tile_04" type="Sprite2D" parent="tile" unique_id=1594210256]
+position = Vector2(896, -120)
+texture = null
+centered = false
+
+[node name="Tile_05" type="Sprite2D" parent="tile" unique_id=1400880316]
+position = Vector2(1120, -120)
+texture = null
+centered = false
+
+[node name="Tile_06" type="Sprite2D" parent="tile" unique_id=754304203]
+position = Vector2(1344, -120)
+texture = null
+centered = false
+
+[node name="closeback" type="Node2D" parent="." unique_id=1979076825]
+z_index = -20
+
+[node name="cherry_blossom_tree_back_16" type="Sprite2D" parent="closeback" unique_id=2121139534]
+position = Vector2(-83, -31)
+texture = null
+centered = false
+
+[node name="cherry_blossom_tree_back_17" type="Sprite2D" parent="closeback" unique_id=237145046]
+position = Vector2(424, -42)
+texture = null
+centered = false
+
+[node name="cherry_blossoms02_18" type="Sprite2D" parent="closeback" unique_id=383853535]
+position = Vector2(502, 177)
+texture = null
+centered = false
+
+[node name="wall_low_19" type="Sprite2D" parent="closeback" unique_id=496854540]
+position = Vector2(-162, 147)
+texture = null
+centered = false
+
+[node name="wall_low_20" type="Sprite2D" parent="closeback" unique_id=1883780580]
+position = Vector2(62, 147)
+texture = null
+centered = false
+
+[node name="wall_low_21" type="Sprite2D" parent="closeback" unique_id=489517893]
+position = Vector2(286, 147)
+texture = null
+centered = false
+
+[node name="wall_low_22" type="Sprite2D" parent="closeback" unique_id=1741616944]
+position = Vector2(734, 147)
+texture = null
+centered = false
+
+[node name="wall_low_23" type="Sprite2D" parent="closeback" unique_id=972359322]
+position = Vector2(958, 147)
+texture = null
+centered = false
+
+[node name="wall_low_24" type="Sprite2D" parent="closeback" unique_id=2071637750]
+position = Vector2(1226, 98)
+texture = null
+centered = false
+
+[node name="wall_low_25" type="Sprite2D" parent="closeback" unique_id=596269437]
+position = Vector2(1406, 147)
+texture = null
+centered = false
+
+[node name="gateup_26" type="Sprite2D" parent="closeback" unique_id=251905297]
+position = Vector2(510, -14)
+texture = null
+centered = false
+
+[node name="gateuplight_27" type="AnimatedSprite2D" parent="closeback" unique_id=1849436992]
+self_modulate = Color(1, 1, 1, 0.3137255)
+position = Vector2(510, -14)
+sprite_frames = null
+animation = &"idle"
+centered = false
+metadata/frame_offsets = Array[Vector2]([Vector2(0, 0), Vector2(0, 0), Vector2(0, 0)])
+metadata/native_frames = [{
+"delay": 700.0,
+"effect": "",
+"img": "map/shonan/gateup.img",
+"index": 1.0,
+"interpolation": true,
+"no": 0.0,
+"ox": -116.0,
+"oy": -240.0,
+"rect": {
+"atlas": 1.0,
+"h": 243.0,
+"w": 224.0,
+"x": 226.0,
+"y": 320.0
+},
+"rgba": [255.0, 255.0, 255.0, 80.0],
+"visible_rect": [81.0, 70.0, 155.0, 97.0]
+}, {
+"delay": 700.0,
+"effect": "",
+"img": "map/shonan/gateup.img",
+"index": 1.0,
+"interpolation": true,
+"no": 1.0,
+"ox": -116.0,
+"oy": -240.0,
+"rect": {
+"atlas": 1.0,
+"h": 243.0,
+"w": 224.0,
+"x": 226.0,
+"y": 320.0
+},
+"rgba": [255.0, 255.0, 255.0, 220.0],
+"visible_rect": [81.0, 70.0, 155.0, 97.0]
+}, {
+"delay": 700.0,
+"effect": "",
+"img": "map/shonan/gateup.img",
+"index": 1.0,
+"interpolation": true,
+"no": 2.0,
+"ox": -116.0,
+"oy": -240.0,
+"rect": {
+"atlas": 1.0,
+"h": 243.0,
+"w": 224.0,
+"x": 226.0,
+"y": 320.0
+},
+"rgba": [255.0, 255.0, 255.0, 80.0],
+"visible_rect": [81.0, 70.0, 155.0, 97.0]
+}]
+
+[node name="woowagon_28" type="AnimatedSprite2D" parent="closeback" unique_id=456781328]
+position = Vector2(46, 86)
+sprite_frames = null
+animation = &"idle"
+centered = false
+metadata/frame_offsets = Array[Vector2]([Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0)])
+metadata/native_frames = [{
+"delay": 860.0,
+"effect": "",
+"img": "map/shonan/woowagon.img",
+"index": 0.0,
+"interpolation": false,
+"no": 0.0,
+"ox": -172.0,
+"oy": -174.0,
+"rect": {
+"atlas": 3.0,
+"h": 175.0,
+"w": 337.0,
+"x": 1.0,
+"y": 2275.0
+},
+"rgba": [255.0, 255.0, 255.0, 255.0],
+"visible_rect": [0.0, 0.0, 337.0, 175.0]
+}, {
+"delay": 180.0,
+"effect": "",
+"img": "map/shonan/woowagon.img",
+"index": 1.0,
+"interpolation": false,
+"no": 1.0,
+"ox": -172.0,
+"oy": -174.0,
+"rect": {
+"atlas": 3.0,
+"h": 175.0,
+"w": 337.0,
+"x": 339.0,
+"y": 2275.0
+},
+"rgba": [255.0, 255.0, 255.0, 255.0],
+"visible_rect": [0.0, 0.0, 337.0, 175.0]
+}, {
+"delay": 180.0,
+"effect": "",
+"img": "map/shonan/woowagon.img",
+"index": 2.0,
+"interpolation": false,
+"no": 2.0,
+"ox": -172.0,
+"oy": -174.0,
+"rect": {
+"atlas": 3.0,
+"h": 175.0,
+"w": 337.0,
+"x": 677.0,
+"y": 2275.0
+},
+"rgba": [255.0, 255.0, 255.0, 255.0],
+"visible_rect": [0.0, 0.0, 337.0, 175.0]
+}, {
+"delay": 180.0,
+"effect": "",
+"img": "map/shonan/woowagon.img",
+"index": 3.0,
+"interpolation": false,
+"no": 3.0,
+"ox": -172.0,
+"oy": -174.0,
+"rect": {
+"atlas": 3.0,
+"h": 175.0,
+"w": 337.0,
+"x": 1015.0,
+"y": 2275.0
+},
+"rgba": [255.0, 255.0, 255.0, 255.0],
+"visible_rect": [0.0, 0.0, 337.0, 175.0]
+}, {
+"delay": 180.0,
+"effect": "",
+"img": "map/shonan/woowagon.img",
+"index": 4.0,
+"interpolation": false,
+"no": 4.0,
+"ox": -172.0,
+"oy": -174.0,
+"rect": {
+"atlas": 3.0,
+"h": 175.0,
+"w": 337.0,
+"x": 1353.0,
+"y": 2275.0
+},
+"rgba": [255.0, 255.0, 255.0, 255.0],
+"visible_rect": [0.0, 0.0, 337.0, 175.0]
+}, {
+"delay": 180.0,
+"effect": "",
+"img": "map/shonan/woowagon.img",
+"index": 3.0,
+"interpolation": false,
+"no": 5.0,
+"ox": -172.0,
+"oy": -174.0,
+"rect": {
+"atlas": 3.0,
+"h": 175.0,
+"w": 337.0,
+"x": 1015.0,
+"y": 2275.0
+},
+"rgba": [255.0, 255.0, 255.0, 255.0],
+"visible_rect": [0.0, 0.0, 337.0, 175.0]
+}, {
+"delay": 180.0,
+"effect": "",
+"img": "map/shonan/woowagon.img",
+"index": 2.0,
+"interpolation": false,
+"no": 6.0,
+"ox": -172.0,
+"oy": -174.0,
+"rect": {
+"atlas": 3.0,
+"h": 175.0,
+"w": 337.0,
+"x": 677.0,
+"y": 2275.0
+},
+"rgba": [255.0, 255.0, 255.0, 255.0],
+"visible_rect": [0.0, 0.0, 337.0, 175.0]
+}, {
+"delay": 180.0,
+"effect": "",
+"img": "map/shonan/woowagon.img",
+"index": 1.0,
+"interpolation": false,
+"no": 7.0,
+"ox": -172.0,
+"oy": -174.0,
+"rect": {
+"atlas": 3.0,
+"h": 175.0,
+"w": 337.0,
+"x": 339.0,
+"y": 2275.0
+},
+"rgba": [255.0, 255.0, 255.0, 255.0],
+"visible_rect": [0.0, 0.0, 337.0, 175.0]
+}, {
+"delay": 180.0,
+"effect": "",
+"img": "map/shonan/woowagon.img",
+"index": 0.0,
+"interpolation": false,
+"no": 8.0,
+"ox": -172.0,
+"oy": -174.0,
+"rect": {
+"atlas": 3.0,
+"h": 175.0,
+"w": 337.0,
+"x": 1.0,
+"y": 2275.0
+},
+"rgba": [255.0, 255.0, 255.0, 255.0],
+"visible_rect": [0.0, 0.0, 337.0, 175.0]
+}, {
+"delay": 180.0,
+"effect": "",
+"img": "map/shonan/woowagon.img",
+"index": 1.0,
+"interpolation": false,
+"no": 9.0,
+"ox": -172.0,
+"oy": -174.0,
+"rect": {
+"atlas": 3.0,
+"h": 175.0,
+"w": 337.0,
+"x": 339.0,
+"y": 2275.0
+},
+"rgba": [255.0, 255.0, 255.0, 255.0],
+"visible_rect": [0.0, 0.0, 337.0, 175.0]
+}, {
+"delay": 180.0,
+"effect": "",
+"img": "map/shonan/woowagon.img",
+"index": 2.0,
+"interpolation": false,
+"no": 10.0,
+"ox": -172.0,
+"oy": -174.0,
+"rect": {
+"atlas": 3.0,
+"h": 175.0,
+"w": 337.0,
+"x": 677.0,
+"y": 2275.0
+},
+"rgba": [255.0, 255.0, 255.0, 255.0],
+"visible_rect": [0.0, 0.0, 337.0, 175.0]
+}, {
+"delay": 180.0,
+"effect": "",
+"img": "map/shonan/woowagon.img",
+"index": 3.0,
+"interpolation": false,
+"no": 11.0,
+"ox": -172.0,
+"oy": -174.0,
+"rect": {
+"atlas": 3.0,
+"h": 175.0,
+"w": 337.0,
+"x": 1015.0,
+"y": 2275.0
+},
+"rgba": [255.0, 255.0, 255.0, 255.0],
+"visible_rect": [0.0, 0.0, 337.0, 175.0]
+}, {
+"delay": 180.0,
+"effect": "",
+"img": "map/shonan/woowagon.img",
+"index": 4.0,
+"interpolation": false,
+"no": 12.0,
+"ox": -172.0,
+"oy": -174.0,
+"rect": {
+"atlas": 3.0,
+"h": 175.0,
+"w": 337.0,
+"x": 1353.0,
+"y": 2275.0
+},
+"rgba": [255.0, 255.0, 255.0, 255.0],
+"visible_rect": [0.0, 0.0, 337.0, 175.0]
+}, {
+"delay": 180.0,
+"effect": "",
+"img": "map/shonan/woowagon.img",
+"index": 3.0,
+"interpolation": false,
+"no": 13.0,
+"ox": -172.0,
+"oy": -174.0,
+"rect": {
+"atlas": 3.0,
+"h": 175.0,
+"w": 337.0,
+"x": 1015.0,
+"y": 2275.0
+},
+"rgba": [255.0, 255.0, 255.0, 255.0],
+"visible_rect": [0.0, 0.0, 337.0, 175.0]
+}, {
+"delay": 180.0,
+"effect": "",
+"img": "map/shonan/woowagon.img",
+"index": 2.0,
+"interpolation": false,
+"no": 14.0,
+"ox": -172.0,
+"oy": -174.0,
+"rect": {
+"atlas": 3.0,
+"h": 175.0,
+"w": 337.0,
+"x": 677.0,
+"y": 2275.0
+},
+"rgba": [255.0, 255.0, 255.0, 255.0],
+"visible_rect": [0.0, 0.0, 337.0, 175.0]
+}, {
+"delay": 120.0,
+"effect": "",
+"img": "map/shonan/woowagon.img",
+"index": 5.0,
+"interpolation": false,
+"no": 15.0,
+"ox": -172.0,
+"oy": -174.0,
+"rect": {
+"atlas": 3.0,
+"h": 175.0,
+"w": 337.0,
+"x": 1691.0,
+"y": 2275.0
+},
+"rgba": [255.0, 255.0, 255.0, 255.0],
+"visible_rect": [0.0, 0.0, 337.0, 175.0]
+}, {
+"delay": 120.0,
+"effect": "",
+"img": "map/shonan/woowagon.img",
+"index": 6.0,
+"interpolation": false,
+"no": 16.0,
+"ox": -172.0,
+"oy": -174.0,
+"rect": {
+"atlas": 3.0,
+"h": 175.0,
+"w": 337.0,
+"x": 2029.0,
+"y": 2275.0
+},
+"rgba": [255.0, 255.0, 255.0, 255.0],
+"visible_rect": [0.0, 0.0, 337.0, 175.0]
+}, {
+"delay": 120.0,
+"effect": "",
+"img": "map/shonan/woowagon.img",
+"index": 7.0,
+"interpolation": false,
+"no": 17.0,
+"ox": -172.0,
+"oy": -174.0,
+"rect": {
+"atlas": 3.0,
+"h": 175.0,
+"w": 337.0,
+"x": 2367.0,
+"y": 2275.0
+},
+"rgba": [255.0, 255.0, 255.0, 255.0],
+"visible_rect": [0.0, 0.0, 337.0, 175.0]
+}, {
+"delay": 120.0,
+"effect": "",
+"img": "map/shonan/woowagon.img",
+"index": 8.0,
+"interpolation": false,
+"no": 18.0,
+"ox": -172.0,
+"oy": -174.0,
+"rect": {
+"atlas": 3.0,
+"h": 175.0,
+"w": 337.0,
+"x": 2705.0,
+"y": 2275.0
+},
+"rgba": [255.0, 255.0, 255.0, 255.0],
+"visible_rect": [0.0, 0.0, 337.0, 175.0]
+}, {
+"delay": 120.0,
+"effect": "",
+"img": "map/shonan/woowagon.img",
+"index": 9.0,
+"interpolation": false,
+"no": 19.0,
+"ox": -172.0,
+"oy": -174.0,
+"rect": {
+"atlas": 3.0,
+"h": 175.0,
+"w": 337.0,
+"x": 3043.0,
+"y": 2275.0
+},
+"rgba": [255.0, 255.0, 255.0, 255.0],
+"visible_rect": [0.0, 0.0, 337.0, 175.0]
+}, {
+"delay": 120.0,
+"effect": "",
+"img": "map/shonan/woowagon.img",
+"index": 10.0,
+"interpolation": false,
+"no": 20.0,
+"ox": -172.0,
+"oy": -174.0,
+"rect": {
+"atlas": 3.0,
+"h": 175.0,
+"w": 337.0,
+"x": 3381.0,
+"y": 2275.0
+},
+"rgba": [255.0, 255.0, 255.0, 255.0],
+"visible_rect": [0.0, 0.0, 337.0, 175.0]
+}]
+
+[node name="junhouse_29" type="Sprite2D" parent="closeback" unique_id=2022004272]
+position = Vector2(696, -96)
+texture = null
+centered = false
+
+[node name="cherry_blossom_tree_30" type="Sprite2D" parent="closeback" unique_id=215295552]
+position = Vector2(1441, -20)
+texture = null
+centered = false
+
+[node name="fire_pot_31" type="AnimatedSprite2D" parent="closeback" unique_id=285580281]
+position = Vector2(827, 177)
+sprite_frames = null
+animation = &"idle"
+centered = false
+metadata/frame_offsets = Array[Vector2]([Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0)])
+metadata/native_frames = [{
+"delay": 120.0,
+"effect": "",
+"img": "map/shonan/fire_pot.img",
+"index": 0.0,
+"interpolation": false,
+"no": 0.0,
+"ox": -20.0,
+"oy": -40.0,
+"rect": {
+"atlas": 0.0,
+"h": 53.0,
+"w": 43.0,
+"x": 1.0,
+"y": 3133.0
+},
+"rgba": [255.0, 255.0, 255.0, 255.0],
+"visible_rect": [0.0, 0.0, 43.0, 53.0]
+}, {
+"delay": 120.0,
+"effect": "",
+"img": "map/shonan/fire_pot.img",
+"index": 1.0,
+"interpolation": false,
+"no": 1.0,
+"ox": -20.0,
+"oy": -40.0,
+"rect": {
+"atlas": 0.0,
+"h": 53.0,
+"w": 43.0,
+"x": 45.0,
+"y": 3133.0
+},
+"rgba": [255.0, 255.0, 255.0, 255.0],
+"visible_rect": [0.0, 0.0, 43.0, 53.0]
+}, {
+"delay": 120.0,
+"effect": "",
+"img": "map/shonan/fire_pot.img",
+"index": 2.0,
+"interpolation": false,
+"no": 2.0,
+"ox": -20.0,
+"oy": -40.0,
+"rect": {
+"atlas": 0.0,
+"h": 53.0,
+"w": 43.0,
+"x": 89.0,
+"y": 3133.0
+},
+"rgba": [255.0, 255.0, 255.0, 255.0],
+"visible_rect": [0.0, 0.0, 43.0, 53.0]
+}, {
+"delay": 120.0,
+"effect": "",
+"img": "map/shonan/fire_pot.img",
+"index": 3.0,
+"interpolation": false,
+"no": 3.0,
+"ox": -20.0,
+"oy": -40.0,
+"rect": {
+"atlas": 0.0,
+"h": 53.0,
+"w": 43.0,
+"x": 133.0,
+"y": 3133.0
+},
+"rgba": [255.0, 255.0, 255.0, 255.0],
+"visible_rect": [0.0, 0.0, 43.0, 53.0]
+}, {
+"delay": 120.0,
+"effect": "",
+"img": "map/shonan/fire_pot.img",
+"index": 4.0,
+"interpolation": false,
+"no": 4.0,
+"ox": -20.0,
+"oy": -40.0,
+"rect": {
+"atlas": 0.0,
+"h": 53.0,
+"w": 43.0,
+"x": 177.0,
+"y": 3133.0
+},
+"rgba": [255.0, 255.0, 255.0, 255.0],
+"visible_rect": [0.0, 0.0, 43.0, 53.0]
+}, {
+"delay": 120.0,
+"effect": "",
+"img": "map/shonan/fire_pot.img",
+"index": 5.0,
+"interpolation": false,
+"no": 5.0,
+"ox": -20.0,
+"oy": -40.0,
+"rect": {
+"atlas": 0.0,
+"h": 53.0,
+"w": 43.0,
+"x": 221.0,
+"y": 3133.0
+},
+"rgba": [255.0, 255.0, 255.0, 255.0],
+"visible_rect": [0.0, 0.0, 43.0, 53.0]
+}]
+
+[node name="smelt_equipment_32" type="Sprite2D" parent="closeback" unique_id=1763877343]
+position = Vector2(1264, 194)
+texture = null
+centered = false
+
+[node name="smelt_equipment_fire_33" type="AnimatedSprite2D" parent="closeback" unique_id=303245839]
+material = SubResource("CanvasItemMaterial_k4388")
+position = Vector2(1277, 174)
+sprite_frames = null
+animation = &"idle"
+centered = false
+metadata/frame_offsets = Array[Vector2]([Vector2(0, 0), Vector2(0, 0), Vector2(0, 0)])
+metadata/native_frames = [{
+"delay": 180.0,
+"effect": "LINEARDODGE",
+"img": "map/shonan/smelt_equipment_fire.img",
+"index": 0.0,
+"interpolation": false,
+"no": 0.0,
+"ox": -34.0,
+"oy": -69.0,
+"rect": {
+"atlas": 3.0,
+"h": 88.0,
+"w": 72.0,
+"x": 1.0,
+"y": 691.0
+},
+"rgba": [255.0, 255.0, 255.0, 255.0],
+"visible_rect": [11.0, 6.0, 63.0, 83.0]
+}, {
+"delay": 180.0,
+"effect": "LINEARDODGE",
+"img": "map/shonan/smelt_equipment_fire.img",
+"index": 1.0,
+"interpolation": false,
+"no": 1.0,
+"ox": -34.0,
+"oy": -69.0,
+"rect": {
+"atlas": 3.0,
+"h": 88.0,
+"w": 72.0,
+"x": 74.0,
+"y": 691.0
+},
+"rgba": [255.0, 255.0, 255.0, 255.0],
+"visible_rect": [11.0, 8.0, 63.0, 82.0]
+}, {
+"delay": 180.0,
+"effect": "LINEARDODGE",
+"img": "map/shonan/smelt_equipment_fire.img",
+"index": 2.0,
+"interpolation": false,
+"no": 2.0,
+"ox": -34.0,
+"oy": -69.0,
+"rect": {
+"atlas": 3.0,
+"h": 88.0,
+"w": 72.0,
+"x": 147.0,
+"y": 691.0
+},
+"rgba": [255.0, 255.0, 255.0, 255.0],
+"visible_rect": [10.0, 0.0, 63.0, 83.0]
+}]
+
+[node name="close" type="Node2D" parent="." unique_id=1865925103]
+z_index = -15
+
+[node name="bottom" type="Node2D" parent="." unique_id=329671507]
+z_index = -10
+
+[node name="cherry_blossoms00_01" type="Sprite2D" parent="bottom" unique_id=1748504801]
+position = Vector2(-109, 220)
+texture = null
+centered = false
+
+[node name="cherry_blossoms00_02" type="Sprite2D" parent="bottom" unique_id=1055504137]
+position = Vector2(297, 257)
+texture = null
+centered = false
+
+[node name="cherry_blossoms00_03" type="Sprite2D" parent="bottom" unique_id=2090291150]
+position = Vector2(-31, 291)
+texture = null
+centered = false
+
+[node name="cherry_blossoms00_04" type="Sprite2D" parent="bottom" unique_id=2132165821]
+position = Vector2(628, 290)
+texture = null
+centered = false
+
+[node name="cherry_blossoms01_05" type="Sprite2D" parent="bottom" unique_id=1048961170]
+position = Vector2(718, 262)
+texture = null
+centered = false
+
+[node name="cherry_blossoms02_06" type="Sprite2D" parent="bottom" unique_id=156065723]
+position = Vector2(191, 353)
+texture = null
+centered = false
+
+[node name="cherry_blossoms00_07" type="Sprite2D" parent="bottom" unique_id=815020874]
+position = Vector2(1289, 330)
+texture = null
+centered = false
+
+[node name="cherry_blossoms00_08" type="Sprite2D" parent="bottom" unique_id=1353547606]
+position = Vector2(128, 383)
+texture = null
+centered = false
+
+[node name="cherry_blossoms00_09" type="Sprite2D" parent="bottom" unique_id=886444416]
+position = Vector2(823, 401)
+texture = null
+centered = false
+
+[node name="cherry_blossoms01_10" type="Sprite2D" parent="bottom" unique_id=1537470052]
+position = Vector2(1451, 259)
+texture = null
+centered = false
+
+[node name="cherry_blossoms01_11" type="Sprite2D" parent="bottom" unique_id=847530952]
+position = Vector2(961, 318)
+texture = null
+centered = false
+
+[node name="cherry_blossoms01_12" type="Sprite2D" parent="bottom" unique_id=465835369]
+position = Vector2(411, 239)
+texture = null
+centered = false
+
+[node name="cherry_blossoms02_13" type="Sprite2D" parent="bottom" unique_id=1480959198]
+position = Vector2(1392, 274)
+texture = null
+centered = false
+
+[node name="cherry_blossoms02_14" type="Sprite2D" parent="bottom" unique_id=1560232460]
+position = Vector2(882, 291)
+texture = null
+centered = false
+
+[node name="cherry_blossoms02_15" type="Sprite2D" parent="bottom" unique_id=747553946]
+position = Vector2(382, 209)
+texture = null
+centered = false
+
+[node name="below" type="Node2D" parent="." unique_id=1915009994]
+z_index = -5
+
+[node name="normal" type="Node2D" parent="." unique_id=105621649]
+
+[node name="shonan_sign01_00" type="Sprite2D" parent="normal" unique_id=1762240601]
+position = Vector2(389, 9)
+texture = null
+centered = false
+
+[node name="NpcContainer" type="Node2D" parent="." unique_id=851684555]
+
+[node name="NPC_122" type="Node2D" parent="NpcContainer" unique_id=1218507646]
+position = Vector2(218, 270)
+metadata/npc_id = 122
+metadata/display_name = "外交使节 诺羽"
+metadata/visible_bounds = Rect2(-12, -116, 32, 127)
+
+[node name="Sprite" type="AnimatedSprite2D" parent="NpcContainer/NPC_122" unique_id=486853316]
+position = Vector2(-24, -118)
+sprite_frames = null
+animation = &"idle"
+centered = false
+metadata/frame_offsets = Array[Vector2]([Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0)])
+metadata/native_frames = [{
+"delay": 180.0,
+"effect": "",
+"img": "map/npc/npc_woo.img",
+"index": 0.0,
+"interpolation": false,
+"no": 0.0,
+"ox": -24.0,
+"oy": -118.0,
+"rect": {
+"atlas": 2.0,
+"h": 131.0,
+"w": 50.0,
+"x": 1.0,
+"y": 311.0
+},
+"rgba": [255.0, 255.0, 255.0, 255.0],
+"visible_rect": [12.0, 2.0, 44.0, 129.0]
+}, {
+"delay": 180.0,
+"effect": "",
+"img": "map/npc/npc_woo.img",
+"index": 1.0,
+"interpolation": false,
+"no": 1.0,
+"ox": -24.0,
+"oy": -118.0,
+"rect": {
+"atlas": 2.0,
+"h": 131.0,
+"w": 50.0,
+"x": 52.0,
+"y": 311.0
+},
+"rgba": [255.0, 255.0, 255.0, 255.0],
+"visible_rect": [12.0, 2.0, 44.0, 129.0]
+}, {
+"delay": 180.0,
+"effect": "",
+"img": "map/npc/npc_woo.img",
+"index": 2.0,
+"interpolation": false,
+"no": 2.0,
+"ox": -24.0,
+"oy": -118.0,
+"rect": {
+"atlas": 2.0,
+"h": 131.0,
+"w": 50.0,
+"x": 103.0,
+"y": 311.0
+},
+"rgba": [255.0, 255.0, 255.0, 255.0],
+"visible_rect": [12.0, 2.0, 44.0, 129.0]
+}, {
+"delay": 180.0,
+"effect": "",
+"img": "map/npc/npc_woo.img",
+"index": 3.0,
+"interpolation": false,
+"no": 3.0,
+"ox": -24.0,
+"oy": -118.0,
+"rect": {
+"atlas": 2.0,
+"h": 131.0,
+"w": 50.0,
+"x": 154.0,
+"y": 311.0
+},
+"rgba": [255.0, 255.0, 255.0, 255.0],
+"visible_rect": [12.0, 2.0, 44.0, 129.0]
+}, {
+"delay": 180.0,
+"effect": "",
+"img": "map/npc/npc_woo.img",
+"index": 4.0,
+"interpolation": false,
+"no": 4.0,
+"ox": -24.0,
+"oy": -118.0,
+"rect": {
+"atlas": 2.0,
+"h": 131.0,
+"w": 50.0,
+"x": 205.0,
+"y": 311.0
+},
+"rgba": [255.0, 255.0, 255.0, 255.0],
+"visible_rect": [12.0, 2.0, 44.0, 129.0]
+}, {
+"delay": 180.0,
+"effect": "",
+"img": "map/npc/npc_woo.img",
+"index": 5.0,
+"interpolation": false,
+"no": 5.0,
+"ox": -24.0,
+"oy": -118.0,
+"rect": {
+"atlas": 2.0,
+"h": 131.0,
+"w": 50.0,
+"x": 256.0,
+"y": 311.0
+},
+"rgba": [255.0, 255.0, 255.0, 255.0],
+"visible_rect": [12.0, 2.0, 44.0, 129.0]
+}, {
+"delay": 180.0,
+"effect": "",
+"img": "map/npc/npc_woo.img",
+"index": 6.0,
+"interpolation": false,
+"no": 6.0,
+"ox": -24.0,
+"oy": -118.0,
+"rect": {
+"atlas": 2.0,
+"h": 131.0,
+"w": 50.0,
+"x": 307.0,
+"y": 311.0
+},
+"rgba": [255.0, 255.0, 255.0, 255.0],
+"visible_rect": [12.0, 2.0, 44.0, 129.0]
+}, {
+"delay": 180.0,
+"effect": "",
+"img": "map/npc/npc_woo.img",
+"index": 7.0,
+"interpolation": false,
+"no": 7.0,
+"ox": -24.0,
+"oy": -118.0,
+"rect": {
+"atlas": 2.0,
+"h": 131.0,
+"w": 50.0,
+"x": 358.0,
+"y": 311.0
+},
+"rgba": [255.0, 255.0, 255.0, 255.0],
+"visible_rect": [12.0, 2.0, 44.0, 129.0]
+}, {
+"delay": 180.0,
+"effect": "",
+"img": "map/npc/npc_woo.img",
+"index": 8.0,
+"interpolation": false,
+"no": 8.0,
+"ox": -24.0,
+"oy": -118.0,
+"rect": {
+"atlas": 2.0,
+"h": 131.0,
+"w": 50.0,
+"x": 409.0,
+"y": 311.0
+},
+"rgba": [255.0, 255.0, 255.0, 255.0],
+"visible_rect": [2.0, 2.0, 44.0, 129.0]
+}, {
+"delay": 180.0,
+"effect": "",
+"img": "map/npc/npc_woo.img",
+"index": 9.0,
+"interpolation": false,
+"no": 9.0,
+"ox": -24.0,
+"oy": -118.0,
+"rect": {
+"atlas": 2.0,
+"h": 131.0,
+"w": 50.0,
+"x": 460.0,
+"y": 311.0
+},
+"rgba": [255.0, 255.0, 255.0, 255.0],
+"visible_rect": [2.0, 2.0, 44.0, 129.0]
+}, {
+"delay": 180.0,
+"effect": "",
+"img": "map/npc/npc_woo.img",
+"index": 10.0,
+"interpolation": false,
+"no": 10.0,
+"ox": -24.0,
+"oy": -118.0,
+"rect": {
+"atlas": 2.0,
+"h": 131.0,
+"w": 50.0,
+"x": 511.0,
+"y": 311.0
+},
+"rgba": [255.0, 255.0, 255.0, 255.0],
+"visible_rect": [2.0, 2.0, 44.0, 129.0]
+}, {
+"delay": 180.0,
+"effect": "",
+"img": "map/npc/npc_woo.img",
+"index": 11.0,
+"interpolation": false,
+"no": 11.0,
+"ox": -24.0,
+"oy": -118.0,
+"rect": {
+"atlas": 2.0,
+"h": 131.0,
+"w": 50.0,
+"x": 562.0,
+"y": 311.0
+},
+"rgba": [255.0, 255.0, 255.0, 255.0],
+"visible_rect": [3.0, 2.0, 44.0, 129.0]
+}, {
+"delay": 180.0,
+"effect": "",
+"img": "map/npc/npc_woo.img",
+"index": 12.0,
+"interpolation": false,
+"no": 12.0,
+"ox": -24.0,
+"oy": -118.0,
+"rect": {
+"atlas": 2.0,
+"h": 131.0,
+"w": 50.0,
+"x": 613.0,
+"y": 311.0
+},
+"rgba": [255.0, 255.0, 255.0, 255.0],
+"visible_rect": [3.0, 2.0, 44.0, 129.0]
+}, {
+"delay": 180.0,
+"effect": "",
+"img": "map/npc/npc_woo.img",
+"index": 13.0,
+"interpolation": false,
+"no": 13.0,
+"ox": -24.0,
+"oy": -118.0,
+"rect": {
+"atlas": 2.0,
+"h": 131.0,
+"w": 50.0,
+"x": 664.0,
+"y": 311.0
+},
+"rgba": [255.0, 255.0, 255.0, 255.0],
+"visible_rect": [4.0, 2.0, 44.0, 129.0]
+}, {
+"delay": 180.0,
+"effect": "",
+"img": "map/npc/npc_woo.img",
+"index": 14.0,
+"interpolation": false,
+"no": 14.0,
+"ox": -24.0,
+"oy": -118.0,
+"rect": {
+"atlas": 2.0,
+"h": 131.0,
+"w": 50.0,
+"x": 715.0,
+"y": 311.0
+},
+"rgba": [255.0, 255.0, 255.0, 255.0],
+"visible_rect": [5.0, 2.0, 44.0, 129.0]
+}, {
+"delay": 180.0,
+"effect": "",
+"img": "map/npc/npc_woo.img",
+"index": 15.0,
+"interpolation": false,
+"no": 15.0,
+"ox": -24.0,
+"oy": -118.0,
+"rect": {
+"atlas": 2.0,
+"h": 131.0,
+"w": 50.0,
+"x": 766.0,
+"y": 311.0
+},
+"rgba": [255.0, 255.0, 255.0, 255.0],
+"visible_rect": [5.0, 2.0, 46.0, 129.0]
+}, {
+"delay": 180.0,
+"effect": "",
+"img": "map/npc/npc_woo.img",
+"index": 16.0,
+"interpolation": false,
+"no": 16.0,
+"ox": -24.0,
+"oy": -118.0,
+"rect": {
+"atlas": 2.0,
+"h": 131.0,
+"w": 50.0,
+"x": 817.0,
+"y": 311.0
+},
+"rgba": [255.0, 255.0, 255.0, 255.0],
+"visible_rect": [3.0, 2.0, 47.0, 129.0]
+}, {
+"delay": 180.0,
+"effect": "",
+"img": "map/npc/npc_woo.img",
+"index": 17.0,
+"interpolation": false,
+"no": 17.0,
+"ox": -24.0,
+"oy": -118.0,
+"rect": {
+"atlas": 2.0,
+"h": 131.0,
+"w": 50.0,
+"x": 868.0,
+"y": 311.0
+},
+"rgba": [255.0, 255.0, 255.0, 255.0],
+"visible_rect": [3.0, 2.0, 48.0, 129.0]
+}, {
+"delay": 180.0,
+"effect": "",
+"img": "map/npc/npc_woo.img",
+"index": 18.0,
+"interpolation": false,
+"no": 18.0,
+"ox": -24.0,
+"oy": -118.0,
+"rect": {
+"atlas": 2.0,
+"h": 131.0,
+"w": 50.0,
+"x": 919.0,
+"y": 311.0
+},
+"rgba": [255.0, 255.0, 255.0, 255.0],
+"visible_rect": [4.0, 2.0, 44.0, 129.0]
+}, {
+"delay": 180.0,
+"effect": "",
+"img": "map/npc/npc_woo.img",
+"index": 19.0,
+"interpolation": false,
+"no": 19.0,
+"ox": -24.0,
+"oy": -118.0,
+"rect": {
+"atlas": 2.0,
+"h": 131.0,
+"w": 50.0,
+"x": 970.0,
+"y": 311.0
+},
+"rgba": [255.0, 255.0, 255.0, 255.0],
+"visible_rect": [5.0, 2.0, 44.0, 129.0]
+}, {
+"delay": 180.0,
+"effect": "",
+"img": "map/npc/npc_woo.img",
+"index": 20.0,
+"interpolation": false,
+"no": 20.0,
+"ox": -24.0,
+"oy": -118.0,
+"rect": {
+"atlas": 2.0,
+"h": 131.0,
+"w": 50.0,
+"x": 1021.0,
+"y": 311.0
+},
+"rgba": [255.0, 255.0, 255.0, 255.0],
+"visible_rect": [5.0, 2.0, 46.0, 129.0]
+}, {
+"delay": 180.0,
+"effect": "",
+"img": "map/npc/npc_woo.img",
+"index": 21.0,
+"interpolation": false,
+"no": 21.0,
+"ox": -24.0,
+"oy": -118.0,
+"rect": {
+"atlas": 2.0,
+"h": 131.0,
+"w": 50.0,
+"x": 1072.0,
+"y": 311.0
+},
+"rgba": [255.0, 255.0, 255.0, 255.0],
+"visible_rect": [3.0, 2.0, 47.0, 129.0]
+}, {
+"delay": 180.0,
+"effect": "",
+"img": "map/npc/npc_woo.img",
+"index": 22.0,
+"interpolation": false,
+"no": 22.0,
+"ox": -24.0,
+"oy": -118.0,
+"rect": {
+"atlas": 2.0,
+"h": 131.0,
+"w": 50.0,
+"x": 1123.0,
+"y": 311.0
+},
+"rgba": [255.0, 255.0, 255.0, 255.0],
+"visible_rect": [2.0, 2.0, 48.0, 129.0]
+}, {
+"delay": 180.0,
+"effect": "",
+"img": "map/npc/npc_woo.img",
+"index": 23.0,
+"interpolation": false,
+"no": 23.0,
+"ox": -24.0,
+"oy": -118.0,
+"rect": {
+"atlas": 2.0,
+"h": 131.0,
+"w": 50.0,
+"x": 1174.0,
+"y": 311.0
+},
+"rgba": [255.0, 255.0, 255.0, 255.0],
+"visible_rect": [2.0, 2.0, 44.0, 129.0]
+}, {
+"delay": 180.0,
+"effect": "",
+"img": "map/npc/npc_woo.img",
+"index": 24.0,
+"interpolation": false,
+"no": 24.0,
+"ox": -24.0,
+"oy": -118.0,
+"rect": {
+"atlas": 2.0,
+"h": 131.0,
+"w": 50.0,
+"x": 1225.0,
+"y": 311.0
+},
+"rgba": [255.0, 255.0, 255.0, 255.0],
+"visible_rect": [2.0, 2.0, 44.0, 129.0]
+}, {
+"delay": 180.0,
+"effect": "",
+"img": "map/npc/npc_woo.img",
+"index": 25.0,
+"interpolation": false,
+"no": 25.0,
+"ox": -24.0,
+"oy": -118.0,
+"rect": {
+"atlas": 2.0,
+"h": 131.0,
+"w": 50.0,
+"x": 1276.0,
+"y": 311.0
+},
+"rgba": [255.0, 255.0, 255.0, 255.0],
+"visible_rect": [12.0, 2.0, 44.0, 129.0]
+}, {
+"delay": 180.0,
+"effect": "",
+"img": "map/npc/npc_woo.img",
+"index": 26.0,
+"interpolation": false,
+"no": 26.0,
+"ox": -24.0,
+"oy": -118.0,
+"rect": {
+"atlas": 2.0,
+"h": 131.0,
+"w": 50.0,
+"x": 1327.0,
+"y": 311.0
+},
+"rgba": [255.0, 255.0, 255.0, 255.0],
+"visible_rect": [12.0, 2.0, 44.0, 129.0]
+}, {
+"delay": 180.0,
+"effect": "",
+"img": "map/npc/npc_woo.img",
+"index": 27.0,
+"interpolation": false,
+"no": 27.0,
+"ox": -24.0,
+"oy": -118.0,
+"rect": {
+"atlas": 2.0,
+"h": 131.0,
+"w": 50.0,
+"x": 1378.0,
+"y": 311.0
+},
+"rgba": [255.0, 255.0, 255.0, 255.0],
+"visible_rect": [12.0, 2.0, 44.0, 129.0]
+}, {
+"delay": 180.0,
+"effect": "",
+"img": "map/npc/npc_woo.img",
+"index": 28.0,
+"interpolation": false,
+"no": 28.0,
+"ox": -24.0,
+"oy": -118.0,
+"rect": {
+"atlas": 2.0,
+"h": 131.0,
+"w": 50.0,
+"x": 1429.0,
+"y": 311.0
+},
+"rgba": [255.0, 255.0, 255.0, 255.0],
+"visible_rect": [12.0, 2.0, 44.0, 129.0]
+}, {
+"delay": 180.0,
+"effect": "",
+"img": "map/npc/npc_woo.img",
+"index": 29.0,
+"interpolation": false,
+"no": 29.0,
+"ox": -24.0,
+"oy": -118.0,
+"rect": {
+"atlas": 2.0,
+"h": 131.0,
+"w": 50.0,
+"x": 1480.0,
+"y": 311.0
+},
+"rgba": [255.0, 255.0, 255.0, 255.0],
+"visible_rect": [12.0, 2.0, 44.0, 129.0]
+}, {
+"delay": 180.0,
+"effect": "",
+"img": "map/npc/npc_woo.img",
+"index": 30.0,
+"interpolation": false,
+"no": 30.0,
+"ox": -24.0,
+"oy": -118.0,
+"rect": {
+"atlas": 2.0,
+"h": 131.0,
+"w": 50.0,
+"x": 1531.0,
+"y": 311.0
+},
+"rgba": [255.0, 255.0, 255.0, 255.0],
+"visible_rect": [12.0, 2.0, 44.0, 129.0]
+}, {
+"delay": 180.0,
+"effect": "",
+"img": "map/npc/npc_woo.img",
+"index": 31.0,
+"interpolation": false,
+"no": 31.0,
+"ox": -24.0,
+"oy": -118.0,
+"rect": {
+"atlas": 2.0,
+"h": 131.0,
+"w": 50.0,
+"x": 1582.0,
+"y": 311.0
+},
+"rgba": [255.0, 255.0, 255.0, 255.0],
+"visible_rect": [12.0, 2.0, 44.0, 129.0]
+}, {
+"delay": 180.0,
+"effect": "",
+"img": "map/npc/npc_woo.img",
+"index": 32.0,
+"interpolation": false,
+"no": 32.0,
+"ox": -24.0,
+"oy": -118.0,
+"rect": {
+"atlas": 2.0,
+"h": 131.0,
+"w": 50.0,
+"x": 1633.0,
+"y": 311.0
+},
+"rgba": [255.0, 255.0, 255.0, 255.0],
+"visible_rect": [12.0, 2.0, 44.0, 129.0]
+}]
+
+[node name="NameTag" type="Label" parent="NpcContainer/NPC_122" unique_id=1380577492]
+z_index = 10
+offset_left = -86.0
+offset_top = -142.0
+offset_right = 94.0
+offset_bottom = -119.0
+theme_override_font_sizes/font_size = 14
+theme_override_colors/font_color = Color(1, 0.92, 0.6, 1)
+theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
+theme_override_constants/outline_size = 5
+text = "外交使节 诺羽"
+horizontal_alignment = 1
+
+[node name="NPC_124" type="Node2D" parent="NpcContainer" unique_id=885533205]
+position = Vector2(1233, 278)
+metadata/npc_id = 124
+metadata/display_name = "铁匠 小铁柱"
+metadata/visible_bounds = Rect2(-53, -119, 85, 124)
+
+[node name="Sprite" type="AnimatedSprite2D" parent="NpcContainer/NPC_124" unique_id=112507870]
+position = Vector2(-56, -121)
+sprite_frames = null
+animation = &"idle"
+centered = false
+metadata/frame_offsets = Array[Vector2]([Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0)])
+metadata/native_frames = [{
+"delay": 180.0,
+"effect": "",
+"img": "map/npc/npc_jun.img",
+"index": 0.0,
+"interpolation": false,
+"no": 0.0,
+"ox": -56.0,
+"oy": -121.0,
+"rect": {
+"atlas": 1.0,
+"h": 128.0,
+"w": 94.0,
+"x": 1.0,
+"y": 3808.0
+},
+"rgba": [255.0, 255.0, 255.0, 255.0],
+"visible_rect": [3.0, 2.0, 88.0, 126.0]
+}, {
+"delay": 180.0,
+"effect": "",
+"img": "map/npc/npc_jun.img",
+"index": 1.0,
+"interpolation": false,
+"no": 1.0,
+"ox": -56.0,
+"oy": -121.0,
+"rect": {
+"atlas": 1.0,
+"h": 128.0,
+"w": 94.0,
+"x": 96.0,
+"y": 3808.0
+},
+"rgba": [255.0, 255.0, 255.0, 255.0],
+"visible_rect": [3.0, 2.0, 88.0, 126.0]
+}, {
+"delay": 180.0,
+"effect": "",
+"img": "map/npc/npc_jun.img",
+"index": 2.0,
+"interpolation": false,
+"no": 2.0,
+"ox": -56.0,
+"oy": -121.0,
+"rect": {
+"atlas": 1.0,
+"h": 128.0,
+"w": 94.0,
+"x": 191.0,
+"y": 3808.0
+},
+"rgba": [255.0, 255.0, 255.0, 255.0],
+"visible_rect": [3.0, 2.0, 87.0, 126.0]
+}, {
+"delay": 180.0,
+"effect": "",
+"img": "map/npc/npc_jun.img",
+"index": 3.0,
+"interpolation": false,
+"no": 3.0,
+"ox": -56.0,
+"oy": -121.0,
+"rect": {
+"atlas": 1.0,
+"h": 128.0,
+"w": 94.0,
+"x": 286.0,
+"y": 3808.0
+},
+"rgba": [255.0, 255.0, 255.0, 255.0],
+"visible_rect": [3.0, 2.0, 85.0, 126.0]
+}, {
+"delay": 180.0,
+"effect": "",
+"img": "map/npc/npc_jun.img",
+"index": 4.0,
+"interpolation": false,
+"no": 4.0,
+"ox": -56.0,
+"oy": -121.0,
+"rect": {
+"atlas": 1.0,
+"h": 128.0,
+"w": 94.0,
+"x": 381.0,
+"y": 3808.0
+},
+"rgba": [255.0, 255.0, 255.0, 255.0],
+"visible_rect": [3.0, 3.0, 84.0, 126.0]
+}, {
+"delay": 180.0,
+"effect": "",
+"img": "map/npc/npc_jun.img",
+"index": 5.0,
+"interpolation": false,
+"no": 5.0,
+"ox": -56.0,
+"oy": -121.0,
+"rect": {
+"atlas": 1.0,
+"h": 128.0,
+"w": 94.0,
+"x": 476.0,
+"y": 3808.0
+},
+"rgba": [255.0, 255.0, 255.0, 255.0],
+"visible_rect": [3.0, 3.0, 85.0, 126.0]
+}, {
+"delay": 180.0,
+"effect": "",
+"img": "map/npc/npc_jun.img",
+"index": 6.0,
+"interpolation": false,
+"no": 6.0,
+"ox": -56.0,
+"oy": -121.0,
+"rect": {
+"atlas": 1.0,
+"h": 128.0,
+"w": 94.0,
+"x": 571.0,
+"y": 3808.0
+},
+"rgba": [255.0, 255.0, 255.0, 255.0],
+"visible_rect": [3.0, 2.0, 86.0, 126.0]
+}, {
+"delay": 180.0,
+"effect": "",
+"img": "map/npc/npc_jun.img",
+"index": 7.0,
+"interpolation": false,
+"no": 7.0,
+"ox": -56.0,
+"oy": -121.0,
+"rect": {
+"atlas": 1.0,
+"h": 128.0,
+"w": 94.0,
+"x": 666.0,
+"y": 3808.0
+},
+"rgba": [255.0, 255.0, 255.0, 255.0],
+"visible_rect": [3.0, 2.0, 87.0, 126.0]
+}, {
+"delay": 180.0,
+"effect": "",
+"img": "map/npc/npc_jun.img",
+"index": 8.0,
+"interpolation": false,
+"no": 8.0,
+"ox": -56.0,
+"oy": -121.0,
+"rect": {
+"atlas": 1.0,
+"h": 128.0,
+"w": 94.0,
+"x": 761.0,
+"y": 3808.0
+},
+"rgba": [255.0, 255.0, 255.0, 255.0],
+"visible_rect": [3.0, 2.0, 88.0, 126.0]
+}, {
+"delay": 180.0,
+"effect": "",
+"img": "map/npc/npc_jun.img",
+"index": 9.0,
+"interpolation": false,
+"no": 9.0,
+"ox": -56.0,
+"oy": -121.0,
+"rect": {
+"atlas": 1.0,
+"h": 128.0,
+"w": 94.0,
+"x": 856.0,
+"y": 3808.0
+},
+"rgba": [255.0, 255.0, 255.0, 255.0],
+"visible_rect": [2.0, 2.0, 89.0, 126.0]
+}, {
+"delay": 180.0,
+"effect": "",
+"img": "map/npc/npc_jun.img",
+"index": 10.0,
+"interpolation": false,
+"no": 10.0,
+"ox": -56.0,
+"oy": -121.0,
+"rect": {
+"atlas": 1.0,
+"h": 128.0,
+"w": 94.0,
+"x": 951.0,
+"y": 3808.0
+},
+"rgba": [255.0, 255.0, 255.0, 255.0],
+"visible_rect": [2.0, 2.0, 92.0, 126.0]
+}, {
+"delay": 180.0,
+"effect": "",
+"img": "map/npc/npc_jun.img",
+"index": 11.0,
+"interpolation": false,
+"no": 11.0,
+"ox": -56.0,
+"oy": -121.0,
+"rect": {
+"atlas": 1.0,
+"h": 128.0,
+"w": 94.0,
+"x": 1046.0,
+"y": 3808.0
+},
+"rgba": [255.0, 255.0, 255.0, 255.0],
+"visible_rect": [2.0, 3.0, 90.0, 126.0]
+}, {
+"delay": 180.0,
+"effect": "",
+"img": "map/npc/npc_jun.img",
+"index": 12.0,
+"interpolation": false,
+"no": 12.0,
+"ox": -56.0,
+"oy": -121.0,
+"rect": {
+"atlas": 1.0,
+"h": 128.0,
+"w": 94.0,
+"x": 1141.0,
+"y": 3808.0
+},
+"rgba": [255.0, 255.0, 255.0, 255.0],
+"visible_rect": [2.0, 2.0, 92.0, 126.0]
+}, {
+"delay": 180.0,
+"effect": "",
+"img": "map/npc/npc_jun.img",
+"index": 13.0,
+"interpolation": false,
+"no": 13.0,
+"ox": -56.0,
+"oy": -121.0,
+"rect": {
+"atlas": 1.0,
+"h": 128.0,
+"w": 94.0,
+"x": 1236.0,
+"y": 3808.0
+},
+"rgba": [255.0, 255.0, 255.0, 255.0],
+"visible_rect": [2.0, 3.0, 92.0, 126.0]
+}, {
+"delay": 180.0,
+"effect": "",
+"img": "map/npc/npc_jun.img",
+"index": 14.0,
+"interpolation": false,
+"no": 14.0,
+"ox": -56.0,
+"oy": -121.0,
+"rect": {
+"atlas": 1.0,
+"h": 128.0,
+"w": 94.0,
+"x": 1331.0,
+"y": 3808.0
+},
+"rgba": [255.0, 255.0, 255.0, 255.0],
+"visible_rect": [2.0, 2.0, 90.0, 126.0]
+}, {
+"delay": 180.0,
+"effect": "",
+"img": "map/npc/npc_jun.img",
+"index": 15.0,
+"interpolation": false,
+"no": 15.0,
+"ox": -56.0,
+"oy": -121.0,
+"rect": {
+"atlas": 1.0,
+"h": 128.0,
+"w": 94.0,
+"x": 1426.0,
+"y": 3808.0
+},
+"rgba": [255.0, 255.0, 255.0, 255.0],
+"visible_rect": [2.0, 2.0, 88.0, 126.0]
+}]
+
+[node name="NameTag" type="Label" parent="NpcContainer/NPC_124" unique_id=336371612]
+z_index = 10
+offset_left = -100.5
+offset_top = -145.0
+offset_right = 79.5
+offset_bottom = -122.0
+theme_override_font_sizes/font_size = 14
+theme_override_colors/font_color = Color(1, 0.92, 0.6, 1)
+theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
+theme_override_constants/outline_size = 5
+text = "铁匠 小铁柱"
+horizontal_alignment = 1
+
+[node name="PlayerContainer" type="Node2D" parent="." unique_id=2028290216]
+
+[node name="Camera2D" type="Camera2D" parent="." unique_id=1388286293]
+position = Vector2(560, 300)
+position_smoothing_enabled = true
+position_smoothing_speed = 8.0
+
+[node name="ExitArea_0" type="Area2D" parent="." unique_id=147502654]
+collision_layer = 0
+
+[node name="@CollisionShape2D@7" type="CollisionShape2D" parent="ExitArea_0" unique_id=1047804444]
+position = Vector2(625.5, 137.5)
+shape = SubResource("RectangleShape2D_3jtk6")

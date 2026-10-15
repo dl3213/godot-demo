@@ -1,0 +1,912 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://main/scene/LuftHafen/LuftHafen.gd" id="1_town"]
+[sub_resource type="CanvasItemMaterial" id="CanvasItemMaterial_62q81"]
+blend_mode = 1
+
+[sub_resource type="CanvasItemMaterial" id="CanvasItemMaterial_ybisc"]
+blend_mode = 1
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_vrkel"]
+size = Vector2(29, 103)
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_d8i5u"]
+size = Vector2(106, 25)
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_0t4wg"]
+size = Vector2(28, 122)
+
+[node name="LuftHafen" type="Node2D" unique_id=1473302212]
+script = ExtResource("1_town")
+metadata/baked = true
+
+[node name="far" type="Parallax2D" parent="." unique_id=299588348]
+z_index = -40
+scroll_scale = Vector2(0.5, 1)
+
+[node name="Background_00" type="Sprite2D" parent="far" unique_id=893916648]
+position = Vector2(0, -160)
+texture = null
+centered = false
+
+[node name="Background_01" type="Sprite2D" parent="far" unique_id=1917320280]
+position = Vector2(556, -160)
+texture = null
+centered = false
+
+[node name="Background_02" type="Sprite2D" parent="far" unique_id=252403084]
+position = Vector2(1112, -160)
+texture = null
+centered = false
+
+[node name="Background_03" type="Sprite2D" parent="far" unique_id=921422667]
+position = Vector2(1668, -160)
+texture = null
+centered = false
+
+[node name="Background_04" type="Sprite2D" parent="far" unique_id=511328369]
+position = Vector2(2224, -160)
+texture = null
+centered = false
+
+[node name="middle" type="Parallax2D" parent="." unique_id=2021211970]
+z_index = -35
+scroll_scale = Vector2(0.9, 1)
+
+[node name="Background_00" type="Sprite2D" parent="middle" unique_id=1160568170]
+position = Vector2(0, -41)
+texture = null
+centered = false
+
+[node name="Background_01" type="Sprite2D" parent="middle" unique_id=412887627]
+position = Vector2(895, -41)
+texture = null
+centered = false
+
+[node name="Background_02" type="Sprite2D" parent="middle" unique_id=949900708]
+position = Vector2(1790, -41)
+texture = null
+centered = false
+
+[node name="Background_03" type="Sprite2D" parent="middle" unique_id=1962895141]
+position = Vector2(2685, -41)
+texture = null
+centered = false
+
+[node name="near" type="Parallax2D" parent="." unique_id=1747717309]
+z_index = 10
+
+[node name="distantback" type="Node2D" parent="." unique_id=1957788798]
+z_index = -40
+
+[node name="middleback" type="Node2D" parent="." unique_id=1571627565]
+z_index = -35
+
+[node name="guild_16" type="Sprite2D" parent="middleback" unique_id=1728410821]
+position = Vector2(697, -112)
+texture = null
+centered = false
+
+[node name="house1_17" type="Sprite2D" parent="middleback" unique_id=1648610990]
+position = Vector2(-88, -69)
+texture = null
+centered = false
+
+[node name="asign_18" type="Sprite2D" parent="middleback" unique_id=911069443]
+position = Vector2(1004, -90)
+texture = null
+centered = false
+
+[node name="asign_19" type="Sprite2D" parent="middleback" unique_id=1561094348]
+position = Vector2(713, -86)
+texture = null
+centered = false
+
+[node name="house2_20" type="Sprite2D" parent="middleback" unique_id=589766189]
+position = Vector2(360, -107)
+texture = null
+centered = false
+
+[node name="tile" type="Node2D" parent="." unique_id=2070302833]
+z_index = -30
+
+[node name="Tile_00" type="Sprite2D" parent="tile" unique_id=812328992]
+position = Vector2(0, -40)
+texture = null
+centered = false
+
+[node name="Tile_01" type="Sprite2D" parent="tile" unique_id=1575305223]
+position = Vector2(224, -40)
+texture = null
+centered = false
+
+[node name="Tile_02" type="Sprite2D" parent="tile" unique_id=550985342]
+position = Vector2(448, -40)
+texture = null
+centered = false
+
+[node name="Tile_03" type="Sprite2D" parent="tile" unique_id=25385227]
+position = Vector2(672, -40)
+texture = null
+centered = false
+
+[node name="Tile_04" type="Sprite2D" parent="tile" unique_id=235851705]
+position = Vector2(896, -40)
+texture = null
+centered = false
+
+[node name="Tile_05" type="Sprite2D" parent="tile" unique_id=1098266087]
+position = Vector2(1120, -40)
+texture = null
+centered = false
+
+[node name="Tile_06" type="Sprite2D" parent="tile" unique_id=44892481]
+position = Vector2(1344, -40)
+texture = null
+centered = false
+
+[node name="closeback" type="Node2D" parent="." unique_id=1123280300]
+z_index = -20
+
+[node name="pinetree_02" type="Sprite2D" parent="closeback" unique_id=137042832]
+position = Vector2(1385, -48)
+texture = null
+centered = false
+
+[node name="lowwall_2_09" type="Sprite2D" parent="closeback" unique_id=700515579]
+position = Vector2(-161, 90)
+texture = null
+centered = false
+
+[node name="lowwall_2_10" type="Sprite2D" parent="closeback" unique_id=1534824730]
+position = Vector2(255, 90)
+texture = null
+centered = false
+
+[node name="lowwall_2_11" type="Sprite2D" parent="closeback" unique_id=785194310]
+position = Vector2(47, 90)
+texture = null
+centered = false
+
+[node name="lowwall_2_12" type="Sprite2D" parent="closeback" unique_id=1936260991]
+position = Vector2(575, 90)
+texture = null
+centered = false
+
+[node name="lowwall_2_13" type="Sprite2D" parent="closeback" unique_id=2017797639]
+position = Vector2(783, 90)
+texture = null
+centered = false
+
+[node name="lowwall_2_end_14" type="Sprite2D" parent="closeback" unique_id=806477889]
+position = Vector2(1127, 91)
+texture = null
+centered = false
+
+[node name="seriagate_15" type="Sprite2D" parent="closeback" unique_id=1792880350]
+position = Vector2(269, -128)
+texture = null
+centered = false
+
+[node name="serialight01_21" type="AnimatedSprite2D" parent="closeback" unique_id=1441347388]
+material = SubResource("CanvasItemMaterial_62q81")
+position = Vector2(424, 100)
+sprite_frames = null
+animation = &"idle"
+centered = false
+metadata/frame_offsets = Array[Vector2]([Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0)])
+metadata/native_frames = [{
+"delay": 150.0,
+"effect": "LINEARDODGE",
+"img": "map/seriahousewave01.img",
+"index": 8.0,
+"interpolation": true,
+"no": 0.0,
+"ox": -66.0,
+"oy": -146.0,
+"rect": {
+"atlas": 3.0,
+"h": 158.0,
+"w": 154.0,
+"x": 1241.0,
+"y": 3579.0
+},
+"rgba": [255.0, 255.0, 255.0, 255.0],
+"visible_rect": [32.0, 0.0, 114.0, 144.0]
+}, {
+"delay": 150.0,
+"effect": "LINEARDODGE",
+"img": "map/seriahousewave01.img",
+"index": 7.0,
+"interpolation": true,
+"no": 1.0,
+"ox": -66.0,
+"oy": -146.0,
+"rect": {
+"atlas": 3.0,
+"h": 158.0,
+"w": 154.0,
+"x": 1086.0,
+"y": 3579.0
+},
+"rgba": [255.0, 255.0, 255.0, 255.0],
+"visible_rect": [32.0, 5.0, 114.0, 147.0]
+}, {
+"delay": 150.0,
+"effect": "LINEARDODGE",
+"img": "map/seriahousewave01.img",
+"index": 6.0,
+"interpolation": true,
+"no": 2.0,
+"ox": -66.0,
+"oy": -146.0,
+"rect": {
+"atlas": 3.0,
+"h": 158.0,
+"w": 154.0,
+"x": 931.0,
+"y": 3579.0
+},
+"rgba": [255.0, 255.0, 255.0, 255.0],
+"visible_rect": [30.0, 5.0, 113.0, 146.0]
+}, {
+"delay": 150.0,
+"effect": "LINEARDODGE",
+"img": "map/seriahousewave01.img",
+"index": 5.0,
+"interpolation": true,
+"no": 3.0,
+"ox": -66.0,
+"oy": -146.0,
+"rect": {
+"atlas": 3.0,
+"h": 158.0,
+"w": 154.0,
+"x": 776.0,
+"y": 3579.0
+},
+"rgba": [255.0, 255.0, 255.0, 255.0],
+"visible_rect": [32.0, 3.0, 112.0, 140.0]
+}, {
+"delay": 150.0,
+"effect": "LINEARDODGE",
+"img": "map/seriahousewave01.img",
+"index": 4.0,
+"interpolation": true,
+"no": 4.0,
+"ox": -66.0,
+"oy": -146.0,
+"rect": {
+"atlas": 3.0,
+"h": 158.0,
+"w": 154.0,
+"x": 621.0,
+"y": 3579.0
+},
+"rgba": [255.0, 255.0, 255.0, 255.0],
+"visible_rect": [32.0, 1.0, 112.0, 142.0]
+}, {
+"delay": 150.0,
+"effect": "LINEARDODGE",
+"img": "map/seriahousewave01.img",
+"index": 3.0,
+"interpolation": true,
+"no": 5.0,
+"ox": -66.0,
+"oy": -146.0,
+"rect": {
+"atlas": 3.0,
+"h": 158.0,
+"w": 154.0,
+"x": 466.0,
+"y": 3579.0
+},
+"rgba": [255.0, 255.0, 255.0, 255.0],
+"visible_rect": [32.0, 7.0, 112.0, 145.0]
+}, {
+"delay": 150.0,
+"effect": "LINEARDODGE",
+"img": "map/seriahousewave01.img",
+"index": 2.0,
+"interpolation": true,
+"no": 6.0,
+"ox": -66.0,
+"oy": -146.0,
+"rect": {
+"atlas": 3.0,
+"h": 158.0,
+"w": 154.0,
+"x": 311.0,
+"y": 3579.0
+},
+"rgba": [255.0, 255.0, 255.0, 255.0],
+"visible_rect": [32.0, 5.0, 112.0, 147.0]
+}, {
+"delay": 150.0,
+"effect": "LINEARDODGE",
+"img": "map/seriahousewave01.img",
+"index": 1.0,
+"interpolation": true,
+"no": 7.0,
+"ox": -66.0,
+"oy": -146.0,
+"rect": {
+"atlas": 3.0,
+"h": 158.0,
+"w": 154.0,
+"x": 156.0,
+"y": 3579.0
+},
+"rgba": [255.0, 255.0, 255.0, 255.0],
+"visible_rect": [31.0, 5.0, 112.0, 140.0]
+}, {
+"delay": 150.0,
+"effect": "LINEARDODGE",
+"img": "map/seriahousewave01.img",
+"index": 0.0,
+"interpolation": true,
+"no": 8.0,
+"ox": -66.0,
+"oy": -146.0,
+"rect": {
+"atlas": 3.0,
+"h": 158.0,
+"w": 154.0,
+"x": 1.0,
+"y": 3579.0
+},
+"rgba": [255.0, 255.0, 255.0, 255.0],
+"visible_rect": [31.0, 1.0, 112.0, 141.0]
+}]
+
+[node name="serialight00_22" type="AnimatedSprite2D" parent="closeback" unique_id=1313807255]
+material = SubResource("CanvasItemMaterial_ybisc")
+position = Vector2(424, 100)
+sprite_frames = null
+animation = &"idle"
+centered = false
+metadata/frame_offsets = Array[Vector2]([Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0)])
+metadata/native_frames = [{
+"delay": 120.0,
+"effect": "LINEARDODGE",
+"img": "map/seriahousewave00.img",
+"index": 0.0,
+"interpolation": true,
+"no": 0.0,
+"ox": -66.0,
+"oy": -146.0,
+"rect": {
+"atlas": 3.0,
+"h": 158.0,
+"w": 154.0,
+"x": 1.0,
+"y": 3420.0
+},
+"rgba": [255.0, 255.0, 255.0, 255.0],
+"visible_rect": [26.0, 5.0, 154.0, 136.0]
+}, {
+"delay": 120.0,
+"effect": "LINEARDODGE",
+"img": "map/seriahousewave00.img",
+"index": 1.0,
+"interpolation": true,
+"no": 1.0,
+"ox": -66.0,
+"oy": -146.0,
+"rect": {
+"atlas": 3.0,
+"h": 158.0,
+"w": 154.0,
+"x": 156.0,
+"y": 3420.0
+},
+"rgba": [255.0, 255.0, 255.0, 255.0],
+"visible_rect": [31.0, 5.0, 149.0, 131.0]
+}, {
+"delay": 120.0,
+"effect": "LINEARDODGE",
+"img": "map/seriahousewave00.img",
+"index": 2.0,
+"interpolation": true,
+"no": 2.0,
+"ox": -66.0,
+"oy": -146.0,
+"rect": {
+"atlas": 3.0,
+"h": 158.0,
+"w": 154.0,
+"x": 311.0,
+"y": 3420.0
+},
+"rgba": [255.0, 255.0, 255.0, 255.0],
+"visible_rect": [34.0, 9.0, 143.0, 127.0]
+}, {
+"delay": 120.0,
+"effect": "LINEARDODGE",
+"img": "map/seriahousewave00.img",
+"index": 3.0,
+"interpolation": true,
+"no": 3.0,
+"ox": -66.0,
+"oy": -146.0,
+"rect": {
+"atlas": 3.0,
+"h": 158.0,
+"w": 154.0,
+"x": 466.0,
+"y": 3420.0
+},
+"rgba": [255.0, 255.0, 255.0, 255.0],
+"visible_rect": [36.0, 15.0, 138.0, 122.0]
+}, {
+"delay": 120.0,
+"effect": "LINEARDODGE",
+"img": "map/seriahousewave00.img",
+"index": 4.0,
+"interpolation": true,
+"no": 4.0,
+"ox": -66.0,
+"oy": -146.0,
+"rect": {
+"atlas": 3.0,
+"h": 158.0,
+"w": 154.0,
+"x": 621.0,
+"y": 3420.0
+},
+"rgba": [255.0, 255.0, 255.0, 255.0],
+"visible_rect": [0.0, 17.0, 141.0, 157.0]
+}, {
+"delay": 120.0,
+"effect": "LINEARDODGE",
+"img": "map/seriahousewave00.img",
+"index": 5.0,
+"interpolation": true,
+"no": 5.0,
+"ox": -66.0,
+"oy": -146.0,
+"rect": {
+"atlas": 3.0,
+"h": 158.0,
+"w": 154.0,
+"x": 776.0,
+"y": 3420.0
+},
+"rgba": [255.0, 255.0, 255.0, 255.0],
+"visible_rect": [5.0, 18.0, 135.0, 149.0]
+}, {
+"delay": 120.0,
+"effect": "LINEARDODGE",
+"img": "map/seriahousewave00.img",
+"index": 6.0,
+"interpolation": true,
+"no": 6.0,
+"ox": -66.0,
+"oy": -146.0,
+"rect": {
+"atlas": 3.0,
+"h": 158.0,
+"w": 154.0,
+"x": 931.0,
+"y": 3420.0
+},
+"rgba": [255.0, 255.0, 255.0, 255.0],
+"visible_rect": [10.0, 18.0, 128.0, 141.0]
+}, {
+"delay": 120.0,
+"effect": "LINEARDODGE",
+"img": "map/seriahousewave00.img",
+"index": 7.0,
+"interpolation": true,
+"no": 7.0,
+"ox": -66.0,
+"oy": -146.0,
+"rect": {
+"atlas": 3.0,
+"h": 158.0,
+"w": 154.0,
+"x": 1086.0,
+"y": 3420.0
+},
+"rgba": [255.0, 255.0, 255.0, 255.0],
+"visible_rect": [15.0, 22.0, 125.0, 133.0]
+}, {
+"delay": 120.0,
+"effect": "LINEARDODGE",
+"img": "map/seriahousewave00.img",
+"index": 8.0,
+"interpolation": true,
+"no": 8.0,
+"ox": -66.0,
+"oy": -146.0,
+"rect": {
+"atlas": 3.0,
+"h": 158.0,
+"w": 154.0,
+"x": 1241.0,
+"y": 3420.0
+},
+"rgba": [255.0, 255.0, 255.0, 255.0],
+"visible_rect": [21.0, 27.0, 120.0, 130.0]
+}]
+
+[node name="close" type="Node2D" parent="." unique_id=1997789630]
+z_index = -15
+
+[node name="bottom" type="Node2D" parent="." unique_id=589384033]
+z_index = -10
+
+[node name="below" type="Node2D" parent="." unique_id=655264009]
+z_index = -5
+
+[node name="normal" type="Node2D" parent="." unique_id=2039983489]
+
+[node name="roadguide_00" type="Sprite2D" parent="normal" unique_id=1167465543]
+position = Vector2(753, -47)
+texture = null
+centered = false
+
+[node name="roadguide_01" type="Sprite2D" parent="normal" unique_id=618475774]
+position = Vector2(1155, -48)
+texture = null
+centered = false
+
+[node name="lufthafent_workshopsign_03" type="Sprite2D" parent="normal" unique_id=1640610660]
+position = Vector2(1272, -7)
+texture = null
+centered = false
+
+[node name="pub_04" type="Sprite2D" parent="normal" unique_id=737422619]
+position = Vector2(811, -85)
+texture = null
+centered = false
+
+[node name="flag_05" type="AnimatedSprite2D" parent="normal" unique_id=2104374094]
+position = Vector2(136, -43)
+sprite_frames = null
+animation = &"idle"
+centered = false
+metadata/frame_offsets = Array[Vector2]([Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0)])
+metadata/native_frames = [{
+"delay": 150.0,
+"effect": "",
+"img": "map/lufthafen/flag.img",
+"index": 0.0,
+"interpolation": false,
+"no": 0.0,
+"ox": -44.0,
+"oy": -263.0,
+"rect": {
+"atlas": 1.0,
+"h": 382.0,
+"w": 62.0,
+"x": 1.0,
+"y": 0.0
+},
+"rgba": [255.0, 255.0, 255.0, 255.0],
+"visible_rect": [3.0, 17.0, 58.0, 277.0]
+}, {
+"delay": 150.0,
+"effect": "",
+"img": "map/lufthafen/flag.img",
+"index": 1.0,
+"interpolation": false,
+"no": 1.0,
+"ox": -44.0,
+"oy": -263.0,
+"rect": {
+"atlas": 1.0,
+"h": 382.0,
+"w": 62.0,
+"x": 64.0,
+"y": 0.0
+},
+"rgba": [255.0, 255.0, 255.0, 255.0],
+"visible_rect": [4.0, 17.0, 58.0, 277.0]
+}, {
+"delay": 150.0,
+"effect": "",
+"img": "map/lufthafen/flag.img",
+"index": 2.0,
+"interpolation": false,
+"no": 2.0,
+"ox": -44.0,
+"oy": -263.0,
+"rect": {
+"atlas": 1.0,
+"h": 382.0,
+"w": 62.0,
+"x": 127.0,
+"y": 0.0
+},
+"rgba": [255.0, 255.0, 255.0, 255.0],
+"visible_rect": [3.0, 17.0, 58.0, 277.0]
+}, {
+"delay": 150.0,
+"effect": "",
+"img": "map/lufthafen/flag.img",
+"index": 3.0,
+"interpolation": false,
+"no": 3.0,
+"ox": -44.0,
+"oy": -263.0,
+"rect": {
+"atlas": 1.0,
+"h": 382.0,
+"w": 62.0,
+"x": 190.0,
+"y": 0.0
+},
+"rgba": [255.0, 255.0, 255.0, 255.0],
+"visible_rect": [3.0, 17.0, 58.0, 277.0]
+}]
+
+[node name="flag_06" type="AnimatedSprite2D" parent="normal" unique_id=885491135]
+position = Vector2(211, -43)
+sprite_frames = null
+animation = &"idle"
+centered = false
+metadata/frame_offsets = Array[Vector2]([Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0)])
+metadata/native_frames = [{
+"delay": 150.0,
+"effect": "",
+"img": "map/lufthafen/flag.img",
+"index": 0.0,
+"interpolation": false,
+"no": 0.0,
+"ox": -44.0,
+"oy": -263.0,
+"rect": {
+"atlas": 1.0,
+"h": 382.0,
+"w": 62.0,
+"x": 1.0,
+"y": 0.0
+},
+"rgba": [255.0, 255.0, 255.0, 255.0],
+"visible_rect": [3.0, 17.0, 58.0, 277.0]
+}, {
+"delay": 150.0,
+"effect": "",
+"img": "map/lufthafen/flag.img",
+"index": 1.0,
+"interpolation": false,
+"no": 1.0,
+"ox": -44.0,
+"oy": -263.0,
+"rect": {
+"atlas": 1.0,
+"h": 382.0,
+"w": 62.0,
+"x": 64.0,
+"y": 0.0
+},
+"rgba": [255.0, 255.0, 255.0, 255.0],
+"visible_rect": [4.0, 17.0, 58.0, 277.0]
+}, {
+"delay": 150.0,
+"effect": "",
+"img": "map/lufthafen/flag.img",
+"index": 2.0,
+"interpolation": false,
+"no": 2.0,
+"ox": -44.0,
+"oy": -263.0,
+"rect": {
+"atlas": 1.0,
+"h": 382.0,
+"w": 62.0,
+"x": 127.0,
+"y": 0.0
+},
+"rgba": [255.0, 255.0, 255.0, 255.0],
+"visible_rect": [3.0, 17.0, 58.0, 277.0]
+}, {
+"delay": 150.0,
+"effect": "",
+"img": "map/lufthafen/flag.img",
+"index": 3.0,
+"interpolation": false,
+"no": 3.0,
+"ox": -44.0,
+"oy": -263.0,
+"rect": {
+"atlas": 1.0,
+"h": 382.0,
+"w": 62.0,
+"x": 190.0,
+"y": 0.0
+},
+"rgba": [255.0, 255.0, 255.0, 255.0],
+"visible_rect": [3.0, 17.0, 58.0, 277.0]
+}]
+
+[node name="flag_07" type="AnimatedSprite2D" parent="normal" unique_id=246247471]
+position = Vector2(682, -43)
+sprite_frames = null
+animation = &"idle"
+centered = false
+metadata/frame_offsets = Array[Vector2]([Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0)])
+metadata/native_frames = [{
+"delay": 150.0,
+"effect": "",
+"img": "map/lufthafen/flag.img",
+"index": 0.0,
+"interpolation": false,
+"no": 0.0,
+"ox": -44.0,
+"oy": -263.0,
+"rect": {
+"atlas": 1.0,
+"h": 382.0,
+"w": 62.0,
+"x": 1.0,
+"y": 0.0
+},
+"rgba": [255.0, 255.0, 255.0, 255.0],
+"visible_rect": [3.0, 17.0, 58.0, 277.0]
+}, {
+"delay": 150.0,
+"effect": "",
+"img": "map/lufthafen/flag.img",
+"index": 1.0,
+"interpolation": false,
+"no": 1.0,
+"ox": -44.0,
+"oy": -263.0,
+"rect": {
+"atlas": 1.0,
+"h": 382.0,
+"w": 62.0,
+"x": 64.0,
+"y": 0.0
+},
+"rgba": [255.0, 255.0, 255.0, 255.0],
+"visible_rect": [4.0, 17.0, 58.0, 277.0]
+}, {
+"delay": 150.0,
+"effect": "",
+"img": "map/lufthafen/flag.img",
+"index": 2.0,
+"interpolation": false,
+"no": 2.0,
+"ox": -44.0,
+"oy": -263.0,
+"rect": {
+"atlas": 1.0,
+"h": 382.0,
+"w": 62.0,
+"x": 127.0,
+"y": 0.0
+},
+"rgba": [255.0, 255.0, 255.0, 255.0],
+"visible_rect": [3.0, 17.0, 58.0, 277.0]
+}, {
+"delay": 150.0,
+"effect": "",
+"img": "map/lufthafen/flag.img",
+"index": 3.0,
+"interpolation": false,
+"no": 3.0,
+"ox": -44.0,
+"oy": -263.0,
+"rect": {
+"atlas": 1.0,
+"h": 382.0,
+"w": 62.0,
+"x": 190.0,
+"y": 0.0
+},
+"rgba": [255.0, 255.0, 255.0, 255.0],
+"visible_rect": [3.0, 17.0, 58.0, 277.0]
+}]
+
+[node name="flag_08" type="AnimatedSprite2D" parent="normal" unique_id=828107603]
+position = Vector2(753, -43)
+sprite_frames = null
+animation = &"idle"
+centered = false
+metadata/frame_offsets = Array[Vector2]([Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0)])
+metadata/native_frames = [{
+"delay": 150.0,
+"effect": "",
+"img": "map/lufthafen/flag.img",
+"index": 0.0,
+"interpolation": false,
+"no": 0.0,
+"ox": -44.0,
+"oy": -263.0,
+"rect": {
+"atlas": 1.0,
+"h": 382.0,
+"w": 62.0,
+"x": 1.0,
+"y": 0.0
+},
+"rgba": [255.0, 255.0, 255.0, 255.0],
+"visible_rect": [3.0, 17.0, 58.0, 277.0]
+}, {
+"delay": 150.0,
+"effect": "",
+"img": "map/lufthafen/flag.img",
+"index": 1.0,
+"interpolation": false,
+"no": 1.0,
+"ox": -44.0,
+"oy": -263.0,
+"rect": {
+"atlas": 1.0,
+"h": 382.0,
+"w": 62.0,
+"x": 64.0,
+"y": 0.0
+},
+"rgba": [255.0, 255.0, 255.0, 255.0],
+"visible_rect": [4.0, 17.0, 58.0, 277.0]
+}, {
+"delay": 150.0,
+"effect": "",
+"img": "map/lufthafen/flag.img",
+"index": 2.0,
+"interpolation": false,
+"no": 2.0,
+"ox": -44.0,
+"oy": -263.0,
+"rect": {
+"atlas": 1.0,
+"h": 382.0,
+"w": 62.0,
+"x": 127.0,
+"y": 0.0
+},
+"rgba": [255.0, 255.0, 255.0, 255.0],
+"visible_rect": [3.0, 17.0, 58.0, 277.0]
+}, {
+"delay": 150.0,
+"effect": "",
+"img": "map/lufthafen/flag.img",
+"index": 3.0,
+"interpolation": false,
+"no": 3.0,
+"ox": -44.0,
+"oy": -263.0,
+"rect": {
+"atlas": 1.0,
+"h": 382.0,
+"w": 62.0,
+"x": 190.0,
+"y": 0.0
+},
+"rgba": [255.0, 255.0, 255.0, 255.0],
+"visible_rect": [3.0, 17.0, 58.0, 277.0]
+}]
+
+[node name="NpcContainer" type="Node2D" parent="." unique_id=151208094]
+
+[node name="PlayerContainer" type="Node2D" parent="." unique_id=113827438]
+
+[node name="Camera2D" type="Camera2D" parent="." unique_id=53766946]
+position = Vector2(560, 300)
+position_smoothing_enabled = true
+position_smoothing_speed = 8.0
+
+[node name="ExitArea_0" type="Area2D" parent="." unique_id=1411620408]
+collision_layer = 0
+
+[node name="@CollisionShape2D@2" type="CollisionShape2D" parent="ExitArea_0" unique_id=761007096]
+position = Vector2(15.5, 277.5)
+shape = SubResource("RectangleShape2D_vrkel")
+
+[node name="ExitArea_1" type="Area2D" parent="." unique_id=1168854322]
+collision_layer = 0
+
+[node name="@CollisionShape2D@3" type="CollisionShape2D" parent="ExitArea_1" unique_id=1575484906]
+position = Vector2(494, 162.5)
+shape = SubResource("RectangleShape2D_d8i5u")
+
+[node name="ExitArea_2" type="Area2D" parent="." unique_id=388115015]
+collision_layer = 0
+
+[node name="@CollisionShape2D@4" type="CollisionShape2D" parent="ExitArea_2" unique_id=1450535761]
+position = Vector2(1551, 270)
+shape = SubResource("RectangleShape2D_0t4wg")

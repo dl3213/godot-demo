@@ -20,6 +20,7 @@ const AREA_SCENES := {
 	5: "res://main/scene/Ghent/Ghent_area5.tscn",
 }
 const WESTCOAST_SCENE := "res://main/scene/WestCoast/WestCoast_area6.tscn"
+const LUFTHAFEN_SCENE := "res://main/scene/LuftHafen/LuftHafen.tscn"
 
 @export var area_id := 0
 
@@ -391,6 +392,8 @@ static func exit_action(row: Dictionary) -> String:
 	var aid := int(target.get("area", -1))
 	if town == -1:
 		return "dungeon"
+	if town == 9 and aid == 0:
+		return "lufthafen"
 	if town == TOWN_ID and AREA_SCENES.has(aid):
 		return "area"
 	return "placeholder"
@@ -437,6 +440,8 @@ func _on_exit_entered(body: Node, row: Dictionary) -> void:
 	if _transitioning or body != _player_instance:
 		return
 	match exit_action(row):
+		"lufthafen":
+			_transition_to(LUFTHAFEN_SCENE,"lufthafen",row)
 		"area":
 			var aid := int(row["to"]["area"])
 			_transition_to(str(AREA_SCENES[aid]), "ghent" if aid == 0 else "ghent_area%d" % aid, row)

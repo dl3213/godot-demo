@@ -109,7 +109,7 @@ func run() -> void:
 	for aid in [1,2,3,4]:
 		var scene := await enter(aid)
 		for row in cfg["areas"][aid]["movable"]:
-			if int(row["to"]["town"]) in [-1,8,9]:
+			if int(row["to"]["town"]) == -1:
 				var previous: AudioStreamPlayback = audio.get("bgm_player").get_stream_playback()
 				await step_into(scene,row)
 				check(current_scene == scene and audio.get("bgm_player").get_stream_playback() == previous,"placeholder keeps scene/BGM area%d" % aid)

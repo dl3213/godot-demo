@@ -1,0 +1,1423 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://main/scene/LuftHafen/LuftHafen.gd" id="1_town"]
+[sub_resource type="CanvasItemMaterial" id="CanvasItemMaterial_abkis"]
+blend_mode = 1
+
+[sub_resource type="CanvasItemMaterial" id="CanvasItemMaterial_ovcir"]
+blend_mode = 1
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_38fmd"]
+size = Vector2(20, 178)
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_gml7n"]
+size = Vector2(30, 199)
+
+[node name="LuftHafen" type="Node2D" unique_id=671607882]
+script = ExtResource("1_town")
+area_id = 1
+metadata/baked = true
+
+[node name="far" type="Parallax2D" parent="." unique_id=1030310890]
+z_index = -40
+scroll_scale = Vector2(0.5, 1)
+
+[node name="Background_00" type="Sprite2D" parent="far" unique_id=91885498]
+position = Vector2(0, -120)
+texture = null
+centered = false
+
+[node name="Background_01" type="Sprite2D" parent="far" unique_id=1696461470]
+position = Vector2(212, -120)
+texture = null
+centered = false
+
+[node name="Background_02" type="Sprite2D" parent="far" unique_id=699921932]
+position = Vector2(424, -120)
+texture = null
+centered = false
+
+[node name="Background_03" type="Sprite2D" parent="far" unique_id=1342607426]
+position = Vector2(636, -120)
+texture = null
+centered = false
+
+[node name="Background_04" type="Sprite2D" parent="far" unique_id=1342487736]
+position = Vector2(848, -120)
+texture = null
+centered = false
+
+[node name="Background_05" type="Sprite2D" parent="far" unique_id=662284723]
+position = Vector2(1060, -120)
+texture = null
+centered = false
+
+[node name="Background_06" type="Sprite2D" parent="far" unique_id=418392363]
+position = Vector2(1272, -120)
+texture = null
+centered = false
+
+[node name="Background_07" type="Sprite2D" parent="far" unique_id=1620445315]
+position = Vector2(1484, -120)
+texture = null
+centered = false
+
+[node name="Background_08" type="Sprite2D" parent="far" unique_id=1222541805]
+position = Vector2(1696, -120)
+texture = null
+centered = false
+
+[node name="Background_09" type="Sprite2D" parent="far" unique_id=670548250]
+position = Vector2(1908, -120)
+texture = null
+centered = false
+
+[node name="Background_10" type="Sprite2D" parent="far" unique_id=1362955499]
+position = Vector2(2120, -120)
+texture = null
+centered = false
+
+[node name="middle" type="Parallax2D" parent="." unique_id=1537223004]
+z_index = -35
+scroll_scale = Vector2(0.9, 1)
+
+[node name="near" type="Parallax2D" parent="." unique_id=931382359]
+z_index = 10
+scroll_scale = Vector2(1.2, 1)
+
+[node name="distantback" type="Node2D" parent="." unique_id=221432885]
+z_index = -40
+
+[node name="middleback" type="Node2D" parent="." unique_id=562545019]
+z_index = -35
+
+[node name="tile" type="Node2D" parent="." unique_id=388538760]
+z_index = -30
+
+[node name="Tile_00" type="Sprite2D" parent="tile" unique_id=74859377]
+position = Vector2(0, -120)
+texture = null
+centered = false
+
+[node name="Tile_01" type="Sprite2D" parent="tile" unique_id=1537360101]
+position = Vector2(224, -120)
+texture = null
+centered = false
+
+[node name="Tile_02" type="Sprite2D" parent="tile" unique_id=1735615338]
+position = Vector2(448, -120)
+texture = null
+centered = false
+
+[node name="Tile_03" type="Sprite2D" parent="tile" unique_id=858126920]
+position = Vector2(672, -120)
+texture = null
+centered = false
+
+[node name="Tile_04" type="Sprite2D" parent="tile" unique_id=1731700857]
+position = Vector2(896, -120)
+texture = null
+centered = false
+
+[node name="closeback" type="Node2D" parent="." unique_id=941391886]
+z_index = -20
+
+[node name="close" type="Node2D" parent="." unique_id=1654117492]
+z_index = -15
+
+[node name="light_00" type="Sprite2D" parent="close" unique_id=1827081380]
+self_modulate = Color(1, 1, 1, 0.5882353)
+material = SubResource("CanvasItemMaterial_abkis")
+position = Vector2(357, -119)
+texture = null
+centered = false
+
+[node name="bottom" type="Node2D" parent="." unique_id=1861313783]
+z_index = -10
+
+[node name="light2_01" type="Sprite2D" parent="bottom" unique_id=881552024]
+self_modulate = Color(1, 1, 1, 0.5882353)
+material = SubResource("CanvasItemMaterial_ovcir")
+position = Vector2(1, -120)
+texture = null
+centered = false
+
+[node name="below" type="Node2D" parent="." unique_id=1306966000]
+z_index = -5
+
+[node name="normal" type="Node2D" parent="." unique_id=654123606]
+
+[node name="NpcContainer" type="Node2D" parent="." unique_id=663273349]
+
+[node name="NPC_65" type="Node2D" parent="NpcContainer" unique_id=1431054801]
+position = Vector2(398, 206)
+metadata/npc_id = 65
+metadata/display_name = "贝伦·博内哥特"
+metadata/visible_bounds = Rect2(-16, -135, 43, 134)
+
+[node name="Sprite" type="AnimatedSprite2D" parent="NpcContainer/NPC_65" unique_id=1492178243]
+position = Vector2(-35, -142)
+sprite_frames = null
+animation = &"idle"
+centered = false
+flip_h = true
+metadata/frame_offsets = Array[Vector2]([Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0)])
+metadata/native_frames = [{
+"delay": 4000.0,
+"effect": "",
+"img": "map/npc/npc_wernvonnegut.img",
+"index": 0.0,
+"interpolation": false,
+"no": 0.0,
+"ox": -35.0,
+"oy": -142.0,
+"rect": {
+"atlas": 3.0,
+"h": 150.0,
+"w": 71.0,
+"x": 1.0,
+"y": 1487.0
+},
+"rgba": [255.0, 255.0, 255.0, 255.0],
+"visible_rect": [9.0, 7.0, 52.0, 141.0]
+}, {
+"delay": 150.0,
+"effect": "",
+"img": "map/npc/npc_wernvonnegut.img",
+"index": 1.0,
+"interpolation": false,
+"no": 1.0,
+"ox": -35.0,
+"oy": -142.0,
+"rect": {
+"atlas": 3.0,
+"h": 150.0,
+"w": 71.0,
+"x": 73.0,
+"y": 1487.0
+},
+"rgba": [255.0, 255.0, 255.0, 255.0],
+"visible_rect": [10.0, 7.0, 61.0, 148.0]
+}, {
+"delay": 80.0,
+"effect": "",
+"img": "map/npc/npc_wernvonnegut.img",
+"index": 2.0,
+"interpolation": false,
+"no": 2.0,
+"ox": -35.0,
+"oy": -142.0,
+"rect": {
+"atlas": 3.0,
+"h": 150.0,
+"w": 71.0,
+"x": 145.0,
+"y": 1487.0
+},
+"rgba": [255.0, 255.0, 255.0, 255.0],
+"visible_rect": [11.0, 8.0, 61.0, 148.0]
+}, {
+"delay": 80.0,
+"effect": "",
+"img": "map/npc/npc_wernvonnegut.img",
+"index": 3.0,
+"interpolation": false,
+"no": 3.0,
+"ox": -35.0,
+"oy": -142.0,
+"rect": {
+"atlas": 3.0,
+"h": 150.0,
+"w": 71.0,
+"x": 217.0,
+"y": 1487.0
+},
+"rgba": [255.0, 255.0, 255.0, 255.0],
+"visible_rect": [11.0, 8.0, 61.0, 148.0]
+}, {
+"delay": 800.0,
+"effect": "",
+"img": "map/npc/npc_wernvonnegut.img",
+"index": 4.0,
+"interpolation": false,
+"no": 4.0,
+"ox": -35.0,
+"oy": -142.0,
+"rect": {
+"atlas": 3.0,
+"h": 150.0,
+"w": 71.0,
+"x": 289.0,
+"y": 1487.0
+},
+"rgba": [255.0, 255.0, 255.0, 255.0],
+"visible_rect": [11.0, 8.0, 61.0, 148.0]
+}, {
+"delay": 80.0,
+"effect": "",
+"img": "map/npc/npc_wernvonnegut.img",
+"index": 5.0,
+"interpolation": false,
+"no": 5.0,
+"ox": -35.0,
+"oy": -142.0,
+"rect": {
+"atlas": 3.0,
+"h": 150.0,
+"w": 71.0,
+"x": 361.0,
+"y": 1487.0
+},
+"rgba": [255.0, 255.0, 255.0, 255.0],
+"visible_rect": [11.0, 8.0, 61.0, 148.0]
+}, {
+"delay": 80.0,
+"effect": "",
+"img": "map/npc/npc_wernvonnegut.img",
+"index": 6.0,
+"interpolation": false,
+"no": 6.0,
+"ox": -35.0,
+"oy": -142.0,
+"rect": {
+"atlas": 3.0,
+"h": 150.0,
+"w": 71.0,
+"x": 433.0,
+"y": 1487.0
+},
+"rgba": [255.0, 255.0, 255.0, 255.0],
+"visible_rect": [11.0, 8.0, 61.0, 148.0]
+}, {
+"delay": 150.0,
+"effect": "",
+"img": "map/npc/npc_wernvonnegut.img",
+"index": 7.0,
+"interpolation": false,
+"no": 7.0,
+"ox": -35.0,
+"oy": -142.0,
+"rect": {
+"atlas": 3.0,
+"h": 150.0,
+"w": 71.0,
+"x": 505.0,
+"y": 1487.0
+},
+"rgba": [255.0, 255.0, 255.0, 255.0],
+"visible_rect": [10.0, 7.0, 61.0, 148.0]
+}, {
+"delay": 3000.0,
+"effect": "",
+"img": "map/npc/npc_wernvonnegut.img",
+"index": 8.0,
+"interpolation": false,
+"no": 8.0,
+"ox": -35.0,
+"oy": -142.0,
+"rect": {
+"atlas": 3.0,
+"h": 150.0,
+"w": 71.0,
+"x": 577.0,
+"y": 1487.0
+},
+"rgba": [255.0, 255.0, 255.0, 255.0],
+"visible_rect": [9.0, 7.0, 61.0, 148.0]
+}, {
+"delay": 150.0,
+"effect": "",
+"img": "map/npc/npc_wernvonnegut.img",
+"index": 1.0,
+"interpolation": false,
+"no": 9.0,
+"ox": -35.0,
+"oy": -142.0,
+"rect": {
+"atlas": 3.0,
+"h": 150.0,
+"w": 71.0,
+"x": 73.0,
+"y": 1487.0
+},
+"rgba": [255.0, 255.0, 255.0, 255.0],
+"visible_rect": [10.0, 7.0, 61.0, 148.0]
+}, {
+"delay": 50.0,
+"effect": "",
+"img": "map/npc/npc_wernvonnegut.img",
+"index": 2.0,
+"interpolation": false,
+"no": 10.0,
+"ox": -35.0,
+"oy": -142.0,
+"rect": {
+"atlas": 3.0,
+"h": 150.0,
+"w": 71.0,
+"x": 145.0,
+"y": 1487.0
+},
+"rgba": [255.0, 255.0, 255.0, 255.0],
+"visible_rect": [11.0, 8.0, 61.0, 148.0]
+}, {
+"delay": 50.0,
+"effect": "",
+"img": "map/npc/npc_wernvonnegut.img",
+"index": 3.0,
+"interpolation": false,
+"no": 11.0,
+"ox": -35.0,
+"oy": -142.0,
+"rect": {
+"atlas": 3.0,
+"h": 150.0,
+"w": 71.0,
+"x": 217.0,
+"y": 1487.0
+},
+"rgba": [255.0, 255.0, 255.0, 255.0],
+"visible_rect": [11.0, 8.0, 61.0, 148.0]
+}, {
+"delay": 400.0,
+"effect": "",
+"img": "map/npc/npc_wernvonnegut.img",
+"index": 4.0,
+"interpolation": false,
+"no": 12.0,
+"ox": -35.0,
+"oy": -142.0,
+"rect": {
+"atlas": 3.0,
+"h": 150.0,
+"w": 71.0,
+"x": 289.0,
+"y": 1487.0
+},
+"rgba": [255.0, 255.0, 255.0, 255.0],
+"visible_rect": [11.0, 8.0, 61.0, 148.0]
+}, {
+"delay": 50.0,
+"effect": "",
+"img": "map/npc/npc_wernvonnegut.img",
+"index": 5.0,
+"interpolation": false,
+"no": 13.0,
+"ox": -35.0,
+"oy": -142.0,
+"rect": {
+"atlas": 3.0,
+"h": 150.0,
+"w": 71.0,
+"x": 361.0,
+"y": 1487.0
+},
+"rgba": [255.0, 255.0, 255.0, 255.0],
+"visible_rect": [11.0, 8.0, 61.0, 148.0]
+}, {
+"delay": 50.0,
+"effect": "",
+"img": "map/npc/npc_wernvonnegut.img",
+"index": 6.0,
+"interpolation": false,
+"no": 14.0,
+"ox": -35.0,
+"oy": -142.0,
+"rect": {
+"atlas": 3.0,
+"h": 150.0,
+"w": 71.0,
+"x": 433.0,
+"y": 1487.0
+},
+"rgba": [255.0, 255.0, 255.0, 255.0],
+"visible_rect": [11.0, 8.0, 61.0, 148.0]
+}, {
+"delay": 150.0,
+"effect": "",
+"img": "map/npc/npc_wernvonnegut.img",
+"index": 14.0,
+"interpolation": false,
+"no": 15.0,
+"ox": -35.0,
+"oy": -142.0,
+"rect": {
+"atlas": 3.0,
+"h": 150.0,
+"w": 71.0,
+"x": 937.0,
+"y": 1487.0
+},
+"rgba": [255.0, 255.0, 255.0, 255.0],
+"visible_rect": [9.0, 7.0, 61.0, 148.0]
+}, {
+"delay": 150.0,
+"effect": "",
+"img": "map/npc/npc_wernvonnegut.img",
+"index": 15.0,
+"interpolation": false,
+"no": 16.0,
+"ox": -35.0,
+"oy": -142.0,
+"rect": {
+"atlas": 3.0,
+"h": 150.0,
+"w": 71.0,
+"x": 1009.0,
+"y": 1487.0
+},
+"rgba": [255.0, 255.0, 255.0, 255.0],
+"visible_rect": [11.0, 7.0, 65.0, 148.0]
+}, {
+"delay": 150.0,
+"effect": "",
+"img": "map/npc/npc_wernvonnegut.img",
+"index": 16.0,
+"interpolation": false,
+"no": 17.0,
+"ox": -35.0,
+"oy": -142.0,
+"rect": {
+"atlas": 3.0,
+"h": 150.0,
+"w": 71.0,
+"x": 1081.0,
+"y": 1487.0
+},
+"rgba": [255.0, 255.0, 255.0, 255.0],
+"visible_rect": [11.0, 7.0, 65.0, 148.0]
+}, {
+"delay": 150.0,
+"effect": "",
+"img": "map/npc/npc_wernvonnegut.img",
+"index": 15.0,
+"interpolation": false,
+"no": 18.0,
+"ox": -35.0,
+"oy": -142.0,
+"rect": {
+"atlas": 3.0,
+"h": 150.0,
+"w": 71.0,
+"x": 1009.0,
+"y": 1487.0
+},
+"rgba": [255.0, 255.0, 255.0, 255.0],
+"visible_rect": [11.0, 7.0, 65.0, 148.0]
+}, {
+"delay": 150.0,
+"effect": "",
+"img": "map/npc/npc_wernvonnegut.img",
+"index": 16.0,
+"interpolation": false,
+"no": 19.0,
+"ox": -35.0,
+"oy": -142.0,
+"rect": {
+"atlas": 3.0,
+"h": 150.0,
+"w": 71.0,
+"x": 1081.0,
+"y": 1487.0
+},
+"rgba": [255.0, 255.0, 255.0, 255.0],
+"visible_rect": [11.0, 7.0, 65.0, 148.0]
+}, {
+"delay": 150.0,
+"effect": "",
+"img": "map/npc/npc_wernvonnegut.img",
+"index": 17.0,
+"interpolation": false,
+"no": 20.0,
+"ox": -35.0,
+"oy": -142.0,
+"rect": {
+"atlas": 3.0,
+"h": 150.0,
+"w": 71.0,
+"x": 1153.0,
+"y": 1487.0
+},
+"rgba": [255.0, 255.0, 255.0, 255.0],
+"visible_rect": [9.0, 7.0, 61.0, 148.0]
+}, {
+"delay": 3000.0,
+"effect": "",
+"img": "map/npc/npc_wernvonnegut.img",
+"index": 0.0,
+"interpolation": false,
+"no": 21.0,
+"ox": -35.0,
+"oy": -142.0,
+"rect": {
+"atlas": 3.0,
+"h": 150.0,
+"w": 71.0,
+"x": 1.0,
+"y": 1487.0
+},
+"rgba": [255.0, 255.0, 255.0, 255.0],
+"visible_rect": [9.0, 7.0, 61.0, 148.0]
+}, {
+"delay": 150.0,
+"effect": "",
+"img": "map/npc/npc_wernvonnegut.img",
+"index": 1.0,
+"interpolation": false,
+"no": 22.0,
+"ox": -35.0,
+"oy": -142.0,
+"rect": {
+"atlas": 3.0,
+"h": 150.0,
+"w": 71.0,
+"x": 73.0,
+"y": 1487.0
+},
+"rgba": [255.0, 255.0, 255.0, 255.0],
+"visible_rect": [10.0, 7.0, 61.0, 148.0]
+}, {
+"delay": 80.0,
+"effect": "",
+"img": "map/npc/npc_wernvonnegut.img",
+"index": 2.0,
+"interpolation": false,
+"no": 23.0,
+"ox": -35.0,
+"oy": -142.0,
+"rect": {
+"atlas": 3.0,
+"h": 150.0,
+"w": 71.0,
+"x": 145.0,
+"y": 1487.0
+},
+"rgba": [255.0, 255.0, 255.0, 255.0],
+"visible_rect": [11.0, 8.0, 61.0, 148.0]
+}, {
+"delay": 80.0,
+"effect": "",
+"img": "map/npc/npc_wernvonnegut.img",
+"index": 3.0,
+"interpolation": false,
+"no": 24.0,
+"ox": -35.0,
+"oy": -142.0,
+"rect": {
+"atlas": 3.0,
+"h": 150.0,
+"w": 71.0,
+"x": 217.0,
+"y": 1487.0
+},
+"rgba": [255.0, 255.0, 255.0, 255.0],
+"visible_rect": [11.0, 8.0, 61.0, 148.0]
+}, {
+"delay": 800.0,
+"effect": "",
+"img": "map/npc/npc_wernvonnegut.img",
+"index": 4.0,
+"interpolation": false,
+"no": 25.0,
+"ox": -35.0,
+"oy": -142.0,
+"rect": {
+"atlas": 3.0,
+"h": 150.0,
+"w": 71.0,
+"x": 289.0,
+"y": 1487.0
+},
+"rgba": [255.0, 255.0, 255.0, 255.0],
+"visible_rect": [11.0, 8.0, 61.0, 148.0]
+}, {
+"delay": 80.0,
+"effect": "",
+"img": "map/npc/npc_wernvonnegut.img",
+"index": 5.0,
+"interpolation": false,
+"no": 26.0,
+"ox": -35.0,
+"oy": -142.0,
+"rect": {
+"atlas": 3.0,
+"h": 150.0,
+"w": 71.0,
+"x": 361.0,
+"y": 1487.0
+},
+"rgba": [255.0, 255.0, 255.0, 255.0],
+"visible_rect": [11.0, 8.0, 61.0, 148.0]
+}, {
+"delay": 80.0,
+"effect": "",
+"img": "map/npc/npc_wernvonnegut.img",
+"index": 6.0,
+"interpolation": false,
+"no": 27.0,
+"ox": -35.0,
+"oy": -142.0,
+"rect": {
+"atlas": 3.0,
+"h": 150.0,
+"w": 71.0,
+"x": 433.0,
+"y": 1487.0
+},
+"rgba": [255.0, 255.0, 255.0, 255.0],
+"visible_rect": [11.0, 8.0, 61.0, 148.0]
+}, {
+"delay": 150.0,
+"effect": "",
+"img": "map/npc/npc_wernvonnegut.img",
+"index": 7.0,
+"interpolation": false,
+"no": 28.0,
+"ox": -35.0,
+"oy": -142.0,
+"rect": {
+"atlas": 3.0,
+"h": 150.0,
+"w": 71.0,
+"x": 505.0,
+"y": 1487.0
+},
+"rgba": [255.0, 255.0, 255.0, 255.0],
+"visible_rect": [10.0, 7.0, 61.0, 148.0]
+}, {
+"delay": 3500.0,
+"effect": "",
+"img": "map/npc/npc_wernvonnegut.img",
+"index": 8.0,
+"interpolation": false,
+"no": 29.0,
+"ox": -35.0,
+"oy": -142.0,
+"rect": {
+"atlas": 3.0,
+"h": 150.0,
+"w": 71.0,
+"x": 577.0,
+"y": 1487.0
+},
+"rgba": [255.0, 255.0, 255.0, 255.0],
+"visible_rect": [9.0, 7.0, 61.0, 148.0]
+}, {
+"delay": 150.0,
+"effect": "",
+"img": "map/npc/npc_wernvonnegut.img",
+"index": 1.0,
+"interpolation": false,
+"no": 30.0,
+"ox": -35.0,
+"oy": -142.0,
+"rect": {
+"atlas": 3.0,
+"h": 150.0,
+"w": 71.0,
+"x": 73.0,
+"y": 1487.0
+},
+"rgba": [255.0, 255.0, 255.0, 255.0],
+"visible_rect": [10.0, 7.0, 61.0, 148.0]
+}, {
+"delay": 150.0,
+"effect": "",
+"img": "map/npc/npc_wernvonnegut.img",
+"index": 2.0,
+"interpolation": false,
+"no": 31.0,
+"ox": -35.0,
+"oy": -142.0,
+"rect": {
+"atlas": 3.0,
+"h": 150.0,
+"w": 71.0,
+"x": 145.0,
+"y": 1487.0
+},
+"rgba": [255.0, 255.0, 255.0, 255.0],
+"visible_rect": [11.0, 8.0, 61.0, 148.0]
+}, {
+"delay": 150.0,
+"effect": "",
+"img": "map/npc/npc_wernvonnegut.img",
+"index": 3.0,
+"interpolation": false,
+"no": 32.0,
+"ox": -35.0,
+"oy": -142.0,
+"rect": {
+"atlas": 3.0,
+"h": 150.0,
+"w": 71.0,
+"x": 217.0,
+"y": 1487.0
+},
+"rgba": [255.0, 255.0, 255.0, 255.0],
+"visible_rect": [11.0, 8.0, 61.0, 148.0]
+}, {
+"delay": 1000.0,
+"effect": "",
+"img": "map/npc/npc_wernvonnegut.img",
+"index": 4.0,
+"interpolation": false,
+"no": 33.0,
+"ox": -35.0,
+"oy": -142.0,
+"rect": {
+"atlas": 3.0,
+"h": 150.0,
+"w": 71.0,
+"x": 289.0,
+"y": 1487.0
+},
+"rgba": [255.0, 255.0, 255.0, 255.0],
+"visible_rect": [11.0, 8.0, 61.0, 148.0]
+}, {
+"delay": 50.0,
+"effect": "",
+"img": "map/npc/npc_wernvonnegut.img",
+"index": 2.0,
+"interpolation": false,
+"no": 34.0,
+"ox": -35.0,
+"oy": -142.0,
+"rect": {
+"atlas": 3.0,
+"h": 150.0,
+"w": 71.0,
+"x": 145.0,
+"y": 1487.0
+},
+"rgba": [255.0, 255.0, 255.0, 255.0],
+"visible_rect": [11.0, 8.0, 61.0, 148.0]
+}, {
+"delay": 50.0,
+"effect": "",
+"img": "map/npc/npc_wernvonnegut.img",
+"index": 3.0,
+"interpolation": false,
+"no": 35.0,
+"ox": -35.0,
+"oy": -142.0,
+"rect": {
+"atlas": 3.0,
+"h": 150.0,
+"w": 71.0,
+"x": 217.0,
+"y": 1487.0
+},
+"rgba": [255.0, 255.0, 255.0, 255.0],
+"visible_rect": [11.0, 8.0, 61.0, 148.0]
+}, {
+"delay": 50.0,
+"effect": "",
+"img": "map/npc/npc_wernvonnegut.img",
+"index": 4.0,
+"interpolation": false,
+"no": 36.0,
+"ox": -35.0,
+"oy": -142.0,
+"rect": {
+"atlas": 3.0,
+"h": 150.0,
+"w": 71.0,
+"x": 289.0,
+"y": 1487.0
+},
+"rgba": [255.0, 255.0, 255.0, 255.0],
+"visible_rect": [11.0, 8.0, 61.0, 148.0]
+}, {
+"delay": 50.0,
+"effect": "",
+"img": "map/npc/npc_wernvonnegut.img",
+"index": 5.0,
+"interpolation": false,
+"no": 37.0,
+"ox": -35.0,
+"oy": -142.0,
+"rect": {
+"atlas": 3.0,
+"h": 150.0,
+"w": 71.0,
+"x": 361.0,
+"y": 1487.0
+},
+"rgba": [255.0, 255.0, 255.0, 255.0],
+"visible_rect": [11.0, 8.0, 61.0, 148.0]
+}, {
+"delay": 50.0,
+"effect": "",
+"img": "map/npc/npc_wernvonnegut.img",
+"index": 6.0,
+"interpolation": false,
+"no": 38.0,
+"ox": -35.0,
+"oy": -142.0,
+"rect": {
+"atlas": 3.0,
+"h": 150.0,
+"w": 71.0,
+"x": 433.0,
+"y": 1487.0
+},
+"rgba": [255.0, 255.0, 255.0, 255.0],
+"visible_rect": [11.0, 8.0, 61.0, 148.0]
+}, {
+"delay": 50.0,
+"effect": "",
+"img": "map/npc/npc_wernvonnegut.img",
+"index": 2.0,
+"interpolation": false,
+"no": 39.0,
+"ox": -35.0,
+"oy": -142.0,
+"rect": {
+"atlas": 3.0,
+"h": 150.0,
+"w": 71.0,
+"x": 145.0,
+"y": 1487.0
+},
+"rgba": [255.0, 255.0, 255.0, 255.0],
+"visible_rect": [11.0, 8.0, 61.0, 148.0]
+}, {
+"delay": 50.0,
+"effect": "",
+"img": "map/npc/npc_wernvonnegut.img",
+"index": 3.0,
+"interpolation": false,
+"no": 40.0,
+"ox": -35.0,
+"oy": -142.0,
+"rect": {
+"atlas": 3.0,
+"h": 150.0,
+"w": 71.0,
+"x": 217.0,
+"y": 1487.0
+},
+"rgba": [255.0, 255.0, 255.0, 255.0],
+"visible_rect": [11.0, 8.0, 61.0, 148.0]
+}, {
+"delay": 50.0,
+"effect": "",
+"img": "map/npc/npc_wernvonnegut.img",
+"index": 4.0,
+"interpolation": false,
+"no": 41.0,
+"ox": -35.0,
+"oy": -142.0,
+"rect": {
+"atlas": 3.0,
+"h": 150.0,
+"w": 71.0,
+"x": 289.0,
+"y": 1487.0
+},
+"rgba": [255.0, 255.0, 255.0, 255.0],
+"visible_rect": [11.0, 8.0, 61.0, 148.0]
+}, {
+"delay": 50.0,
+"effect": "",
+"img": "map/npc/npc_wernvonnegut.img",
+"index": 5.0,
+"interpolation": false,
+"no": 42.0,
+"ox": -35.0,
+"oy": -142.0,
+"rect": {
+"atlas": 3.0,
+"h": 150.0,
+"w": 71.0,
+"x": 361.0,
+"y": 1487.0
+},
+"rgba": [255.0, 255.0, 255.0, 255.0],
+"visible_rect": [11.0, 8.0, 61.0, 148.0]
+}, {
+"delay": 50.0,
+"effect": "",
+"img": "map/npc/npc_wernvonnegut.img",
+"index": 6.0,
+"interpolation": false,
+"no": 43.0,
+"ox": -35.0,
+"oy": -142.0,
+"rect": {
+"atlas": 3.0,
+"h": 150.0,
+"w": 71.0,
+"x": 433.0,
+"y": 1487.0
+},
+"rgba": [255.0, 255.0, 255.0, 255.0],
+"visible_rect": [11.0, 8.0, 61.0, 148.0]
+}, {
+"delay": 50.0,
+"effect": "",
+"img": "map/npc/npc_wernvonnegut.img",
+"index": 2.0,
+"interpolation": false,
+"no": 44.0,
+"ox": -35.0,
+"oy": -142.0,
+"rect": {
+"atlas": 3.0,
+"h": 150.0,
+"w": 71.0,
+"x": 145.0,
+"y": 1487.0
+},
+"rgba": [255.0, 255.0, 255.0, 255.0],
+"visible_rect": [11.0, 8.0, 61.0, 148.0]
+}, {
+"delay": 50.0,
+"effect": "",
+"img": "map/npc/npc_wernvonnegut.img",
+"index": 3.0,
+"interpolation": false,
+"no": 45.0,
+"ox": -35.0,
+"oy": -142.0,
+"rect": {
+"atlas": 3.0,
+"h": 150.0,
+"w": 71.0,
+"x": 217.0,
+"y": 1487.0
+},
+"rgba": [255.0, 255.0, 255.0, 255.0],
+"visible_rect": [11.0, 8.0, 61.0, 148.0]
+}, {
+"delay": 50.0,
+"effect": "",
+"img": "map/npc/npc_wernvonnegut.img",
+"index": 4.0,
+"interpolation": false,
+"no": 46.0,
+"ox": -35.0,
+"oy": -142.0,
+"rect": {
+"atlas": 3.0,
+"h": 150.0,
+"w": 71.0,
+"x": 289.0,
+"y": 1487.0
+},
+"rgba": [255.0, 255.0, 255.0, 255.0],
+"visible_rect": [11.0, 8.0, 61.0, 148.0]
+}, {
+"delay": 50.0,
+"effect": "",
+"img": "map/npc/npc_wernvonnegut.img",
+"index": 5.0,
+"interpolation": false,
+"no": 47.0,
+"ox": -35.0,
+"oy": -142.0,
+"rect": {
+"atlas": 3.0,
+"h": 150.0,
+"w": 71.0,
+"x": 361.0,
+"y": 1487.0
+},
+"rgba": [255.0, 255.0, 255.0, 255.0],
+"visible_rect": [11.0, 8.0, 61.0, 148.0]
+}, {
+"delay": 50.0,
+"effect": "",
+"img": "map/npc/npc_wernvonnegut.img",
+"index": 6.0,
+"interpolation": false,
+"no": 48.0,
+"ox": -35.0,
+"oy": -142.0,
+"rect": {
+"atlas": 3.0,
+"h": 150.0,
+"w": 71.0,
+"x": 433.0,
+"y": 1487.0
+},
+"rgba": [255.0, 255.0, 255.0, 255.0],
+"visible_rect": [11.0, 8.0, 61.0, 148.0]
+}, {
+"delay": 150.0,
+"effect": "",
+"img": "map/npc/npc_wernvonnegut.img",
+"index": 9.0,
+"interpolation": false,
+"no": 49.0,
+"ox": -35.0,
+"oy": -142.0,
+"rect": {
+"atlas": 3.0,
+"h": 150.0,
+"w": 71.0,
+"x": 649.0,
+"y": 1487.0
+},
+"rgba": [255.0, 255.0, 255.0, 255.0],
+"visible_rect": [4.0, 9.0, 61.0, 148.0]
+}, {
+"delay": 80.0,
+"effect": "",
+"img": "map/npc/npc_wernvonnegut.img",
+"index": 10.0,
+"interpolation": false,
+"no": 50.0,
+"ox": -35.0,
+"oy": -142.0,
+"rect": {
+"atlas": 3.0,
+"h": 150.0,
+"w": 71.0,
+"x": 721.0,
+"y": 1487.0
+},
+"rgba": [255.0, 255.0, 255.0, 255.0],
+"visible_rect": [4.0, 13.0, 61.0, 148.0]
+}, {
+"delay": 80.0,
+"effect": "",
+"img": "map/npc/npc_wernvonnegut.img",
+"index": 11.0,
+"interpolation": false,
+"no": 51.0,
+"ox": -35.0,
+"oy": -142.0,
+"rect": {
+"atlas": 3.0,
+"h": 150.0,
+"w": 71.0,
+"x": 793.0,
+"y": 1487.0
+},
+"rgba": [255.0, 255.0, 255.0, 255.0],
+"visible_rect": [4.0, 13.0, 61.0, 148.0]
+}, {
+"delay": 80.0,
+"effect": "",
+"img": "map/npc/npc_wernvonnegut.img",
+"index": 10.0,
+"interpolation": false,
+"no": 52.0,
+"ox": -35.0,
+"oy": -142.0,
+"rect": {
+"atlas": 3.0,
+"h": 150.0,
+"w": 71.0,
+"x": 721.0,
+"y": 1487.0
+},
+"rgba": [255.0, 255.0, 255.0, 255.0],
+"visible_rect": [4.0, 13.0, 61.0, 148.0]
+}, {
+"delay": 80.0,
+"effect": "",
+"img": "map/npc/npc_wernvonnegut.img",
+"index": 11.0,
+"interpolation": false,
+"no": 53.0,
+"ox": -35.0,
+"oy": -142.0,
+"rect": {
+"atlas": 3.0,
+"h": 150.0,
+"w": 71.0,
+"x": 793.0,
+"y": 1487.0
+},
+"rgba": [255.0, 255.0, 255.0, 255.0],
+"visible_rect": [4.0, 13.0, 61.0, 148.0]
+}, {
+"delay": 80.0,
+"effect": "",
+"img": "map/npc/npc_wernvonnegut.img",
+"index": 10.0,
+"interpolation": false,
+"no": 54.0,
+"ox": -35.0,
+"oy": -142.0,
+"rect": {
+"atlas": 3.0,
+"h": 150.0,
+"w": 71.0,
+"x": 721.0,
+"y": 1487.0
+},
+"rgba": [255.0, 255.0, 255.0, 255.0],
+"visible_rect": [4.0, 13.0, 61.0, 148.0]
+}, {
+"delay": 80.0,
+"effect": "",
+"img": "map/npc/npc_wernvonnegut.img",
+"index": 11.0,
+"interpolation": false,
+"no": 55.0,
+"ox": -35.0,
+"oy": -142.0,
+"rect": {
+"atlas": 3.0,
+"h": 150.0,
+"w": 71.0,
+"x": 793.0,
+"y": 1487.0
+},
+"rgba": [255.0, 255.0, 255.0, 255.0],
+"visible_rect": [4.0, 13.0, 61.0, 148.0]
+}, {
+"delay": 150.0,
+"effect": "",
+"img": "map/npc/npc_wernvonnegut.img",
+"index": 12.0,
+"interpolation": false,
+"no": 56.0,
+"ox": -35.0,
+"oy": -142.0,
+"rect": {
+"atlas": 3.0,
+"h": 150.0,
+"w": 71.0,
+"x": 865.0,
+"y": 1487.0
+},
+"rgba": [255.0, 255.0, 255.0, 255.0],
+"visible_rect": [4.0, 9.0, 61.0, 148.0]
+}, {
+"delay": 3000.0,
+"effect": "",
+"img": "map/npc/npc_wernvonnegut.img",
+"index": 0.0,
+"interpolation": false,
+"no": 57.0,
+"ox": -35.0,
+"oy": -142.0,
+"rect": {
+"atlas": 3.0,
+"h": 150.0,
+"w": 71.0,
+"x": 1.0,
+"y": 1487.0
+},
+"rgba": [255.0, 255.0, 255.0, 255.0],
+"visible_rect": [9.0, 7.0, 61.0, 148.0]
+}, {
+"delay": 150.0,
+"effect": "",
+"img": "map/npc/npc_wernvonnegut.img",
+"index": 14.0,
+"interpolation": false,
+"no": 58.0,
+"ox": -35.0,
+"oy": -142.0,
+"rect": {
+"atlas": 3.0,
+"h": 150.0,
+"w": 71.0,
+"x": 937.0,
+"y": 1487.0
+},
+"rgba": [255.0, 255.0, 255.0, 255.0],
+"visible_rect": [9.0, 7.0, 61.0, 148.0]
+}, {
+"delay": 150.0,
+"effect": "",
+"img": "map/npc/npc_wernvonnegut.img",
+"index": 15.0,
+"interpolation": false,
+"no": 59.0,
+"ox": -35.0,
+"oy": -142.0,
+"rect": {
+"atlas": 3.0,
+"h": 150.0,
+"w": 71.0,
+"x": 1009.0,
+"y": 1487.0
+},
+"rgba": [255.0, 255.0, 255.0, 255.0],
+"visible_rect": [11.0, 7.0, 65.0, 148.0]
+}, {
+"delay": 150.0,
+"effect": "",
+"img": "map/npc/npc_wernvonnegut.img",
+"index": 16.0,
+"interpolation": false,
+"no": 60.0,
+"ox": -35.0,
+"oy": -142.0,
+"rect": {
+"atlas": 3.0,
+"h": 150.0,
+"w": 71.0,
+"x": 1081.0,
+"y": 1487.0
+},
+"rgba": [255.0, 255.0, 255.0, 255.0],
+"visible_rect": [11.0, 7.0, 65.0, 148.0]
+}, {
+"delay": 150.0,
+"effect": "",
+"img": "map/npc/npc_wernvonnegut.img",
+"index": 15.0,
+"interpolation": false,
+"no": 61.0,
+"ox": -35.0,
+"oy": -142.0,
+"rect": {
+"atlas": 3.0,
+"h": 150.0,
+"w": 71.0,
+"x": 1009.0,
+"y": 1487.0
+},
+"rgba": [255.0, 255.0, 255.0, 255.0],
+"visible_rect": [11.0, 7.0, 65.0, 148.0]
+}, {
+"delay": 150.0,
+"effect": "",
+"img": "map/npc/npc_wernvonnegut.img",
+"index": 16.0,
+"interpolation": false,
+"no": 62.0,
+"ox": -35.0,
+"oy": -142.0,
+"rect": {
+"atlas": 3.0,
+"h": 150.0,
+"w": 71.0,
+"x": 1081.0,
+"y": 1487.0
+},
+"rgba": [255.0, 255.0, 255.0, 255.0],
+"visible_rect": [11.0, 7.0, 65.0, 148.0]
+}, {
+"delay": 150.0,
+"effect": "",
+"img": "map/npc/npc_wernvonnegut.img",
+"index": 15.0,
+"interpolation": false,
+"no": 63.0,
+"ox": -35.0,
+"oy": -142.0,
+"rect": {
+"atlas": 3.0,
+"h": 150.0,
+"w": 71.0,
+"x": 1009.0,
+"y": 1487.0
+},
+"rgba": [255.0, 255.0, 255.0, 255.0],
+"visible_rect": [11.0, 7.0, 65.0, 148.0]
+}, {
+"delay": 150.0,
+"effect": "",
+"img": "map/npc/npc_wernvonnegut.img",
+"index": 16.0,
+"interpolation": false,
+"no": 64.0,
+"ox": -35.0,
+"oy": -142.0,
+"rect": {
+"atlas": 3.0,
+"h": 150.0,
+"w": 71.0,
+"x": 1081.0,
+"y": 1487.0
+},
+"rgba": [255.0, 255.0, 255.0, 255.0],
+"visible_rect": [11.0, 7.0, 65.0, 148.0]
+}, {
+"delay": 150.0,
+"effect": "",
+"img": "map/npc/npc_wernvonnegut.img",
+"index": 15.0,
+"interpolation": false,
+"no": 65.0,
+"ox": -35.0,
+"oy": -142.0,
+"rect": {
+"atlas": 3.0,
+"h": 150.0,
+"w": 71.0,
+"x": 1009.0,
+"y": 1487.0
+},
+"rgba": [255.0, 255.0, 255.0, 255.0],
+"visible_rect": [11.0, 7.0, 65.0, 148.0]
+}, {
+"delay": 150.0,
+"effect": "",
+"img": "map/npc/npc_wernvonnegut.img",
+"index": 16.0,
+"interpolation": false,
+"no": 66.0,
+"ox": -35.0,
+"oy": -142.0,
+"rect": {
+"atlas": 3.0,
+"h": 150.0,
+"w": 71.0,
+"x": 1081.0,
+"y": 1487.0
+},
+"rgba": [255.0, 255.0, 255.0, 255.0],
+"visible_rect": [11.0, 7.0, 65.0, 148.0]
+}, {
+"delay": 150.0,
+"effect": "",
+"img": "map/npc/npc_wernvonnegut.img",
+"index": 17.0,
+"interpolation": false,
+"no": 67.0,
+"ox": -35.0,
+"oy": -142.0,
+"rect": {
+"atlas": 3.0,
+"h": 150.0,
+"w": 71.0,
+"x": 1153.0,
+"y": 1487.0
+},
+"rgba": [255.0, 255.0, 255.0, 255.0],
+"visible_rect": [9.0, 7.0, 61.0, 148.0]
+}]
+
+[node name="NameTag" type="Label" parent="NpcContainer/NPC_65" unique_id=705453139]
+z_index = 10
+offset_left = -84.5
+offset_top = -161.0
+offset_right = 95.5
+offset_bottom = -138.0
+theme_override_font_sizes/font_size = 14
+theme_override_colors/font_color = Color(1, 0.92, 0.6, 1)
+theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
+theme_override_constants/outline_size = 5
+text = "贝伦·博内哥特"
+horizontal_alignment = 1
+
+[node name="PlayerContainer" type="Node2D" parent="." unique_id=342452276]
+
+[node name="Camera2D" type="Camera2D" parent="." unique_id=1809299894]
+position = Vector2(560, 300)
+position_smoothing_enabled = true
+position_smoothing_speed = 8.0
+
+[node name="ExitArea_0" type="Area2D" parent="." unique_id=757876866]
+collision_layer = 0
+
+[node name="@CollisionShape2D@5" type="CollisionShape2D" parent="ExitArea_0" unique_id=1554754102]
+position = Vector2(13, 230)
+shape = SubResource("RectangleShape2D_38fmd")
+
+[node name="DungeonGateArea" type="Area2D" parent="." unique_id=1470983117]
+collision_layer = 0
+
+[node name="@CollisionShape2D@6" type="CollisionShape2D" parent="DungeonGateArea" unique_id=1552295020]
+position = Vector2(1134, 237.5)
+shape = SubResource("RectangleShape2D_gml7n")

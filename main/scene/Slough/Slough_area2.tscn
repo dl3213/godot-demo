@@ -1,0 +1,240 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://main/scene/Slough/Slough.gd" id="1_town"]
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_w3vyg"]
+size = Vector2(35, 149)
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_igu4x"]
+size = Vector2(35, 149)
+
+[node name="Slough" type="Node2D" unique_id=737079249]
+script = ExtResource("1_town")
+config_path = "res://config/slough_areas.json"
+area_id = 2
+metadata/baked = true
+
+[node name="far" type="Parallax2D" parent="." unique_id=2140250117]
+z_index = -40
+scroll_scale = Vector2(0.5, 1)
+
+[node name="Background_00" type="Sprite2D" parent="far" unique_id=1436096227]
+position = Vector2(0, -120)
+texture = null
+centered = false
+
+[node name="Background_01" type="Sprite2D" parent="far" unique_id=1053570900]
+position = Vector2(848, -120)
+texture = null
+centered = false
+
+[node name="Background_02" type="Sprite2D" parent="far" unique_id=277044192]
+position = Vector2(1696, -120)
+texture = null
+centered = false
+
+[node name="middle" type="Parallax2D" parent="." unique_id=2068055407]
+z_index = -35
+scroll_scale = Vector2(0.9, 1)
+
+[node name="Background_00" type="Sprite2D" parent="middle" unique_id=1943976878]
+position = Vector2(0, -120)
+texture = null
+centered = false
+
+[node name="Background_01" type="Sprite2D" parent="middle" unique_id=1762658507]
+position = Vector2(941, -120)
+texture = null
+centered = false
+
+[node name="Background_02" type="Sprite2D" parent="middle" unique_id=973478639]
+position = Vector2(1882, -120)
+texture = null
+centered = false
+
+[node name="near" type="Parallax2D" parent="." unique_id=617345289]
+z_index = 10
+
+[node name="distantback" type="Node2D" parent="." unique_id=1180102180]
+z_index = -40
+
+[node name="middleback" type="Node2D" parent="." unique_id=1783115646]
+z_index = -35
+
+[node name="tile" type="Node2D" parent="." unique_id=1282519856]
+z_index = -30
+
+[node name="Tile_00" type="Sprite2D" parent="tile" unique_id=1959374338]
+position = Vector2(0, -120)
+texture = null
+centered = false
+
+[node name="Tile_01" type="Sprite2D" parent="tile" unique_id=1492259470]
+position = Vector2(224, -120)
+texture = null
+centered = false
+
+[node name="Tile_02" type="Sprite2D" parent="tile" unique_id=799181405]
+position = Vector2(448, -120)
+texture = null
+centered = false
+
+[node name="Tile_03" type="Sprite2D" parent="tile" unique_id=1209750460]
+position = Vector2(672, -120)
+texture = null
+centered = false
+
+[node name="Tile_04" type="Sprite2D" parent="tile" unique_id=1901768443]
+position = Vector2(896, -120)
+texture = null
+centered = false
+
+[node name="closeback" type="Node2D" parent="." unique_id=297534162]
+z_index = -20
+
+[node name="rail_08" type="Sprite2D" parent="closeback" unique_id=1096660927]
+position = Vector2(-81, -120)
+texture = null
+centered = false
+
+[node name="rail_09" type="Sprite2D" parent="closeback" unique_id=1972144409]
+position = Vector2(143, -120)
+texture = null
+centered = false
+
+[node name="rail_10" type="Sprite2D" parent="closeback" unique_id=6929566]
+position = Vector2(367, -120)
+texture = null
+centered = false
+
+[node name="rail_11" type="Sprite2D" parent="closeback" unique_id=1366038419]
+position = Vector2(591, -120)
+texture = null
+centered = false
+
+[node name="waiting_room_closeback_12" type="Sprite2D" parent="closeback" unique_id=959402392]
+position = Vector2(676, -123)
+texture = null
+centered = false
+
+[node name="safety_valve_13" type="AnimatedSprite2D" parent="closeback" unique_id=260145277]
+position = Vector2(680, -121)
+sprite_frames = null
+animation = &"idle"
+centered = false
+metadata/frame_offsets = Array[Vector2]([Vector2(0, 0), Vector2(0, 0)])
+metadata/native_frames = [{
+"delay": 200.0,
+"effect": "",
+"img": "map/slough/safety_valve.img",
+"index": 0.0,
+"interpolation": false,
+"no": 0.0,
+"ox": -242.0,
+"oy": -386.0,
+"rect": {
+"atlas": 3.0,
+"h": 560.0,
+"w": 448.0,
+"x": 1.0,
+"y": 0.0
+},
+"rgba": [255.0, 255.0, 255.0, 255.0],
+"visible_rect": [49.0, 311.0, 448.0, 390.0]
+}, {
+"delay": 200.0,
+"effect": "",
+"img": "map/slough/safety_valve.img",
+"index": 1.0,
+"interpolation": false,
+"no": 1.0,
+"ox": -242.0,
+"oy": -386.0,
+"rect": {
+"atlas": 3.0,
+"h": 560.0,
+"w": 448.0,
+"x": 450.0,
+"y": 0.0
+},
+"rgba": [255.0, 255.0, 255.0, 255.0],
+"visible_rect": [49.0, 312.0, 448.0, 390.0]
+}]
+
+[node name="close" type="Node2D" parent="." unique_id=1165591846]
+z_index = -15
+
+[node name="waiting_room_close_00" type="Sprite2D" parent="close" unique_id=1428127162]
+position = Vector2(673, -80)
+texture = null
+centered = false
+
+[node name="bottom" type="Node2D" parent="." unique_id=223552245]
+z_index = -10
+
+[node name="bottom_stain_01" type="Sprite2D" parent="bottom" unique_id=1352046999]
+position = Vector2(507, 258)
+texture = null
+centered = false
+
+[node name="bottom_stain_02" type="Sprite2D" parent="bottom" unique_id=823280456]
+position = Vector2(56, 286)
+texture = null
+centered = false
+
+[node name="bottom_stain_03" type="Sprite2D" parent="bottom" unique_id=1835956128]
+position = Vector2(313, 318)
+texture = null
+centered = false
+
+[node name="bottom_stain_04" type="Sprite2D" parent="bottom" unique_id=510971726]
+position = Vector2(764, 340)
+texture = null
+centered = false
+
+[node name="bottom_stain_05" type="Sprite2D" parent="bottom" unique_id=1466111077]
+position = Vector2(149, 352)
+texture = null
+centered = false
+
+[node name="bottom_stain_06" type="Sprite2D" parent="bottom" unique_id=1285223452]
+position = Vector2(58, 353)
+texture = null
+centered = false
+
+[node name="bottom_stain_07" type="Sprite2D" parent="bottom" unique_id=1476735954]
+position = Vector2(509, 362)
+texture = null
+centered = false
+
+[node name="streetlamp02_15" type="Sprite2D" parent="bottom" unique_id=592060167]
+position = Vector2(302, -108)
+texture = null
+centered = false
+
+[node name="below" type="Node2D" parent="." unique_id=1950676909]
+z_index = -5
+
+[node name="normal" type="Node2D" parent="." unique_id=516385433]
+
+[node name="NpcContainer" type="Node2D" parent="." unique_id=1388633571]
+
+[node name="PlayerContainer" type="Node2D" parent="." unique_id=1094715245]
+
+[node name="Camera2D" type="Camera2D" parent="." unique_id=1122386908]
+position = Vector2(560, 300)
+position_smoothing_enabled = true
+position_smoothing_speed = 8.0
+
+[node name="DungeonGateArea" type="Area2D" parent="." unique_id=656141262]
+collision_layer = 0
+
+[node name="@CollisionShape2D@6" type="CollisionShape2D" parent="DungeonGateArea" unique_id=1947657679]
+position = Vector2(1100.5, 270.5)
+shape = SubResource("RectangleShape2D_w3vyg")
+
+[node name="ExitArea_1" type="Area2D" parent="." unique_id=1055484820]
+collision_layer = 0
+
+[node name="@CollisionShape2D@7" type="CollisionShape2D" parent="ExitArea_1" unique_id=1986255977]
+position = Vector2(21.5, 271.5)
+shape = SubResource("RectangleShape2D_igu4x")

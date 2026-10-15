@@ -14,6 +14,14 @@ extends SceneTree
 ## 判据：全部 OK 且 `DONE fail=0`（退出码 0）；任何 FAIL / ⚠ / Parser Error / SCRIPT ERROR 都要处理。
 
 const SCRIPTS := [
+	"res://main/scene/NativeTown.gd",
+	"res://main/scene/TownNpcTravel.gd",
+	"res://main/scene/Slough/Slough.gd",
+	"res://main/scene/GuildAgit/GuildAgit.gd",
+	"res://main/scene/TimeGate/TimeGate.gd",
+	"res://main/scene/TimeGateRequiem/TimeGateRequiem.gd",
+	"res://main/scene/Shonan/Shonan.gd",
+	"res://main/scene/LuftHafen/LuftHafen.gd",
 	"res://main/scene/Ghent/Ghent.gd",
 	"res://main/scene/SeriasRoom/SharedSeriasRoom.gd",
 	"res://main/player/BasePlayerCharacter.gd",
@@ -36,6 +44,24 @@ const SCRIPTS := [
 ]
 
 const SCENES := [
+	"res://main/scene/Slough/Slough.tscn",
+	"res://main/scene/Slough/Slough_area1.tscn",
+	"res://main/scene/Slough/Slough_area2.tscn",
+	"res://main/scene/Slough/Slough_area3.tscn",
+	"res://main/scene/GuildAgit/GuildAgit.tscn",
+	"res://main/scene/GuildAgit/GuildAgit_area1.tscn",
+	"res://main/scene/GuildAgit/GuildAgit_area2.tscn",
+	"res://main/scene/GuildAgit/GuildAgit_area3.tscn",
+	"res://main/scene/TimeGate/TimeGate.tscn",
+	"res://main/scene/TimeGateRequiem/TimeGateRequiem.tscn",
+	"res://main/scene/Shonan/Shonan.tscn",
+	"res://main/scene/Shonan/Shonan_area1.tscn",
+	"res://main/scene/Shonan/Shonan_area2.tscn",
+	"res://main/scene/Shonan/Shonan_area3.tscn",
+	"res://main/scene/LuftHafen/LuftHafen.tscn",
+	"res://main/scene/LuftHafen/LuftHafen_area1.tscn",
+	"res://main/scene/LuftHafen/LuftHafen_area2.tscn",
+	"res://main/scene/LuftHafen/LuftHafen_area3.tscn",
 	"res://main/scene/Ghent/Ghent.tscn",
 	"res://main/scene/Ghent/Ghent_area1.tscn",
 	"res://main/scene/Ghent/Ghent_area2.tscn",
