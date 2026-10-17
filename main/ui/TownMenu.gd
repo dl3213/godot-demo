@@ -32,6 +32,16 @@ func _ready() -> void:
 
 func _input(event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed and event.keycode == KEY_ESCAPE:
+		# 地图打开时Esc交给地图或地区下拉框，避免同时弹出城镇菜单。
+		for map: Node in get_tree().get_nodes_in_group("town_maps"):
+			if map.get("_is_open") == true:
+				return
+		for window: Node in get_tree().get_nodes_in_group("inventory_windows"):
+			if window is Control and window.is_visible_in_tree():
+				return
+		for window: Node in get_tree().get_nodes_in_group("userinfo_windows"):
+			if window is Control and window.is_visible_in_tree():
+				return
 		toggle()
 		get_viewport().set_input_as_handled()
 

@@ -1,5 +1,7 @@
 extends SceneTree
 
+const TownScenes := preload("res://common/TownScenes.gd")
+
 var fails := 0
 var cfg: Dictionary
 var manifest: Dictionary
@@ -27,14 +29,15 @@ func settle() -> void:
 func enter(aid: int) -> Node2D:
 	global.set("player_spawn_override", Vector2(-1, -1))
 	var path := "res://main/scene/Elvengard/Elvengard%s.tscn" % ("" if aid == 0 else "_area%d" % aid)
-	var scene := (load(path) as PackedScene).instantiate() as Node2D
+	var scene := TownScenes.instantiate(path) as Node2D
 	manager.call("goto", scene, "elvengard" if aid == 0 else "elvengard_area%d" % aid)
 	await settle()
 	return scene
 
 
 func step_into(scene: Node2D, row: Dictionary) -> void:
-	var r: Array = row["rect"]
+	var actual: Rect2 = preload("res://common/TownArrival.gd")._portal_rect(scene,(preload("res://common/TownArrival.gd").describe(scene).data.movable as Array).find(row),row)
+	var r: Array = [actual.position.x,actual.position.y,actual.size.x,actual.size.y]
 	var player: Node2D = scene.get("_player_instance")
 	player.position = scene.call("_clamp_to_walk", Vector2(r[0] + r[2] * 0.5, r[1] + r[3] * 0.5))
 	await settle()
@@ -75,7 +78,7 @@ func run() -> void:
 				check(tile.rotation == 0.0 and tile.scale == Vector2.ONE, "no flipped/scaled ground area%d" % aid)
 		check(tile_count == (0 if aid == 1 else content["tile"].size()), "original tile occurrences area%d" % aid)
 		var camera := scene.get_node("Camera2D") as Camera2D
-		check(camera.limit_top == int(area["view_y"][0]) and camera.limit_bottom == int(area["view_y"][1]), "camera framing area%d" % aid)
+		check(camera.limit_top == (-120 if aid == 1 else int(area["view_y"][0])) and camera.limit_bottom == (480 if aid == 1 else int(area["view_y"][1])), "camera framing area%d" % aid)
 		for i in (area["movable"] as Array).size():
 			var row: Dictionary = area["movable"][i]
 			var source: Array = content["town_movable"][i]
@@ -86,7 +89,7 @@ func run() -> void:
 			var col := exit.get_child(0) as CollisionShape2D
 			var r: Array = row["rect"]
 			check((col.shape as RectangleShape2D).size == Vector2(r[2], r[3]), "baked exit dimensions area%d row%d" % [aid, i])
-			check(col.position == Vector2(r[0]+r[2]*0.5, r[1]+r[3]*0.5), "baked exit position area%d row%d" % [aid, i])
+			check(col.position == (Vector2(510,437) if aid == 1 and i == 0 else Vector2(r[0]+r[2]*0.5, r[1]+r[3]*0.5)), "baked exit position area%d row%d" % [aid, i])
 		check(audio.get("bgm_player").playing, "BGM area%d" % aid)
 		if aid != 1:
 			check(audio.get("ambient_player").playing, "ambient area%d" % aid)
@@ -98,9 +101,9 @@ func run() -> void:
 				continue
 			var scene := await enter(int(area["id"]))
 			await step_into(scene, row)
-			check(current_scene.scene_file_path.contains("Elvengard") and int(current_scene.get("area_id")) == int(row["to"]["area"]), "native internal connection")
+			check((current_scene.scene_file_path.contains("Elvengard") or (current_scene.scene_file_path == TownScenes.ROOM_PATH and current_scene.get("town_id") == 1)) and int(current_scene.get("area_id")) == int(row["to"]["area"]), "native internal connection")
 			var arrived: Node2D = current_scene.get("_player_instance")
-			check(arrived.position == Vector2(row["land"][0], row["land"][1]), "safe internal landing")
+			check(current_scene.has_meta("town_arrival") and int(current_scene.get_meta("town_arrival").from_area) == int(area["id"]), "internal landing follows reciprocal portal")
 	print("INTERNAL PASS links=4")
 	var main := await enter(0)
 	await step_into(main, cfg["areas"][0]["movable"][0])
@@ -109,7 +112,7 @@ func run() -> void:
 	var hendon_cfg := ConfigStore.read_dict("res://config/hendonmyre_areas.json")
 	await step_into(hendon, hendon_cfg["areas"][1]["movable"][1])
 	check(current_scene.scene_file_path.ends_with("Elvengard.tscn"), "Hendon real return")
-	check((current_scene.get("_player_instance") as Node2D).position == Vector2(90, 270), "Hendon safe return position")
+	check(current_scene.has_meta("town_arrival") and int(current_scene.get_meta("town_arrival").portal) == 0, "Hendon return at matching left portal")
 	main = await enter(0)
 	await step_into(main, cfg["areas"][0]["movable"][3])
 	check(current_scene.scene_file_path.ends_with("Alfhlyra_area5.tscn"), "Alfhlyra native entry")
@@ -117,11 +120,17 @@ func run() -> void:
 	(corridor.get("_player_instance") as Node2D).position = Vector2(192, 165)
 	await settle()
 	check(current_scene.scene_file_path.ends_with("Elvengard.tscn"), "Alfhlyra real return")
-	check((current_scene.get("_player_instance") as Node2D).position == Vector2(1093, 290), "Alfhlyra safe return position")
+	check(current_scene.has_meta("town_arrival") and int(current_scene.get_meta("town_arrival").portal) == 3, "Alfhlyra return at matching front portal")
 	print("NEIGHBORS PASS")
 	var room := await enter(1)
 	await step_into(room, cfg["areas"][1]["movable"][1])
-	check(current_scene == room and room.get("_toast_layer") != null, "guild placeholder keeps scene")
+	check(current_scene.scene_file_path.ends_with("GuildAgit_area1.tscn"), "shared room enters implemented guild courtyard")
+	if current_scene.scene_file_path.ends_with("GuildAgit_area1.tscn"):
+		var gp: Node2D = current_scene.get("_player_instance")
+		gp.position = Vector2(879,345)
+		current_scene.call("_reset_walk_position")
+		await settle()
+		check(current_scene.scene_file_path == TownScenes.ROOM_PATH and current_scene.get("town_id") == 1, "guild returns to originating shared room")
 	var dungeon_gate := await enter(2)
 	await step_into(dungeon_gate, cfg["areas"][2]["movable"][1])
 	var window: CanvasLayer = dungeon_gate.get("_dungeon_select_window")
@@ -141,15 +150,15 @@ func run() -> void:
 	check(not paused and audio.get("bgm_player").playing and audio.get("ambient_player").playing, "return audio and input active")
 	print("LORIEN PASS")
 	# Existing character-select room can still return to the corrected house entrance.
-	var legacy := (load("res://main/scene/SeriasRoom/SeriasRoom.tscn") as PackedScene).instantiate()
+	var legacy := TownScenes.instantiate(TownScenes.ROOM_PATH,1,1,true)
 	manager.call("goto", legacy, "serias_room")
 	await settle()
 	var legacy_player: Node2D = legacy.get("_player_instance")
-	legacy_player.position = Vector2(499.5,336)
+	legacy_player.position = preload("res://common/TownArrival.gd")._portal_rect(legacy,0,legacy.get("_area")["movable"][0]).get_center()
 	await create_timer(0.8).timeout
 	await settle()
 	check(current_scene.scene_file_path.ends_with("Elvengard.tscn"), "legacy room returns main town")
-	check((current_scene.get("_player_instance") as Node2D).position == Vector2(780, 235), "legacy room safe landing")
+	check(current_scene.has_meta("town_arrival") and int(current_scene.get_meta("town_arrival").portal) == 1, "initial room return follows actual tree-house entrance")
 	check(audio.get("bgm_player").playing and audio.get("bgm_player").stream.resource_path == cfg["sound_assets"]["M_FOREST_TOWN"], "legacy room does not stop successor BGM")
 	main = await enter(0)
 	var original_cid := str(global.get("current_character_id"))

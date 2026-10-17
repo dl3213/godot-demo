@@ -3,9 +3,12 @@
 [ext_resource type="Script" uid="uid://bh54i67x15a8o" path="res://main/player/Gunner_female/Gunner_female.gd" id="1"]
 [ext_resource type="Script" uid="uid://ujrx7x66o2pg" path="res://main/player/CharacterDebug.gd" id="3"]
 [ext_resource type="Script" uid="uid://dchyke8rf5vjl" path="res://main/player/BoxPainter.gd" id="4"]
-[ext_resource type="Script" uid="uid://ctvhhvl7rgdm3" path="res://main/ui/EquipmentPanel.gd" id="7_equip_panel"]
 [ext_resource type="Script" uid="uid://ctfnc85qhyo1b" path="res://main/combat/HurtBox.gd" id="7_hurtbox"]
 [ext_resource type="Script" uid="uid://mn6gsqfgcyq3" path="res://main/player/BoxGroup.gd" id="10_boxgroup"]
+[ext_resource type="PackedScene" path="res://main/ui/dnf/DnfInventoryWindow.tscn" id="8_dnf"]
+
+[ext_resource type="PackedScene" path="res://main/ui/dnf/UserInfoWindow.tscn" id="9_userinfo"]
+
 [sub_resource type="RectangleShape2D" id="BodyShape_rect"]
 size = Vector2(13, 40)
 
@@ -147,17 +150,8 @@ shape = SubResource("HurtBox_rect")
 [node name="EquipmentUI" type="CanvasLayer" parent="." unique_id=2147312239]
 layer = 110
 
-[node name="EquipPanel" type="TextureRect" parent="EquipmentUI" unique_id=2006310585]
+[node name="DnfInventory" parent="EquipmentUI" instance=ExtResource("8_dnf")]
 visible = false
-anchors_preset = 8
-anchor_left = 0.5
-anchor_top = 0.5
-anchor_right = 0.5
-anchor_bottom = 0.5
-offset_left = -123.0
-offset_top = -78.0
-offset_right = 123.0
-offset_bottom = 78.0
-mouse_filter = 0
-texture = null
-script = ExtResource("7_equip_panel")
+
+[node name="UserInfo" parent="EquipmentUI" instance=ExtResource("9_userinfo")]
+visible = false

@@ -1,5 +1,8 @@
 extends Node2D
 
+const TownScenes := preload("res://common/TownScenes.gd")
+const TownArrival := preload("res://common/TownArrival.gd")
+
 ## 所有城镇共用的赛利亚房间；town_id/area_id参数决定原生走带和返回目标。
 ## 出口/行走带/落点只读 config；图集帧/动画/摆放只读素材 manifest。
 const CONFIG_PATHS := {
@@ -16,6 +19,8 @@ const ASSETS := "res://main/scene/SeriasRoom/assets/shared/"
 const TILE_W := 224.0
 const VIEW_W := 1119.0
 const VIEW_H := 600.0
+## 600px原图位于world_y=-120..480；固定取完整原图，不截顶后重复底板。
+const ROOM_VIEW_TOP := -120.0
 const INITIAL_BGM: Array[String] = [
 	"res://main/scene/SeriasRoom/assets/bgm/Dungeon and Fighter - 赛丽亚的旅馆(ACT.1-ACT.4) - gate.mp3",
 	"res://main/scene/SeriasRoom/assets/bgm/Dungeon and Fighter - 赛丽亚的旅馆(ACT.5-大转移前) - gate new.mp3",
@@ -47,6 +52,7 @@ var _travel_menu: PopupMenu
 var _animated_visuals: Array[AnimatedSprite2D] = []
 var _exits_ready := false
 var _initial_exit_index := -1
+var _room_exit_armed := false
 
 
 func _load_data() -> bool:
@@ -67,11 +73,41 @@ func _load_data() -> bool:
 	_walk_rects.clear()
 	for rect in _area["walk_rects"]:
 		_walk_rects.append(Rect2(float(rect[0]),float(rect[1]),float(rect[2]-rect[0]),float(rect[3]-rect[1])))
+	_connect_edited_room_exit()
 	return true
+
+
+## 编辑器内下移共享回城门时，由真实门形状接出室内走廊；不改各城PVF原生数据。
+func _connect_edited_room_exit() -> void:
+	var rows: Array = _area.get("movable", [])
+	for i in rows.size():
+		if exit_action(rows[i]) != "area":
+			continue
+		var area := get_node_or_null("ExitArea_%d" % i) as Area2D
+		if area == null:
+			continue
+		for node: Node in area.get_children():
+			var shape := node as CollisionShape2D
+			if shape == null or shape.shape == null:
+				continue
+			# 出口节点与玩家容器都可在编辑器移动，统一转换到玩家局部坐标。
+			var gate: Rect2 = ($PlayerContainer as Node2D).transform.affine_inverse() * area.transform * shape.transform * shape.shape.get_rect()
+			var corridors: Array[Rect2] = []
+			for native: Rect2 in _walk_rects:
+				var left := maxf(native.position.x,gate.position.x)
+				var right := minf(native.end.x,gate.end.x)
+				if left < right and gate.end.y > native.end.y:
+					corridors.append(Rect2(Vector2(left,native.end.y),Vector2(right-left,gate.end.y-native.end.y)))
+			if not corridors.is_empty():
+				# 取距离门最近的原生走带，避免向多个不相邻平台重复接廊。
+				corridors.sort_custom(func(a: Rect2,b: Rect2) -> bool: return a.position.y > b.position.y)
+				_walk_rects.append(corridors[0])
+				_walk_rect = _walk_rect.merge(corridors[0])
 
 
 func _ready() -> void:
 	process_priority = 100
+	_restore_initial_town()
 	if not _load_data():
 		return
 	var camera := $Camera2D as Camera2D
@@ -79,9 +115,9 @@ func _ready() -> void:
 	var camera_x: Array = _area.get("camera_x",[-29,1171])
 	camera.limit_left = int(camera_x[0])
 	camera.limit_right = int(camera_x[1])
-	camera.limit_top = 0
-	camera.limit_bottom = 600
-	camera.position.y = 300
+	camera.limit_top = int(ROOM_VIEW_TOP)
+	camera.limit_bottom = int(ROOM_VIEW_TOP + VIEW_H)
+	camera.position.y = ROOM_VIEW_TOP + VIEW_H * 0.5
 	if not has_meta("baked"):
 		_build_content()
 		_build_exits()
@@ -95,6 +131,20 @@ func _ready() -> void:
 	call_deferred("_attach_town_menu")
 	_start_audio()
 	tree_exiting.connect(_on_before_exit)
+
+
+func _restore_initial_town() -> void:
+	if not initial_room:
+		return
+	var tree := Engine.get_main_loop() as SceneTree
+	if tree == null:
+		return
+	var saves := tree.root.get_node_or_null("SaveManager")
+	if saves == null:
+		return
+	var context: Dictionary = saves.call("get_character_room", PlayerFactory.current_cid())
+	town_id = int(context["town"])
+	area_id = int(context["area"])
 
 
 static func find_area(cfg: Dictionary, aid: int) -> Dictionary:
@@ -113,17 +163,28 @@ func _process(_delta: float) -> void:
 		_player_instance.position = _clamp_to_walk(_player_instance.position)
 		_reset_walk_position()
 		$Camera2D.position.x = _player_instance.position.x
+		if _exits_ready and not _transitioning:
+			if not _room_exit_armed:
+				var touching := false
+				for row: Dictionary in _area.get("movable", []):
+					if exit_action(row) == "area" and TownArrival.is_touching_portal(self,_player_instance,row):
+						touching = true
+				_room_exit_armed = not touching
+			# body_entered可能在身体边缘刚碰门时已发出；走深入后需持续核对，而非只等一次信号。
+			for row: Dictionary in _area.get("movable", []):
+				if _room_exit_armed and exit_action(row) == "area" and _is_inside_room_exit(row):
+					_on_exit_entered(_player_instance,row)
+					break
 
 func _clamp_to_walk(point: Vector2) -> Vector2:
 	var x := clampf(point.x, _walk_rect.position.x, _walk_rect.end.x)
 	var closest_y := point.y
 	var distance := INF
 	# 每个 x 只取覆盖此 x 的原生矩形；分离的纵向区间不填成一个大矩形。
-	for raw in _area.get("walk_rects", []):
-		var r: Array = raw
-		if x < float(r[0]) or x > float(r[2]):
+	for rect: Rect2 in _walk_rects:
+		if x < rect.position.x or x > rect.end.x:
 			continue
-		var y := clampf(point.y, float(r[1]), float(r[3]))
+		var y := clampf(point.y, rect.position.y, rect.end.y)
 		if absf(y - point.y) < distance:
 			closest_y = y
 			distance = absf(y - point.y)
@@ -297,33 +358,7 @@ func _build_content() -> void:
 		label.add_theme_font_size_override("font_size", 14)
 		root.add_child(label)
 		$NpcContainer.add_child(root)
-	_build_room_floor_fill()
 
-
-func _build_room_floor_fill() -> void:
-	# dummy.til 门区的室内背景止于 y=480：复用它自身底部地板填满视口。
-	# 保留原始背景/NPC/门口摆放，不调整它们的位置。
-	for tile in _content.get("tile", []):
-		if tile.get("rect") is Dictionary:
-			return
-	for prop in _content.get("animation", []):
-		if not str(prop["ref"]).ends_with("/backgruond.ani"):
-			continue
-		var first: Dictionary = (prop["frames"] as Array)[0]
-		var r: Dictionary = first["rect"].duplicate()
-		var bottom := float(prop["y"]) + float(_content["background_pos"]) + float(first["oy"]) + float(r["h"])
-		if bottom >= VIEW_H:
-			return
-		var height := minf(VIEW_H - bottom, float(r["h"]))
-		r["y"] = float(r["y"]) + float(r["h"]) - height
-		r["h"] = height
-		var sprite := Sprite2D.new()
-		sprite.name = "RoomFloorFill"
-		sprite.centered = false
-		sprite.texture = _atlas_texture(r)
-		sprite.position = Vector2(float(prop["x"]) + float(first["ox"]), bottom)
-		$tile.add_child(sprite)
-		return
 
 
 func _build_tiles() -> void:
@@ -474,14 +509,30 @@ func _on_gate_exited(body: Node) -> void:
 		_gate_inside = false
 
 
+## 回城门只认可角色根进入中央后半段；原生物理矩形保留供配门与出生避让。
+func _is_inside_room_exit(row: Dictionary) -> bool:
+	var index := (_area.get("movable", []) as Array).find(row)
+	if index < 0 or not is_instance_valid(_player_instance):
+		return false
+	var rect := TownArrival._portal_rect(self,index,row)
+	var inset := minf(40.0,rect.size.x*0.15)
+	var point: Vector2 = _player_instance.position
+	return point.x >= rect.position.x+inset and point.x <= rect.end.x-inset \
+		and point.y >= rect.get_center().y and point.y <= rect.end.y
+
+
 func _on_exit_entered(body: Node, row: Dictionary) -> void:
+	if not TownArrival.is_touching_portal(self,body,row):
+		return
 	if _transitioning or body != _player_instance:
+		return
+	if exit_action(row) == "area" and (not _room_exit_armed or not _is_inside_room_exit(row)):
 		return
 	match exit_action(row):
 		"guild":
 			var cfg := ConfigStore.read_dict("res://config/guildagit_areas.json")
 			var land: Array = _area.get("spawn") if _area.get("spawn") is Array else [499,250]
-			Global.set_meta("guild_return_context",{"town":town_id,"area":area_id,"path":scene_file_path,"land":land})
+			Global.set_meta("guild_return_context",{"town":town_id,"area":area_id,"path":scene_file_path,"land":land,"initial_room":initial_room})
 			_transition_to(str(cfg["area_scenes"]["1"]),"guildagit_area1",{"land":cfg["entry_land"],"to":{"town":8,"area":1}})
 		"area":
 			var aid := int(row["to"]["area"])
@@ -508,12 +559,12 @@ func _transition_to(path: String, ident: String, row: Dictionary) -> void:
 		push_error("SharedSeriasRoom: 目标落点缺失，传送未执行")
 		return
 	_transitioning = true
-	call_deferred("_perform_transition", path, ident, Vector2(float(land[0]), float(land[1])))
+	call_deferred("_perform_transition", path, ident, Vector2(float(land[0]), float(land[1])), row)
 
 
-func _perform_transition(path: String, ident: String, land: Vector2) -> void:
+func _perform_transition(path: String, ident: String, land: Vector2, target: Dictionary) -> void:
 	# body_entered 在物理查询刷新中发出；延至空闲帧再创建玩家及碰撞形状。
-	var scene := ResourceLoader.load(path, "PackedScene", ResourceLoader.CACHE_MODE_IGNORE) as PackedScene
+	var scene := TownScenes.instantiate(path,int(target["to"]["town"]),int(target["to"]["area"]),bool(target.get("initial_room",false)))
 	if scene == null:
 		push_error("SharedSeriasRoom: 目标场景加载失败 → " + path)
 		_transitioning = false
@@ -521,7 +572,7 @@ func _perform_transition(path: String, ident: String, land: Vector2) -> void:
 	if initial_room:
 		_initial_exit_index = AudioManager.get_playlist_index()
 	Global.player_spawn_override = land
-	SceneManager.goto(scene.instantiate(), ident)
+	SceneManager.goto(scene, ident)
 
 
 func _show_toast(text: String) -> void:
@@ -566,6 +617,18 @@ func _on_character_selected(cid: String) -> void:
 	if player != null:
 		Global.current_character_id = cid
 		_player_instance = player
+		_room_exit_armed = false
+		if initial_room:
+			_restore_initial_town()
+			_load_data()
+			# 同一室内换角时，门的目标跟随新角色存档；原生门几何和美术不变。
+			for node: Node in get_children():
+				if node is Area2D and String(node.name).begins_with("ExitArea_"):
+					for connection: Dictionary in node.body_entered.get_connections():
+						var callback: Callable = connection["callable"]
+						if callback.get_object() == self and callback.get_method() == "_on_exit_entered":
+							node.body_entered.disconnect(callback)
+			call_deferred("_wire_exits")
 		GameHUD.ensure_bound(player)
 		_sync_ground_origin()
 		_reset_walk_position()

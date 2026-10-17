@@ -48,6 +48,10 @@ static func swap_player(old_player: Node, cid: String, viewport_clamp: bool = tr
 		old_player.set_active(false)
 	old_player.remove_from_group("player")
 	old_player.queue_free()
+	var tree := parent.get_tree()
+	var saves := tree.root.get_node_or_null("SaveManager")
+	if saves != null:
+		saves.call("remember_character_scene", tree.current_scene, cid)
 	return new_player
 
 

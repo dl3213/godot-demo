@@ -221,7 +221,7 @@ func _switch_by_scene_id(scene_id: String) -> void:
 	log.info("CharacterSelect: 切换到场景 [{}]，角色 [{}]", scene_id, _selected_id)
 
 	if scene_id == "serias_room":
-		var room := preload("res://main/scene/SeriasRoom/SeriasRoom.tscn").instantiate()
+		var room := preload("res://common/TownScenes.gd").instantiate("res://main/scene/SeriasRoom/SharedSeriasRoom.tscn",1,1,true)
 		SceneManager.goto(room, scene_id)
 	else:
 		# 占位兜底（selectable_characters 全指向 serias_room，此分支当前不可达）

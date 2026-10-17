@@ -6,6 +6,9 @@
 ## A9 铁律：读不到 = 该层无画面 + push_warning，无回落、不猜。
 extends Node2D
 
+const TownScenes := preload("res://common/TownScenes.gd")
+const TownArrival := preload("res://common/TownArrival.gd")
+
 const SCENE_DATA_PATH := "res://main/scene/WestCoast/assets/scene_data.json"
 const AREAS_CONFIG_PATH := "res://config/westcoast_areas.json"
 const ATLAS_PREFIX := "res://main/scene/WestCoast/assets/WestCoast_atlas_%04d.png"
@@ -54,9 +57,14 @@ var _baking := false
 var _native_animations: Array[Dictionary] = []
 var _travel_menu: PopupMenu
 var _ghent_travel: Dictionary = {}
+var _walk_rects: Array[Rect2] = []
+var _last_walk_position := Vector2.ZERO
+var _last_walk_player_id := 0
 
 
 func _ready() -> void:
+	# 玩家先应用输入位移，再由场景收敛边界及相机，避免留下一帧越界位置。
+	process_priority = 100
 	_camera.make_current()
 	_scene_data = ConfigStore.read_dict_optional(SCENE_DATA_PATH)
 	_areas_cfg = ConfigStore.read_dict_optional(AREAS_CONFIG_PATH)
@@ -77,6 +85,7 @@ func _ready() -> void:
 		_build_content()
 	if _scene_data.get("native_frame_graphics",false):
 		_setup_native_prop_animations()
+	_setup_vertical_background()
 	_spawn_player()
 	_setup_ghent_travel()
 	if _area.has("camera_follow_y"):
@@ -120,6 +129,11 @@ func _resolve_walk_rect() -> void:
 		_walk_rect = Rect2(float(w[0]), float(w[1]), float(w[2]) - float(w[0]), float(w[3]) - float(w[1]))
 	else:
 		push_warning("WestCoast: area=%d 缺 walk_rect（A9 不夹取）" % area_id)
+	_walk_rects.clear()
+	for row: Array in _area.get("walk_rects", []):
+		_walk_rects.append(Rect2(Vector2(float(row[0]),float(row[1])),Vector2(float(row[2]-row[0]),float(row[3]-row[1]))))
+	if _walk_rects.is_empty():
+		_walk_rects.append(_walk_rect)
 
 
 func _process(_delta: float) -> void:
@@ -137,7 +151,11 @@ func _process(_delta: float) -> void:
 		var progress := remaining/float(durations[index]) if float(durations[index])>0.0 else 0.0
 		_apply_native_frame(state,index,progress)
 	if is_instance_valid(_player_instance):
-		_player_instance.position = _clamp_to_walk(_player_instance.position)
+		if _last_walk_player_id != _player_instance.get_instance_id():
+			_player_instance.position = _clamp_to_walk(_player_instance.position)
+			_reset_walk_position()
+		_player_instance.position = _move_inside_walk(_last_walk_position, _player_instance.position)
+		_last_walk_position = _player_instance.position
 		_update_camera_position()
 
 
@@ -154,17 +172,78 @@ func _update_camera_position() -> void:
 
 func _clamp_to_walk(p: Vector2) -> Vector2:
 	var x := clampf(p.x, _walk_rect.position.x, _walk_rect.end.x)
-	var yt := _walk_rect.position.y
-	var yb := _walk_rect.end.y
+	var closest_y := p.y
+	var distance := INF
 	var wrs: Variant = _area.get("walk_rects")
 	if wrs is Array:
 		for r in (wrs as Array):
 			if r is Array and (r as Array).size() >= 4:
 				var rr := r as Array
 				if x >= float(rr[0]) and x <= float(rr[2]):
-					yt = minf(yt, float(rr[1]))
-					yb = maxf(yb, float(rr[3]))
-	return Vector2(x, clampf(p.y, yt, yb))
+					var y := clampf(p.y, float(rr[1]), float(rr[3]))
+					if absf(y-p.y) < distance:
+						closest_y = y
+						distance = absf(y-p.y)
+	if not is_finite(distance):
+		return p.clamp(_walk_rect.position, _walk_rect.end)
+	return Vector2(x, closest_y)
+
+
+## 出生和明确传送后重置；普通行走只允许连续线段在矩形并集中滑动。
+func _reset_walk_position() -> void:
+	_last_walk_position = _player_instance.position
+	_last_walk_player_id = _player_instance.get_instance_id()
+
+
+## 求线段从合法起点能连续走到的最远点：合并矩形内的参数区间，绝不跨越空白。
+func _clip_walk_segment(start: Vector2, end: Vector2) -> Vector2:
+	var movement := end - start
+	var intervals: Array[Vector2] = []
+	for rect in _walk_rects:
+		var lo := 0.0
+		var hi := 1.0
+		var valid := true
+		for axis in 2:
+			if is_zero_approx(movement[axis]):
+				if start[axis] < rect.position[axis] - 0.001 or start[axis] > rect.end[axis] + 0.001:
+					valid = false
+					break
+			else:
+				var a := (rect.position[axis] - start[axis]) / movement[axis]
+				var b := (rect.end[axis] - start[axis]) / movement[axis]
+				lo = maxf(lo, minf(a, b))
+				hi = minf(hi, maxf(a, b))
+		if valid and hi >= lo:
+			intervals.append(Vector2(lo, hi))
+	intervals.sort_custom(func(a: Vector2, b: Vector2) -> bool: return a.x < b.x)
+	var reach := 0.0
+	for interval in intervals:
+		if interval.x > reach + 0.00001:
+			break
+		reach = maxf(reach, interval.y)
+	return start + movement * clampf(reach, 0.0, 1.0)
+
+
+## 先截住越界位移，再沿边界滑动；两个轴顺序择近，不把角色推到另一层平台。
+func _move_inside_walk(start: Vector2, end: Vector2) -> Vector2:
+	var hit := _clip_walk_segment(start, end)
+	var remaining := end - hit
+	if remaining.is_zero_approx():
+		return end
+	var x_first := _clip_walk_segment(hit, hit + Vector2(remaining.x, 0))
+	x_first = _clip_walk_segment(x_first, x_first + Vector2(0, remaining.y))
+	var y_first := _clip_walk_segment(hit, hit + Vector2(0, remaining.y))
+	y_first = _clip_walk_segment(y_first, y_first + Vector2(remaining.x, 0))
+	return x_first if x_first.distance_squared_to(end) <= y_first.distance_squared_to(end) else y_first
+
+
+func _setup_vertical_background() -> void:
+	if not _area.has("camera_follow_y"):
+		return
+	# 天空与远城一起贴视口顶部，横向保留原视差；只固定天空会在两层交接处露灰。
+	for layer_name in ["far", "middle"]:
+		var layer := get_node(NodePath(layer_name)) as Parallax2D
+		layer.scroll_scale.y = 0.0
 
 
 # ── 纹理（atlas 区域）──────────────────────────────────
@@ -588,6 +667,8 @@ func _make_exit_area(row: Dictionary, idx: int) -> void:
 
 
 func _on_exit_body_entered(body: Node, row: Dictionary) -> void:
+	if not TownArrival.is_touching_portal(self,body,row):
+		return
 	if _transitioning or body != _player_instance:
 		return
 	var to: Dictionary = row.get("to", {})
@@ -626,12 +707,12 @@ func _return_spawn() -> Vector2:
 
 func _goto_area(tarea: int) -> void:
 	var path := "res://main/scene/WestCoast/WestCoast%s.tscn" % ("" if tarea == 0 else "_area%d" % tarea)
-	var scn := load(path) as PackedScene
+	var scn := TownScenes.instantiate(path,3,tarea)
 	if scn == null:
 		push_warning("WestCoast: 目标区 tscn 缺失（A9 不切）→ " + path)
 		_transitioning = false
 		return
-	SceneManager.goto(scn.instantiate(), "westcoast" if tarea == 0 else "westcoast_area%d" % tarea)
+	SceneManager.goto(scn, "westcoast" if tarea == 0 else "westcoast_area%d" % tarea)
 
 
 func _show_toast(msg: String) -> void:

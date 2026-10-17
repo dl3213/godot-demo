@@ -1,268 +1,431 @@
 [gd_scene format=3 uid="uid://corcnssb2fwmk"]
 
-[ext_resource type="Script" uid="uid://ql6411w7jyur" path="res://main/ui/TownMap.gd" id="1_script"]
-[node name="TownMap" type="CanvasLayer" unique_id=384327413]
+[ext_resource type="Script" path="res://main/ui/TownMap.gd" id="1"]
+
+[sub_resource type="StyleBoxFlat" id="SelectNormal"]
+bg_color = Color(0.12, 0.08, 0.045, 1)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.55, 0.4, 0.2, 1)
+content_margin_left = 9.0
+content_margin_right = 9.0
+
+[node name="TownMap" type="CanvasLayer"]
 layer = 128
-script = ExtResource("1_script")
+script = ExtResource("1")
 
-[node name="Dim" type="ColorRect" parent="." unique_id=1830412619]
-anchors_preset = 15
-anchor_right = 1.0
-anchor_bottom = 1.0
-grow_horizontal = 2
-grow_vertical = 2
-color = Color(0, 0, 0, 0.5)
-
-[node name="MapRoot" type="Control" parent="." unique_id=384072785]
+[node name="MapRoot" type="Control" parent="."]
 layout_mode = 3
-anchors_preset = 0
-offset_left = 219.5
-offset_top = 45.0
-offset_right = 899.5
-offset_bottom = 555.0
+offset_right = 1066.0
+offset_bottom = 600.0
+mouse_filter = 0
+
+[node name="Backdrop" type="ColorRect" parent="MapRoot"]
+layout_mode = 0
+offset_right = 1066.0
+offset_bottom = 600.0
+mouse_filter = 2
+color = Color(0.06, 0.04, 0.03, 1)
+
+[node name="Arad" type="Control" parent="MapRoot"]
+visible = true
+layout_mode = 0
+offset_right = 800.0
+offset_bottom = 600.0
 mouse_filter = 2
 
-[node name="Bg" type="TextureRect" parent="MapRoot" unique_id=1392564865]
+[node name="Background" type="TextureRect" parent="MapRoot/Arad"]
+layout_mode = 0
+offset_right = 800.0
+offset_bottom = 600.0
+mouse_filter = 2
+texture = null
+expand_mode = 1
+
+[node name="Piece_0000" type="TextureRect" parent="MapRoot/Arad"]
+layout_mode = 0
+offset_left = 151.0
+offset_top = 23.0
+offset_right = 633.0
+offset_bottom = 466.0
+mouse_filter = 2
+texture = null
+expand_mode = 1
+
+[node name="Piece_0001" type="TextureRect" parent="MapRoot/Arad"]
+layout_mode = 0
+offset_left = 603.0
+offset_top = 337.0
+offset_right = 782.0
+offset_bottom = 408.0
+mouse_filter = 2
+texture = null
+expand_mode = 1
+
+[node name="Piece_0002" type="TextureRect" parent="MapRoot/Arad"]
+layout_mode = 0
+offset_left = 137.0
+offset_top = 110.0
+offset_right = 463.0
+offset_bottom = 421.0
+mouse_filter = 2
+texture = null
+expand_mode = 1
+
+[node name="Piece_0003" type="TextureRect" parent="MapRoot/Arad"]
+layout_mode = 0
+offset_left = 363.0
+offset_top = 193.0
+offset_right = 455.0
+offset_bottom = 252.0
+mouse_filter = 2
+texture = null
+expand_mode = 1
+
+[node name="Piece_0004" type="TextureRect" parent="MapRoot/Arad"]
+layout_mode = 0
+offset_left = 2.0
+offset_top = 255.0
+offset_right = 170.0
+offset_bottom = 372.0
+mouse_filter = 2
+texture = null
+expand_mode = 1
+
+[node name="Piece_0005" type="TextureRect" parent="MapRoot/Arad"]
+layout_mode = 0
+offset_left = 652.0
+offset_top = 165.0
+offset_right = 794.0
+offset_bottom = 361.0
+mouse_filter = 2
+texture = null
+expand_mode = 1
+
+[node name="Piece_0006" type="TextureRect" parent="MapRoot/Arad"]
+layout_mode = 0
+offset_left = 603.0
+offset_top = 79.0
+offset_right = 787.0
+offset_bottom = 224.0
+mouse_filter = 2
+texture = null
+expand_mode = 1
+
+[node name="Piece_0007" type="TextureRect" parent="MapRoot/Arad"]
+layout_mode = 0
+offset_left = 486.0
+offset_top = 77.0
+offset_right = 627.0
+offset_bottom = 154.0
+mouse_filter = 2
+texture = null
+expand_mode = 1
+
+[node name="Piece_0008" type="TextureRect" parent="MapRoot/Arad"]
+layout_mode = 0
+offset_left = 393.0
+offset_top = 31.0
+offset_right = 488.0
+offset_bottom = 154.0
+mouse_filter = 2
+texture = null
+expand_mode = 1
+
+[node name="Piece_0009" type="TextureRect" parent="MapRoot/Arad"]
+layout_mode = 0
+offset_left = 294.0
+offset_top = 29.0
+offset_right = 422.0
+offset_bottom = 210.0
+mouse_filter = 2
+texture = null
+expand_mode = 1
+
+[node name="Piece_0010" type="TextureRect" parent="MapRoot/Arad"]
+layout_mode = 0
+offset_left = 145.0
+offset_top = 39.0
+offset_right = 254.0
+offset_bottom = 161.0
+mouse_filter = 2
+texture = null
+expand_mode = 1
+
+[node name="Piece_0011" type="TextureRect" parent="MapRoot/Arad"]
+layout_mode = 0
+offset_left = 77.0
+offset_top = 136.0
+offset_right = 287.0
+offset_bottom = 268.0
+mouse_filter = 2
+texture = null
+expand_mode = 1
+
+[node name="Piece_0012" type="TextureRect" parent="MapRoot/Arad"]
+layout_mode = 0
+offset_left = 1.0
+offset_top = 9.0
+offset_right = 111.0
+offset_bottom = 228.0
+mouse_filter = 2
+texture = null
+expand_mode = 1
+
+[node name="Piece_0013" type="TextureRect" parent="MapRoot/Arad"]
+layout_mode = 0
+offset_left = 14.0
+offset_top = 346.0
+offset_right = 175.0
+offset_bottom = 484.0
+mouse_filter = 2
+texture = null
+expand_mode = 1
+
+[node name="Piece_0014" type="TextureRect" parent="MapRoot/Arad"]
+layout_mode = 0
+offset_left = 151.0
+offset_top = 23.0
+offset_right = 697.0
+offset_bottom = 526.0
+mouse_filter = 2
+texture = null
+expand_mode = 1
+
+[node name="Piece_0015" type="TextureRect" parent="MapRoot/Arad"]
+layout_mode = 0
+offset_left = 671.0
+offset_top = 400.0
+offset_right = 794.0
+offset_bottom = 506.0
+mouse_filter = 2
+texture = null
+expand_mode = 1
+
+[node name="Piece_0016" type="TextureRect" parent="MapRoot/Arad"]
+layout_mode = 0
+offset_left = 569.0
+offset_top = 459.0
+offset_right = 766.0
+offset_bottom = 584.0
+mouse_filter = 2
+texture = null
+expand_mode = 1
+
+[node name="Piece_0017" type="TextureRect" parent="MapRoot/Arad"]
+layout_mode = 0
+offset_left = 212.0
+offset_top = 416.0
+offset_right = 393.0
+offset_bottom = 547.0
+mouse_filter = 2
+texture = null
+expand_mode = 1
+
+[node name="Piece_0018" type="TextureRect" parent="MapRoot/Arad"]
+layout_mode = 0
+offset_left = 386.0
+offset_top = 99.0
+offset_right = 689.0
+offset_bottom = 335.0
+mouse_filter = 2
+texture = null
+expand_mode = 1
+
+[node name="Heaven" type="Control" parent="MapRoot"]
 visible = false
-layout_mode = 1
-anchors_preset = 15
-anchor_right = 1.0
-anchor_bottom = 1.0
-grow_horizontal = 2
-grow_vertical = 2
-mouse_filter = 2
-
-[node name="Pieces" type="Control" parent="MapRoot" unique_id=258367356]
-layout_mode = 1
-anchors_preset = 15
-anchor_right = 1.0
-anchor_bottom = 1.0
-grow_horizontal = 2
-grow_vertical = 2
-mouse_filter = 2
-
-[node name="Piece_0000" type="TextureRect" parent="MapRoot/Pieces" unique_id=99559824]
 layout_mode = 0
-offset_left = 128.35
-offset_top = 19.55
-offset_right = 538.05
-offset_bottom = 396.1
+offset_right = 800.0
+offset_bottom = 600.0
+mouse_filter = 2
+
+[node name="Background" type="TextureRect" parent="MapRoot/Heaven"]
+layout_mode = 0
+offset_right = 800.0
+offset_bottom = 600.0
 mouse_filter = 2
 texture = null
 expand_mode = 1
 
-[node name="Piece_0001" type="TextureRect" parent="MapRoot/Pieces" unique_id=1057911751]
+[node name="Piece_0000" type="TextureRect" parent="MapRoot/Heaven"]
 layout_mode = 0
-offset_left = 512.55
-offset_top = 286.45
-offset_right = 664.7
-offset_bottom = 346.8
+offset_left = 34.0
+offset_top = 328.0
+offset_right = 472.0
+offset_bottom = 534.0
 mouse_filter = 2
 texture = null
 expand_mode = 1
 
-[node name="Piece_0002" type="TextureRect" parent="MapRoot/Pieces" unique_id=1098758970]
+[node name="Piece_0001" type="TextureRect" parent="MapRoot/Heaven"]
 layout_mode = 0
-offset_left = 116.45
-offset_top = 93.5
-offset_right = 393.55
-offset_bottom = 357.85
+offset_left = 20.0
+offset_top = 331.0
+offset_right = 474.0
+offset_bottom = 532.0
 mouse_filter = 2
 texture = null
 expand_mode = 1
 
-[node name="Piece_0003" type="TextureRect" parent="MapRoot/Pieces" unique_id=2046949153]
+[node name="Piece_0002" type="TextureRect" parent="MapRoot/Heaven"]
 layout_mode = 0
-offset_left = 308.55
-offset_top = 164.05
-offset_right = 386.75
-offset_bottom = 214.2
+offset_left = 19.0
+offset_top = 331.0
+offset_right = 472.0
+offset_bottom = 527.0
 mouse_filter = 2
 texture = null
 expand_mode = 1
 
-[node name="Piece_0004" type="TextureRect" parent="MapRoot/Pieces" unique_id=2143534765]
+[node name="Piece_0003" type="TextureRect" parent="MapRoot/Heaven"]
 layout_mode = 0
-offset_left = 1.7
-offset_top = 216.75
-offset_right = 144.5
-offset_bottom = 316.2
+offset_left = 34.0
+offset_top = 327.0
+offset_right = 468.0
+offset_bottom = 526.0
 mouse_filter = 2
 texture = null
 expand_mode = 1
 
-[node name="Piece_0005" type="TextureRect" parent="MapRoot/Pieces" unique_id=795783399]
+[node name="Piece_0004" type="TextureRect" parent="MapRoot/Heaven"]
 layout_mode = 0
-offset_left = 554.2
-offset_top = 140.25
-offset_right = 674.9
-offset_bottom = 306.85
+offset_left = 460.0
+offset_top = 209.0
+offset_right = 679.0
+offset_bottom = 346.0
 mouse_filter = 2
 texture = null
 expand_mode = 1
 
-[node name="Piece_0006" type="TextureRect" parent="MapRoot/Pieces" unique_id=406254830]
+[node name="Piece_0005" type="TextureRect" parent="MapRoot/Heaven"]
 layout_mode = 0
-offset_left = 512.55
-offset_top = 67.15
-offset_right = 668.95
-offset_bottom = 190.4
+offset_left = 644.0
+offset_top = 249.0
+offset_right = 763.0
+offset_bottom = 336.0
 mouse_filter = 2
 texture = null
 expand_mode = 1
 
-[node name="Piece_0007" type="TextureRect" parent="MapRoot/Pieces" unique_id=1398103862]
-layout_mode = 0
-offset_left = 413.1
-offset_top = 65.45
-offset_right = 532.95
-offset_bottom = 130.9
-mouse_filter = 2
-texture = null
-expand_mode = 1
-
-[node name="Piece_0008" type="TextureRect" parent="MapRoot/Pieces" unique_id=140495263]
-layout_mode = 0
-offset_left = 334.05
-offset_top = 26.35
-offset_right = 414.8
-offset_bottom = 130.9
-mouse_filter = 2
-texture = null
-expand_mode = 1
-
-[node name="Piece_0009" type="TextureRect" parent="MapRoot/Pieces" unique_id=122102595]
-layout_mode = 0
-offset_left = 249.9
-offset_top = 24.65
-offset_right = 358.7
-offset_bottom = 178.5
-mouse_filter = 2
-texture = null
-expand_mode = 1
-
-[node name="Piece_0010" type="TextureRect" parent="MapRoot/Pieces" unique_id=1400659287]
-layout_mode = 0
-offset_left = 123.25
-offset_top = 33.15
-offset_right = 215.9
-offset_bottom = 136.85
-mouse_filter = 2
-texture = null
-expand_mode = 1
-
-[node name="Piece_0011" type="TextureRect" parent="MapRoot/Pieces" unique_id=1142162740]
-layout_mode = 0
-offset_left = 65.45
-offset_top = 115.6
-offset_right = 243.95
-offset_bottom = 227.8
-mouse_filter = 2
-texture = null
-expand_mode = 1
-
-[node name="Piece_0012" type="TextureRect" parent="MapRoot/Pieces" unique_id=1765773487]
-layout_mode = 0
-offset_left = 0.85
-offset_top = 7.65
-offset_right = 94.35
-offset_bottom = 193.8
-mouse_filter = 2
-texture = null
-expand_mode = 1
-
-[node name="Piece_0013" type="TextureRect" parent="MapRoot/Pieces" unique_id=913398274]
-layout_mode = 0
-offset_left = 11.9
-offset_top = 294.1
-offset_right = 148.75
-offset_bottom = 411.4
-mouse_filter = 2
-texture = null
-expand_mode = 1
-
-[node name="Piece_0014" type="TextureRect" parent="MapRoot/Pieces" unique_id=1257463523]
-layout_mode = 0
-offset_left = 128.35
-offset_top = 19.55
-offset_right = 592.45
-offset_bottom = 447.1
-mouse_filter = 2
-texture = null
-expand_mode = 1
-
-[node name="Piece_0015" type="TextureRect" parent="MapRoot/Pieces" unique_id=1959993977]
-layout_mode = 0
-offset_left = 570.35
-offset_top = 340.0
-offset_right = 674.9
-offset_bottom = 430.1
-mouse_filter = 2
-texture = null
-expand_mode = 1
-
-[node name="Piece_0016" type="TextureRect" parent="MapRoot/Pieces" unique_id=1616007318]
-layout_mode = 0
-offset_left = 483.65
-offset_top = 390.15
-offset_right = 651.1
-offset_bottom = 496.4
-mouse_filter = 2
-texture = null
-expand_mode = 1
-
-[node name="Piece_0017" type="TextureRect" parent="MapRoot/Pieces" unique_id=1820956207]
-layout_mode = 0
-offset_left = 180.2
-offset_top = 353.6
-offset_right = 334.05
-offset_bottom = 464.95
-mouse_filter = 2
-texture = null
-expand_mode = 1
-
-[node name="Piece_0018" type="TextureRect" parent="MapRoot/Pieces" unique_id=1317374435]
-layout_mode = 0
-offset_left = 328.1
-offset_top = 84.15
-offset_right = 585.65
-offset_bottom = 284.75
-mouse_filter = 2
-texture = null
-expand_mode = 1
-
-[node name="DynPieces" type="Control" parent="MapRoot" unique_id=216279747]
-layout_mode = 1
-anchors_preset = 15
-anchor_right = 1.0
-anchor_bottom = 1.0
-grow_horizontal = 2
-grow_vertical = 2
-mouse_filter = 2
-
-[node name="TownLayer" type="Control" parent="MapRoot" unique_id=1897105876]
-layout_mode = 1
-anchors_preset = 15
-anchor_right = 1.0
-anchor_bottom = 1.0
-grow_horizontal = 2
-grow_vertical = 2
-mouse_filter = 2
-
-[node name="TopBar" type="Control" parent="MapRoot" unique_id=2022441875]
+[node name="Shonan" type="Control" parent="MapRoot"]
 visible = false
-anchors_preset = 0
-offset_right = 680.0
-offset_bottom = 61.2
+layout_mode = 0
+offset_right = 800.0
+offset_bottom = 600.0
 mouse_filter = 2
 
-[node name="Banner" type="TextureRect" parent="MapRoot/TopBar" unique_id=1339595534]
-layout_mode = 1
-anchors_preset = 15
-anchor_right = 1.0
-anchor_bottom = 1.0
-grow_horizontal = 2
-grow_vertical = 2
+[node name="Background" type="TextureRect" parent="MapRoot/Shonan"]
+layout_mode = 0
+offset_right = 800.0
+offset_bottom = 600.0
 mouse_filter = 2
 texture = null
 expand_mode = 1
+
+[node name="Piece_0000" type="TextureRect" parent="MapRoot/Shonan"]
+layout_mode = 0
+offset_left = 331.0
+offset_top = 137.0
+offset_right = 536.0
+offset_bottom = 310.0
+mouse_filter = 2
+texture = null
+expand_mode = 1
+
+[node name="Piece_0001" type="TextureRect" parent="MapRoot/Shonan"]
+layout_mode = 0
+offset_left = 479.0
+offset_top = 112.0
+offset_right = 606.0
+offset_bottom = 202.0
+mouse_filter = 2
+texture = null
+expand_mode = 1
+
+[node name="Piece_0002" type="TextureRect" parent="MapRoot/Shonan"]
+layout_mode = 0
+offset_left = 0.0
+offset_top = 2.0
+offset_right = 334.0
+offset_bottom = 198.0
+mouse_filter = 2
+texture = null
+expand_mode = 1
+
+[node name="Piece_0003" type="TextureRect" parent="MapRoot/Shonan"]
+layout_mode = 0
+offset_left = 37.0
+offset_top = 48.0
+offset_right = 267.0
+offset_bottom = 138.0
+mouse_filter = 2
+texture = null
+expand_mode = 1
+
+[node name="Piece_0004" type="TextureRect" parent="MapRoot/Shonan"]
+layout_mode = 0
+offset_left = 140.0
+offset_top = 0.0
+offset_right = 800.0
+offset_bottom = 316.0
+mouse_filter = 2
+texture = null
+expand_mode = 1
+
+[node name="Piece_0005" type="TextureRect" parent="MapRoot/Shonan"]
+layout_mode = 0
+offset_left = 563.0
+offset_top = 181.0
+offset_right = 792.0
+offset_bottom = 280.0
+mouse_filter = 2
+texture = null
+expand_mode = 1
+
+[node name="Piece_0006" type="TextureRect" parent="MapRoot/Shonan"]
+layout_mode = 0
+offset_left = 502.0
+offset_top = 386.0
+offset_right = 707.0
+offset_bottom = 480.0
+mouse_filter = 2
+texture = null
+expand_mode = 1
+
+[node name="RightPanel" type="TextureRect" parent="MapRoot"]
+layout_mode = 0
+offset_left = 800.0
+offset_right = 1066.0
+offset_bottom = 600.0
+mouse_filter = 2
+texture = null
+expand_mode = 1
+
+[node name="TopBar" type="ColorRect" parent="MapRoot"]
+layout_mode = 0
+offset_right = 800.0
+offset_bottom = 28.0
+mouse_filter = 2
+color = Color(0.12, 0.075, 0.04, 1)
+
+[node name="RegionSelect" type="OptionButton" parent="MapRoot/TopBar"]
+layout_mode = 0
+offset_left = 7.0
+offset_top = 2.0
+offset_right = 192.0
+offset_bottom = 26.0
+theme_override_colors/font_color = Color(0.95, 0.85, 0.58, 1)
+theme_override_font_sizes/font_size = 13
+theme_override_styles/normal = SubResource("SelectNormal")
+theme_override_styles/hover = SubResource("SelectNormal")
+theme_override_styles/pressed = SubResource("SelectNormal")
+item_count = 3
+selected = 0
+popup/item_0/text = "阿拉德地区"
+popup/item_0/id = 0
+popup/item_1/text = "天界地区"
+popup/item_1/id = 1
+popup/item_2/text = "素喃地区"
+popup/item_2/id = 2

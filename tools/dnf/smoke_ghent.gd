@@ -1,5 +1,7 @@
 extends SceneTree
 
+const TownScenes := preload("res://common/TownScenes.gd")
+
 var fails := 0
 var manager: Node
 var global: Node
@@ -25,14 +27,15 @@ func settle() -> void:
 func enter(aid: int) -> Node2D:
 	global.set("player_spawn_override", Vector2(-1,-1))
 	var path := "res://main/scene/Ghent/Ghent%s.tscn" % ("" if aid == 0 else "_area%d" % aid)
-	var scene := (load(path) as PackedScene).instantiate() as Node2D
+	var scene := TownScenes.instantiate(path) as Node2D
 	manager.call("goto", scene, "ghent" if aid == 0 else "ghent_area%d" % aid)
 	await settle()
 	return scene
 
 
 func step_into(scene: Node2D, row: Dictionary) -> void:
-	var rect: Array = row["rect"]
+	var actual: Rect2 = preload("res://common/TownArrival.gd")._portal_rect(scene,(preload("res://common/TownArrival.gd").describe(scene).data.movable as Array).find(row),row)
+	var rect: Array = [actual.position.x,actual.position.y,actual.size.x,actual.size.y]
 	var point := Vector2(float(rect[0])+float(rect[2])*0.5,float(rect[1])+float(rect[3])*0.5)
 	var player: Node2D = scene.get("_player_instance")
 	player.position = scene.call("_clamp_to_walk", point)
@@ -84,12 +87,11 @@ func run() -> void:
 		var camera := scene.get_node("Camera2D") as Camera2D
 		camera.position_smoothing_enabled = false
 		camera.force_update_scroll()
-		check(is_equal_approx(scene.get_canvas_transform().origin.y,0.0 if aid == 4 else 120.0),"actual fixed art framing area%d" % aid)
+		check(is_equal_approx(scene.get_canvas_transform().origin.y,120.0),"actual fixed art framing area%d" % aid)
 		var builder := (load(scene.scene_file_path) as PackedScene).instantiate()
 		for child in builder.get_node("tile").get_children(): child.free()
 		builder.call("_load_data")
 		builder.call("_build_tiles")
-		if aid == 4: builder.call("_build_room_floor_fill")
 		var actual := scene.get_node("tile")
 		check(builder.get_node("tile").get_child_count() == actual.get_child_count(),"baked/builder floor count area%d" % aid)
 		for node in builder.get_node("tile").get_children():

@@ -1,5 +1,7 @@
 extends SceneTree
 
+const TownScenes := preload("res://common/TownScenes.gd")
+
 var fails := 0
 var manager: Node
 var global: Node
@@ -28,11 +30,14 @@ func run() -> void:
 	var audio := root.get_node("AudioManager")
 	for entry in ENTRIES:
 		var prefix: String = entry[1]
-		var path := "res://main/scene/%s/%s%s.tscn" % [prefix,prefix,"" if entry[2] == -1 else "_area%d" % entry[2]]
+		var path := TownScenes.ROOM_PATH
 		for cid in ["swordman","f_swordman","f_gunner"]:
+			if prefix == "SeriasRoom":
+				# 此处验证无记录的初始入口；角色持久化另由smoke_character_towns覆盖。
+				root.get_node("SaveManager").get("_character_towns").erase(cid)
 			global.set("current_character_id",cid)
 			global.set("player_spawn_override",Vector2(-1,-1))
-			var scene := (load(path) as PackedScene).instantiate() as Node2D
+			var scene := TownScenes.instantiate(path,int(entry[0]),1 if entry[2] == -1 else int(entry[2]),prefix == "SeriasRoom") as Node2D
 			manager.call("goto",scene,"room_test")
 			await settle()
 			check(current_scene == scene,"safe shared spawn %s %s" % [prefix,cid])
@@ -42,7 +47,8 @@ func run() -> void:
 			var container := scene.get_node("NpcContainer")
 			check(container.get_child_count() == 5,"one room NPC set "+prefix)
 			check(container.get_node("NPC_22/NameTag").text == "仓库","storage field name "+prefix)
-			check(scene.get_node("tile").has_node("RoomFloorFill"),"shared own floor fills lower viewport "+prefix)
+			check(not scene.get_node("tile").has_node("RoomFloorFill"),"no repeated room floor strip "+prefix)
+			check(scene.get_node("Camera2D").limit_top == -120 and scene.get_node("Camera2D").limit_bottom == 480,"complete 600px room view "+prefix)
 			# 真实公会进出：进入来源跨内部公会切区仍保留，重复回城门只触发一次。
 			var guild_row: Dictionary = scene.get("_area")["movable"][1]
 			var guild_rect: Array = guild_row["rect"]
@@ -57,16 +63,43 @@ func run() -> void:
 				gp.position = Vector2(879,345)
 				guild.call("_reset_walk_position")
 				await settle()
-			check(current_scene.scene_file_path == path,"guild returns to exact source room "+prefix+" "+cid)
+			check(current_scene.scene_file_path == path and int(current_scene.get("town_id")) == int(entry[0]),"guild returns to exact source room "+prefix+" "+cid)
 			scene = current_scene as Node2D
 			await settle()
 			var path_playing: String = audio.get("_bgm_current_path")
 			check(scene.get("INITIAL_BGM").has(path_playing) if prefix == "SeriasRoom" else path_playing == "res://main/scene/SeriasRoom/assets/shared/bgm/gate_new.ogg","room context BGM "+prefix)
 			var area: Dictionary = scene.get("_area")
 			var row: Dictionary = area["movable"][0]
-			var r: Array = row["rect"]
+			var actual: Rect2 = preload("res://common/TownArrival.gd")._portal_rect(scene,0,row)
+			var r: Array = [actual.position.x,actual.position.y,actual.size.x,actual.size.y]
+			check(actual.get_center() == Vector2(510,437),"all wrappers inherit edited shared exit "+prefix)
+			check(scene.call("_clamp_to_walk",actual.get_center()) == actual.get_center(),"edited exit corridor is reachable "+prefix)
 			var player: Node2D = scene.get("_player_instance")
-			player.position = scene.call("_clamp_to_walk",Vector2(float(r[0])+float(r[2])*0.5,float(r[1])+float(r[3])*0.5))
+			if prefix == "Elvengard":
+				# 刚落地即在回城门内也不能自动回弹，必须先离开门口重新激活。
+				scene.set("_room_exit_armed",false)
+				player.position = Vector2(float(r[0])+float(r[2])*0.5,float(r[1])+float(r[3])*0.5)
+				scene.call("_reset_walk_position")
+				scene.call("_on_exit_entered",player,row)
+				await settle()
+				check(current_scene == scene and not scene.get("_transitioning"),"arrival inside exit cannot bounce back "+cid)
+				player.position = Vector2(499,250)
+				scene.call("_reset_walk_position")
+				await settle()
+				check(scene.get("_room_exit_armed"),"exit arms after leaving doorway "+cid)
+				player.position = Vector2(float(r[0])+35,float(r[1])+float(r[3])*0.5)
+				scene.call("_reset_walk_position")
+				await settle()
+				check(current_scene == scene,"door side overlap does not return "+cid)
+				player.position = Vector2(actual.get_center().x,actual.position.y-30)
+				scene.call("_reset_walk_position")
+				await settle()
+				check(current_scene == scene,"body edge overlap does not return "+cid)
+				Input.action_press("down")
+				await create_timer(0.7).timeout
+				Input.action_release("down")
+			else:
+				player.position = scene.call("_clamp_to_walk",Vector2(float(r[0])+float(r[2])*0.5,float(r[1])+float(r[3])*0.5))
 			await settle()
 			var target_prefix := "Elvengard" if prefix == "SeriasRoom" else prefix
 			var aid := int(row["to"]["area"])

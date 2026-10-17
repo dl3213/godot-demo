@@ -1,162 +1,142 @@
+@tool
 class_name UserInfoWindow
 extends Control
-## 个人信息(M) 窗口：按 DNF 原版截图精确布局。三级 tab：角色 / 装扮·宠物 / 熟练度。
-## 「角色」页 = 三区块（基础/攻防/元素）ScrollContainer，数据来自玩家属性 API（get_attrs()）。
-## 图标静态写在 tscn（AtlasTexture SubResource），脚本只负责更新 Label 文本值。
-
-const TAB_PAGES := ["角色页", "装扮宠物页", "熟练度页"]
-
-# ── 截图精确属性定义 ──
-# 每项：[图标帧下标, 显示名, charkey, 值格式化]。charkey 为空则显示 0（占位）。
-# 图标帧下标对应 attr_icons_atlas.png 的 frames 数组（manifest v1）。
-
-## tscn 静态节点名 → 属性定义的映射（运行时更新 Label 文本）
-## ⚠️ PVF 键名陷阱（2026-09-23 考证）：DNF 的 `[physical attack]` / `[magical attack]` /
-## `[physical defense]` / `[magical defense]` 实际是**力量 / 智力 / 体力 / 精神**（4 维主属性），
-## **不是**物攻/魔攻/物防/魔防！真正的攻防用 `[equipment physical attack]` / `[separate attack]` 等键，
-## 那些只出现在**装备条目**上、不在角色 chr `initial_value` 里 → 故 Row_PATK/MATK/PDEF/MDEF 留空
-## charkey（显示 0，需后续从装备派生）。来源：PVF 参数对照表（多份独立资料 + 私服教程行内注释一致）。
+## 原生个人信息窗：静态节点，共享装备预览；属性只从玩家API读取。
+const TAB_PAGES := ["Character", "FashionPet", "Proficiency"]
+const FASHION_PARTS := ["hair", "cap", "face", "neck", "coat", "skin", "belt", "pants", "shoes"]
+## chr的physical/magical attack/defense是力量/智力/体力/精神，不能冒充装备攻防。
+## 未实现的装备派生属性留空；速度保留项目基础值，不伪装成百分比加成。
 const ROW_MAP := {
-	"Row_HP": [0, "HP", "HP MAX", ""],
-	"Row_MP": [1, "MP", "MP MAX", ""],
-	"Row_STR": [2, "力量", "physical attack", ""],
-	"Row_INT": [3, "智力", "magical attack", ""],
-	"Row_VIT": [4, "体力", "physical defense", ""],
-	"Row_SPL": [5, "精神", "magical defense", ""],
-	"Row_PATK": [6, "物理攻击", "", ""],
-	"Row_MATK": [7, "魔法攻击", "", ""],
-	"Row_IATK": [-2, "独立攻击力", "", ""],
-	"Row_PDEF": [8, "物理防御", "", ""],
-	"Row_MDEF": [9, "魔法防御", "", ""],
-	"Row_PCRIT": [10, "物理暴击", "", "%+.1f%%"],
-	"Row_MCRIT": [11, "魔法暴击", "", "%.1f%%"],
-	# 速度三项显示 DNF 内部基准值原数（非百分比加成；旧 `%+.1f%%` 会误显为 +850.0%）
-	"Row_ASPD": [12, "攻击速度", "attack speed", ""],
-	"Row_CSPD": [13, "施法速度", "cast speed", ""],
-	"Row_MSPD": [14, "移动速度", "move speed", ""],
-	"Row_RES": [15, "抗魔", "", ""],
-	"Row_HIT": [16, "命中率", "", "%+.1f%%"],
-	"Row_EVA": [17, "回避率", "", "%.1f%%"],
-	"Row_HPRE": [18, "HP恢复量", "", ""],
-	"Row_MPRE": [19, "MP恢复量", "MP regen speed", ""],
-	"Row_STUN": [20, "僵直度", "", ""],
-	"Row_RECO": [21, "硬直", "hit recovery", ""],
-	"Row_FIRE": [22, "火属性强化", "", "%+.0f"],
-	"Row_FIRER": [23, "火属性抗性", "", "%+.0f"],
-	"Row_ICE": [24, "冰属性强化", "", "%+.0f"],
-	"Row_ICER": [25, "冰属性抗性", "", "%+.0f"],
-	"Row_LIGHT": [26, "光属性强化", "", "%+.0f"],
-	"Row_LIGHTR": [27, "光属性抗性", "light resistance", "%+.0f"],
-	"Row_DARK": [28, "暗属性强化", "", "%+.0f"],
-	"Row_DARKR": [29, "暗属性抗性", "dark resistance", "%+.0f"],
+	"HP": ["HP MAX", ""], "MP": ["MP MAX", ""],
+	"STR": ["physical attack", ""], "INT": ["magical attack", ""],
+	"VIT": ["physical defense", ""], "SPR": ["magical defense", ""],
+	"PATK": ["", ""], "MATK": ["", ""], "IATK": ["", ""],
+	"PDEF": ["", ""], "MDEF": ["", ""],
+	"PCRIT": ["", "%.1f%%"], "MCRIT": ["", "%.1f%%"],
+	"ASPD": ["attack speed", ""], "CSPD": ["cast speed", ""],
+	"MSPD": ["move speed", ""], "RES": ["", ""],
+	"HIT": ["", "%.1f%%"], "EVA": ["", "%.1f%%"],
+	"HPRE": ["", ""], "MPRE": ["MP regen speed", ""],
+	"STUN": ["", ""], "RECO": ["hit recovery", ""],
+	"FIRE": ["", "%+.0f"], "FIRER": ["fire resistance", "%+.0f"],
+	"ICE": ["", "%+.0f"], "ICER": ["water resistance", "%+.0f"],
+	"LIGHT": ["", "%+.0f"], "LIGHTR": ["light resistance", "%+.0f"],
+	"DARK": ["", "%+.0f"], "DARKR": ["dark resistance", "%+.0f"],
 }
-
-@onready var _tab_buttons: Array[Button] = [%Tab角色, %Tab装扮宠物, %Tab熟练度]
-
 var _player: Node = null
-var _active_tab: int = -1
-
+var _active_tab := 0
+var _dragging := false
+var _drag_offset := Vector2.ZERO
+var _last_growtype := -1
 
 func _ready() -> void:
-	for i in _tab_buttons.size():
-		_tab_buttons[i].pressed.connect(_switch_tab.bind(i))
+	for i in 3: get_node("Tabs/Tab%d" % i).pressed.connect(_switch_tab.bind(i))
+	$TitleBar.gui_input.connect(_on_titlebar_gui)
+	$TitleBar/Close.pressed.connect(_close)
+	visibility_changed.connect(_on_visibility_changed)
+	if not Engine.is_editor_hint():
+		add_to_group("userinfo_windows")
+		get_viewport().size_changed.connect(_clamp_window)
 	_switch_tab(0)
 
-
-## 绑定玩家并填充属性面板。由 BasePlayerCharacter._find_userinfo_ui 调用。
 func setup(player: Node) -> void:
+	_disconnect_player()
 	_player = player
-	_build_attr_panel()
-	_build_fashion_slots()
+	$Character/Preview.player = player
+	$FashionPet/Preview.player = player
+	if is_instance_valid(_player):
+		_player.hp_changed.connect(_on_resource_changed)
+		_player.mp_changed.connect(_on_resource_changed)
+	refresh()
 
+func _disconnect_player() -> void:
+	if not is_instance_valid(_player): return
+	for event: StringName in [&"hp_changed", &"mp_changed"]:
+		if _player.is_connected(event, _on_resource_changed): _player.disconnect(event, _on_resource_changed)
 
-## refresh 别名：M 键打开时由 BasePlayerCharacter 调用，重刷属性（等级/装备变化后）。
+func _exit_tree() -> void:
+	_disconnect_player()
+
 func refresh() -> void:
-	_build_attr_panel()
+	if not is_node_ready() or not is_instance_valid(_player): return
+	_refresh_identity()
+	var attrs: Dictionary = _player.call("get_attrs")
+	for id: String in ROW_MAP:
+		var row := find_child("Row_" + id, true, false) as Control
+		var label := row.get_node("Value") as Label
+		var key: String = ROW_MAP[id][0]
+		var format: String = ROW_MAP[id][1]
+		if key.is_empty() or not attrs.has(key):
+			label.text = "—"
+			row.tooltip_text = "此项数据尚未接入"
+		else:
+			var value := float(attrs[key])
+			label.text = str(int(value)) if format.is_empty() else format % value
+			row.tooltip_text = "基础属性"
+	_refresh_vitals()
+	_refresh_equipment()
 
+func _refresh_identity() -> void:
+	var chr: Dictionary = _player.call("get_chr_attributes")
+	var names: Array = chr.get("growtype_names", [])
+	_last_growtype = int(_player.get("growtype_index"))
+	var job := str(names[clampi(_last_growtype,0,names.size()-1)]) if not names.is_empty() else ""
+	$Character/Identity/Name.text = str(names[0]) if not names.is_empty() else str(_player.get("character_id"))
+	$Character/Identity/Job.text = "[" + job + "]"
+	$Proficiency/Job.text = job
 
-## 切换显示第 i 页：仅当前页可见，选中 tab 金字+亮边框高亮。
-func _switch_tab(i: int) -> void:
-	if i == _active_tab or i < 0 or i >= TAB_PAGES.size():
-		return
-	_active_tab = i
-	for k in TAB_PAGES.size():
-		var page := get_node_or_null(TAB_PAGES[k]) as Control
-		if page != null:
-			page.visible = k == i
-		var selected := k == i
-		_tab_buttons[k].add_theme_color_override("font_color",
-			Color(0.91, 0.8, 0.49) if selected else Color(0.62, 0.55, 0.4))
-		var sb := StyleBoxFlat.new()
-		sb.bg_color = Color(0.16, 0.19, 0.25) if selected else Color(0.13, 0.12, 0.11)
-		sb.border_color = Color(0.85, 0.72, 0.42) if selected else Color(0.35, 0.3, 0.22)
-		sb.set_border_width_all(1)
-		sb.set_corner_radius_all(2)
-		for state in ["normal", "hover", "pressed"]:
-			_tab_buttons[k].add_theme_stylebox_override(state, sb)
+func _refresh_vitals() -> void:
+	if not is_instance_valid(_player): return
+	for id: String in ["HP", "MP"]:
+		var key := id.to_lower()
+		var row := find_child("Row_" + id, true, false)
+		row.get_node("Value").text = "%d/%d" % [int(_player.call("get_"+key)), int(_player.call("get_"+key+"_max"))]
 
+func _refresh_equipment() -> void:
+	var config: Dictionary = _player.get("_equipment_config")
+	var base: String = _player.get("_packed_prefix")
+	for part: String in FASHION_PARTS + ["weapon"]:
+		var path := "Character/Weapon" if part == "weapon" else "FashionPet/Slots/" + part
+		var slot := get_node(path) as Control
+		var item: Dictionary = config.get(part, {})
+		slot.get_node("Icon").texture = EquipIconLoader.make_icon_auto(base,item) if not item.is_empty() else null
+		slot.tooltip_text = str(item.get("name", "空槽"))
 
-## 关闭钮：隐藏窗口（编辑器内不响应）。
-func _on_close_pressed() -> void:
-	if Engine.is_editor_hint():
-		return
-	visible = false
+func _on_resource_changed(_old: float, _value: float, _maximum: float) -> void:
+	_refresh_vitals()
 
+func _switch_tab(index: int) -> void:
+	_active_tab = clampi(index,0,2)
+	for i in 3:
+		get_node(TAB_PAGES[i]).visible = i == _active_tab
+		get_node("Tabs/Tab%d" % i).set_pressed_no_signal(i == _active_tab)
 
-## 读取玩家基础属性（经玩家属性 API，数据源 chr_attributes.initial_value）。
-## 返回 { charkey: value }。
-func _read_attrs() -> Dictionary:
-	if _player == null or not _player.has_method("get_attrs"):
-		return {}
-	return _player.get_attrs()
+func _process(_delta: float) -> void:
+	if not Engine.is_editor_hint() and is_visible_in_tree() and is_instance_valid(_player):
+		if int(_player.get("growtype_index")) != _last_growtype: _refresh_identity()
 
+func _on_visibility_changed() -> void:
+	if is_visible_in_tree(): refresh()
+	else: _dragging = false
 
-## 更新「角色」页属性面板：找到 tscn 静态 Row_* 节点，更新 Label 文本。
-func _build_attr_panel() -> void:
-	var attrs := _read_attrs()
-	for row_name in ROW_MAP:
-		var def: Array = ROW_MAP[row_name]
-		_update_row_label(row_name, def, attrs)
+func _close() -> void:
+	if not Engine.is_editor_hint(): hide()
 
+func _input(event: InputEvent) -> void:
+	if Engine.is_editor_hint() or not is_visible_in_tree(): return
+	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and not event.pressed: _dragging = false
+	if event is InputEventKey and event.keycode == KEY_ESCAPE and event.pressed:
+		_close()
+		get_viewport().set_input_as_handled()
 
-## 找到指定 Row 节点下的 Name/Value 标签，更新属性名+值文本。
-func _update_row_label(row_name: String, def: Array, attrs: Dictionary) -> void:
-	if def.size() < 4:
-		return
-	var attr_name: String = def[1]
-	var attr_key: String = def[2]
-	var fmt: String = def[3]
-	if attr_name.is_empty() and attr_key.is_empty():
-		return
-	var val := 0.0
-	if not attr_key.is_empty():
-		val = float(attrs.get(attr_key, 0.0))
-	var val_str: String
-	if fmt.is_empty():
-		val_str = str(int(val))
-	else:
-		val_str = fmt % val
-	var row := find_child(row_name, true, false) as HBoxContainer
-	if row == null:
-		return
-	var name_label := row.get_node_or_null("Name") as Label
-	if name_label != null:
-		name_label.text = attr_name
-	var value_label := row.get_node_or_null("Value") as Label
-	if value_label != null:
-		value_label.text = val_str
+func _on_titlebar_gui(event: InputEvent) -> void:
+	if Engine.is_editor_hint(): return
+	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
+		_dragging = event.pressed
+		_drag_offset = get_global_mouse_position() - global_position
+	elif event is InputEventMouseMotion and _dragging:
+		global_position = get_global_mouse_position() - _drag_offset
+		_clamp_window()
 
-
-# ── 装扮·宠物页 ──
-var _fashion_slots: Dictionary = {}
-
-
-func _build_fashion_slots() -> void:
-	_fashion_slots.clear()
-	var page := get_node_or_null("装扮宠物页") as Control
-	if page == null:
-		return
-	for child in page.get_children():
-		if child is Control and child.name.begins_with("FashionSlot_"):
-			child.queue_free()
-	# TODO: profile_base 若含九宫格标签，需补充 FASHION_SLOT_POS 对齐
+func _clamp_window() -> void:
+	global_position = global_position.clamp(Vector2.ZERO,(get_viewport_rect().size-size).max(Vector2.ZERO))

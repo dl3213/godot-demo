@@ -165,6 +165,8 @@ var _skills_json_loaded: bool = false
 var _hotbar_json: Dictionary = {}        # {职业}_hotbar.json 缓存（快捷栏 action 名 → skill key）
 var _hotbar_json_loaded: bool = false
 var _audio_map: Dictionary = {}          # config/dnf_audio_map.json 的 sounds（DNF audio.xml id → 本工程 ogg 文件名）
+var _animation_audio_events: Dictionary = {}
+var _last_skill_audio_frame := ""
 var _audio_map_loaded: bool = false
 # 蓄力技能（拔刀斩）：按下技能键进入蓄力（播前段动画并停在 hold 帧，聚光循环），
 # 松开技能键后从 release_from 帧继续播（拔刀 + 刀身特效）。空 = 未蓄力。
@@ -275,7 +277,7 @@ const DASH_SOUND_PATH: String = "res://assets/dnf/common/sound/pub_run_01.ogg"  
 # 通用跳跃音效（common/sound/，所有角色共用）
 const JUMP_SOUND_PATH: String = "res://assets/dnf/common/sound/pub_landing_01.ogg"    # 起跳
 const LANDING_SOUND_PATH: String = "res://assets/dnf/common/sound/pub_landing_02.ogg" # 落地
-var _equip_ui: Control = null          # 装备栏 UI（优先 DnfInventoryWindow，兜底旧 EquipPanel；I 键 toggle）
+var _equip_ui: Control = null          # 三职业共享 DnfInventoryWindow；I键开关
 var _userinfo_ui: Control = null       # 个人信息窗口（UserInfoWindow；M 键 toggle）
 var _skillshop_ui: Control = null      # 技能栏窗口（SkillShopWindow；K 键 toggle）
 var _move_sfx_blocked_until_ms: int = 0    # 落地音效播放期间抑制移动音效（避免落地+走路声叠响）
@@ -520,7 +522,7 @@ func _setup() -> void:
 	# 玩家受击判定区（BoxPainter/DamageBoxes/HurtArea, layer32/mask8）：被敌人攻击盒命中 → 扣血/硬直/闪红
 	var hurt_box := _hurt_box_node()
 	if hurt_box and not hurt_box.damage_received.is_connected(_on_damage_received):
-		hurt_box.damage_received.connect(_on_damage_received)
+		hurt_box.damage_received.connect(_on_damage_received, CONNECT_DEFERRED)
 	# 攻击命中反馈：敌人 HurtBox 侧命中后回调本盒 hit_landed → 播命中音效（各职业 _get_attack_hit_sfx_paths）
 	var atk_box := _attack_box_node()
 	if atk_box and not atk_box.hit_landed.is_connected(_on_attack_landed):
@@ -617,7 +619,7 @@ func _update_move_sfx(state: State) -> void:
 
 ## 装备栏 UI 的**节点名**（EquipmentUI 下）。**单一事实源（2026-10-02 用户要求）**：
 ## 由角色类显式声明，不再"先找新窗口、找不到再退旧面板"的静默回退。
-## 男鬼 = DnfInventory（新窗口）；女鬼/女枪尚未接入新窗口 → 各自覆盖为 EquipPanel（见子类）。
+## 三职业均静态挂同一个 DnfInventoryWindow 场景，不再保留旧面板回退。
 func _equip_ui_node_name() -> String:
 	return "DnfInventory"
 
@@ -636,7 +638,7 @@ func _find_equip_ui() -> void:
 		return
 	_equip_ui.visible = false
 	if _equip_ui.has_method("setup"):
-		_equip_ui.setup(self)  # 构建槽位（不刷新：此时 _apply_config 尚未注入装备配置）
+		_equip_ui.setup(self)  # 装备配置已注入；绑定共享物品窗口
 
 
 ## 查找挂在 EquipmentUI 下的个人信息窗口（UserInfo），绑定后调 setup。
@@ -1053,7 +1055,7 @@ func _sync_body_shape() -> void:
 	var col := get_node_or_null("BodyShape") as CollisionShape2D
 	if col == null or animated_sprite == null:
 		return
-	var key := "%s/%d" % [animated_sprite.animation, animated_sprite.frame]
+	var key := "%s/%d/%s" % [animated_sprite.animation, animated_sprite.frame, animated_sprite.flip_h]
 	if key == _body_shape_key:
 		return
 	var rect := _body_box_rect(_anim_clips_anim(), _anim_clips_frame())
@@ -1847,6 +1849,8 @@ func _get_skill_effect_variant(_skill: SkillData) -> String:
 ## 技能音效：_skills.json 的 sound 字段（effect 音效 ogg），AudioManager.sfx 事件播放。
 ## ⚠️ 若该技能配了 `segment_sounds`（按段音效）→ 此处**不播**，改由 `_play_segment_sfx()` 在每段开始时播。
 func _play_skill_sfx(skill_key: String) -> void:
+	if _skill_uses_frame_audio():
+		return
 	var entry: Variant = _get_skills_json().get(skill_key)
 	if not (entry is Dictionary):
 		return
@@ -1864,6 +1868,8 @@ func _play_skill_sfx(skill_key: String) -> void:
 ## 条目可以是**字符串**（固定 ogg）或**字符串数组**（候选池，随机取一，对应 DNF audio.xml 的 `RANDOM` 组）。
 ## 未配 `segment_sounds` 的技能不播（继续走单曲 `sound`，见 `_play_skill_sfx`）。
 func _play_segment_sfx(seg: int) -> void:
+	if _skill_uses_frame_audio():
+		return
 	if current_skill_data == null:
 		return
 	var entry: Variant = _get_skills_json().get(current_skill_data.skill_id)
@@ -1925,7 +1931,8 @@ func _play_skill_cast_sfx(skill_key: String) -> void:
 	var base: String = get_script().resource_path.get_base_dir()
 	var cs: Variant = (entry as Dictionary).get("cast_sound")
 	if cs is String and cs != "":
-		_emit_skill_audio(base.path_join("sound/effect/") + cs, 0.0, false)
+		if not _frame_audio_contains_file(cs):
+			_emit_skill_audio(base.path_join("sound/effect/") + cs, 0.0, false)
 	var cv: Variant = (entry as Dictionary).get("cast_voice")
 	var vname := ""
 	if cv is String:
@@ -1933,7 +1940,8 @@ func _play_skill_cast_sfx(skill_key: String) -> void:
 	elif cv is Array and not (cv as Array).is_empty():
 		vname = String((cv as Array)[randi() % (cv as Array).size()])
 	if vname != "":
-		_emit_skill_audio(base.path_join("sound/char/") + vname, -8.0, true)
+		if not _frame_audio_contains_file(vname):
+			_emit_skill_audio(base.path_join("sound/char/") + vname, -8.0, true)
 
 
 ## config/dnf_audio_map.json 懒加载（DNF audio.xml 的 id → 本工程 ogg 文件名）；缺失/坏文件 → 空
@@ -1942,9 +1950,56 @@ func _get_audio_map() -> Dictionary:
 		return _audio_map
 	_audio_map_loaded = true
 	var d: Dictionary = ConfigStore.read_dict("res://config/dnf_audio_map.json")
+	_animation_audio_events = d.get("events", {})
 	if d.get("sounds") is Dictionary:
 		_audio_map = d.get("sounds")
 	return _audio_map
+
+
+## 只消费逐帧核对过的原生技能音；不按文件名猜测时刻或把别套动画硬贴过来。
+func _skill_uses_frame_audio() -> bool:
+	if current_skill_data == null:
+		return false
+	return _anim_clips_data.get(String(animated_sprite.animation), {}).has("sounds")
+
+
+func _frame_audio_contains_file(file: String) -> bool:
+	_get_audio_map()
+	for anim: String in _skill_anim_queue:
+		var sounds: Dictionary = _anim_clips_data.get(anim, {}).get("sounds", {})
+		for ids: Array in sounds.values():
+			for id: String in ids:
+				for event: Dictionary in _animation_audio_events.get(id, []):
+					if event.get("file", "") == file:
+						return true
+	return false
+
+
+func _play_skill_frame_audio() -> void:
+	if Engine.is_editor_hint() or current_state != State.SkillActive or current_skill_data == null:
+		return
+	var anim := String(animated_sprite.animation)
+	var key := "%s:%s" % [anim, animated_sprite.frame]
+	if key == _last_skill_audio_frame:
+		return
+	_last_skill_audio_frame = key
+	var sounds: Dictionary = _anim_clips_data.get(anim, {}).get("sounds", {})
+	_get_audio_map()
+	for id: String in sounds.get(str(animated_sprite.frame), []):
+		var candidates: Array = _animation_audio_events.get(id, [])
+		if candidates.is_empty():
+			push_warning("技能帧音效 ID 未解析：%s/%s %s" % [anim, animated_sprite.frame, id])
+			continue
+		var total := 0.0
+		for event: Dictionary in candidates:
+			total += float(event.get("weight", 1.0))
+		var pick := randf() * total
+		for event: Dictionary in candidates:
+			pick -= float(event.get("weight", 1.0))
+			if pick <= 0.0:
+				var voice: bool = event.get("channel", "sfx") == "voice"
+				_emit_skill_audio(str(event.file), -8.0 if voice else 0.0, voice)
+				break
 
 
 ## 按槽位触发技能：子类 _get_skill_key 决定技能，缺 SkillData 时从 {职业}_skills.json 构建
@@ -2373,6 +2428,7 @@ func _refresh_anim_speed() -> void:
 
 
 func _play_animation(state: State) -> void:
+	_last_skill_audio_frame = ""
 	# 默认动画名 = 状态名（枚举成员名即动画名）；state_animations 配置可覆盖
 	var state_name := _state_name(state)
 	var anim_name: String = _state_animations.get(state_name, state_name)
@@ -2404,6 +2460,7 @@ func _play_animation(state: State) -> void:
 			anim_name = found
 		# 未找到则跳过播放（保持当前帧，防御空动画）
 	# 动画倍速 = 跳跃/后跳匹配（Jump/Backstep）× 攻击速度加成（攻击/技能状态）
+	_play_skill_frame_audio()  # 同名动画重播首帧可能不触发 frame_changed。
 	# 经 _set_anim_speed 统一写入：内部再乘 hit stop 冻结因子（冻结期间为 0）
 	_set_anim_speed(_jump_speed_scale(anim_name, state) * _attack_speed_scale(state))
 	var attack_states := _get_attack_states()
@@ -2523,11 +2580,10 @@ func _on_level_up(new_level: int) -> void:
 # ============================================================================
 
 func _on_animated_frame_changed() -> void:
-	_sync_body_shape()   # 身体形状（角色物理形状 BodyShape）随动画帧更新
-	# 受击判定区形状不用管：BoxPainter 每次推送时自会驱动它自己的 HitArea/HurtArea
+	_sync_body_shape()
 	var anim_name := animated_sprite.animation
 	var local_frame := animated_sprite.frame
-	_update_attack_hitbox(anim_name, local_frame)  # 攻击帧内激活攻击盒（见下）
+	_update_attack_hitbox(anim_name, local_frame)
 	var start_frame: int = anim_start_frames.get(anim_name, 0)
 	# 非连续帧动画：实际 body 帧号从精确序列取（如 113,114,115,116,118...）
 	var seq: Array = anim_frame_seq.get(anim_name, [])
@@ -2555,6 +2611,7 @@ func _on_animated_frame_changed() -> void:
 	_fx_dnf_k = _ref_center
 	if _clip_pos is Array and _clip_pos.size() >= 2:
 		_fx_dnf_k += Vector2(float(_clip_pos[0]), float(_clip_pos[1]))
+	_play_skill_frame_audio()
 	for _n in _effect_nodes:
 		if is_instance_valid(_n) and _n.visible:
 			_apply_effect_offset(_n)  # 身体换帧→特效同步（随武器挥动）
@@ -2772,7 +2829,7 @@ func _get_equip_db() -> Dictionary:
 func switch_equip_part(part_name: String, equip_id: String) -> void:
 	if not _use_equip:
 		return
-	if not _equipment_config.has(part_name):
+	if not _get_equip_db().has(part_name):
 		push_error("不存在的装扮位: " + part_name)
 		return
 	if equip_id.is_empty():
@@ -2796,6 +2853,8 @@ func switch_equip_part(part_name: String, equip_id: String) -> void:
 		_on_animated_frame_changed()
 	if _equip_ui and _equip_ui.has_method("refresh"):
 		_equip_ui.refresh()  # 装扮栏同步刷新当前穿戴图标
+	if _userinfo_ui and _userinfo_ui.has_method("refresh"):
+		_userinfo_ui.refresh()
 
 
 ## 背包装备入口：运行时换装 + 把当前穿戴配置写回 {职业}.json 的 config.equipment 节。

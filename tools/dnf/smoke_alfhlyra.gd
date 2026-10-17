@@ -1,5 +1,7 @@
 extends SceneTree
 
+const TownScenes := preload("res://common/TownScenes.gd")
+
 var fails := 0
 var cfg: Dictionary
 var manifest: Dictionary
@@ -33,11 +35,11 @@ func run() -> void:
 	var runtime_script: Script
 	for aid in 6:
 		var path := "res://main/scene/Alfhlyra/Alfhlyra%s.tscn" % ("" if aid == 0 else "_area%d" % aid)
-		var packed := load(path) as PackedScene
+		var packed := TownScenes.instantiate(path)
 		check(packed != null, "load area%d" % aid)
 		if packed == null:
 			continue
-		var scene := packed.instantiate()
+		var scene := packed
 		runtime_script = scene.get_script()
 		global.set("player_spawn_override", Vector2(-1, -1))
 		scene_manager.call("goto", scene, "alfhlyra_area%d" % aid)
@@ -71,7 +73,7 @@ func run() -> void:
 				var col := exit.get_child(0) as CollisionShape2D
 				var r: Array = row["rect"]
 				check((col.shape as RectangleShape2D).size == Vector2(r[2], r[3]), "PVF exit dimensions area%d row%d" % [aid, i])
-				check(col.position == Vector2(r[0]+r[2]*0.5, r[1]+r[3]*0.5), "PVF exit origin area%d row%d" % [aid, i])
+				check(col.position == (Vector2(510,437) if aid == 1 and i == 0 else Vector2(r[0]+r[2]*0.5, r[1]+r[3]*0.5)), "PVF exit origin area%d row%d" % [aid, i])
 			var raw: Array = content["town_movable"][i]
 			check(row["rect"] == raw.slice(0, 4), "original PVF rectangle area%d row%d" % [aid, i])
 			check(int(row["to"]["town"]) == int(raw[4]) and int(row["to"]["area"]) == int(raw[5]), "original PVF target area%d row%d" % [aid, i])
@@ -82,7 +84,8 @@ func run() -> void:
 			for candidate in area["movable"]:
 				if int(candidate["to"]["town"]) == -1:
 					row = candidate
-			var rect: Array = row["rect"]
+			var actual: Rect2 = preload("res://common/TownArrival.gd")._portal_rect(scene,(preload("res://common/TownArrival.gd").describe(scene).data.movable as Array).find(row),row)
+			var rect: Array = [actual.position.x,actual.position.y,actual.size.x,actual.size.y]
 			player.position = scene.call("_clamp_to_walk", Vector2(rect[0]+rect[2]*0.5, rect[1]+rect[3]*0.5))
 			await settle()
 			check(current_scene == scene, "dungeon placeholder does not change scene area%d" % aid)
@@ -94,17 +97,18 @@ func run() -> void:
 			if int(row["to"]["town"]) != 4:
 				continue
 			var aid := int(source["id"])
-			var packed := load("res://main/scene/Alfhlyra/Alfhlyra%s.tscn" % ("" if aid == 0 else "_area%d" % aid)) as PackedScene
-			var scene := packed.instantiate()
+			var packed := TownScenes.instantiate(TownScenes.path_for(4,aid),4,aid)
+			var scene := packed
 			scene_manager.call("goto", scene, "source")
 			await settle()
 			var player: Node2D = scene.get("_player_instance")
-			var rect: Array = row["rect"]
+			var actual: Rect2 = preload("res://common/TownArrival.gd")._portal_rect(scene,(preload("res://common/TownArrival.gd").describe(scene).data.movable as Array).find(row),row)
+			var rect: Array = [actual.position.x,actual.position.y,actual.size.x,actual.size.y]
 			player.position = scene.call("_clamp_to_walk", Vector2(rect[0]+rect[2]*0.5, rect[1]+rect[3]*0.5))
 			await settle()
 			check(int(current_scene.get("area_id")) == int(row["to"]["area"]), "directed connection %d to %d" % [aid, int(row["to"]["area"])])
 			var arrival: Node2D = current_scene.get("_player_instance")
-			check(arrival.position.distance_to(Vector2(row["land"][0], row["land"][1])) < 0.1, "connection landing %d" % aid)
+			check(current_scene.has_meta("town_arrival") and int(current_scene.get_meta("town_arrival").from_area) == aid, "connection lands at corresponding return portal %d" % aid)
 	# Trigger the real Area2D at the Elvengard entrance, then return through the real exit.
 	var elven := (load("res://main/scene/Elvengard/Elvengard.tscn") as PackedScene).instantiate()
 	global.set("player_spawn_override", Vector2(cfg["entry_from"]["return_spawn"][0], cfg["entry_from"]["return_spawn"][1]))
@@ -123,7 +127,7 @@ func run() -> void:
 		check(current_scene.get_script() == elven.get_script() if is_instance_valid(elven) else current_scene.scene_file_path.ends_with("Elvengard.tscn"), "area5 real trigger returns Elvengard")
 		check(current_scene.scene_file_path.ends_with("Elvengard.tscn"), "return scene path")
 		var returning: Node2D = current_scene.get("_player_instance")
-		check(returning.position == Vector2(cfg["entry_from"]["return_spawn"][0], cfg["entry_from"]["return_spawn"][1]), "return landing safe")
+		check(current_scene.has_meta("town_arrival") and int(current_scene.get_meta("town_arrival").portal) == 3, "return landing at Elvengard Alfhlyra portal")
 	# Character swaps keep the town, position, and exits while rebinding the HUD/player reference.
 	var main_scene := (load("res://main/scene/Alfhlyra/Alfhlyra.tscn") as PackedScene).instantiate()
 	scene_manager.call("goto", main_scene, "alfhlyra")

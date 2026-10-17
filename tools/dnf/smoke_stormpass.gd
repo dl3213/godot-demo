@@ -1,5 +1,7 @@
 extends SceneTree
 
+const TownScenes := preload("res://common/TownScenes.gd")
+
 var fails := 0
 var manager: Node
 var global: Node
@@ -19,13 +21,14 @@ func settle() -> void:
 func enter(aid: int) -> Node2D:
 	global.set("player_spawn_override",Vector2(-1,-1))
 	var path := "res://main/scene/StormPass/StormPass%s.tscn" % ("" if aid==0 else "_area%d" % aid)
-	var scene := (load(path) as PackedScene).instantiate() as Node2D
+	var scene := TownScenes.instantiate(path) as Node2D
 	manager.call("goto",scene,"stormpass" if aid==0 else "stormpass_area%d" % aid)
 	await settle()
 	return scene
 
 func step_into(scene: Node2D, row: Dictionary) -> void:
-	var r: Array=row["rect"]
+	var actual: Rect2 = preload("res://common/TownArrival.gd")._portal_rect(scene,(preload("res://common/TownArrival.gd").describe(scene).data.movable as Array).find(row),row)
+	var r: Array = [actual.position.x,actual.position.y,actual.size.x,actual.size.y]
 	var player: Node2D=scene.get("_player_instance")
 	var target := Vector2(r[0]+r[2]*0.5,r[1]+r[3]*0.5)
 	var col := player.get_node("BodyShape") as CollisionShape2D
@@ -36,6 +39,8 @@ func step_into(scene: Node2D, row: Dictionary) -> void:
 		var candidate := (target-center).clamp(wr.position,wr.end)
 		var d := candidate.distance_squared_to(target-center)
 		if d<distance:best=candidate;distance=d
+	if scene.has_method("_clear_spawn_from_exits"):
+		best = scene.call("_clamp_to_walk",target)
 	player.position=best
 	if scene.has_method("_reset_walk_position"):
 		scene.call("_reset_walk_position")
@@ -112,7 +117,7 @@ func run() -> void:
 			if int(row["to"]["town"])!=5:continue
 			var scene := await enter(int(area["id"]))
 			await step_into(scene,row)
-			check(current_scene.scene_file_path.contains("StormPass") and int(current_scene.get("area_id"))==int(row["to"]["area"]),"real internal exit %d to %d" % [area["id"],row["to"]["area"]])
+			check((current_scene.scene_file_path.contains("StormPass") or (current_scene.scene_file_path == TownScenes.ROOM_PATH and current_scene.get("town_id") == 5)) and int(current_scene.get("area_id"))==int(row["to"]["area"]),"real internal exit %d to %d" % [area["id"],row["to"]["area"]])
 			links+=1
 	print("INTERNAL links=",links)
 	var scene := await enter(0)

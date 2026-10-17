@@ -19,7 +19,7 @@ extends SceneTree
 const SCENES := {
 	0: "res://main/scene/WestCoast/WestCoast.tscn",
 	1: "res://main/scene/WestCoast/WestCoast_area1.tscn",
-	2: "res://main/scene/WestCoast/WestCoast_area2.tscn",
+	2: "res://main/scene/SeriasRoom/SharedSeriasRoom.tscn",
 	3: "res://main/scene/WestCoast/WestCoast_area3.tscn",
 	4: "res://main/scene/WestCoast/WestCoast_area4.tscn",
 	5: "res://main/scene/WestCoast/WestCoast_area5.tscn",

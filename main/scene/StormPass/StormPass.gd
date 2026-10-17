@@ -1,4 +1,7 @@
 extends Node2D
+
+const TownScenes := preload("res://common/TownScenes.gd")
+const TownArrival := preload("res://common/TownArrival.gd")
 # 斯顿雪域四区：原生map/manifest建内容，config维护行走与相机，tscn保留编辑器摆位。
 # 2026-10-14截图返修：雪地224列宽/120行距，160高图片重叠40px；扩展首行world320。
 # 主区恢复PVF七个行走矩形，悬崖空隙不可走；相机独立按原游戏取景范围夹取。
@@ -67,7 +70,7 @@ const HENDON_AREA8_SCENE := "res://main/scene/HendonMyre/HendonMyre_area8.tscn"
 const HENDON_AREAS_CONFIG_PATH := "res://config/hendonmyre_areas.json"
 const AREA_SCENES: Dictionary = {
 	0: "res://main/scene/StormPass/StormPass.tscn",
-	1: "res://main/scene/StormPass/StormPass_area1.tscn",
+	1: "res://main/scene/SeriasRoom/SharedSeriasRoom.tscn",
 	2: "res://main/scene/StormPass/StormPass_area2.tscn",
 	3: "res://main/scene/StormPass/StormPass_area3.tscn",
 }
@@ -873,29 +876,7 @@ func _play_entering_title() -> void:
 	if cut_img == null or ttl_img == null:
 		push_warning("StormPass: 进城插画/标题读取失败（A9 不显示）")
 		return
-	var layer := CanvasLayer.new()
-	layer.name = "EnteringTitle"
-	layer.layer = 90
-	var cut := TextureRect.new()
-	cut.texture = ImageTexture.create_from_image(cut_img)
-	cut.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	cut.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	cut.set_anchors_preset(Control.PRESET_FULL_RECT)
-	layer.add_child(cut)
-	var ttl := TextureRect.new()
-	ttl.texture = ImageTexture.create_from_image(ttl_img)
-	ttl.set_anchors_preset(Control.PRESET_CENTER_TOP)
-	layer.add_child(ttl)
-	add_child(layer)
-	cut.modulate.a = 0.0
-	ttl.modulate.a = 0.0
-	var tw := layer.create_tween()
-	tw.tween_property(cut, "modulate:a", 1.0, 0.35)
-	tw.parallel().tween_property(ttl, "modulate:a", 1.0, 0.35)
-	tw.tween_interval(1.4)
-	tw.tween_property(cut, "modulate:a", 0.0, 0.5)
-	tw.parallel().tween_property(ttl, "modulate:a", 0.0, 0.5)
-	tw.tween_callback(layer.queue_free)
+	preload("res://main/scene/TownEntering.gd").show_on(self, ImageTexture.create_from_image(cut_img), ImageTexture.create_from_image(ttl_img))
 
 
 ## ── T0-9：出口框架（config movable → 运行期 Area2D + exit_action 分发；HendonMyre 逐款范式）──
@@ -1131,6 +1112,8 @@ static func exit_action(exit: Dictionary) -> String:
 
 
 func _on_exit_body_entered(body: Node, row: Dictionary) -> void:
+	if not TownArrival.is_touching_portal(self,body,row):
+		return
 	# 护栏：防重入 + 只认自家玩家（HendonMyre._on_exit_body_entered 同款前两查；
 	# 第三查 = 0.15s 延迟接线，见 _setup_exits）
 	if body != _player_instance or _transitioning:
@@ -1223,12 +1206,12 @@ func _goto_area(row: Dictionary) -> void:
 	else:
 		# A9：三级全空 → 不写 override 走目标区默认出生点，绝不猜坐标
 		push_warning("StormPass: area%d 落点缺失（行无 land、目标无 spawn、无门行可推，A9）→ 走目标区默认出生点" % aid)
-	var packed := ResourceLoader.load(path, "PackedScene", ResourceLoader.CACHE_MODE_IGNORE) as PackedScene
+	var packed := TownScenes.instantiate(path,5,aid)
 	if packed == null:
 		push_warning("StormPass: 目标区场景加载失败，goto 未执行 → " + path)
 		_transitioning = false
 		return
-	SceneManager.goto(packed.instantiate(), _area_scene_id(aid))
+	SceneManager.goto(packed, _area_scene_id(aid))
 
 
 ## scene_id（area0="stormpass" / areaN="stormpass_area{N}"——HendonMyre._area_scene_id 同约定）

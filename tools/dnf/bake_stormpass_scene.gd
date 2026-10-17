@@ -27,7 +27,7 @@ extends SceneTree
 
 ## ⚠️ P1 只烘 area1/2/3；area0（StormPass.tscn）永不重烘焙（用户编辑器微调定稿）。
 const SCENES := {
-	1: "res://main/scene/StormPass/StormPass_area1.tscn",
+	1: "res://main/scene/SeriasRoom/SharedSeriasRoom.tscn",
 	2: "res://main/scene/StormPass/StormPass_area2.tscn",
 	3: "res://main/scene/StormPass/StormPass_area3.tscn",
 }
@@ -55,6 +55,7 @@ func _initialize() -> void:
 
 
 func _bake_one(aid: int, tscn: String) -> bool:
+	if aid == 1: return true # 房间只在唯一共享场景编辑
 	var ps: PackedScene = load(tscn)
 	if ps == null:
 		print("BAKE FAIL area%d: tscn 加载失败 %s" % [aid, tscn])

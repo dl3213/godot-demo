@@ -10,6 +10,7 @@ func _initialize() -> void:
 	for package in PACKAGES:
 		if not OS.get_cmdline_user_args().is_empty() and not OS.get_cmdline_user_args().has(package): continue
 		for aid in int(PACKAGES[package]):
+			if package == "Slough" and aid == 3: continue # 房间只有SharedSeriasRoom一份
 			var path := "res://main/scene/%s/%s%s.tscn" % [package,package,"" if aid == 0 else "_area%d" % aid]
 			var packed := load(path) as PackedScene
 			if packed == null:

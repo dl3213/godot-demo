@@ -62,11 +62,6 @@ z_index = -35
 [node name="tile" type="Node2D" parent="." unique_id=608966911]
 z_index = -30
 
-[node name="RoomFloorFill" type="Sprite2D" parent="tile" unique_id=248883523]
-position = Vector2(-29, 480)
-texture = null
-centered = false
-
 [node name="closeback" type="Node2D" parent="." unique_id=427896588]
 z_index = -20
 
@@ -5743,15 +5738,16 @@ horizontal_alignment = 1
 [node name="PlayerContainer" type="Node2D" parent="." unique_id=1052440320]
 
 [node name="Camera2D" type="Camera2D" parent="." unique_id=1865405669]
-position = Vector2(560, 300)
+position = Vector2(560, 180)
 position_smoothing_enabled = true
 position_smoothing_speed = 8.0
 
 [node name="ExitArea_0" type="Area2D" parent="." unique_id=2027545076]
 collision_layer = 0
+metadata/arrival_side = "up"
 
 [node name="@CollisionShape2D@2" type="CollisionShape2D" parent="ExitArea_0" unique_id=1742283292]
-position = Vector2(499.5, 336)
+position = Vector2(510, 437)
 shape = SubResource("RectangleShape2D_efyoy")
 
 [node name="ExitArea_1" type="Area2D" parent="." unique_id=1396994160]

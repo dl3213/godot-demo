@@ -3885,7 +3885,98 @@ class EquipImgPathsTool:
         return inserted
 
 
+class InjectAnimSoundsTool:
+    """原生 .ani 帧级音效 → 主 JSON anim_clips.sounds；只接帧数完全一致的技能动画。"""
+
+    @staticmethod
+    def replace_clip(text, name, change):
+        start = text.index('"anim_clips"')
+        match = re.search(r'"' + re.escape(name) + r'"\s*:\s*\{', text[start:])
+        if not match:
+            raise ValueError(f"找不到动画 {name}")
+        begin = start + match.end() - 1
+        clip, length = json.JSONDecoder().raw_decode(text[begin:])
+        change(clip)
+        block = json.dumps(clip, ensure_ascii=False, indent='\t')
+        block = block.replace('\n', '\n\t\t')
+        return text[:begin] + block + text[begin + length:]
+
+    @staticmethod
+    def run(argv):
+        import xml.etree.ElementTree as ET
+        parser = argparse.ArgumentParser()
+        parser.add_argument('--client-root', default='C:/Workspace/game/70宽屏燃梦/70宽屏燃梦')
+        parser.add_argument('chars', nargs='*')
+        args = parser.parse_args(argv)
+        chars = args.chars or ['GhostKnight_male', 'GhostKnight_female', 'Gunner_female']
+        # 与城镇同一份 70 客户端；不使用历史工具的另一客户端默认值。
+        xml = ET.parse(os.path.join(args.client_root, 'audio.xml')).getroot()
+        entries = {e.get('ID'): e for e in xml.iter() if e.get('ID')}
+        def resolve(ident, seen=()):
+            if ident in seen or ident not in entries:
+                raise ValueError(f'音效 ID 缺失或递归 {ident}')
+            element = entries[ident]
+            if element.tag == 'EFFECT':
+                path = element.get('FILE', '').replace('\\', '/').lower()
+                if not path:
+                    raise ValueError(f'音效文件缺失 {ident}')
+                channel = 'voice' if re.search(r'/char/[^/]+/[^/]+$', path) else 'sfx'
+                return [{'file': path.rsplit('/', 1)[-1], 'channel': channel, 'weight': 1.0}]
+            if element.tag != 'RANDOM':
+                raise ValueError(f'不支持的音效组 {ident}: {element.tag}')
+            items = list(element)
+            total = sum(float(e.get('PROB', '1')) for e in items)
+            result = []
+            for item in items:
+                for candidate in resolve(item.get('TAG'), seen + (ident,)):
+                    candidate['weight'] *= float(item.get('PROB', '1')) / total
+                    result.append(candidate)
+            return result
+        events = {}
+        pending = []
+        for char in chars:
+            path = os.path.join(PLAYER_DIR, char, char + '.json')
+            raw = open(path, encoding='utf-8-sig', newline='').read()
+            data = json.loads(raw)
+            skills = json.load(open(os.path.join(PLAYER_DIR, char, char + '_skills.json'), encoding='utf-8-sig'))
+            names = {a for skill in skills.values() for a in skill.get('animation', [])}
+            for name, clip in data['anim_clips'].items():
+                if name not in names or not clip.get('pvf_path'):
+                    continue
+                response = requests.get('http://localhost:27000/file', params={'name': clip['pvf_path'].lower()}, timeout=10)
+                if response.status_code == 404:
+                    print(f'WARN {char}/{name}: 源 ANI 不存在，未注入')
+                    continue
+                response.raise_for_status()
+                frames = list(re.finditer(r'\[FRAME(\d+)\](.*?)(?=\[FRAME\d+\]|\Z)', response.text, re.S))
+                if len(frames) != clip['count']:
+                    print(f'WARN {char}/{name}: 原生帧 {len(frames)} != 本地帧 {clip["count"]}，未注入')
+                    continue
+                sounds = {}
+                for frame in frames:
+                    ids = re.findall(r'\[PLAY SOUND\]\s*`([^`]+)`', frame[2])
+                    if ids:
+                        sounds[str(int(frame[1]))] = ids
+                        for ident in ids:
+                            events[ident] = resolve(ident)
+                if sounds or 'sounds' in clip:
+                    raw = InjectAnimSoundsTool.replace_clip(raw, name, lambda entry: entry.update(sounds=sounds))
+                    print(f'{char}/{name}: {sounds}')
+            pending.append((path, raw))
+        # 读取/解析均成功后才落盘。现有 .atk 命中音映射保留。
+        map_path = os.path.join(PROJ_ROOT, 'config', 'dnf_audio_map.json')
+        mapping = json.load(open(map_path, encoding='utf-8-sig'))
+        mapping.setdefault('events', {}).update(events)
+        for path, raw in pending:
+            with open(path, 'w', encoding='utf-8', newline='') as output:
+                output.write(raw)
+        with open(map_path, 'w', encoding='utf-8', newline='\n') as output:
+            output.write(json.dumps(mapping, ensure_ascii=False, indent=2) + '\n')
+        print(f'ANIM SOUNDS DONE ids={len(events)}')
+
+
 SUBCOMMANDS = {
+    "inject-anim-sounds": InjectAnimSoundsTool,
     # 提取类
     "chr-parser": ChrParserTool,
     "extract-chr": ExtractChrTool,

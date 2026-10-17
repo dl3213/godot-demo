@@ -1,10 +1,11 @@
 extends Node
 
-## 统一音频管理：固定 3 个播放器，事件驱动（EventBus 信号），可独立调音量/左右声道。
+## 统一音频管理：固定四通道，事件驱动（EventBus 信号），可独立调音量/左右声道。
 ##
 ##   bgm   —— AudioStreamPlayer 单路（BGM 串行：播放列表/淡入淡出/循环）
-##   sfx   —— AudioStreamPlayer + AudioStreamPolyphonic 多声部（一次性短音效 + 单路循环槽）
-##   voice —— AudioStreamPlayer + AudioStreamPolyphonic 多声部（人物喊声）
+##   sfx   —— 最多 12 个复用声部（一次性短音效 + 单路循环槽）
+##   voice —— 最多 12 个复用声部（人物喊声）
+##   ambient —— 独立环境音单路
 ##
 ## 事件接口（EventBus）：
 ##   bgm_play / bgm_stop                    —— BGM 播放/停止（含淡入淡出）
@@ -27,8 +28,12 @@ var bgm_player: AudioStreamPlayer2D  # BGM 单路（2D player 提供左右声道
 var sfx_player: AudioStreamPlayer
 var voice_player: AudioStreamPlayer
 var ambient_player: AudioStreamPlayer  # T3-2 环境音单路（与 BGM 并存混音）
-var _sfx_poly: AudioStreamPolyphonic
-var _voice_poly: AudioStreamPolyphonic
+## Polyphonic 流式混音不支持逐声部 pan/bus；使用有界播放器池和独立平移总线。
+var _poly_pan_slots: Dictionary = {}
+var _voice_serial := 0
+## 失焦只关闭最终输出，播放进度和各通道音量保持原状。
+var _focus_muted := false
+var _master_muted_before_focus_loss := false
 
 # 各通道音量（dB）/ 声道（-1 左 ~ 1 右），默认 0dB / 居中。
 # sfx/voice 的声道 = 通道偏移 + 声部播放时的事件 pan（AudioStreamPlayer 无 pan 属性）
@@ -61,12 +66,6 @@ func _ready() -> void:
 	sfx_player.name = "SFX"
 	voice_player = AudioStreamPlayer.new()
 	voice_player.name = "Voice"
-	_sfx_poly = AudioStreamPolyphonic.new()
-	_sfx_poly.polyphony = MAX_POLYPHONY
-	sfx_player.stream = _sfx_poly
-	_voice_poly = AudioStreamPolyphonic.new()
-	_voice_poly.polyphony = MAX_POLYPHONY
-	voice_player.stream = _voice_poly
 	add_child(bgm_player)
 	add_child(sfx_player)
 	add_child(voice_player)
@@ -90,7 +89,28 @@ func _ready() -> void:
 	EventBus.audio_bus_pan.connect(_on_bus_pan)
 	EventBus.ambient_play.connect(_on_ambient_play)
 	EventBus.ambient_stop.connect(_on_ambient_stop)
-	log.info("AudioManager 初始化完成（bgm/sfx/voice 三通道）")
+	# _ready 时原生窗口可能尚未完成激活，has_focus() 的临时 false 不能当作失焦。
+	# 保留启动音频状态，由应用级焦点通知接管后续静音。
+	log.info("AudioManager 初始化完成（bgm/sfx/voice/ambient 四通道）")
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_APPLICATION_FOCUS_OUT:
+		_set_focus_muted(true)
+	elif what == NOTIFICATION_APPLICATION_FOCUS_IN:
+		_set_focus_muted(false)
+
+
+func _set_focus_muted(muted: bool) -> void:
+	if muted == _focus_muted:
+		return
+	var master := AudioServer.get_bus_index("Master")
+	if muted:
+		_master_muted_before_focus_loss = AudioServer.is_bus_mute(master)
+		AudioServer.set_bus_mute(master, true)
+	else:
+		AudioServer.set_bus_mute(master, _master_muted_before_focus_loss)
+	_focus_muted = muted
 
 
 # ============================================================================
@@ -124,32 +144,33 @@ func _on_bgm_stop(fade_out: float) -> void:
 func _on_sfx_play(path: String, volume_db: float = 0.0, pan: float = 0.0) -> void:
 	var stream := _load_audio(path)
 	if stream:
-		_play_poly(_sfx_poly, stream, volume_db, clampf(sfx_pan + pan, -1.0, 1.0))
+		_play_voice(&"sfx", stream, volume_db, pan)
 
 
 func _on_voice_play(path: String, volume_db: float = 0.0, pan: float = 0.0) -> void:
 	var stream := _load_audio(path)
 	if stream:
-		_play_poly(_voice_poly, stream, volume_db, clampf(voice_pan + pan, -1.0, 1.0))
+		_play_voice(&"voice", stream, volume_db, pan)
 
 
 ## 内存流音效（运行时直读 SoundPacks NPK 解出的 AudioStream，不经 res:// 文件）
 func _on_sfx_play_stream(stream: AudioStream, volume_db: float = 0.0, pan: float = 0.0) -> void:
 	if stream:
-		_play_poly(_sfx_poly, stream, volume_db, clampf(sfx_pan + pan, -1.0, 1.0))
+		_play_voice(&"sfx", stream, volume_db, pan)
 
 
 func _on_voice_play_stream(stream: AudioStream, volume_db: float = 0.0, pan: float = 0.0) -> void:
 	if stream:
-		_play_poly(_voice_poly, stream, volume_db, clampf(voice_pan + pan, -1.0, 1.0))
+		_play_voice(&"voice", stream, volume_db, pan)
 
 
 func _on_sfx_loop_start(path: String, volume_db: float = 0.0, pan: float = 0.0) -> void:
 	_stop_loop_sfx()
 	var stream := _load_audio(path)
 	if stream:
-		stream.loop = true
-		_loop_sfx_id = _play_poly(_sfx_poly, stream, volume_db, clampf(sfx_pan + pan, -1.0, 1.0))
+		var loop_stream := stream.duplicate() as AudioStream
+		_enable_loop(loop_stream)
+		_loop_sfx_id = _play_voice(&"sfx", loop_stream, volume_db, pan)
 
 
 func _on_sfx_loop_stop() -> void:
@@ -160,8 +181,9 @@ func _on_sfx_loop_stop() -> void:
 func _on_sfx_loop_start_stream(stream: AudioStream, volume_db: float = 0.0, pan: float = 0.0) -> void:
 	_stop_loop_sfx()
 	if stream:
-		stream.loop = true
-		_loop_sfx_id = _play_poly(_sfx_poly, stream, volume_db, clampf(sfx_pan + pan, -1.0, 1.0))
+		var loop_stream := stream.duplicate() as AudioStream
+		_enable_loop(loop_stream)
+		_loop_sfx_id = _play_voice(&"sfx", loop_stream, volume_db, pan)
 
 
 func _on_bus_volume(bus: String, volume_db: float) -> void:
@@ -195,8 +217,10 @@ func _on_bus_pan(bus: String, pan: float) -> void:
 func is_loop_sfx_playing() -> bool:
 	if _loop_sfx_id < 0:
 		return false
-	var playback := sfx_player.get_stream_playback() as AudioStreamPlaybackPolyphonic
-	return playback != null and playback.is_stream_playing(_loop_sfx_id)
+	for slot: Dictionary in _poly_pan_slots.get(&"sfx", []):
+		if slot.id == _loop_sfx_id:
+			return slot.player.playing
+	return false
 
 
 # ============================================================================
@@ -262,23 +286,70 @@ func _on_bgm_finished() -> void:
 # 内部
 # ============================================================================
 
-## 在 polyphonic 播放器上播放一个声部，返回声部 id（-1 失败）
-func _play_poly(poly: AudioStreamPolyphonic, stream: AudioStream, volume_db: float, pan: float) -> int:
-	var player := sfx_player if poly == _sfx_poly else voice_player
-	if not player.playing:
-		player.play()
-	var playback := player.get_stream_playback() as AudioStreamPlaybackPolyphonic
-	if playback == null:
-		return -1
-	return playback.play_stream(stream, volume_db, pan)
+func _enable_loop(stream: AudioStream) -> void:
+	if stream is AudioStreamWAV:
+		var wav := stream as AudioStreamWAV
+		wav.loop_mode = AudioStreamWAV.LOOP_FORWARD
+		wav.loop_end = int(wav.get_length() * wav.mix_rate)
+	elif stream is AudioStreamOggVorbis or stream is AudioStreamMP3:
+		stream.loop = true
+	else:
+		push_warning("不支持循环的音频类型：%s" % stream.get_class())
+
+## 在有界播放器池播放一个声部，返回递增 id（-1 为声部已满）。
+func _play_voice(channel: StringName, stream: AudioStream, volume_db: float, pan: float) -> int:
+	var player := sfx_player if channel == &"sfx" else voice_player
+	var slots: Array = _poly_pan_slots.get(channel, [])
+	var slot: Dictionary = {}
+	for candidate: Dictionary in slots:
+		if not candidate.player.playing:
+			slot = candidate
+			break
+	if slot.is_empty():
+		if slots.size() >= MAX_POLYPHONY:
+			return -1
+		var bus_name := StringName("DNF_%s_%s_%s" % [get_instance_id(), player.name, slots.size()])
+		AudioServer.add_bus()
+		var bus_index := AudioServer.bus_count - 1
+		AudioServer.set_bus_name(bus_index, bus_name)
+		AudioServer.set_bus_send(bus_index, player.bus)
+		var panner := AudioEffectPanner.new()
+		AudioServer.add_bus_effect(bus_index, panner)
+		var voice := AudioStreamPlayer.new()
+		voice.bus = bus_name
+		player.add_child(voice)
+		slot = {"id": -1, "bus": bus_name, "panner": panner, "player": voice, "volume": volume_db}
+		slots.append(slot)
+		_poly_pan_slots[channel] = slots
+	slot.event_pan = pan
+	(slot.panner as AudioEffectPanner).pan = clampf(pan + (sfx_pan if channel == &"sfx" else voice_pan), -1.0, 1.0)
+	AudioServer.set_bus_send(AudioServer.get_bus_index(slot.bus), player.bus)
+	_voice_serial += 1
+	slot.id = _voice_serial
+	slot.volume = volume_db
+	slot.player.stream = stream
+	slot.player.volume_db = volume_db + (sfx_volume if channel == &"sfx" else voice_volume)
+	slot.player.play(0.0)
+	return _voice_serial
+
+
+func _exit_tree() -> void:
+	_set_focus_muted(false)
+	for slots: Array in _poly_pan_slots.values():
+		for slot: Dictionary in slots:
+			slot.player.stop()
+			var index := AudioServer.get_bus_index(slot.bus)
+			if index >= 0:
+				AudioServer.remove_bus(index)
+	_poly_pan_slots.clear()
 
 
 func _stop_loop_sfx() -> void:
 	if _loop_sfx_id < 0:
 		return
-	var playback := sfx_player.get_stream_playback() as AudioStreamPlaybackPolyphonic
-	if playback != null:
-		playback.stop_stream(_loop_sfx_id)
+	for slot: Dictionary in _poly_pan_slots.get(&"sfx", []):
+		if slot.id == _loop_sfx_id:
+			slot.player.stop()
 	_loop_sfx_id = -1
 
 
@@ -287,6 +358,10 @@ func _apply_bus_settings() -> void:
 	sfx_player.volume_db = sfx_volume
 	voice_player.volume_db = voice_volume
 	bgm_player.position.x = bgm_pan * 1000.0
+	for channel: StringName in _poly_pan_slots:
+		for slot: Dictionary in _poly_pan_slots[channel]:
+			slot.player.volume_db = slot.volume + (sfx_volume if channel == &"sfx" else voice_volume)
+			(slot.panner as AudioEffectPanner).pan = clampf(slot.event_pan + (sfx_pan if channel == &"sfx" else voice_pan), -1.0, 1.0)
 
 
 func _load_audio(path: String) -> AudioStream:

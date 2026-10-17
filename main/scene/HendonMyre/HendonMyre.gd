@@ -1,5 +1,8 @@
 extends Node2D
 
+const TownScenes := preload("res://common/TownScenes.gd")
+const TownArrival := preload("res://common/TownArrival.gd")
+
 ## 赫顿玛尔场景（T0-3 子包骨架 + T0-4 场景搭建）
 ## 场景树（层分组/视差组/相机）在 HendonMyre.tscn 中预制——静态节点建于 tscn（无本地 BGM 节点，T0-7 定案）；
 ## 内容子精灵（平铺 32 + 视差底图 + 摆件 58）由本脚本 _build_scene_content() 读 manifest 运行时生成：
@@ -87,7 +90,7 @@ const TOWN_STORMPASS := 5
 const AREA_SCENES := {
 	0: "res://main/scene/HendonMyre/HendonMyre.tscn",
 	1: "res://main/scene/HendonMyre/HendonMyre_area1.tscn",
-	5: "res://main/scene/HendonMyre/HendonMyre_area5.tscn",
+	5: "res://main/scene/SeriasRoom/SharedSeriasRoom.tscn",
 	10: "res://main/scene/HendonMyre/HendonMyre_area10.tscn",
 	7: "res://main/scene/HendonMyre/HendonMyre_area7.tscn",
 	6: "res://main/scene/HendonMyre/HendonMyre_area6.tscn",
@@ -1094,29 +1097,7 @@ func _play_entering_title() -> void:
 	var ttl_img := load(TITLE_PNG) as Texture2D
 	if cut_img == null or ttl_img == null:
 		return
-	var layer := CanvasLayer.new()
-	layer.name = "EnteringTitle"
-	layer.layer = 90
-	var cut := TextureRect.new()
-	cut.texture = cut_img
-	cut.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	cut.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	cut.set_anchors_preset(Control.PRESET_FULL_RECT)
-	layer.add_child(cut)
-	var ttl := TextureRect.new()
-	ttl.texture = ttl_img
-	ttl.set_anchors_preset(Control.PRESET_CENTER_TOP)
-	layer.add_child(ttl)
-	add_child(layer)
-	cut.modulate.a = 0.0
-	ttl.modulate.a = 0.0
-	var tw := layer.create_tween()
-	tw.tween_property(cut, "modulate:a", 1.0, 0.35)
-	tw.parallel().tween_property(ttl, "modulate:a", 1.0, 0.35)
-	tw.tween_interval(1.4)
-	tw.tween_property(cut, "modulate:a", 0.0, 0.5)
-	tw.parallel().tween_property(ttl, "modulate:a", 0.0, 0.5)
-	tw.tween_callback(layer.queue_free)
+	preload("res://main/scene/TownEntering.gd").show_on(self, cut_img, ttl_img)
 
 
 func _setup_town_gate_area() -> void:
@@ -1350,6 +1331,8 @@ func _make_exit_area(row: Dictionary, idx: int) -> Area2D:
 
 
 func _on_exit_body_entered(body: Node, row: Dictionary) -> void:
+	if not TownArrival.is_touching_portal(self,body,row):
+		return
 	if body != _player_instance or _transitioning:
 		return
 	match exit_action(row):
@@ -1433,7 +1416,7 @@ func _goto_area(row: Dictionary) -> void:
 		push_warning("HendonMyre: 目标区未建成（A9 不跳转）→ area %d" % target)
 		_transitioning = false
 		return
-	var packed := ResourceLoader.load(tscn_path, "PackedScene", ResourceLoader.CACHE_MODE_IGNORE) as PackedScene
+	var packed := TownScenes.instantiate(tscn_path,2,target)
 	if packed == null:
 		push_warning("HendonMyre: 目标区场景加载失败，区间传送未执行 → " + tscn_path)
 		_transitioning = false
@@ -1443,7 +1426,7 @@ func _goto_area(row: Dictionary) -> void:
 		Global.player_spawn_override = land
 	else:
 		push_warning("HendonMyre: 区间落点缺失（land 与目标区 spawn 均无，A9）→ 走目标区默认出生点")
-	SceneManager.goto(packed.instantiate(), _area_scene_id(target))
+	SceneManager.goto(packed, _area_scene_id(target))
 
 
 ## T1-3 目标 scene_id：area0 = "hendonmyre"（与 T0-9 Elvengard→本场景同名，current_scene_id 口径一致），其余 "hendonmyre_area{N}"。

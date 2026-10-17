@@ -1,5 +1,8 @@
 extends Node2D
 
+const TownScenes := preload("res://common/TownScenes.gd")
+const TownArrival := preload("res://common/TownArrival.gd")
+
 ## 素喃：PVF 四区内容离线解包、同一 builder 烘焙进 tscn。
 ## 出口/行走带/落点只读 config；图集帧/动画/摆放只读素材 manifest。
 const CONFIG_PATH := "res://config/shonan_areas.json"
@@ -15,7 +18,7 @@ const AREA_SCENES := {
 	0: "res://main/scene/Shonan/Shonan.tscn",
 	1: "res://main/scene/Shonan/Shonan_area1.tscn",
 	2: "res://main/scene/Shonan/Shonan_area2.tscn",
-	3: "res://main/scene/Shonan/Shonan_area3.tscn",
+	3: "res://main/scene/SeriasRoom/SharedSeriasRoom.tscn",
 }
 
 @export var area_id := 0
@@ -433,6 +436,8 @@ func _on_gate_exited(body: Node) -> void:
 
 
 func _on_exit_entered(body: Node, row: Dictionary) -> void:
+	if not TownArrival.is_touching_portal(self,body,row):
+		return
 	if _transitioning or body != _player_instance:
 		return
 	match exit_action(row):
@@ -462,18 +467,18 @@ func _transition_to(path: String, ident: String, row: Dictionary) -> void:
 		push_error("Shonan: 目标落点缺失，传送未执行")
 		return
 	_transitioning = true
-	call_deferred("_perform_transition", path, ident, Vector2(float(land[0]), float(land[1])))
+	call_deferred("_perform_transition", path, ident, Vector2(float(land[0]), float(land[1])), row)
 
 
-func _perform_transition(path: String, ident: String, land: Vector2) -> void:
+func _perform_transition(path: String, ident: String, land: Vector2, target: Dictionary) -> void:
 	# body_entered 在物理查询刷新中发出；延至空闲帧再创建玩家及碰撞形状。
-	var scene := ResourceLoader.load(path, "PackedScene", ResourceLoader.CACHE_MODE_IGNORE) as PackedScene
+	var scene := TownScenes.instantiate(path,int(target["to"]["town"]),int(target["to"]["area"]),bool(target.get("initial_room",false)))
 	if scene == null:
 		push_error("Shonan: 目标场景加载失败 → " + path)
 		_transitioning = false
 		return
 	Global.player_spawn_override = land
-	SceneManager.goto(scene.instantiate(), ident)
+	SceneManager.goto(scene, ident)
 
 
 func _show_toast(text: String) -> void:
@@ -502,31 +507,7 @@ func _play_entering_title() -> void:
 	if cutscene == null or title == null:
 		push_warning("Shonan: 进城插画缺失，跳过")
 		return
-	var layer := CanvasLayer.new()
-	layer.name = "EnteringTitle"
-	layer.layer = 90
-	var image := TextureRect.new()
-	image.texture = cutscene
-	image.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	image.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	image.set_anchors_preset(Control.PRESET_FULL_RECT)
-	image.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	layer.add_child(image)
-	var heading := TextureRect.new()
-	heading.texture = title
-	heading.position = Vector2((VIEW_W - title.get_width()) * 0.5, 35)
-	heading.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	layer.add_child(heading)
-	add_child(layer)
-	image.modulate.a = 0.0
-	heading.modulate.a = 0.0
-	var tween := layer.create_tween()
-	tween.tween_property(image, "modulate:a", 1.0, 0.35)
-	tween.parallel().tween_property(heading, "modulate:a", 1.0, 0.35)
-	tween.tween_interval(1.4)
-	tween.tween_property(image, "modulate:a", 0.0, 0.5)
-	tween.parallel().tween_property(heading, "modulate:a", 0.0, 0.5)
-	tween.tween_callback(layer.queue_free)
+	preload("res://main/scene/TownEntering.gd").show_on(self, cutscene, title)
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -701,4 +682,4 @@ func _on_travel_selected(_id: int) -> void:
 	_transitioning = true
 	var aid := int(travel["hendon_area"])
 	var path := "res://main/scene/HendonMyre/HendonMyre_area%d.tscn" % aid
-	call_deferred("_perform_transition",path,"hendonmyre_area%d" % aid,Vector2(float(land[0]),float(land[1])))
+	call_deferred("_perform_transition",path,"hendonmyre_area%d" % aid,Vector2(float(land[0]),float(land[1])),{"to":{"town":2,"area":aid}})

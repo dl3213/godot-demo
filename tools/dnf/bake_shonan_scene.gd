@@ -9,6 +9,7 @@ const GROUPS := ["far", "middle", "near", "distantback", "middleback", "tile",
 func _initialize() -> void:
 	var fails := 0
 	for aid in AREAS:
+		if aid == 3: continue # 唯一共享房间不由城镇baker保存
 		var path := "res://main/scene/Shonan/Shonan%s.tscn" % ("" if aid == 0 else "_area%d" % aid)
 		var scene := load(path) as PackedScene
 		if scene == null:

@@ -61,6 +61,7 @@ func _initialize() -> void:
 
 
 func _bake_one(gd: GDScript, cfg: Dictionary, tscn: String, aid: int) -> bool:
+	if aid == 5: return true # 房间只在唯一共享场景编辑
 	var ps: PackedScene = load(tscn)
 	if ps == null:
 		print("BAKE FAIL area%d: tscn 加载失败 %s" % [aid, tscn])
