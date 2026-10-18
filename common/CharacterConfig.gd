@@ -1,5 +1,6 @@
 class_name CharacterConfig
 extends RefCounted
+const DnfSpeed := preload("res://common/DnfSpeed.gd")
 
 ## 角色 JSON 配置工具：将嵌套 JSON 配置展平为 _apply_config 兼容的平铺字典。
 ## 组合思维：职业子类不再各自复制"读 JSON → BOM 剥离 → config 节 → 根级注入"，
@@ -55,10 +56,16 @@ static func to_flat(cfg: Dictionary) -> Dictionary:
 	# PVF 原始属性层（chr_attributes.initial_value）：玩家属性 API 的数据源，UI 经 API 读取
 	r["chr_attributes"] = cfg.get("chr_attributes", {})
 
-	# 平铺参数来源 = chr_attributes.initial_value（2026-09-23 起单一事实源，取代旧 config.params 节）
-	var p: Dictionary = (cfg.get("chr_attributes", {}) as Dictionary).get("initial_value", {})
-	r["speed"] = p.get("speed", p.get("move speed", 340.0))
-	r["dash_speed"] = p.get("dash_speed", 620.0)
+	# 原始CHR保留原生单位；原生运动公式统一在DnfSpeed，controller只存输入/后跳工程参数。
+	var p: Dictionary = cfg.get("controller", {})
+	var initial: Dictionary = (cfg.get("chr_attributes", {}) as Dictionary).get("initial_value", {})
+	r["_controller"] = p
+	var move_raw: float = float(initial.get("move speed", 1000.0))
+	r["speed"] = DnfSpeed.movement_velocity(Vector2.RIGHT, move_raw).x
+	r["dash_speed"] = DnfSpeed.movement_velocity(Vector2.RIGHT, move_raw, true).x
+	var jump: Vector2 = DnfSpeed.jump_motion(float(initial.get("jump power", 430.0)), float(initial.get("weight", 68000.0)), float(initial.get("jump speed", 95.0)))
+	r["jump_height"] = jump.x * jump.x / maxf(0.001, -2.0 * jump.y)
+	r["jump_duration"] = -2.0 * jump.x / minf(-0.001, jump.y)
 	r["attack_combo_window"] = p.get("attack_combo_window", 0.3)
 	r["combo_count"] = p.get("combo_count", 3)
 	r["run_speed_multiplier"] = p.get("run_speed_multiplier", 1.6)

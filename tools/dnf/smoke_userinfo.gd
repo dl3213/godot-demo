@@ -36,13 +36,20 @@ func run() -> void:
 		var attrs: Dictionary = player.call("get_attrs")
 		check(window.find_child("Row_STR",true,false).get_node("Value").text == str(int(attrs["physical attack"])),"STR uses chr strength")
 		check(window.find_child("Row_PATK",true,false).get_node("Value").text == "—","no fabricated weapon attack")
-		check(window.find_child("Row_ASPD",true,false).get_node("Value").text == str(int(attrs["attack speed"])),"speed not mislabeled percent")
+		check(window.find_child("Row_ASPD",true,false).get_node("Value").text == "+0.0%","speed displays bonus, not base per mille as percent")
 		window.call("setup",player)
 		window.call("setup",player)
 		var subscriptions := 0
 		for c: Dictionary in player.get_signal_connection_list("hp_changed"):
 			if c.callable.get_object() == window: subscriptions += 1
 		check(subscriptions == 1,"rebind does not duplicate subscriptions")
+		check(player.get_signal_connection_list("speed_changed").size() == 1,"speed refresh subscription is unique")
+		player.call("set_speed_bonus_percent","userinfo_test",{"attack speed":25.0,"cast speed":10.0,"move speed":15.0})
+		check(window.find_child("Row_ASPD",true,false).get_node("Value").text == "+25.0%","attack bonus updates without reopening")
+		check(window.find_child("Row_CSPD",true,false).get_node("Value").text == "+10.0%","cast bonus has separate display")
+		check(window.find_child("Row_MSPD",true,false).get_node("Value").text == "+15.0%","movement bonus has separate display")
+		player.call("remove_speed_bonus","userinfo_test")
+		check(window.find_child("Row_ASPD",true,false).get_node("Value").text == "+0.0%","remove buff restores display")
 		var old_hp: float = player.call("get_hp")
 		player.get("stats").hp = old_hp-1
 		player.emit_signal("hp_changed",old_hp,old_hp-1,player.call("get_hp_max"))

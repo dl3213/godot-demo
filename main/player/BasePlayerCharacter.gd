@@ -13,6 +13,7 @@ signal run_stopped()
 signal hp_changed(old_value: float, new_value: float, max_value: float)
 signal mp_changed(old_value: float, new_value: float, max_value: float)
 signal sp_changed(old_value: float, new_value: float, max_value: float)
+signal speed_changed()
 signal damage_taken(amount: float, source)
 signal skill_used(skill_id: String)
 signal level_up(level: int)
@@ -158,6 +159,9 @@ var _effect_root: Node2D = null          # 特效挂载点（Equipment/SkillEffe
 var _runtime_effect_cache: Dictionary = {}  # 特效 SpriteFrames 缓存（键含角色/包/slug/动画/帧选）
 var _effect_nodes: Array = []            # 特效节点池（多子动画并行播放）
 var _effect_cast_id: int = 0             # 本次技能施放序号（延迟起播的特效据此判断是否已过时）
+var _native_effect_player: Node2D = null
+var _native_effect_data: Dictionary = {}
+var _pending_effects: Array[Dictionary] = []
 var _fx_dnf_k := Vector2.ZERO            # DNF坐标→本节点坐标平移 k（= 当前动画 image_pos + _ref_center；与装备层同一锚点数学）
 var _skill_effect_offset: Vector2 = Vector2.ZERO  # 特效播放位置偏移（相对角色脚底，可调）
 var _skills_json: Dictionary = {}        # {职业}_skills.json 缓存（含 effect 字段）
@@ -246,6 +250,7 @@ const EQUIP_RENDER_ORDER := [
 
 # 运行时装备层异步加载标志
 var _equip_loading: bool = false
+var _equip_load_generation: int = 0  # 过期异步任务不能覆盖新穿戴
 
 # Attack frame config
 var attack_frame_config: Dictionary = {}
@@ -265,6 +270,9 @@ var _attack_frames_data: Dictionary = {}
 
 # PVF 原始属性层（chr_attributes，来自角色 JSON 顶层）：玩家属性 API 的数据源
 var _chr_attributes: Dictionary = {}
+const DnfSpeed := preload("res://common/DnfSpeed.gd")
+## 各来源的速度加成，单位为百分比点（10=+10%），不与PVF原始千分整数混用。
+var _speed_bonuses: Dictionary = {}
 
 # 身体形状（BodyShape）：角色自身的物理形状，所有场景一致；尺寸逐帧由 DNF DAMAGE BOX 数据驱动
 const BODY_SHAPE_FALLBACK := Vector2(30.0, 100.0)
@@ -323,8 +331,8 @@ func _apply_config() -> void:
 	STATS_PATH = config.get("stats_path", "")
 	SPEED = config.get("speed", 340.0)
 	DASH_SPEED = config.get("dash_speed", 620.0)
-	JUMP_HEIGHT = get_attr("jump power", 85.0)
-	JUMP_DURATION = get_attr("jump speed", 0.55)
+	JUMP_HEIGHT = config.get("jump_height", 150.0)
+	JUMP_DURATION = config.get("jump_duration", 0.6)
 	BACKSTEP_HEIGHT = config.get("backstep_height", 42.0)
 	BACKSTEP_DURATION = config.get("backstep_duration", 0.38)
 	BACKSTEP_DISTANCE = config.get("backstep_distance", 60.0)
@@ -358,9 +366,8 @@ func _apply_config() -> void:
 ## chr_attributes.initial_value 键 → BaseStats 字段（属性系统接入映射）
 ## ★ 单一事实源（2026-09-23 定稿）：角色属性以 `chr_attributes.initial_value` 为唯一真源，
 ##   stats 与 UI 均由它派生 —— 要调数值只改角色 JSON 这一处。
-##   ⚠️ chr 的 `move speed` 原为 PVF 原始值 850（DNF 内部「基础绝对移速」，非 px/s），
-##   本作已按手感改写为 320（即 px/s 基准），装备/buff 后续在此值上加减。
-## ⚠️ `attack speed` 同为 DNF 内部基准值（当前玩家侧零消费，后续按 ÷10 口径处理）。
+##   三速恢复原始千分值；像素运动标尺在config.controller，不把850当px/s。
+##   攻速/施放/移速分别计算，1000=1倍速；百分比来源经set_speed_bonus_percent合并。
 ## ⚠️ 键名陷阱（2026-09-23 考证）：`physical attack`/`physical defense`/`magical attack`/`magical defense`
 ##   在 PVF 里是 **力量/体力/智力/精神**（4 维主属性），**不是**物攻/物防/魔攻/魔防
 ##   → 故 `physical attack→attack` 实为「力量」、`physical defense→armor` 实为「体力」。
@@ -369,14 +376,65 @@ const CHR_STAT_MAP: Dictionary = {
 	"MP MAX": "mp_max",
 	"physical attack": "attack",
 	"physical defense": "armor",
-	"move speed": "move_speed",
 	"attack speed": "attack_speed",
 }
 
-## 角色基础属性字典（chr_attributes.initial_value 副本）。UI 一律经此读取，
-## 不再直挖 player.config；返回副本，调用方可安全修改。
+## 属性快照：基础值副本，三速合入当前百分比来源。原始值用get_attr/get_chr_attributes。
+## UI经此读取，不直挖player.config；调用方修改副本不会污染角色。
 func get_attrs() -> Dictionary:
-	return (_chr_attributes.get("initial_value", {}) as Dictionary).duplicate()
+	var result: Dictionary = (_chr_attributes.get("initial_value", {}) as Dictionary).duplicate()
+	for key: String in DnfSpeed.KEYS:
+		if result.has(key):
+			result[key] = get_speed_raw(key)
+	return result
+
+
+func get_speed_bonus_percent(key: String) -> float:
+	var total: float = 0.0
+	for contribution: Dictionary in _speed_bonuses.values():
+		total += float(contribution.get(key, 0.0))
+	return total
+
+
+func get_speed_raw(key: String) -> float:
+	return DnfSpeed.effective_raw(get_attr(key, DnfSpeed.NEUTRAL_RAW), get_speed_bonus_percent(key))
+
+
+func get_speed_rate(key: String) -> float:
+	return DnfSpeed.rate(get_speed_raw(key))
+
+
+## 同一来源替换而非累加；装备原始speed整数必须先确认单位，不直接塞进百分比接口。
+func set_speed_bonus_percent(source: String, bonuses: Dictionary) -> void:
+	if source.is_empty():
+		return
+	var accepted: Dictionary = {}
+	for key: String in bonuses:
+		if key in DnfSpeed.KEYS and (bonuses[key] is float or bonuses[key] is int) and is_finite(float(bonuses[key])):
+			accepted[key] = float(bonuses[key])
+	if accepted.is_empty():
+		_speed_bonuses.erase(source)
+	else:
+		_speed_bonuses[source] = accepted
+	_refresh_speed_attributes()
+
+
+func remove_speed_bonus(source: String) -> void:
+	if _speed_bonuses.erase(source):
+		_refresh_speed_attributes()
+
+
+func _refresh_speed_attributes() -> void:
+	SPEED = DnfSpeed.movement_velocity(Vector2.RIGHT, get_speed_raw("move speed")).x
+	DASH_SPEED = DnfSpeed.movement_velocity(Vector2.RIGHT, get_speed_raw("move speed"), true).x
+	if stats:
+		stats.move_speed = SPEED
+		stats.attack_speed = get_speed_raw("attack speed")
+	_sync_playable()
+	if is_instance_valid(animated_sprite) and animated_sprite.sprite_frames != null:
+		var anim: String = String(animated_sprite.animation)
+		_set_anim_speed(_jump_speed_scale(anim, current_state) * _animation_speed_scale(current_state, anim))
+	speed_changed.emit()
 
 ## 单个基础属性值；缺失返回 default。
 func get_attr(key: String, default: float = 0.0) -> float:
@@ -419,6 +477,7 @@ func _apply_chr_stats() -> void:
 			stats.set(CHR_STAT_MAP[chr_key], float(init[chr_key]))
 	stats.hp = stats.hp_max
 	stats.mp = stats.mp_max
+	_refresh_speed_attributes()
 
 ## Return max combo hits (2, 3, or 4).
 func _get_max_combo() -> int:
@@ -559,6 +618,8 @@ func _sync_playable() -> void:
 		return
 	playable.speed = SPEED
 	playable.dash_speed = DASH_SPEED
+	playable.dnf_movement = true
+	playable.dnf_move_raw = get_speed_raw("move speed")
 	playable.run_speed_multiplier = RUN_SPEED_MULTIPLIER
 	playable.double_tap_window = DOUBLE_TAP_WINDOW
 	playable.air_control_multiplier = AIR_CONTROL_MULTIPLIER
@@ -1118,9 +1179,36 @@ func _find_animation_case_insensitive(name: String) -> String:
 	return ""
 
 
-## 连击模式开关：false=打断式（X 立即切段，男鬼/女鬼原行为）；true=预输入式（段播完切段 + 等待窗口，女枪）
+## 女枪在整击结束后衔接；近战在当前击的有效攻击帧结束后允许衔接。
 func _use_buffered_combo() -> bool:
 	return false
+
+
+## 按键只排入下一击，不能跳过起手/有效攻击帧。具体原生取消窗尚未核定，
+## 当前以已有attack_frames结束帧作为保护边界；缺数据时等animation_finished。
+func _queue_attack_combo() -> void:
+	combo_step = mini(combo_step + 1, _attack_hit + 1)
+	if _use_buffered_combo():
+		if not animated_sprite.is_playing():
+			_advance_attack_combo()
+	else:
+		_try_advance_attack_combo()
+
+
+func _advance_attack_combo() -> void:
+	_attack_hit = combo_step
+	_change_state(_attack_states_of_hit(combo_step, _get_max_combo())[0])
+
+
+func _try_advance_attack_combo() -> void:
+	if _use_buffered_combo() or current_state not in _get_attack_states():
+		return
+	if combo_step <= _attack_hit or _hitstop_scale() == 0.0:
+		return
+	var active: Array = _attack_frames_data.get(String(animated_sprite.animation), [])
+	if active.size() < 2 or animated_sprite.frame <= int(active[1]):
+		return
+	_advance_attack_combo()
 
 
 ## 预输入式连击：段播完的等待窗口时长（秒）。窗口内按 X 接下一段，超时回待机。
@@ -1159,6 +1247,7 @@ func _process(delta: float) -> void:
 
 	# 动画进度条：始终跟踪当前动画进度（所有动画都显示；编辑器下上面已 return，不会改写场景）
 	_update_anim_bar()
+	_advance_pending_effects(delta)
 
 	# MP 回复：按 chr_attributes 的 "MP regen speed"（此前该属性零消费 → 高耗蓝技能只能放一次）
 	if stats and current_state != State.Dead:
@@ -1249,8 +1338,7 @@ func _process(delta: float) -> void:
 
 	# Jump / Backstep Z-axis visual
 	if is_jumping:
-		jump_velocity += jump_gravity * delta
-		jump_z += jump_velocity * delta
+		_advance_jump(delta)
 		if jump_z <= 0:
 			jump_z = 0
 			is_jumping = false
@@ -1331,6 +1419,7 @@ func _process(delta: float) -> void:
 	var attack_states := _get_attack_states()
 	if current_state in attack_states:
 		_handle_input()
+		_try_advance_attack_combo()
 		if !animated_sprite.is_playing():
 			if _use_buffered_combo():
 				# 预输入式（女枪）：动画停住且连击窗口超时才回待机（窗口内保持末帧等待 X）
@@ -1559,19 +1648,7 @@ func _handle_input() -> void:
 		elif current_state == State.Jump and is_jumping:
 			_change_state(State.JumpAttack)
 		elif current_state in _get_attack_states() and combo_step < _get_max_combo():
-			# 预输入最多提前 1 击：快速连按 X 不会跳过中间击（combo_step 封顶 = 当前击+1），
-			# 否则播完击1会直接跳到末击
-			combo_step = mini(combo_step + 1, _attack_hit + 1)
-			if _use_buffered_combo():
-				# 预输入式（女枪）：播放中不切段（播完由 _on_anim_finished 切换）；
-				# 动画已播完停在末帧（连击等待窗口内）→ 立即切下一击
-				if not animated_sprite.is_playing():
-					_attack_hit = combo_step
-					_change_state(_attack_states_of_hit(combo_step, _get_max_combo())[0])
-			else:
-				# 打断式（男鬼/女鬼原行为）：X 按下立即切下一击
-				_attack_hit = combo_step
-				_change_state(_attack_states_of_hit(combo_step, _get_max_combo())[0])
+			_queue_attack_combo()
 			return
 
 	# Skill1 (Z)：主动技能（无指令匹配时的兜底 = slot 0；攻击中 _try_use_skill 会拒绝）
@@ -1600,12 +1677,7 @@ func _handle_input() -> void:
 					playable.dash_arm_dir = tap
 					_start_dash()
 					return
-				else:
-					# 上下双击保持原 sprint 行为
-					playable.running = true
-					run_started.emit()
-					if current_state == State.Move:
-						_play_animation(current_state)
+				# 纵向双击不再触发未经原生证实的1.6倍sprint。
 
 		# 地面移动（Playable：velocity 计算 + move_and_slide + 视口边界 + facing）
 		playable.move(get_process_delta_time())
@@ -1744,7 +1816,8 @@ func _try_cast_skill(skill: SkillData) -> void:
 		return
 
 	# 按键连段技能：段播完停在原地，窗口内再按技能键 → 进下一段（不重复扣 MP/冷却）
-	if skill.key_chain and current_state == State.SkillActive and _skill_combo_timer > 0 \
+	if skill.key_chain and current_skill_data != null and skill.skill_id == current_skill_data.skill_id \
+			and current_state == State.SkillActive and _skill_combo_timer > 0 \
 			and _skill_combo_step + 1 < _skill_anim_queue.size():
 		_skill_combo_step += 1
 		_skill_combo_timer = 0.0
@@ -1978,6 +2051,13 @@ func _frame_audio_contains_file(file: String) -> bool:
 func _play_skill_frame_audio() -> void:
 	if Engine.is_editor_hint() or current_state != State.SkillActive or current_skill_data == null:
 		return
+	# 尚无原生身体状态的施放占位不能泄漏借用动画的其他技能喊声。
+	var fx: Dictionary = _get_skill_effect_cfg(current_skill_data.skill_id)
+	var native_path: String = str(fx.get("native_timeline", ""))
+	if not native_path.is_empty():
+		var native: Dictionary = _native_skill_timeline(native_path).get("skills", {}).get(current_skill_data.skill_id, {})
+		if bool(native.get("suppress_body_audio", false)):
+			return
 	var anim := String(animated_sprite.animation)
 	var key := "%s:%s" % [anim, animated_sprite.frame]
 	if key == _last_skill_audio_frame:
@@ -1986,20 +2066,27 @@ func _play_skill_frame_audio() -> void:
 	var sounds: Dictionary = _anim_clips_data.get(anim, {}).get("sounds", {})
 	_get_audio_map()
 	for id: String in sounds.get(str(animated_sprite.frame), []):
-		var candidates: Array = _animation_audio_events.get(id, [])
-		if candidates.is_empty():
-			push_warning("技能帧音效 ID 未解析：%s/%s %s" % [anim, animated_sprite.frame, id])
-			continue
-		var total := 0.0
-		for event: Dictionary in candidates:
-			total += float(event.get("weight", 1.0))
-		var pick := randf() * total
-		for event: Dictionary in candidates:
-			pick -= float(event.get("weight", 1.0))
-			if pick <= 0.0:
-				var voice: bool = event.get("channel", "sfx") == "voice"
-				_emit_skill_audio(str(event.file), -8.0 if voice else 0.0, voice)
+		_emit_skill_audio_id(id)
+
+
+func _emit_skill_audio_id(id: String) -> void:
+	_get_audio_map()
+	var candidates: Array = _animation_audio_events.get(id, [])
+	if candidates.is_empty():
+		push_warning("技能音效 ID 未解析：%s" % id)
+		return
+	var total: float = 0.0
+	for event: Dictionary in candidates:
+		total += float(event.get("weight", 1.0))
+	var pick: float = randf() * total
+	for event: Dictionary in candidates:
+		pick -= float(event.get("weight", 1.0))
+		if pick <= 0.0:
+			if bool(event.get("silent", false)):
 				break
+			var voice: bool = event.get("channel", "sfx") == "voice"
+			_emit_skill_audio(str(event.file), -8.0 if voice else 0.0, voice)
+			break
 
 
 ## 按槽位触发技能：子类 _get_skill_key 决定技能，缺 SkillData 时从 {职业}_skills.json 构建
@@ -2173,10 +2260,24 @@ func _get_skill_effect_cfg(skill_key: String) -> Dictionary:
 func _start_jump() -> void:
 	is_jumping = true
 	jump_z = 0.0
-	jump_velocity = JUMP_HEIGHT * 2.0 / JUMP_DURATION
-	jump_gravity = -jump_velocity * 2.0 / JUMP_DURATION
+	var motion: Vector2 = DnfSpeed.jump_motion(get_attr("jump power", 430.0), get_attr("weight", 68000.0), get_attr("jump speed", 95.0))
+	jump_velocity = motion.x
+	jump_gravity = motion.y
+	JUMP_DURATION = -2.0 * jump_velocity / minf(-0.001, jump_gravity)
+	JUMP_HEIGHT = jump_velocity * jump_velocity / maxf(0.001, -2.0 * jump_gravity)
 	_play_jump_sfx()
 	_change_state(State.Jump)
+
+
+## 普通跳跃用恒加速度积分，避免先更新v再更新Z导致跳高随帧率变化。
+func _advance_jump(delta: float) -> void:
+	if is_backstepping:
+		# 后跳仍保留已验证的独立工程轨迹/距离。
+		jump_velocity += jump_gravity * delta
+		jump_z += jump_velocity * delta
+	else:
+		jump_z += jump_velocity * delta + 0.5 * jump_gravity * delta * delta
+		jump_velocity += jump_gravity * delta
 
 
 ## 后跳（Backstep）：按住 ↓ + 按 C 触发（对齐 pvf `backstep.skl` 指令「下(按住)+C」；
@@ -2207,7 +2308,7 @@ func _get_move_dir() -> Vector2:
 	return playable.move_dir
 
 
-## 空中水平移动：委托 Playable（X 轴 + 减速 + 转向 + 边界），宿主同步装备层 flip
+## 普通Jump地面投影：委托Playable的原生X/Y分量，宿主同步装备层flip。
 func _apply_air_movement() -> void:
 	playable.move_air(get_process_delta_time())
 	animated_sprite.flip_h = not playable.facing_right
@@ -2240,6 +2341,18 @@ func _change_state(new_state: State) -> void:
 		return
 	if current_state == State.Damage1:
 		_cleanup_damage_state()
+	if new_state in [State.Damage1, State.Dead]:
+		_charging_skill_key = ""
+		_charge_hold_frame = -1
+		_charge_release_from = -1
+		_effect_cast_id += 1
+		_pending_effects.clear()
+		if is_instance_valid(_native_effect_player):
+			_native_effect_player.stop()
+		for effect: AnimatedSprite2D in _effect_nodes:
+			if is_instance_valid(effect):
+				effect.hide()
+				effect.stop()
 	previous_state = current_state
 	current_state = new_state
 	_update_move_sfx(new_state)
@@ -2348,17 +2461,22 @@ func _return_to_town() -> void:
 # Animation playback
 # ============================================================================
 
-## 攻击速度换算基准（chr `attack speed` 基准值 = 男鬼 850）。
-## ⚠️ PVF 无「攻击速度 → 动画速度」公式（在客户端侧），此为自定映射：动画倍速 = attack_speed / 基准。
-const ATTACK_SPEED_BASE: float = 850.0
-
-## 攻击速度对动画播放速度的影响（chr `attack speed` → 动画倍速）。
-## 仅攻击/技能状态生效（跳跃/后跳由 _jump_speed_scale 单独处理，避免叠加）。
-func _attack_speed_scale(state: State) -> float:
-	if stats == null or ATTACK_SPEED_BASE <= 0.0:
+## 86 SPEED_VALUE_DEFAULT=1000。技能类型只按声明选，不按“魔法技能/名字含cast”猜整段。
+## 无原生分支证据的已接入技能保留原有攻速类型；显式speed_type支持定速/施放/分动画。
+func _animation_speed_scale(state: State, animation: String = "") -> float:
+	if state in [State.Move, State.Dash]:
+		return get_speed_rate("move speed")
+	if state == State.SkillActive and current_skill_data != null:
+		var entry: Dictionary = _get_skills_json().get(current_skill_data.skill_id, {})
+		var type: String = str(entry.get("animation_speed_types", {}).get(animation, entry.get("speed_type", "attack speed")))
+		if type == "constant":
+			return 1.0
+		if type in DnfSpeed.KEYS:
+			return get_speed_rate(type)
+		push_warning("技能速度类型未接入：%s；保留定速" % type)
 		return 1.0
-	if state in _get_attack_states() or state == State.SkillActive or state == State.JumpAttack:
-		return maxf(0.1, stats.attack_speed / ATTACK_SPEED_BASE)
+	if state in _get_attack_states() or state == State.JumpAttack:
+		return get_speed_rate("attack speed")
 	return 1.0
 
 ## 跳跃/后跳动画播放速度：剪辑 fps×count 时长 vs 对应滞空时长（JUMP_DURATION / BACKSTEP_DURATION）。
@@ -2420,11 +2538,14 @@ func _set_anim_speed(v: float) -> void:
 ## 正常倍速 × 冻结因子 → 本体动画 + 特效节点池。
 func _refresh_anim_speed() -> void:
 	var scale := _hitstop_scale()
+	# 蓄力停帧与hit stop独立；中途改速度不能提前解除hold。
+	if not _charging_skill_key.is_empty() and is_instance_valid(animated_sprite) and _charge_hold_frame >= 0 and animated_sprite.frame >= _charge_hold_frame:
+		scale = 0.0
 	if is_instance_valid(animated_sprite):
 		animated_sprite.speed_scale = _anim_speed_normal * scale
 	for n in _effect_nodes:
 		if is_instance_valid(n):
-			n.speed_scale = scale
+			n.speed_scale = _anim_speed_normal * scale
 
 
 func _play_animation(state: State) -> void:
@@ -2459,10 +2580,10 @@ func _play_animation(state: State) -> void:
 			animated_sprite.play(found)
 			anim_name = found
 		# 未找到则跳过播放（保持当前帧，防御空动画）
-	# 动画倍速 = 跳跃/后跳匹配（Jump/Backstep）× 攻击速度加成（攻击/技能状态）
+	# 跳跃/后跳轨迹匹配 × 当前动作的原生速度类型。
 	_play_skill_frame_audio()  # 同名动画重播首帧可能不触发 frame_changed。
 	# 经 _set_anim_speed 统一写入：内部再乘 hit stop 冻结因子（冻结期间为 0）
-	_set_anim_speed(_jump_speed_scale(anim_name, state) * _attack_speed_scale(state))
+	_set_anim_speed(_jump_speed_scale(anim_name, state) * _animation_speed_scale(state, anim_name))
 	var attack_states := _get_attack_states()
 	if state in attack_states:
 		# 新攻击状态开始：重置攻击帧防重（重播同动画同帧也要重新回调 hook）
@@ -2833,8 +2954,19 @@ func switch_equip_part(part_name: String, equip_id: String) -> void:
 		push_error("不存在的装扮位: " + part_name)
 		return
 	if equip_id.is_empty():
+		_equip_load_generation += 1
+		_equip_loading = false
 		_equipment_config.erase(part_name)
+		_equip_layer_coords.erase(part_name)
+		_equip_layer_textures.erase(part_name)
 		_rebuild_equip_nodes()
+		_load_equipment_data()
+		if animated_sprite:
+			_on_animated_frame_changed()
+		if _equip_ui and _equip_ui.has_method("refresh"):
+			_equip_ui.refresh()
+		if _userinfo_ui and _userinfo_ui.has_method("refresh"):
+			_userinfo_ui.refresh()
 		return
 	var db := _get_equip_db()
 	if db.is_empty():
@@ -2845,9 +2977,12 @@ func switch_equip_part(part_name: String, equip_id: String) -> void:
 		push_error("切换装扮部件失败，[{}] 不存在于装备库 {} 中", equip_id, part_name)
 		return
 	_equipment_config[part_name] = equip_data
+	_equip_load_generation += 1
+	_equip_loading = false
+	_equip_layer_coords.erase(part_name)
+	_equip_layer_textures.erase(part_name)
 	log.info("切换装扮部件: {}={}  layers=[{}]", part_name, equip_id, ", ".join(equip_data.get("layers", {}).keys()))
 	_rebuild_equip_nodes()
-	_equip_loading = false  # 取消在途异步加载，改为同步全量重载
 	_load_equipment_data()
 	if animated_sprite:
 		_on_animated_frame_changed()
@@ -3035,6 +3170,7 @@ func _rebuild_equip_nodes() -> void:
 		var child_name_lower: String = child.name.to_lower()
 		if not _equipment_config.has(child_name_lower):
 			# 整个部件被移除
+			equip_root.remove_child(child)
 			child.queue_free()
 		else:
 			# 部件保留，但移除多余的层节点
@@ -3043,6 +3179,7 @@ func _rebuild_equip_nodes() -> void:
 				valid_sprites.append(_equip_layer_sprites[child_name_lower][layer_id])
 			for layer_child in child.get_children():
 				if layer_child is Sprite2D and layer_child not in valid_sprites:
+					child.remove_child(layer_child)
 					layer_child.queue_free()
 
 
@@ -3095,6 +3232,15 @@ func _equip_layer_img_path(part_name: String, equ_path: String, id: String, laye
 ## 装备层 runtime 直读：解码 `{id}{层}.img`（一图 242 帧）→ 逐帧纹理 + 坐标。
 ## ⚠️ `use_cache=false`：装备有十几层，整张 242 帧常驻内存太贵（建完纹理即可丢）。
 func _load_equip_layer_runtime(part_name: String, layer_id: String, item: Dictionary, img_hint: String = "") -> bool:
+	# 缺包/坏路径时必须清除上一件装备的纹理，预览窗也读同一份缓存。
+	if _equip_layer_coords.has(part_name):
+		(_equip_layer_coords[part_name] as Dictionary).erase(layer_id)
+	if _equip_layer_textures.has(part_name):
+		(_equip_layer_textures[part_name] as Dictionary).erase(layer_id)
+	var sprite: Sprite2D = _equip_layer_sprites.get(part_name, {}).get(layer_id) as Sprite2D
+	if is_instance_valid(sprite):
+		sprite.texture = null
+		sprite.visible = false
 	var img := img_hint if not img_hint.is_empty() else _equip_layer_img_path(
 		part_name, str(item.get("equ_path", "")), str(item.get("id", "")), layer_id)
 	if img.is_empty():
@@ -3131,11 +3277,12 @@ func _start_equip_async_load() -> void:
 	if _equip_loading:
 		return
 	_equip_loading = true
+	_equip_load_generation += 1
 	log.info("装备异步加载开始 (editor={})", Engine.is_editor_hint())
-	_load_equipment_async()
+	_load_equipment_async(_equip_load_generation)
 
 
-func _load_equipment_async() -> void:
+func _load_equipment_async(generation: int) -> void:
 	## 运行时装备层分帧懒加载：每加载一层让出一帧，主线程不被堵住。
 	_load_equip_skin()
 	var t0: int = Time.get_ticks_msec()
@@ -3149,12 +3296,13 @@ func _load_equipment_async() -> void:
 			await get_tree().process_frame
 			if not is_instance_valid(self):
 				return
-			if not _equip_loading:
+			if not _equip_loading or generation != _equip_load_generation:
 				return
 			var layer_cfg: Dictionary = cfg.get("layers", {}).get(layer_id, {}) as Dictionary
 			_load_equip_layer(part_name, layer_id, layer_cfg, cfg)
 			_on_animated_frame_changed()
-	_equip_loading = false
+	if generation == _equip_load_generation:
+		_equip_loading = false
 	log.info("装备异步加载完成 耗时{}ms", Time.get_ticks_msec() - t0)
 
 
@@ -3356,7 +3504,48 @@ func _build_effect_root() -> void:
 
 ## 播放技能特效：anims 中每个子动画一个 AnimatedSprite2D 并行播放，播完停在末帧。
 ## role 非空时只播 effects.phases 里标记为该角色的子动画（"charge" 蓄力段 / "release" 松开段）。
+func _native_skill_timeline(path: String) -> Dictionary:
+	if not _native_effect_data.has(path):
+		var timeline: Dictionary = ConfigStore.read_dict(path)
+		_native_effect_data[path] = timeline
+		for source: String in timeline.get("missing_source_animations", []):
+			push_warning("86原生技能挂接引用了源客户端缺失的ANI：%s；该层不播放" % source)
+	return _native_effect_data[path]
+
+
 func _play_skill_effect(fx: Dictionary, seg_idx: int = 0, role: String = "", variant: String = "") -> void:
+	_pending_effects.clear()
+	var native_path: String = str(fx.get("native_timeline", ""))
+	if not native_path.is_empty():
+		_effect_cast_id += 1
+		for effect: AnimatedSprite2D in _effect_nodes:
+			if is_instance_valid(effect):
+				effect.hide()
+				effect.stop()
+		if not is_instance_valid(_native_effect_player):
+			_native_effect_player = (load("res://main/player/NativeSkillEffects.gd") as GDScript).new() as Node2D
+			_effect_root.add_child(_native_effect_player)
+		var timeline: Dictionary = _native_skill_timeline(native_path)
+		# 同一身体可被多个技能复用；技能、武器与蓄力阶段必须先选定，再取身体轨道。
+		var skill_key: String = current_skill_data.skill_id if current_skill_data != null else ""
+		timeline = timeline.get("skills", {}).get(skill_key, timeline)
+		var weapon: String = _get_weapon_type()
+		timeline = timeline.get("weapons", {}).get(weapon, timeline)
+		if not role.is_empty():
+			timeline = timeline.get("phases", {}).get(role, timeline)
+		var tracks: Array = timeline.get("animations", {}).get(String(animated_sprite.animation), [])
+		var audio: Array = timeline.get("audio", {}).get(String(animated_sprite.animation), []).duplicate()
+		# 挥击与技能独立声音分开声明；当前武器没有映射时不冒充其他武器。
+		var weapon_audio: Dictionary = timeline.get("weapon_audio", {})
+		if not weapon_audio.is_empty():
+			if weapon_audio.has(weapon):
+				audio.append_array(weapon_audio[weapon].get(String(animated_sprite.animation), []))
+			else:
+				push_warning("技能 %s：武器类型 '%s' 无原生挥击音映射，跳过挥击声" % [skill_key, weapon])
+		_native_effect_player.play_tracks(self, tracks, seg_idx > 0 and role.is_empty(), audio)
+		return
+	if is_instance_valid(_native_effect_player):
+		_native_effect_player.stop()
 	# 分段音效：本函数是"每段开始"的唯一入口 → 在此按段播音（蓄力 phase 不播，留给 release 段）
 	if role != "charge":
 		_play_segment_sfx(seg_idx)
@@ -3376,7 +3565,8 @@ func _play_skill_effect(fx: Dictionary, seg_idx: int = 0, role: String = "", var
 	if not seg_anim.is_empty() and animated_sprite.sprite_frames and animated_sprite.sprite_frames.has_animation(seg_anim):
 		var seg_fps := animated_sprite.sprite_frames.get_animation_speed(seg_anim)
 		if seg_fps > 0.0:
-			seg_duration = animated_sprite.sprite_frames.get_frame_count(seg_anim) / seg_fps
+			for frame in animated_sprite.sprite_frames.get_frame_count(seg_anim):
+				seg_duration += animated_sprite.sprite_frames.get_frame_duration(seg_anim, frame) / seg_fps
 	# 身体逐帧 delay（ms，.ani 原样）：把特效的 phase（身体帧区间）换算成起始延迟/可用时长
 	var body_delays: Array = []
 	if not seg_anim.is_empty() and _anim_clips_data.has(seg_anim):
@@ -3466,6 +3656,7 @@ func _play_skill_effect(fx: Dictionary, seg_idx: int = 0, role: String = "", var
 				applied = true
 		if not applied and ai < frame_picks.size() and frame_picks[ai] is Array and not (frame_picks[ai] as Array).is_empty():
 			frame_range = frame_picks[ai]
+			applied = true
 		var delay_ms := int(delays[ai]) if ai < delays.size() else 0
 		# 逐帧时长：优先 .ani 原时序，并把总时长裁到「段时长 − 起始延迟」，与身体动画同时结束。
 		# ⚠️ Godot SpriteFrames 无 set_frame_duration，只能在 add_frame 时给时长 → 先算好再加载。
@@ -3482,12 +3673,11 @@ func _play_skill_effect(fx: Dictionary, seg_idx: int = 0, role: String = "", var
 			for d in durs:
 				dur_sec.append(maxf(0.016, int(d) / 1000.0))
 		# 显式帧序号（段专属/变体块）：任意长度，避开 frame_range 的 2 项歧义（含占位帧跳过）
-		var ex_frames: Array = []
-		if ai < frame_picks.size() and frame_picks[ai] is Array:
-			ex_frames = frame_picks[ai]
-		var sf := _load_effect_frames(dir, anim_name, frame_range, dur_sec)
+		var sf := _load_effect_frames(dir, anim_name, frame_range, dur_sec, applied)
 		if sf == null:
 			continue
+		# 缓存只存素材，不存本次施放的播放速度/loop状态。
+		sf = sf.duplicate() as SpriteFrames
 		var fx_frames := sf.get_frame_count(anim_name)
 		if dur_sec.is_empty() and seg_duration > 0.0 and fx_frames > 0:
 			sf.set_animation_speed(anim_name, fx_frames / seg_duration)
@@ -3532,23 +3722,15 @@ func _play_skill_effect(fx: Dictionary, seg_idx: int = 0, role: String = "", var
 		node.set_meta("fx_rate", rate)
 		node.position = _skill_effect_offset
 		node.flip_h = animated_sprite.flip_h
-		node.speed_scale = _hitstop_scale()  # 冻结期间新起的特效也保持冻结
+		node.speed_scale = _anim_speed_normal * _hitstop_scale()
 		# 监听播完自动隐藏，防止特效残留在画面上
 		if not node.animation_finished.is_connected(_on_effect_finished.bind(node)):
 			node.animation_finished.connect(_on_effect_finished.bind(node))
 		if delay_ms > 0:
-			# 延迟起播（还原 .ani 前置延迟）：先隐藏停住，到期且仍是本次施放才显示播放
+			# 与身体共用攻速/顿帧时钟，墙钟Timer会在hit stop期间提前起播。
 			node.visible = false
 			node.stop()
-			var my_cast := _effect_cast_id
-			var an := anim_name
-			get_tree().create_timer(delay_ms / 1000.0).timeout.connect(func() -> void:
-				if my_cast == _effect_cast_id and is_instance_valid(node) and node.sprite_frames != null:
-					node.visible = true
-					node.play(an)
-					node.speed_scale = _hitstop_scale()
-					_apply_effect_offset(node)
-			, CONNECT_ONE_SHOT)
+			_pending_effects.append({"node": node, "animation": anim_name, "remaining": float(delay_ms) / 1000.0, "cast": _effect_cast_id})
 		else:
 			node.visible = true
 			node.play(anim_name)
@@ -3559,7 +3741,23 @@ func _play_skill_effect(fx: Dictionary, seg_idx: int = 0, role: String = "", var
 			node.set_meta("fx_translate", Vector2(float((trv as Array)[0]), float((trv as Array)[1])))
 		elif node.has_meta("fx_translate"):
 			node.remove_meta("fx_translate")
-		node.position = _skill_effect_offset
+		_apply_effect_offset(node)
+
+
+func _advance_pending_effects(delta: float) -> void:
+	for i in range(_pending_effects.size() - 1, -1, -1):
+		var pending: Dictionary = _pending_effects[i]
+		var node: AnimatedSprite2D = pending.node
+		if not is_instance_valid(node) or int(pending.cast) != _effect_cast_id:
+			_pending_effects.remove_at(i)
+			continue
+		pending.remaining -= delta * _anim_speed_normal * _hitstop_scale()
+		if float(pending.remaining) <= 0.0:
+			node.show()
+			node.play(str(pending.animation))
+			node.speed_scale = _anim_speed_normal * _hitstop_scale()
+			_apply_effect_offset(node)
+			_pending_effects.remove_at(i)
 
 
 ## 特效播完自动隐藏（一次性连接，每次 play 前重新绑定）
@@ -3643,7 +3841,7 @@ func _pvf_char_code() -> String:
 ## frame_durations：逐帧时长（秒，与帧一一对应）；非空时用其驱动（animation_speed 设 1.0），
 ##   否则退回 EFFECT_FPS 固定帧率。
 ## 失败（NPK 缺失 / 格式未支持 / 无有效帧）返回 null —— 按单一事实源原则**无任何回落**。
-func _load_effect_frames(dir: String, anim_name: String, frame_range: Array = [], frame_durations: Array = []) -> SpriteFrames:
+func _load_effect_frames(dir: String, anim_name: String, frame_range: Array = [], frame_durations: Array = [], explicit_picks: bool = false) -> SpriteFrames:
 	# slug 取 effect.dir 末段（素材目录名才是 NPK/IMG 里的目录名，比技能名更准）
 	var slug := dir.trim_suffix("/").get_file()
 	var code := _pvf_char_code()
@@ -3653,7 +3851,7 @@ func _load_effect_frames(dir: String, anim_name: String, frame_range: Array = []
 	var extras: Array = []
 	if current_skill_data != null:
 		extras = DnfRuntimeAssets.extra_npk(current_skill_data.skill_id, slug)
-	var key := "%s|%s|%s|%s|%s" % [_char_name, code, slug, anim_name, str(frame_range) + str(frame_durations) + str(extras)]
+	var key := "%s|%s|%s|%s|%s" % [_char_name, code, slug, anim_name, str(frame_range) + str(frame_durations) + str(extras) + str(explicit_picks)]
 	if _runtime_effect_cache.has(key):
 		return _runtime_effect_cache[key]
 	var frames := DnfRuntimeAssets.img_frames(code, slug, anim_name, _char_name, extras)
@@ -3661,7 +3859,7 @@ func _load_effect_frames(dir: String, anim_name: String, frame_range: Array = []
 		return null
 	# 帧选取：>2 项=显式帧序号；=2 项=区间；空=全帧（IMG 内相对序号）
 	var pick: Array = []
-	if frame_range.size() > 2:
+	if explicit_picks or frame_range.size() > 2:
 		for v: Variant in frame_range:
 			pick.append(int(v))
 	elif frame_range.size() > 1:
@@ -3675,16 +3873,19 @@ func _load_effect_frames(dir: String, anim_name: String, frame_range: Array = []
 	sf.set_animation_speed(anim_name, 1.0 if not frame_durations.is_empty() else EFFECT_FPS)
 	sf.set_animation_loop(anim_name, false)
 	var frame_coords: Array = []
-	var last_dur := 0.05
+	# SpriteFrames.duration是相对FPS的权重：默认1帧，显式秒数才配合FPS=1。
+	var last_dur := 1.0 if frame_durations.is_empty() else 0.05
 	for i: int in pick:
 		if i < 0 or i >= frames.size():
 			continue
 		var fr: Dictionary = frames[i]
 		var w := int(fr.get("width", 0))
 		var h := int(fr.get("height", 0))
-		if w <= 1 or h <= 1:
-			continue  # 1×1 占位帧跳过
 		var tex := DnfRuntimeAssets.frame_texture(code, slug, anim_name, i, _char_name, extras)
+		if w <= 1 or h <= 1:
+			var blank: Image = Image.create(1, 1, false, Image.FORMAT_RGBA8)
+			blank.fill(Color.TRANSPARENT)
+			tex = ImageTexture.create_from_image(blank)  # 空帧仍占时间，不能压短整条轨道。
 		if tex == null:
 			continue
 		var fi := sf.get_frame_count(anim_name)

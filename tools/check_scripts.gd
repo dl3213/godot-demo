@@ -14,6 +14,11 @@ extends SceneTree
 ## 判据：全部 OK 且 `DONE fail=0`（退出码 0）；任何 FAIL / ⚠ / Parser Error / SCRIPT ERROR 都要处理。
 
 const SCRIPTS := [
+	"res://common/DnfSpeed.gd",
+	"res://tools/dnf/smoke_character_speeds.gd",
+	"res://tools/dnf/smoke_skill_effects.gd",
+	"res://main/player/NativeSkillEffects.gd",
+	"res://tools/dnf/smoke_weapon_switch.gd",
 	"res://tools/dnf/smoke_userinfo.gd",
 	"res://main/ui/dnf/UserInfoWindow.gd",
 	"res://tools/dnf/smoke_inventory.gd",

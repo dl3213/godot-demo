@@ -1,5 +1,6 @@
 class_name Playable
 extends RefCounted
+const DnfSpeed := preload("res://common/DnfSpeed.gd")
 ## 方向移动组合组件(组合优于继承)。
 ##
 ## 角色持有 playable 字段获得方向移动能力,而非通过继承共享移动代码。
@@ -34,6 +35,9 @@ var air_control_multiplier: float = 0.65  # 空中水平速度倍率
 var run_stop_delay: float = 0.1       # 松开方向后奔跑自动停止延迟(秒)
 ## 反向输入时立即退出奔跑(默认 false;KOF 双击奔跑语义:按住同向保持,反向/松开退出)
 var run_stop_on_reverse: bool = false
+## DNF基类显式启用；MUGEN继续使用自己的速度/输入模型。
+var dnf_movement: bool = false
+var dnf_move_raw: float = 1000.0
 
 # ============ 状态 ============
 ## 当前方向输入(每帧读键结果;宿主可查询,如跳跃落地/硬直后状态判定)
@@ -123,7 +127,7 @@ func move(delta: float) -> void:
 	if move_dir.length() > 0.1:
 		if use_physics:
 			var body := host as CharacterBody2D
-			body.velocity = move_dir * (speed * (run_speed_multiplier if running else 1.0))
+			body.velocity = DnfSpeed.movement_velocity(move_dir, dnf_move_raw, running) if dnf_movement else move_dir * (speed * (run_speed_multiplier if running else 1.0))
 		else:
 			host.position += move_dir * (run_speed if running else speed) * delta
 		if move_dir.x != 0.0:
@@ -144,15 +148,23 @@ func move_dash(_delta: float) -> bool:
 		return false
 	var body := host as CharacterBody2D
 	var vy := Input.get_axis("up", "down")
-	body.velocity = Vector2(dash_speed * (1.0 if facing_right else -1.0), vy * speed)
+	var direction := Vector2(1.0 if facing_right else -1.0, vy)
+	body.velocity = DnfSpeed.movement_velocity(direction, dnf_move_raw, true) if dnf_movement else Vector2(dash_speed * direction.x, vy * speed)
 	body.move_and_slide()
 	_apply_viewport_clamp()
 	return true
 
 
-## 空中水平移动:仅 X 轴(空中锁定 Y),带减速与转向。仅物理模式使用。
+## 空中地面投影：DNF按原生X/Y分量；其他物理宿主保留锁Y/减速语义。
 func move_air(delta: float) -> void:
 	var body := host as CharacterBody2D
+	if dnf_movement:
+		body.velocity = DnfSpeed.movement_velocity(move_dir, dnf_move_raw, false, true)
+		if not is_zero_approx(move_dir.x):
+			facing_right = move_dir.x > 0.0
+		body.move_and_slide()
+		_apply_viewport_clamp()
+		return
 	body.velocity.y = 0.0  # 清除地面残留 Y 速度
 	if move_dir.x != 0.0:
 		body.velocity.x = move_dir.x * speed * air_control_multiplier

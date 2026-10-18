@@ -33,6 +33,8 @@ func set_growtype(idx: int) -> void:
 ## 女鬼帝国剑术按当前装备筛选身体动画变体，避免把短剑/太刀/钝器/巨剑整套连播。
 func _filter_skill_animation_names(skill: SkillData) -> Array:
 	var all: Array = skill.animation_names.duplicate() if skill else []
+	# 魔剑状态是另一套身体变体，不能当作普通版结束后的下一段。
+	all = all.filter(func(anim: String) -> bool: return not anim.ends_with("_magic"))
 	if skill == null or not skill.skill_id.contains("weaponcombo"):
 		return all
 	var groups := {
@@ -50,6 +52,9 @@ func _filter_skill_animation_names(skill: SkillData) -> Array:
 	for anim in all:
 		if String(anim).begins_with(prefix):
 			picked.append(anim)
+	if weapon_type == "hsword" and picked.has("weaponcomboheavy2charge_body"):
+		picked.erase("weaponcomboheavy2charge_body")
+		picked.insert(maxi(0, picked.find("weaponcomboheavy2_body")), "weaponcomboheavy2charge_body")
 	if picked.is_empty():
 		push_warning("女鬼帝国剑术：武器分组 '%s' 没有匹配动画" % prefix)
 		return all

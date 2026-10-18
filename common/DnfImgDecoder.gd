@@ -87,13 +87,15 @@ static func decode(data: PackedByteArray) -> Dictionary:
 	var frames: Array = []
 	for m: Dictionary in metas:
 		var img: Image = null
+		var alpha_meaningful: bool = _alpha_meaningful(m)
 		if int(m["type"]) != T_LINK:
 			img = _to_image(m["px"], int(m["type"]), int(m["width"]), int(m["height"]),
-				data, index_length, _alpha_meaningful(m))
+				data, index_length, alpha_meaningful)
 		frames.append({
 			"type": m["type"], "link": m["link"],
 			"width": m["width"], "height": m["height"], "x": m["x"], "y": m["y"],
 			"canvas_w": m["canvas_w"], "canvas_h": m["canvas_h"], "image": img,
+			"luminance_alpha": not alpha_meaningful,
 		})
 	# LINK 解析：复制被引用帧的图与坐标
 	for i in frames.size():
@@ -109,6 +111,7 @@ static func decode(data: PackedByteArray) -> Dictionary:
 				fr["y"] = src["y"]
 				fr["canvas_w"] = src["canvas_w"]
 				fr["canvas_h"] = src["canvas_h"]
+				fr["luminance_alpha"] = src.get("luminance_alpha", false)
 	return {"version": version, "frames": frames, "error": ""}
 
 

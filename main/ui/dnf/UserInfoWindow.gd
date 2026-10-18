@@ -5,7 +5,7 @@ extends Control
 const TAB_PAGES := ["Character", "FashionPet", "Proficiency"]
 const FASHION_PARTS := ["hair", "cap", "face", "neck", "coat", "skin", "belt", "pants", "shoes"]
 ## chr的physical/magical attack/defense是力量/智力/体力/精神，不能冒充装备攻防。
-## 未实现的装备派生属性留空；速度保留项目基础值，不伪装成百分比加成。
+## 未实现的装备派生属性留空；速度显示已计算的加成%，基础千分值与实际倍率见提示。
 const ROW_MAP := {
 	"HP": ["HP MAX", ""], "MP": ["MP MAX", ""],
 	"STR": ["physical attack", ""], "INT": ["magical attack", ""],
@@ -47,10 +47,12 @@ func setup(player: Node) -> void:
 	if is_instance_valid(_player):
 		_player.hp_changed.connect(_on_resource_changed)
 		_player.mp_changed.connect(_on_resource_changed)
+		_player.speed_changed.connect(refresh)
 	refresh()
 
 func _disconnect_player() -> void:
 	if not is_instance_valid(_player): return
+	if _player.is_connected(&"speed_changed", refresh): _player.disconnect(&"speed_changed", refresh)
 	for event: StringName in [&"hp_changed", &"mp_changed"]:
 		if _player.is_connected(event, _on_resource_changed): _player.disconnect(event, _on_resource_changed)
 
@@ -73,6 +75,9 @@ func refresh() -> void:
 			var value := float(attrs[key])
 			label.text = str(int(value)) if format.is_empty() else format % value
 			row.tooltip_text = "基础属性"
+			if key in ["attack speed", "cast speed", "move speed"]:
+				label.text = "%+.1f%%" % float(_player.call("get_speed_bonus_percent", key))
+				row.tooltip_text = "职业基础速度 %.1f%%；当前速度 %.1f%%" % [float(_player.call("get_attr", key)) / 10.0, value / 10.0]
 	_refresh_vitals()
 	_refresh_equipment()
 

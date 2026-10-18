@@ -9,6 +9,7 @@
   【提取类】从 DNF 客户端 / PVF 提取数据为项目资产
     chr-parser            #PVF_File 明文解析器冒烟自检（原 chr_parser.py，共享解析器）
     extract-chr           三角色 .chr → 明文缓存 + chr_attributes JSON（原 extract_chr.py）
+    import-chr-attributes  显式客户端PVF直读原生属性/转职觉醒，迁出工程运动参数
     skl-skills            PVF .skl 批量反编译 → {职业}_skills.json（原 extract_skl_skills.py）
     bullet-boxes          子弹 .ani ATTACK_BOX → bullet_boxes.json（原 extract_bullet_boxes.py）
     char-attack-boxes                      角色 .ani ATTACK_BOX → {角色}_weapon_attack_boxes.json
@@ -1994,10 +1995,11 @@ class ParseAniTool:
         for i in range(frames_count):
             try:
                 boxes = r16()
+                damage_boxes, attack_boxes = [], []
                 for _ in range(boxes):
                     bt = r16()
-                    for _ in range(6):
-                        r32()
+                    box = [r32() for _ in range(6)]
+                    (damage_boxes if bt == ParseAniTool.DAMAGE_BOX else attack_boxes).append(box)
                 img_id = r16s()
                 img_param = r16() if img_id >= 0 else 0
                 x = r32()
@@ -2007,6 +2009,10 @@ class ParseAniTool:
                 # IMAGE RATE = 绘制缩放倍率（默认 1.0；如聚光 0.5 = 画成一半大），非锚点
                 rx = 1.0
                 ry = 1.0
+                rotation = 0
+                rgba = [255, 255, 255, 255]
+                graphic_effect = 0
+                flip_type = 0
                 coord = 0  # COORD 坐标系选择子（默认 0）；可能改变 IMAGE POS 的参考原点
                 prop_count = r16()
                 for _ in range(prop_count):
@@ -2020,11 +2026,13 @@ class ParseAniTool:
                     elif pt == ParseAniTool.IMAGE_RATE:
                         rx = rfloat(); ry = rfloat()
                     elif pt == ParseAniTool.IMAGE_ROTATE:
-                        r32()
+                        # 实际ANI存IEEE754弧度（如-0.09），不能把位模式当int角度。
+                        rotation = rfloat()
                     elif pt == ParseAniTool.RGBA:
-                        r32()
+                        rgba = [r8(), r8(), r8(), r8()]
                     elif pt == ParseAniTool.GRAPHIC_EFFECT:
                         item = r16()
+                        graphic_effect = item
                         # EffectItem: MONOCHROME=5: 3×uint8; SPACEDISTORT=6: 2×uint16; 其余(0~4)不消费数据
                         if item == 5:
                             r8(); r8(); r8()
@@ -2032,7 +2040,9 @@ class ParseAniTool:
                             r16(); r16()
                     elif pt == ParseAniTool.DELAY:
                         delay = r32()
-                    elif pt == ParseAniTool.DAMAGE_TYPE or pt == ParseAniTool.FLIP_TYPE:
+                    elif pt == ParseAniTool.FLIP_TYPE:
+                        flip_type = r16()
+                    elif pt == ParseAniTool.DAMAGE_TYPE:
                         r16()
                     elif pt == ParseAniTool.PLAY_SOUND:
                         n = r32()
@@ -2054,6 +2064,9 @@ class ParseAniTool:
                     'path': sprites[img_id] if 0 <= img_id < len(sprites) else '?',
                     'param': img_param, 'x': x, 'y': y, 'delay': delay, 'sound': sound,
                     'rx': rx, 'ry': ry, 'coord': coord,
+                    'rotation': rotation, 'rgba': rgba, 'graphic_effect': graphic_effect,
+                    'flip_type': flip_type,
+                    'damage_box': damage_boxes, 'attack_box': attack_boxes,
                 })
             except EOFError:
                 break  # 文件比声明略短，返回已解析帧
@@ -3975,7 +3988,182 @@ class InjectAnimSoundsTool:
         print(f'ANIM SOUNDS DONE ids={len(events)}')
 
 
+class ImportChrAttributesTool:
+    """从显式客户端PVF直读属性；只改CHR和控制器字段，保留穿戴/动画/中文显示名。"""
+    CHARS = dict(zip(THREE_CHARACTERS, [
+        'character/swordman/swordman.chr',
+        'character/swordman/atswordman.chr',
+        'character/gunner/atgunner.chr',
+    ]))
+
+    class Archive:
+        def __init__(self, path):
+            import numpy as np
+            self.np = np
+            self.file = open(path, 'rb')
+            self.file.read(struct.unpack('<I', self.file.read(4))[0])
+            _, size, crc, count = struct.unpack('<IIII', self.file.read(16))
+            start = self.file.tell() + size
+            directory = self.decrypt(self.file.read(size), crc)
+            self.index = {}
+            offset = 0
+            for _ in range(count):
+                _, length = struct.unpack_from('<II', directory, offset)
+                name = directory[offset + 8:offset + 8 + length].decode('cp936', errors='surrogateescape').lower()
+                size, crc, relative = struct.unpack_from('<III', directory, offset + 8 + length)
+                self.index[name] = size, crc, start + relative
+                offset += 20 + length
+            self.strings = self.read('stringtable.bin')
+
+        def decrypt(self, data, crc):
+            words = self.np.frombuffer(data, dtype='<u4').copy()
+            words ^= self.np.uint32(0x81A79011 ^ crc)
+            return ((words >> 6) | (words << 26)).tobytes()
+
+        def read(self, name):
+            size, crc, offset = self.index[name.lower()]
+            self.file.seek(offset)
+            return self.decrypt(self.file.read((size + 3) & ~3), crc)[:size]
+
+        def sections(self, raw, encoding):
+            result = []
+            for offset in range(2, len(raw) - 4, 5):
+                kind = raw[offset]
+                value = struct.unpack_from('<f' if kind == 4 else '<i', raw, offset + 1)[0]
+                if kind in (5, 6, 7, 8):
+                    start, end = struct.unpack_from('<II', self.strings, 4 + 4 * value)
+                    value = self.strings[4 + start:4 + end].decode(encoding)
+                if kind == 5:
+                    result.append((value.strip('[]'), []))
+                elif result:
+                    result[-1][1].append(value)
+            return result
+
+    @staticmethod
+    def attributes(sections):
+        result = {'initial_value': {}, 'growtypes': []}
+        target = None
+        grow = None
+        block = None
+        for key, values in sections:
+            if key == 'initial value':
+                target = result['initial_value']
+            elif re.fullmatch(r'growtype \d+', key):
+                grow = {'index': int(key.split()[-1]), 'attributes': {}, 'awakening': {}}
+                result['growtypes'].append(grow)
+                block = grow
+                target = grow['attributes']
+            elif key in ('awakening 1', 'awakening 2') and grow is not None:
+                block = grow['awakening'].setdefault(key, {'attributes': {}})
+                target = block['attributes']
+            elif key == 'awakening name' and grow is not None:
+                grow['awakening_names'] = values
+                block = grow
+                target = grow['attributes']
+            elif key in ('skill', 'awakening skill', 'module damage rate'):
+                # 原始技能对/伤害系数保留在所属分组，不据此自动启用技能或成长。
+                if block is not None:
+                    block[key.replace(' ', '_')] = values
+            elif key.endswith('motion') or key.endswith('info') or key == 'weapon wav':
+                break
+            elif target is not None and values and not key.startswith('/'):
+                target[key] = values[0] if len(values) == 1 else values
+        return result
+
+    @staticmethod
+    def replace_field(text, parents, key, value):
+        """JSON文本级替换，避免重排动画和用户穿戴；新增键也保持原文件BOM/其他内容。"""
+        decoder = json.JSONDecoder()
+
+        def members(start):
+            pos = text.index('{', start) + 1
+            entries = {}
+            while True:
+                while text[pos].isspace() or text[pos] == ',':
+                    pos += 1
+                if text[pos] == '}':
+                    return entries, pos
+                name, pos = decoder.raw_decode(text, pos)
+                while text[pos].isspace() or text[pos] == ':':
+                    pos += 1
+                begin = pos
+                _, pos = decoder.raw_decode(text, pos)
+                entries[name] = (begin, pos)
+
+        start = 0
+        for parent in parents:
+            start = members(start)[0][parent][0]
+        entries, _ = members(start)
+        indent = '\t' if re.search(r'\n\t+"', text) else ' '
+        depth = len(parents) + 1
+        serialized = json.dumps(value, ensure_ascii=False, indent=indent).replace('\n', '\n' + indent * depth)
+        if key in entries:
+            begin, end = entries[key]
+            return text[:begin] + serialized + text[end:]
+        last = max((end for _, end in entries.values()), default=start + 1)
+        return text[:last] + (',' if entries else '') + '\n' + indent * depth + json.dumps(key) + ': ' + serialized + text[last:]
+
+    @staticmethod
+    def run(argv):
+        import hashlib
+        from pathlib import Path
+        parser = argparse.ArgumentParser(description=ImportChrAttributesTool.__doc__)
+        parser.add_argument('--client-root', required=True)
+        parser.add_argument('--encoding', default='cp950', help='当前86幻境字符串编码为Big5')
+        parser.add_argument('--write', action='store_true', help='默认只预览；加此参数写角色JSON')
+        args = parser.parse_args(argv)
+        source = Path(args.client_root).resolve() / 'Script.pvf'
+        archive = ImportChrAttributesTool.Archive(source)
+        with source.open('rb') as stream:
+            source_hash = hashlib.file_digest(stream, 'sha256').hexdigest()
+        pending = []
+        try:
+            for char, pvf_path in ImportChrAttributesTool.CHARS.items():
+                path = Path(PLAYER_DIR) / char / (char + '.json')
+                before = path.read_bytes()
+                text = before.decode('utf-8-sig')
+                data = json.loads(text)
+                previous = data['chr_attributes']
+                raw = archive.read(pvf_path)
+                sections = archive.sections(raw, args.encoding)
+                imported = ImportChrAttributesTool.attributes(sections)
+                attrs = dict(previous)
+                attrs.update(imported)
+                attrs['job'] = next(v[0] for k, v in sections if k == 'job')
+                attrs['width'] = next(v for k, v in sections if k == 'width')
+                attrs['source'] = {'client_root': str(source.parent).replace('\\', '/'),
+                    'pvf_sha256': source_hash, 'path': pvf_path, 'sha256': hashlib.sha256(raw).hexdigest(),
+                    'encoding': args.encoding,
+                    'growtype_names': next(v for k, v in sections if k == 'growtype name')}
+                # 先迁出工程参数，再恢复纯原生initial_value；原生jump不误当像素高度/秒。
+                controller = dict(data['config'].get('controller', {}))
+                old = previous['initial_value']
+                native = attrs['initial_value']
+                for key, value in old.items():
+                    if key not in native and key not in ('dark resistance', 'light resistance'):
+                        controller.setdefault(key, value)
+                for obsolete in ('walk_pixels_at_1000', 'dash_pixels_at_1000', 'jump_height',
+                                 'jump_duration', 'dash_speed', 'run_speed_multiplier'):
+                    controller.pop(obsolete, None)
+                controller['conversion_note'] = 'Move/Dash方向分量及普通跳跃按86核心公式；输入窗口和后跳距离仍为工程参数。'
+                text = ImportChrAttributesTool.replace_field(text, [], 'chr_attributes', attrs)
+                text = ImportChrAttributesTool.replace_field(text, ['config'], 'controller', controller)
+                final = json.loads(text)
+                assert final['config']['equipment'] == data['config']['equipment']
+                assert final['anim_clips'] == data['anim_clips']
+                print(char, 'native attrs=', len(native), 'growtypes=', len(attrs['growtypes']), 'source=', pvf_path)
+                pending.append((path, before, (b'\xef\xbb\xbf' if before.startswith(b'\xef\xbb\xbf') else b'') + text.encode('utf-8')))
+        finally:
+            archive.file.close()
+        if args.write:
+            for path, before, after in pending:
+                if before != after:
+                    path.write_bytes(after)
+        print('CHR ATTRIBUTES DONE write=', args.write)
+
+
 SUBCOMMANDS = {
+    "import-chr-attributes": ImportChrAttributesTool,
     "inject-anim-sounds": InjectAnimSoundsTool,
     # 提取类
     "chr-parser": ChrParserTool,
@@ -4019,6 +4207,8 @@ EPILOG = """子命令分组与参数速查（来源: tools/dnf/ 20 个 Python �
   【提取类】
     chr-parser                              冒烟自检（无参数）
     extract-chr                             .chr → 明文缓存+JSON（需 pvfUtility localhost:27000）
+    import-chr-attributes --client-root <目录> [--write]
+                                            PVF直读角色属性；默认预览，写入保留穿戴/动画（需NumPy）
     skl-skills                              .skl 批量反编译 → *_skills.json（需 pvfUtility）
     bullet-boxes                            子弹判定盒提取（无参数）
     item-icons-extract [icon_map.txt]       装备图标 PNG + icon_map.json（默认 _icon_map.txt）
