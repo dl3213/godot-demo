@@ -9,6 +9,7 @@ extends CanvasLayer
 var _player: Node = null
 ## 快捷栏映射（action 名如 "skill_q" → skill key），随玩家绑定刷新
 var _hotbar: Dictionary = {}
+var _pressed_skills: Dictionary = {}
 
 @onready var _hp_label: Label = $HPGroup/Socket/Value
 @onready var _mp_label: Label = $MPGroup/Socket/Value
@@ -36,6 +37,8 @@ func bind_player(player: Node) -> void:
 		_player.hp_changed.connect(_on_hp_changed)
 	if _player.has_signal("mp_changed"):
 		_player.mp_changed.connect(_on_mp_changed)
+	if _player.has_signal("hotbar_changed"):
+		_player.hotbar_changed.connect(_refresh_hotbar)
 	if _player.has_method("get_hotbar"):
 		_hotbar = _player.get_hotbar()
 	if _skill_bar != null and _skill_bar.has_method("refresh_hotbar"):
@@ -66,6 +69,7 @@ func clear_player() -> void:
 
 
 func _disconnect_player() -> void:
+	_release_pressed_skills()
 	if _skill_bar != null and _skill_bar.has_signal("skill_triggered") \
 			and _skill_bar.skill_triggered.is_connected(_on_skill_triggered):
 		_skill_bar.skill_triggered.disconnect(_on_skill_triggered)
@@ -78,6 +82,8 @@ func _disconnect_player() -> void:
 		_skill_bar.refresh_hotbar({})
 	if not is_instance_valid(_player):
 		return
+	if _player.has_signal("hotbar_changed") and _player.hotbar_changed.is_connected(_refresh_hotbar):
+		_player.hotbar_changed.disconnect(_refresh_hotbar)
 	if _player.tree_exiting.is_connected(clear_player):
 		_player.tree_exiting.disconnect(clear_player)
 	if _player.has_signal("hp_changed") and _player.hp_changed.is_connected(_on_hp_changed):
@@ -101,6 +107,7 @@ func _on_skill_triggered(action: String, _slot: Control) -> void:
 	var skill_key: String = _hotbar.get(action, "")
 	if skill_key.is_empty():
 		return
+	_pressed_skills[action] = skill_key
 	_player.try_cast_skill_key(skill_key)
 
 
@@ -108,10 +115,26 @@ func _on_skill_triggered(action: String, _slot: Control) -> void:
 func _on_skill_released(action: String, _slot: Control) -> void:
 	if not is_instance_valid(_player) or not _player.has_method("release_skill_key"):
 		return
-	var skill_key: String = _hotbar.get(action, "")
+	var skill_key: String = _pressed_skills.get(action, "")
+	_pressed_skills.erase(action)
 	if skill_key.is_empty():
 		return
 	_player.release_skill_key(skill_key)
+
+
+func _release_pressed_skills() -> void:
+	if is_instance_valid(_player) and not _player.is_queued_for_deletion() and _player.has_method("release_skill_key"):
+		for key: String in _pressed_skills.values():
+			_player.release_skill_key(key)
+	_pressed_skills.clear()
+
+
+func _refresh_hotbar() -> void:
+	_release_pressed_skills()
+	if not is_instance_valid(_player):
+		return
+	_hotbar = _player.get_hotbar()
+	_skill_bar.refresh_hotbar(_hotbar, _player)
 
 
 ## 从玩家属性 API 拉取一次 HP/MP 并刷新（绑定/重绑时调用）

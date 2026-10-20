@@ -20,6 +20,14 @@ static func rate(raw: float) -> float:
 static func duration(base_seconds: float, raw: float) -> float:
 	return base_seconds / rate(raw)
 
+## 86 828AA0→1091E60→5B00F0：float32百分率及逐帧整数毫秒。
+## 中性1000也经过两次mulss，百分率为100.0000076，而非数学上的精确100。
+static func animation_frame_ms(original_ms: int, playback_rate: float) -> int:
+	var percent: float = PackedFloat32Array([PackedFloat32Array([playback_rate * 1000.0])[0] * 100.0])[0]
+	percent = PackedFloat32Array([percent * PackedFloat32Array([0.001])[0]])[0]
+	var numerator: float = PackedFloat32Array([float(maxi(0, original_ms)) * 100.0])[0]
+	return maxi(1, int(PackedFloat32Array([numerator / maxf(percent, 0.00001)])[0]))
+
 ## 86移速getter先截断生效属性，再限为至少1；方向分量不做向量归一化。
 static func movement_velocity(direction: Vector2, raw: float, dash: bool = false, airborne: bool = false) -> Vector2:
 	var diagonal: bool = not is_zero_approx(direction.x) and not is_zero_approx(direction.y)
@@ -41,3 +49,12 @@ static func jump_motion(power: float, weight: float, jump_speed: float) -> Vecto
 		push_warning("DNF跳跃参数超出已核定范围")
 		return Vector2.ZERO
 	return Vector2(float(force * 4000) / denominator, float(int(DEFAULT_GRAVITY * tempo / 100.0)))
+
+## 86 STATE_JUMP(6) data=[1,1,skill169.static_data[0]]：后跳固定质量换算S=100、世界重力。
+## 不使用普通jump power/jump speed，不把SKL level info的-600当距离或速度。
+static func backstep_motion(power: float, weight: float) -> Vector2:
+	return jump_motion(power, weight, 100.0)
+
+## 后跳分支两种X基准均为286、Y为0，物理速度类型为Move，方向与身体朝向相反。
+static func backstep_velocity(move_raw: float) -> float:
+	return DASH_STRAIGHT.x * rate(move_raw)

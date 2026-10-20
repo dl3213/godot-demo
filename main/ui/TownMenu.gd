@@ -42,6 +42,9 @@ func _input(event: InputEvent) -> void:
 		for window: Node in get_tree().get_nodes_in_group("userinfo_windows"):
 			if window is Control and window.is_visible_in_tree():
 				return
+		for window: Node in get_tree().get_nodes_in_group("skillshop_windows"):
+			if window is Control and window.is_visible_in_tree():
+				return
 		toggle()
 		get_viewport().set_input_as_handled()
 

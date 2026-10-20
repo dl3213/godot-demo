@@ -82,8 +82,7 @@ func refresh() -> void:
 	_refresh_equipment()
 
 func _refresh_identity() -> void:
-	var chr: Dictionary = _player.call("get_chr_attributes")
-	var names: Array = chr.get("growtype_names", [])
+	var names: Array = _player.call("_get_growtype_names")
 	_last_growtype = int(_player.get("growtype_index"))
 	var job := str(names[clampi(_last_growtype,0,names.size()-1)]) if not names.is_empty() else ""
 	$Character/Identity/Name.text = str(names[0]) if not names.is_empty() else str(_player.get("character_id"))

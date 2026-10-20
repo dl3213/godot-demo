@@ -29,7 +29,10 @@ static func describe(scene: Node) -> Dictionary:
 	return {}
 
 static func _player(scene: Node) -> Node2D:
-	return scene.get("_player_instance") as Node2D if scene != null else null
+	if not is_instance_valid(scene):
+		return null
+	var candidate: Variant = scene.get("_player_instance")
+	return candidate as Node2D if is_instance_valid(candidate) else null
 
 static func _rect(values: Array, corners: bool = false) -> Rect2:
 	if values.size() != 4:

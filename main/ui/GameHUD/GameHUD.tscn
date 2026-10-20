@@ -3,6 +3,8 @@
 [ext_resource type="Script" path="res://main/ui/GameHUD/GameHUD.gd" id="1"]
 [ext_resource type="Script" path="res://main/ui/GameHUD/SkillBar.gd" id="70"]
 
+[ext_resource type="Script" path="res://main/ui/GameHUD/SkillHotbarSlot.gd" id="71"]
+
 [node name="GameHUD" type="CanvasLayer" unique_id=1730237893]
 script = ExtResource("1")
 
@@ -155,6 +157,8 @@ custom_minimum_size = Vector2(30, 30)
 layout_mode = 2
 color = Color(1, 1, 1, 0.08)
 
+script = ExtResource("71")
+
 [node name="Icon" type="TextureRect" parent="SkillBar/Slots/SlotQ"]
 layout_mode = 1
 anchors_preset = 15
@@ -168,6 +172,7 @@ expand_mode = 1
 stretch_mode = 5
 
 [node name="Key" type="Label" parent="SkillBar/Slots/SlotQ"]
+mouse_filter = 2
 layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
@@ -187,7 +192,19 @@ custom_minimum_size = Vector2(30, 30)
 layout_mode = 2
 color = Color(1, 1, 1, 0.08)
 
+script = ExtResource("71")
+
+[node name="Icon" type="TextureRect" parent="SkillBar/Slots/SlotW"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+mouse_filter = 2
+expand_mode = 1
+stretch_mode = 5
+
 [node name="Key" type="Label" parent="SkillBar/Slots/SlotW"]
+mouse_filter = 2
 layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
@@ -207,6 +224,8 @@ custom_minimum_size = Vector2(30, 30)
 layout_mode = 2
 color = Color(1, 1, 1, 0.08)
 
+script = ExtResource("71")
+
 [node name="Icon" type="TextureRect" parent="SkillBar/Slots/SlotE"]
 layout_mode = 1
 anchors_preset = 15
@@ -220,6 +239,7 @@ expand_mode = 1
 stretch_mode = 5
 
 [node name="Key" type="Label" parent="SkillBar/Slots/SlotE"]
+mouse_filter = 2
 layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
@@ -239,7 +259,19 @@ custom_minimum_size = Vector2(30, 30)
 layout_mode = 2
 color = Color(1, 1, 1, 0.08)
 
+script = ExtResource("71")
+
+[node name="Icon" type="TextureRect" parent="SkillBar/Slots/SlotR"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+mouse_filter = 2
+expand_mode = 1
+stretch_mode = 5
+
 [node name="Key" type="Label" parent="SkillBar/Slots/SlotR"]
+mouse_filter = 2
 layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
@@ -259,7 +291,19 @@ custom_minimum_size = Vector2(30, 30)
 layout_mode = 2
 color = Color(1, 1, 1, 0.08)
 
+script = ExtResource("71")
+
+[node name="Icon" type="TextureRect" parent="SkillBar/Slots/SlotT"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+mouse_filter = 2
+expand_mode = 1
+stretch_mode = 5
+
 [node name="Key" type="Label" parent="SkillBar/Slots/SlotT"]
+mouse_filter = 2
 layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
@@ -279,7 +323,19 @@ custom_minimum_size = Vector2(30, 30)
 layout_mode = 2
 color = Color(1, 1, 1, 0.08)
 
+script = ExtResource("71")
+
+[node name="Icon" type="TextureRect" parent="SkillBar/Slots/SlotY"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+mouse_filter = 2
+expand_mode = 1
+stretch_mode = 5
+
 [node name="Key" type="Label" parent="SkillBar/Slots/SlotY"]
+mouse_filter = 2
 layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
@@ -299,7 +355,19 @@ custom_minimum_size = Vector2(30, 30)
 layout_mode = 2
 color = Color(1, 1, 1, 0.08)
 
+script = ExtResource("71")
+
+[node name="Icon" type="TextureRect" parent="SkillBar/Slots/SlotA"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+mouse_filter = 2
+expand_mode = 1
+stretch_mode = 5
+
 [node name="Key" type="Label" parent="SkillBar/Slots/SlotA"]
+mouse_filter = 2
 layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
@@ -319,6 +387,8 @@ custom_minimum_size = Vector2(30, 30)
 layout_mode = 2
 color = Color(1, 1, 1, 0.08)
 
+script = ExtResource("71")
+
 [node name="Icon" type="TextureRect" parent="SkillBar/Slots/SlotS"]
 layout_mode = 1
 anchors_preset = 15
@@ -332,6 +402,7 @@ expand_mode = 1
 stretch_mode = 5
 
 [node name="Key" type="Label" parent="SkillBar/Slots/SlotS"]
+mouse_filter = 2
 layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
@@ -351,6 +422,8 @@ custom_minimum_size = Vector2(30, 30)
 layout_mode = 2
 color = Color(1, 1, 1, 0.08)
 
+script = ExtResource("71")
+
 [node name="Icon" type="TextureRect" parent="SkillBar/Slots/SlotD"]
 layout_mode = 1
 anchors_preset = 15
@@ -364,6 +437,7 @@ expand_mode = 1
 stretch_mode = 5
 
 [node name="Key" type="Label" parent="SkillBar/Slots/SlotD"]
+mouse_filter = 2
 layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
@@ -383,6 +457,8 @@ custom_minimum_size = Vector2(30, 30)
 layout_mode = 2
 color = Color(1, 1, 1, 0.08)
 
+script = ExtResource("71")
+
 [node name="Icon" type="TextureRect" parent="SkillBar/Slots/SlotF"]
 layout_mode = 1
 anchors_preset = 15
@@ -396,6 +472,7 @@ expand_mode = 1
 stretch_mode = 5
 
 [node name="Key" type="Label" parent="SkillBar/Slots/SlotF"]
+mouse_filter = 2
 layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
@@ -415,7 +492,19 @@ custom_minimum_size = Vector2(30, 30)
 layout_mode = 2
 color = Color(1, 1, 1, 0.08)
 
+script = ExtResource("71")
+
+[node name="Icon" type="TextureRect" parent="SkillBar/Slots/SlotG"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+mouse_filter = 2
+expand_mode = 1
+stretch_mode = 5
+
 [node name="Key" type="Label" parent="SkillBar/Slots/SlotG"]
+mouse_filter = 2
 layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
@@ -435,7 +524,19 @@ custom_minimum_size = Vector2(30, 30)
 layout_mode = 2
 color = Color(1, 1, 1, 0.08)
 
+script = ExtResource("71")
+
+[node name="Icon" type="TextureRect" parent="SkillBar/Slots/SlotH"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+mouse_filter = 2
+expand_mode = 1
+stretch_mode = 5
+
 [node name="Key" type="Label" parent="SkillBar/Slots/SlotH"]
+mouse_filter = 2
 layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0

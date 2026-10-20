@@ -1,260 +1,276 @@
 extends Control
-## DNF 风格技能栏窗口（技能树布局）
-## 完全使用 sprite_interface2_ui_skillshop.NPK 解包素材
-## K 键呼出/隐藏，根据角色当前转职渲染技能树
-
-const SKILL_ICON_SIZE := Vector2(40, 40)
-const SKILL_SLOT_SIZE := Vector2(48, 56)
-const LEVEL_ROW_HEIGHT := 150.0
-const COL_WIDTH := 60.0
-
+## 职业技能目录：不设等级/SP门槛，接入状态与玩家施放/快捷栏共用。
+const SkillIconScene := preload("res://main/ui/dnf/SkillIcon.tscn")
 var _player: Node = null
-var _skills_json = {}
-var _active_skills: Array = []
-var _growtype_names: Array = []
-var _current_growtype: int = 0
-var _selected_skill = {}
-var _skill_buttons: Array = []
-
-@onready var _skill_icons: Control = $SkillTreeScroll/SkillTree/SkillIcons
-@onready var _connection_lines: Node2D = $SkillTreeScroll/SkillTree/ConnectionLines
-@onready var _sp_label: Label = $TopBar/SPLabel
-@onready var _tp_label: Label = $TopBar/TPLabel
-@onready var _init_btn: Button = $TopBar/InitBtn
-@onready var _learn_btn: Button = $BottomBar/LearnBtn
-@onready var _cancel_btn: Button = $BottomBar/CancelBtn
-@onready var _close_btn: Button = $BottomBar/CloseBtn2
-@onready var _close_x: Button = $CloseBtn
-@onready var _selected_glow: TextureRect = $SelectedGlow
-@onready var _skill_tree: Control = $SkillTreeScroll/SkillTree
-
+var _active_skills: Array[Dictionary] = []
+var _skill_buttons: Array[Button] = []
+var _selected_key: String = ""
+var _page_type: int = 0
+var _dragging: bool = false
+var _drag_offset := Vector2.ZERO
+@onready var _icons: Control = $SkillTreeScroll/SkillGrid
+@onready var _common: HBoxContainer = $CommonScroll/CommonSkills
+@onready var _profession: Label = $Profession
+@onready var _status: Label = $Status
+@onready var _details: RichTextLabel = $Details
 
 func _ready() -> void:
-	_learn_btn.pressed.connect(_on_learn_pressed)
-	_cancel_btn.pressed.connect(_on_cancel_pressed)
-	_close_btn.pressed.connect(_on_close_pressed)
-	_close_x.pressed.connect(_on_close_pressed)
-	_init_btn.pressed.connect(_on_init_pressed)
+	add_to_group("skillshop_windows")
+	$CloseBtn.pressed.connect(hide)
+	$BottomClose.pressed.connect(hide)
+	$Cancel.pressed.connect(hide)
+	$Reset.pressed.connect(_clear_hotbar)
+	$Type1.pressed.connect(_switch_type.bind(0))
+	$Type2.pressed.connect(_switch_type.bind(1))
+	$TitleBar.gui_input.connect(_title_input)
+	get_viewport().size_changed.connect(_fit_viewport)
+	_fit_viewport()
 	hide()
 
-
-func _sync_growtype() -> void:
-	if _player == null:
-		return
-	var gt = _player.get("growtype_index")
-	if gt != null:
-		_current_growtype = int(gt)
-	print("[技能栏] 当前转职槽 growtype_index = ", _current_growtype)
-
-
 func setup(player: Node) -> void:
+	if is_instance_valid(_player) and _player.skills_changed.is_connected(_refresh):
+		_player.skills_changed.disconnect(_refresh)
 	_player = player
-	if _player and _player.has_method("_get_skills_json"):
-		_skills_json = _player._get_skills_json()
-	if _player and _player.has_method("_get_growtype_names"):
-		_growtype_names = _player._get_growtype_names()
-	_sync_growtype()
+	_player.skills_changed.connect(_refresh)
 	_refresh()
 
-
 func open() -> void:
-	_sync_growtype()
 	_refresh()
 	show()
 
+func _input(event: InputEvent) -> void:
+	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and not event.pressed:
+		_dragging = false
+	if _dragging and event is InputEventMouseMotion:
+		var limit: Vector2 = (get_viewport_rect().size - size * scale).max(Vector2.ZERO)
+		position = (get_global_mouse_position() - _drag_offset).clamp(Vector2.ZERO,limit).round()
+	if visible and event.is_action_pressed("ui_cancel"):
+		hide()
+		get_viewport().set_input_as_handled()
+
+func _title_input(event: InputEvent) -> void:
+	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
+		_dragging = event.pressed
+		_drag_offset = get_global_mouse_position() - position
+		accept_event()
 
 func _refresh() -> void:
-	_filter_active_skills()
-	_build_skill_tree()
-	_update_sp_tp()
-
-
-func _filter_active_skills() -> void:
-	_active_skills.clear()
-	var skill_list = []
-	if typeof(_skills_json) == TYPE_DICTIONARY:
-		skill_list = _skills_json.values()
-	elif typeof(_skills_json) == TYPE_ARRAY:
-		skill_list = _skills_json
-	for skill in skill_list:
-		if typeof(skill) != TYPE_DICTIONARY:
-			continue
-		var type_str: String = skill.get("type", "")
-		if "[active]" not in type_str:
-			continue
-		var restrict_growtype := true
-		if _player != null and _player.has_method("_skill_growtype_restricted"):
-			restrict_growtype = _player._skill_growtype_restricted()
-		if not restrict_growtype:
-			_active_skills.append(skill)
-			continue
-		var growtypes = skill.get("growtype", [])
-		if typeof(growtypes) == TYPE_INT:
-			growtypes = [growtypes]
-		elif typeof(growtypes) != TYPE_ARRAY:
-			growtypes = []
-		var in_growtype := false
-		for gv in growtypes:
-			if int(gv) == _current_growtype or int(gv) == 0:
-				in_growtype = true
-				break
-		if in_growtype:
-			_active_skills.append(skill)
-	_active_skills.sort_custom(func(a, b):
-		var la: int = a.get("required_level", 1)
-		var lb: int = b.get("required_level", 1)
-		return la < lb)
-
-
-func _build_skill_tree() -> void:
-	for btn in _skill_buttons:
-		if is_instance_valid(btn):
-			btn.queue_free()
+	if not is_instance_valid(_player):
+		return
+	for button: Button in _skill_buttons:
+		button.get_parent().remove_child(button)
+		button.queue_free()
 	_skill_buttons.clear()
-	for child in _connection_lines.get_children():
+	_active_skills.clear()
+	for child: Node in _icons.get_children():
+		if child.name != "ConnectionLines":
+			_icons.remove_child(child)
+			child.queue_free()
+	for child: Node in $SkillTreeScroll/SkillGrid/ConnectionLines.get_children():
 		child.queue_free()
-
-	if _active_skills.is_empty():
+	_selected_key = ""
+	var names: Array = _player._get_growtype_names()
+	var index: int = _player.growtype_index
+	_profession.text = "%s · 技能" % str(names[index])
+	var skills: Dictionary = _player._get_skills_json()
+	var catalog: Dictionary = _player.get_native_skill_catalog()
+	if not catalog.is_empty():
+		_refresh_native_tree(catalog, skills)
 		return
+	$Type1.text = "主动技能"
+	$Type2.text = "被动技能"
+	$CommonTag.show()
+	$CommonScroll.show()
+	$SkillTreeScroll.offset_top = 116.0
+	var keys: Array = skills.keys()
+	keys.sort_custom(func(a: String, b: String) -> bool:
+		var first_enabled: bool = _player.is_skill_available(a)
+		var second_enabled: bool = _player.is_skill_available(b)
+		if first_enabled != second_enabled:
+			return first_enabled
+		var first: int = int(skills[a].get("required_level", 0)) if skills[a].get("required_level") != null else 0
+		var second: int = int(skills[b].get("required_level", 0)) if skills[b].get("required_level") != null else 0
+		return a < b if first == second else first < second)
+	var enabled_count: int = 0
+	var layouts: Dictionary = {}
+	var indexed: Dictionary = {}
+	var occupied: Dictionary = {}
+	var tail_y: float = 0.0
+	for key: String in keys:
+		var entry: Dictionary = skills[key]
+		if not _player._skill_in_current_growtype(entry):
+			continue
+		var layout: Dictionary = entry.get("skill_tree", {}).get(str(index), {})
+		if not layout.is_empty():
+			layouts[key] = layout
+			tail_y = maxf(tail_y, float(layout.position[1]) + 67.0)
+	var extra: int = 0
+	var max_y: float = 0.0
+	for key: String in keys:
+		var entry: Dictionary = skills[key]
+		if not _player._skill_in_current_growtype(entry):
+			continue
+		if entry.get("type", "") != ("[active]" if _page_type == 0 else "[passive]"):
+			continue
+		_active_skills.append(entry)
+		var enabled: bool = _player.is_skill_available(key)
+		if enabled:
+			enabled_count += 1
+		var texture: Texture2D = DnfRuntimeAssets.img_frame_texture(
+			str(entry.get("icon_img", "")), int(entry.get("icon_index", -1)), _player.get_script().resource_path.get_base_dir().get_file())
+		var button: Button = SkillIconScene.instantiate()
+		button.configure(_player, key, texture, enabled, str(entry.get("name", "")), _disabled_icon_texture(entry) if not enabled else null)
+		button.set_meta("skill_key", key)
+		button.pressed.connect(_select_skill.bind(key))
+		# 禁用按钮仍可悬停查看名称与说明，但不会产生拖放或施放。
+		button.mouse_entered.connect(_describe_skill.bind(key))
+		var common: bool = str(entry.get("icon_img", "")).to_lower().contains("character/common/")
+		if common:
+			_common.add_child(button)
+		else:
+			var layout: Dictionary = layouts.get(key, {})
+			var point: Vector2 = Vector2.ZERO
+			if not layout.is_empty():
+				point = Vector2(40 + float(layout.position[0]), float(layout.position[1]))
+			if layout.is_empty() or occupied.has(point):
+				point = Vector2(40 + (extra % 11) * 47, tail_y + int(extra / 11) * 67)
+				extra += 1
+			occupied[point] = true
+			_icons.add_child(button)
+			button.position = point
+			max_y = maxf(max_y, point.y + 58.0)
+			if not layout.is_empty():
+				indexed[int(layout.index)] = {"position":point, "next":layout.next}
+		_skill_buttons.append(button)
+	_icons.custom_minimum_size = Vector2(560,maxf(354,max_y))
+	_build_native_lines(indexed)
+	for row in int(max_y / 134.0) + 1:
+		var mark := Label.new()
+		mark.text = str(row * 10)
+		mark.position = Vector2(2,row * 134)
+		mark.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		mark.add_theme_color_override("font_color",Color(0.91,0.78,0.3))
+		mark.add_theme_font_size_override("font_size",12)
+		_icons.add_child(mark)
+	$Type1.modulate = Color.WHITE if _page_type == 0 else Color(0.6,0.6,0.6)
+	$Type2.modulate = Color.WHITE if _page_type == 1 else Color(0.6,0.6,0.6)
+	_status.text = "已接入 %d / 全部 %d" % [enabled_count, _active_skills.size()]
+	_details.text = "亮色技能可拖入底部快捷栏。\n\n灰色技能尚未接入，暂不可使用。\n\n切换转职后显示对应职业技能，快捷栏布局分别保存。"
+	$SkillTreeScroll.scroll_vertical = 0
+	$CommonScroll.scroll_horizontal = 0
+	$DetailIcon.texture = null
 
-	var level_groups: Dictionary = {}
-	for skill in _active_skills:
-		var lv: int = skill.get("required_level", 1)
-		if lv < 1:
-			lv = 1
-		if not level_groups.has(lv):
-			level_groups[lv] = []
-		level_groups[lv].append(skill)
+func _select_skill(key: String) -> void:
+	_selected_key = key
+	_describe_skill(key)
 
-	var sorted_levels: Array = level_groups.keys()
-	sorted_levels.sort()
+func _native_button(key: String, skills: Dictionary) -> Button:
+	var entry: Dictionary = skills[key]
+	var enabled: bool = _player.is_skill_available(key)
+	var texture: Texture2D = DnfRuntimeAssets.img_frame_texture(
+		str(entry.get("icon_img", "")), int(entry.get("icon_index", -1)), _player.get_script().resource_path.get_base_dir().get_file())
+	var button: Button = SkillIconScene.instantiate()
+	button.configure(_player, key, texture, enabled, str(entry.get("name", "")), _disabled_icon_texture(entry) if not enabled else null)
+	button.set_meta("skill_key", key)
+	button.pressed.connect(_select_skill.bind(key))
+	button.mouse_entered.connect(_describe_skill.bind(key))
+	_skill_buttons.append(button)
+	_active_skills.append(entry)
+	return button
 
-	var row_idx: int = 0
-	var max_cols: int = 0
-	for lv in sorted_levels:
-		var group: Array = level_groups[lv]
-		var col: int = 0
-		for skill in group:
-			var btn := _create_skill_button(skill)
-			var x: float = col * COL_WIDTH
-			var y: float = row_idx * LEVEL_ROW_HEIGHT
-			btn.position = Vector2(x, y)
-			_skill_icons.add_child(btn)
-			_skill_buttons.append(btn)
-			col += 1
-		max_cols = max(max_cols, col)
-		row_idx += 1
+func _disabled_icon_texture(entry: Dictionary) -> Texture2D:
+	var path: String = str(entry.get("icon_disabled_img", ""))
+	var index: int = int(entry.get("icon_disabled_index", -1))
+	if path.is_empty() or index < 0:
+		return null
+	return DnfRuntimeAssets.img_frame_texture(path,index,_player.get_script().resource_path.get_base_dir().get_file())
 
-	var tree_width: float = max_cols * COL_WIDTH + 80
-	var tree_height: float = row_idx * LEVEL_ROW_HEIGHT + 80
-	_skill_tree.custom_minimum_size = Vector2(tree_width, tree_height)
+func _refresh_native_tree(catalog: Dictionary, skills: Dictionary) -> void:
+	# 整树成员和几何来自明确职业组；不按主动/被动拆树，不用等级/末尾网格补节点。
+	$Type1.text = "SP技能"
+	$Type2.text = "TP技能"
+	$Type1.tooltip_text = "完整SP技能树（含主动和被动）"
+	$Type2.tooltip_text = "原生TP强化技能树"
+	var page: String = "sp" if _page_type == 0 else "tp"
+	var job: String = str(_player.growtype_index)
+	var nodes: Array = catalog.pages[page].jobs[job].nodes
+	var indexed: Dictionary = {}
+	var max_y: float = 354.0
+	var common: Array = catalog.common if page == "sp" else []
+	$CommonTag.visible = not common.is_empty()
+	$CommonScroll.visible = not common.is_empty()
+	$SkillTreeScroll.offset_top = 116.0 if page == "sp" else 76.0
+	for record: Dictionary in common:
+		_common.add_child(_native_button(str(record.skill_key),skills))
+	for record: Dictionary in nodes:
+		var button: Button = _native_button(str(record.skill_key),skills)
+		var point := Vector2(40.0 + float(record.position[0]),float(record.position[1]))
+		_icons.add_child(button)
+		button.position = point
+		button.set_meta("native_index",int(record.index))
+		indexed[int(record.index)] = {"position":point,"next":record.next}
+		max_y = maxf(max_y,point.y + 58.0)
+	_icons.custom_minimum_size = Vector2(560,max_y)
+	_build_native_lines(indexed)
+	for row in int(max_y/134.0) + 1:
+		var mark := Label.new()
+		mark.text = str(row * 10)
+		mark.position = Vector2(2,row * 134)
+		mark.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		mark.add_theme_color_override("font_color",Color(0.91,0.78,0.3))
+		mark.add_theme_font_size_override("font_size",12)
+		_icons.add_child(mark)
+	var enabled: int = 0
+	for button: Button in _skill_buttons:
+		if not button.disabled:
+			enabled += 1
+	_status.text = "%s · 可用 %d / %d" % [page.to_upper(),enabled,_skill_buttons.size()]
+	$Type1.modulate = Color.WHITE if _page_type == 0 else Color(0.6,0.6,0.6)
+	$Type2.modulate = Color.WHITE if _page_type == 1 else Color(0.6,0.6,0.6)
+	_details.text = "基础技能与当前转职原生分支。\n\n亮色技能可拖入快捷栏；灰色尚未接入。\n\n无人物等级或技能学习等级限制。"
+	$SkillTreeScroll.scroll_vertical = 0
+	$CommonScroll.scroll_horizontal = 0
+	$DetailIcon.texture = null
 
+func _describe_skill(key: String) -> void:
+	var entry: Dictionary = _player._get_skills_json().get(key, {})
+	var enabled: bool = _player.is_skill_available(key)
+	var kind: String = "主动" if entry.get("type", "") == "[active]" else "被动"
+	var description: String = str(entry.get("explain", ""))
+	if description.is_empty():
+		description = str(entry.get("basic_explain", ""))
+	$DetailIcon.texture = DnfRuntimeAssets.img_frame_texture(str(entry.get("icon_img", "")), int(entry.get("icon_index", -1)), _player.get_script().resource_path.get_base_dir().get_file())
+	var mp_value: Variant = entry.get("mp_cost")
+	var cooldown_value: Variant = entry.get("cooldown")
+	var mp_text: String = str(int(mp_value)) if mp_value is float or mp_value is int else "—"
+	var cooldown_text: String = str(float(cooldown_value)) + "秒" if cooldown_value is float or cooldown_value is int else "—"
+	_details.text = "%s\n%s · %s\n\nMP消耗：%s\n冷却：%s\n无等级限制\n\n%s" % [entry.get("name", ""), kind,
+		"可用，拖入快捷栏" if enabled else "未接入", mp_text,cooldown_text,description]
 
-func _create_skill_button(skill: Dictionary) -> Button:
-	var btn := Button.new()
-	btn.custom_minimum_size = SKILL_SLOT_SIZE
-	btn.size = SKILL_SLOT_SIZE
-	btn.tooltip_text = skill.get("name", "?")
+func _fit_viewport() -> void:
+	var viewport: Vector2 = get_viewport_rect().size
+	var factor: float = minf(1.0,minf(viewport.x/800.0,maxf(1.0,viewport.y-90.0)/510.0))
+	scale = Vector2.ONE * factor
+	position = Vector2((viewport.x-800.0*factor)/2.0, minf(20.0,maxf(0.0,viewport.y-70.0-510.0*factor))).round()
 
-	var bg_rect := TextureRect.new()
-	bg_rect.anchor_right = 1.0
-	bg_rect.anchor_bottom = 1.0
-	bg_rect.texture = load("res://assets/dnf/ui/skillshop/0055.png")
-	bg_rect.expand_mode = 1
-	bg_rect.stretch_mode = 5
-	bg_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	btn.add_child(bg_rect)
+func _switch_type(page: int) -> void:
+	_page_type = page
+	_refresh()
 
-	# 素材来源（单一事实源，2026-10-03 收口）：技能图标只走 NPK 直读（icon_img + icon_index）。
-	# 读不到就是没图标（DnfRuntimeAssets 已 push_warning），不再回落离线烘焙 png（icon_path）。
-	var icd := _icon_char_dir(skill)
-	var tex: Texture2D = DnfRuntimeAssets.img_frame_texture(
-		str(skill.get("icon_img", "")), int(skill.get("icon_index", -1)), icd)
+func _clear_hotbar() -> void:
+	_player.clear_hotbar()
 
-	var icon_rect := TextureRect.new()
-	icon_rect.anchor_right = 1.0
-	icon_rect.anchor_bottom = 1.0
-	icon_rect.offset_left = 4
-	icon_rect.offset_top = 4
-	icon_rect.offset_right = -4
-	icon_rect.offset_bottom = -12
-	icon_rect.texture = tex
-	icon_rect.expand_mode = 1
-	icon_rect.stretch_mode = 5
-	icon_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	btn.add_child(icon_rect)
-
-	var level_label := Label.new()
-	level_label.anchor_left = 0.5
-	level_label.anchor_right = 0.5
-	level_label.anchor_top = 1.0
-	level_label.anchor_bottom = 1.0
-	level_label.offset_left = -24
-	level_label.offset_top = -14
-	level_label.offset_right = 24
-	level_label.offset_bottom = 0
-	level_label.text = "Lv %d" % skill.get("current_level", 0)
-	level_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	level_label.add_theme_color_override("font_color", Color(0.85, 0.85, 0.5, 1))
-	level_label.add_theme_font_size_override("font_size", 9)
-	level_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	btn.add_child(level_label)
-
-	btn.set_meta("skill", skill)
-	btn.pressed.connect(_on_skill_button_pressed.bind(btn))
-	return btn
-
-
-## 角色目录名（res://main/player/<char>/npk/ 的 <char>）：优先从 icon_path（assets/dnf/<char>/icon/…）取，
-## 其次问玩家 character_id。供 NPK 直读定位项目内 `npk/` 副本（icon_path 仅作角色目录载体）。
-func _icon_char_dir(skill: Dictionary) -> String:
-	var parts: PackedStringArray = str(skill.get("icon_path", "")).split("/")
-	if parts.size() >= 3 and parts[0] == "assets" and parts[1] == "dnf":
-		return parts[2]
-	if _player != null:
-		var cid: Variant = _player.get("character_id")
-		if cid != null and str(cid) != "":
-			return str(cid)
-	return ""
-
-
-func _on_skill_button_pressed(btn: Button) -> void:
-	_selected_skill = btn.get_meta("skill")
-	var gp: Vector2 = btn.global_position + btn.size * 0.5
-	_selected_glow.position = gp - _selected_glow.size * 0.5
-	_selected_glow.show()
-	print("[技能栏] 选中: ", _selected_skill.get("name", "?"),
-		" Lv.", _selected_skill.get("current_level", 0),
-		"/", _selected_skill.get("maximum_level", 1),
-		" MP:", _selected_skill.get("mp_cost", 0),
-		" 冷却:", _selected_skill.get("cooldown", 0), "s")
-
-
-func _update_sp_tp() -> void:
-	var sp: int = 0
-	var tp: int = 0
-	if _player and _player.has_method("_get_sp"):
-		sp = _player._get_sp()
-	if _player and _player.has_method("_get_tp"):
-		tp = _player._get_tp()
-	_sp_label.text = "SP: %d" % sp
-	_tp_label.text = "TP: %d" % tp
-
-
-func _on_learn_pressed() -> void:
-	if _selected_skill.is_empty():
-		print("[技能栏] 请先选择技能")
-		return
-	print("[技能栏] 学习技能: ", _selected_skill.get("name", "?"))
-
-
-func _on_cancel_pressed() -> void:
-	print("[技能栏] 取消学习")
-
-
-func _on_init_pressed() -> void:
-	print("[技能栏] 初始化技能点")
-
-
-func _on_close_pressed() -> void:
-	hide()
+func _build_native_lines(indexed: Dictionary) -> void:
+	# 仅绘制源CO给出的next skill关系，不凭等级/名称创造前置连线，也不设置学习门槛。
+	for number: int in indexed:
+		var first: Dictionary = indexed[number]
+		for target: float in first.next:
+			if not indexed.has(int(target)):
+				continue
+			var start: Vector2 = first.position + Vector2(18,48)
+			var end: Vector2 = indexed[int(target)].position + Vector2(18,0)
+			var line := Line2D.new()
+			line.width = 2
+			line.default_color = Color(0.4,0.4,0.36,0.8)
+			line.points = PackedVector2Array([start,Vector2(start.x,end.y-8),Vector2(end.x,end.y-8),end])
+			$SkillTreeScroll/SkillGrid/ConnectionLines.add_child(line)

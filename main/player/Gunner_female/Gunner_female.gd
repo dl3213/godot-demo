@@ -152,7 +152,7 @@ func _get_skill_key(slot: int) -> String:
 
 ## 转职列表（[0]=基础，[1..4]=转职）
 func _get_growtype_names() -> Array:
-	return ["神枪手", "漫游枪手", "枪炮师", "机械师", "弹药专家"]
+	return get_native_skill_catalog().get("professions", ["神枪手", "漫游枪手", "枪炮师", "机械师", "弹药专家"])
 
 ## 攻击喊声：仅最后一发（末击 a2s，所有武器）播 fg_finalshot 收尾喊声（随机之一）；
 ## 起手/射击段的普攻喊声暂禁用（恢复时参考注释里的三分逻辑：

@@ -14,7 +14,16 @@ extends SceneTree
 ## 判据：全部 OK 且 `DONE fail=0`（退出码 0）；任何 FAIL / ⚠ / Parser Error / SCRIPT ERROR 都要处理。
 
 const SCRIPTS := [
+	"res://tools/dnf/export_skillshop_ui.gd",
+	"res://tools/dnf/smoke_skill_catalog.gd",
+	"res://main/player/DnfSkillLoadout.gd",
+	"res://main/ui/dnf/SkillIcon.gd",
+	"res://main/ui/GameHUD/SkillHotbarSlot.gd",
+	"res://main/ui/dnf/SkillShopWindow.gd",
 	"res://common/DnfSpeed.gd",
+	"res://common/DnfAnimationClock.gd",
+	"res://tools/dnf/smoke_attack_jump.gd",
+	"res://tools/dnf/smoke_backstep.gd",
 	"res://tools/dnf/smoke_character_speeds.gd",
 	"res://tools/dnf/smoke_skill_effects.gd",
 	"res://main/player/NativeSkillEffects.gd",

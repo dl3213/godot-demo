@@ -8,17 +8,12 @@ func _ready() -> void:
 	_setup()
 	_refresh_name_tag()
 
-## 头顶名字显示（场景静态 NameTag Label）：文本 = 当前转职名，**从角色 JSON 读取**
-## （`chr_attributes.growtype_names`）。转职切换（Tab → set_growtype）时同步刷新。
-## ⚠️ JSON 有 6 项（末位占位），本角色 `.gd` 的 `_get_growtype_names()` 只有 5 项 → Tab 只到 index 4。
+## 名称使用已校正的运行职业映射；86原始CHR末位仍为“鬼剑士”，不能当刃影显示名。
 func _refresh_name_tag() -> void:
 	var tag := get_node_or_null("NameTag") as Label
 	if tag == null:
 		return
-	var json_path: String = get_script().resource_path.get_base_dir().path_join(
-		get_script().resource_path.get_file().get_basename() + ".json")
-	var data: Dictionary = ConfigStore.read_dict(json_path)
-	var names: Array = (data.get("chr_attributes", {}) as Dictionary).get("growtype_names", [])
+	var names: Array = _get_growtype_names()
 	if names.is_empty():
 		return
 	var idx: int = clampi(growtype_index, 0, names.size() - 1)
@@ -107,9 +102,9 @@ func _get_skill_key(slot: int) -> String:
 		0: return "skill/atswordman/liftslash.skl"
 	return ""
 
-## 转职列表（[0]=基础，[1..4]=转职）
+## 转职列表（0基础、1..4原四转职、5刃影）；原生none树组与显示槽分开保存。
 func _get_growtype_names() -> Array:
-	return ["鬼剑士", "驭剑士", "流浪武士", "契魔者", "暗殿骑士"]
+	return get_native_skill_catalog().get("professions", ["鬼剑士", "驭剑士", "流浪武士", "契魔者", "暗殿骑士", "刃影"])
 
 ## 攻击喊声（sounds_char_swordman_f.npk 的 sw_*atk 组）：按 4 段连招精确匹配——
 ## 第 1/2/3/4 击分别用 sw_1atk/2atk/3atk/4atk（各段多变体随机）；

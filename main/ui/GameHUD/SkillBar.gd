@@ -1,7 +1,6 @@
 class_name SkillBar extends Control
 ## 技能快捷栏：12 槽对应键盘 Q W E R T Y（上排）/ A S D F G H（下排）。
-## 当前阶段只做「按键 → 槽位事件」绑定：按键触发本槽的 skill_triggered 信号 + 高亮反馈。
-## 技能施放逻辑后续完善（消费方 connect skill_triggered 即可）。
+## 静态槽支持拖放；输入经GameHUD转发玩家，职业/接入合法性由玩家统一判断。
 
 ## 槽位按键触发时发出（action = 输入动作名如 "skill_q"；slot = 对应槽节点）
 signal skill_triggered(action: String, slot: Control)
@@ -25,17 +24,14 @@ const KEY_SLOTS: Dictionary = {
 func refresh_hotbar(hotbar: Dictionary, player: Node = null) -> void:
 	for action: String in KEY_SLOTS:
 		var slot_name: String = KEY_SLOTS[action]
-		var icon := get_node_or_null("Slots/%s/Icon" % slot_name) as TextureRect
-		if icon == null:
+		var slot := get_node_or_null("Slots/%s" % slot_name) as Control
+		if slot == null:
 			continue
 		var skill_key := str(hotbar.get(action, ""))
-		if skill_key.is_empty():
-			icon.texture = null
-			icon.visible = false
-			continue
-		var tex := _skill_icon_texture(skill_key, player)
-		icon.texture = tex
-		icon.visible = tex != null
+		if not is_instance_valid(player) or not player.is_skill_available(skill_key):
+			skill_key = ""
+		var tex: Texture2D = null if skill_key.is_empty() else _skill_icon_texture(skill_key, player)
+		slot.configure(player, action, skill_key, tex)
 
 
 ## 技能图标：skills JSON 的 icon_img + icon_index → DnfRuntimeAssets NPK 直读。

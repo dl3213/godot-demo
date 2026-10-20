@@ -60,6 +60,8 @@ func run() -> void:
 			await process_frame
 		player.set_process(false)
 		player.set_physics_process(false)
+		# 职业筛选启用后，剑魂专属用剑魂测试；全量循环再按各技能归属切换。
+		player.call("set_growtype", 1)
 		var animator: AnimatedSprite2D = player.get("animated_sprite")
 		animator.pause()
 		var source: Dictionary = ConfigStore.read_dict("res://main/player/%s/native_skill_effects.json" % role)
@@ -155,6 +157,10 @@ func run() -> void:
 					check(key.ends_with("/backstep.skl"), role + " every connected non-backstep skill audited " + key)
 				continue
 			player.call("_change_state", player.State.Stay)
+			var owners: Array = skills[key].get("growtype", [])
+			check(not owners.is_empty(), role + " connected skill has native job ownership " + key)
+			if not owners.is_empty():
+				player.call("set_growtype", int(owners[0]))
 			player.get("stats").mp = 100000.0
 			root.get_node("SkillManager").get("_cooldowns").clear()
 			var skill: SkillData = player.call("_build_skill_data", key)

@@ -14,6 +14,8 @@ signal hp_changed(old_value: float, new_value: float, max_value: float)
 signal mp_changed(old_value: float, new_value: float, max_value: float)
 signal sp_changed(old_value: float, new_value: float, max_value: float)
 signal speed_changed()
+signal skills_changed()
+signal hotbar_changed()
 signal damage_taken(amount: float, source)
 signal skill_used(skill_id: String)
 signal level_up(level: int)
@@ -49,11 +51,10 @@ var SPEED: float = 340.0
 var DASH_SPEED: float = 620.0
 var JUMP_HEIGHT: float = 85.0
 var JUMP_DURATION: float = 0.55
-# 后跳参数（按住 ↓ + C）：跳起高度 / 滞空时长；**水平距离 = 固定值（各角色 config.params.backstep_distance，
-# 取该角色待机素材帧宽度：男鬼 64 / 女鬼 50 / 女枪 68）**
-var BACKSTEP_HEIGHT: float = 42.0
-var BACKSTEP_DURATION: float = 0.38
-var BACKSTEP_DISTANCE: float = 60.0
+# 后跳派生快照（非可调标尺）：技能力/有效重量/世界重力和Move倍率求得。
+var BACKSTEP_HEIGHT: float = 0.0
+var BACKSTEP_DURATION: float = 0.0
+var BACKSTEP_DISTANCE: float = 0.0
 var AIR_CONTROL_MULTIPLIER: float = 0.65
 var ATTACK_COMBO_WINDOW: float = 0.3
 var SKILL_COMBO_WINDOW: float = 0.3  # 多段技能段间按键窗口（段播完停在原地，窗口内按技能键进下一段）
@@ -106,13 +107,17 @@ var jump_z: float = 0.0
 var jump_velocity: float = 0.0
 var jump_gravity: float = 0.0
 var is_jumping: bool = false
+var _jump_prepare_left: float = 0.0
+var _jump_landing: bool = false
+var _jump_phases: Dictionary = {}
+var _jump_air_delta: float = 0.0
 # 后跳中（与 is_jumping 同时为真：复用 Z 轴起落，额外叠加背向水平位移）
 var is_backstepping: bool = false
 # 后跳水平方向（±1；进入时取当时朝向的反向 = 背向）
 var _backstep_dir_x: float = 1.0
-# 后跳水平总距离 / 剩余待位移（按身位长度，逐帧匀速推进 → 落点确定）
-var _backstep_total: float = 0.0
-var _backstep_left: float = 0.0
+var _backstep_landing: bool = false
+var _backstep_phases: Dictionary = {}
+var _backstep_key: String = ""
 # 后跳起始 Y：位移期间锁定（后跳不产生任何向下/纵向位移）
 var _backstep_y0: float = 0.0
 
@@ -168,6 +173,10 @@ var _skills_json: Dictionary = {}        # {职业}_skills.json 缓存（含 eff
 var _skills_json_loaded: bool = false
 var _hotbar_json: Dictionary = {}        # {职业}_hotbar.json 缓存（快捷栏 action 名 → skill key）
 var _hotbar_json_loaded: bool = false
+var _native_skill_catalog: Dictionary = {}
+var _native_skill_catalog_loaded: bool = false
+const DnfSkillLoadout := preload("res://main/player/DnfSkillLoadout.gd")
+var _skill_loadout := DnfSkillLoadout.new()
 var _audio_map: Dictionary = {}          # config/dnf_audio_map.json 的 sounds（DNF audio.xml id → 本工程 ogg 文件名）
 var _animation_audio_events: Dictionary = {}
 var _last_skill_audio_frame := ""
@@ -205,6 +214,8 @@ var anim_timer: float = 0.0
 var anim_frame: int = 0
 var anim_frames_count: int = 1
 var animation_locked: bool = false
+const DnfAnimationClock := preload("res://common/DnfAnimationClock.gd")
+var _body_clock := DnfAnimationClock.new()
 
 # Editor animation preview state
 ## 编辑器预览：false（默认）= 交还 Godot 原生显示 AnimatedSprite2D 帧（可自由切动画/帧，不空白）；
@@ -333,9 +344,6 @@ func _apply_config() -> void:
 	DASH_SPEED = config.get("dash_speed", 620.0)
 	JUMP_HEIGHT = config.get("jump_height", 150.0)
 	JUMP_DURATION = config.get("jump_duration", 0.6)
-	BACKSTEP_HEIGHT = config.get("backstep_height", 42.0)
-	BACKSTEP_DURATION = config.get("backstep_duration", 0.38)
-	BACKSTEP_DISTANCE = config.get("backstep_distance", 60.0)
 	AIR_CONTROL_MULTIPLIER = config.get("air_control_multiplier", 0.65)
 	ATTACK_COMBO_WINDOW = config.get("attack_combo_window", 0.3)
 	RUN_SPEED_MULTIPLIER = config.get("run_speed_multiplier", 1.6)
@@ -433,7 +441,7 @@ func _refresh_speed_attributes() -> void:
 	_sync_playable()
 	if is_instance_valid(animated_sprite) and animated_sprite.sprite_frames != null:
 		var anim: String = String(animated_sprite.animation)
-		_set_anim_speed(_jump_speed_scale(anim, current_state) * _animation_speed_scale(current_state, anim))
+		_set_anim_speed(_animation_speed_scale(current_state, anim))
 	speed_changed.emit()
 
 ## 单个基础属性值；缺失返回 default。
@@ -554,6 +562,9 @@ func _setup() -> void:
 	# 碰撞层唯一来源 = CombatLayers（场景文件不再写裸数字；本类身体层 + BoxPainter 的 HitArea/HurtArea）
 	CombatLayers.apply(self, "player")
 	_apply_config()
+	_skill_loadout = DnfSkillLoadout.new()
+	_skill_loadout.setup(_char_name)
+	growtype_index = _skill_loadout.growtype if _skill_loadout.growtype >= 0 and _skill_loadout.growtype < _get_growtype_names().size() else 0
 	_resolve_equipment_ids()
 	_find_equip_ui()  # 装备配置注入后绑定 UI，setup 即能显示当前穿戴
 	_find_userinfo_ui()  # 个人信息窗口绑定玩家
@@ -591,6 +602,7 @@ func _setup() -> void:
 		_start_equip_async_load()
 
 	animated_sprite.frame_changed.connect(_on_animated_frame_changed)
+	animated_sprite.animation_finished.connect(_on_body_animation_finished)
 	_change_state(State.Stay)
 	_on_animated_frame_changed()
 
@@ -1245,6 +1257,10 @@ func _process(delta: float) -> void:
 			_editor_show_native_frames()
 		return
 
+	# 普通Jump由物理阶段分段推进身体；其余动作使用同一个逐帧整数毫秒时钟。
+	if not is_jumping:
+		_advance_body_animation(delta)
+
 	# 动画进度条：始终跟踪当前动画进度（所有动画都显示；编辑器下上面已 return，不会改写场景）
 	_update_anim_bar()
 	_advance_pending_effects(delta)
@@ -1338,34 +1354,16 @@ func _process(delta: float) -> void:
 
 	# Jump / Backstep Z-axis visual
 	if is_jumping:
-		_advance_jump(delta)
-		if jump_z <= 0:
-			jump_z = 0
-			is_jumping = false
-			# 落地时补足剩余后跳距离（最后一帧不足一个步长 → 精确落位）
-			if is_backstepping and _backstep_left > 0.0:
-				playable.move_backstep(_backstep_dir_x, _backstep_left)
-				position.y = _backstep_y0
-				_backstep_left = 0.0
-			is_backstepping = false
-			_play_landing_sfx()
-			if current_state == State.Jump or current_state == State.Backstep:
-				_change_state(State.Move if _has_move_input() else State.Stay)
+		if is_backstepping:
+			_advance_backstep(delta)
+		else:
+			_advance_normal_jump(delta)
 		animated_sprite.position.y = -jump_z
 		if is_instance_valid(visual_root) and visual_root != animated_sprite:
 			visual_root.position.y = -jump_z
-		# 水平移动：后跳=按身位距离匀速推进（显式 delta → 落点确定，不受方向键/物理步长影响）；
-		# 跳跃=空中方向控制；JUMP_ATTACK 锁定方向
-		if current_state == State.Backstep and is_jumping:
-			position.y = _backstep_y0      # 后跳期间锁定 Y：不产生任何向下/纵向位移
-			# 滞空时长 = BACKSTEP_DURATION（与 Jump 同公式：t = 2v/g = T）
-			var air: float = maxf(BACKSTEP_DURATION, 0.001)
-			var step: float = minf(_backstep_total * delta / air, _backstep_left)
-			if step > 0.0:
-				_backstep_left -= step
-				playable.move_backstep(_backstep_dir_x, step)
-		elif current_state == State.Jump and is_jumping:
-			_apply_air_movement()
+		# 后跳在_advance_backstep内按真实腾空步长积分；普通Jump仍允许空中方向控制。
+		if current_state == State.Jump and is_jumping and _jump_air_delta > 0.0:
+			_apply_air_movement(_jump_air_delta)
 
 	# Combo window timer
 	if combo_timer > 0:
@@ -1646,7 +1644,8 @@ func _handle_input() -> void:
 			_attack_hit = 1
 			_change_state(_attack_states_of_hit(1, _get_max_combo())[0])
 		elif current_state == State.Jump and is_jumping:
-			_change_state(State.JumpAttack)
+			if _jump_prepare_left <= 0.0:
+				_change_state(State.JumpAttack)
 		elif current_state in _get_attack_states() and combo_step < _get_max_combo():
 			_queue_attack_combo()
 			return
@@ -1735,37 +1734,24 @@ func _skill_seq_key(seq: Array, key: String) -> String:
 
 ## 构建指令表：按当前转职过滤技能（_skills.json command_seq + growtype 归属 +
 ## 动画存在于 anim_clips），同指令冲突时保留更专属（growtype 槽数少）的技能。
-## ⚠️ growtype 过滤受 `_skill_growtype_restricted()` 钩子控制（2026-10-05 起**默认关**=全角色不按转职过滤）。
+## 目录、指令和快捷栏共用职业/接入门禁，不检查人物等级或学习等级。
 func _build_skill_command_table() -> void:
 	if _skill_roster_loaded:
 		return
 	_skill_roster_loaded = true
 	_skill_command_table.clear()
-	var clips := _anim_clips_data
 	for skill_key: String in _get_skills_json():
 		var entry: Variant = _get_skills_json().get(skill_key)
 		if not (entry is Dictionary):
 			continue
 		var d := entry as Dictionary
-		if d.get("type", "") != "[active]":
+		if not is_skill_available(skill_key):
 			continue
 		var seq: Variant = d.get("command_seq")
 		if not (seq is Dictionary) or (seq as Dictionary).is_empty():
 			continue
 		# 转职归属：growtype 含当前槽或基础槽 0（JSON 数值解析为 float，int() 归一比较）。
-		# 钩子关闭（现行默认）时不按转职过滤，指令表收录全部有指令+有动画的技能。
 		var gts: Array = d.get("growtype", [])
-		var in_growtype := false
-		for gv in gts:
-			if int(gv) == growtype_index or int(gv) == 0:
-				in_growtype = true
-				break
-		if _skill_growtype_restricted() and not in_growtype:
-			continue
-		# 动画必须存在于 anim_clips（大小写敏感，与 _collect_frames_for_anim 一致）
-		var anims: Array = d.get("animation", [])
-		if anims.is_empty() or not clips.has(String(anims[0])):
-			continue
 		var dirs: Array = (seq as Dictionary).get("dirs", [])
 		var k: String = (seq as Dictionary).get("key", "")
 		if k == "":
@@ -1780,11 +1766,17 @@ func _build_skill_command_table() -> void:
 
 ## 切换转职：重建指令表（0=基础，1~N=转职索引）
 func set_growtype(idx: int) -> void:
+	if idx < 0 or idx >= _get_growtype_names().size():
+		idx = 0
 	if idx == growtype_index:
 		return
+	_skill_loadout.store(growtype_index, get_hotbar())
 	growtype_index = idx
 	_skill_roster_loaded = false
 	_build_skill_command_table()
+	_skill_loadout.store(growtype_index, get_hotbar())
+	skills_changed.emit()
+	hotbar_changed.emit()
 	var names := _get_growtype_names()
 	if idx >= 0 and idx < names.size():
 		log.info("转职切换: {}（槽 {}）", names[idx], idx)
@@ -1813,6 +1805,8 @@ func _try_use_skill(slot: int) -> void:
 ## 按键连段推进 / 状态与 MP 冷却检查 / 进入 SkillActive（动画存在时）/ 特效 / 音效。
 func _try_cast_skill(skill: SkillData) -> void:
 	if not skill:
+		return
+	if not is_skill_available(skill.skill_id):
 		return
 
 	# 按键连段技能：段播完停在原地，窗口内再按技能键 → 进下一段（不重复扣 MP/冷却）
@@ -1853,6 +1847,12 @@ func _try_cast_skill(skill: SkillData) -> void:
 	# Start cooldown
 	if skm:
 		skm.start_cooldown(skill.skill_id, skill.cooldown)
+
+	# 快捷栏后跳与↓+C共用物理控制；不能只进SkillActive播一个不位移的身体。
+	if skill.skill_id == _backstep_skill_key():
+		_start_backstep()
+		skill_used.emit(skill.skill_id)
+		return
 
 	current_skill_data = skill
 	# 多段技能动画队列：animation_names 非空时按序播放（按键推进，非自动衔接）。
@@ -2118,6 +2118,15 @@ func _get_skills_json() -> Dictionary:
 ## 读取 {职业}_hotbar.json（技能快捷栏映射：action 名 → skill key），带 BOM 剥离与缓存。
 ## 文件不存在时返回空字典（该职业尚未配置快捷栏）。
 func get_hotbar() -> Dictionary:
+	var defaults := _get_default_hotbar()
+	var result: Dictionary = _skill_loadout.get_profile(growtype_index, defaults)
+	for action: String in result.keys():
+		if not is_skill_available(str(result[action])):
+			result.erase(action)
+	return result
+
+
+func _get_default_hotbar() -> Dictionary:
 	if _hotbar_json_loaded:
 		return _hotbar_json
 	_hotbar_json_loaded = true
@@ -2128,8 +2137,67 @@ func get_hotbar() -> Dictionary:
 	return _hotbar_json
 
 
-## 技能快捷栏施放入口：按 skill key 施放。growtype 判定受 `_skill_growtype_restricted()` 钩子控制
-## （2026-10-05 起默认关 = 全角色不按转职过滤，hotbar 全技能放开）。返回是否已尝试施放；
+## 统一拖放入口；同一技能只占一槽，槽间拖动交换，目录拖入覆盖。
+func assign_hotbar_skill(action: String, skill_key: String, source_action: String = "") -> bool:
+	if action not in DnfSkillLoadout.ACTIONS or not is_skill_available(skill_key):
+		return false
+	var mapping := get_hotbar()
+	if not source_action.is_empty() and mapping.get(source_action, "") != skill_key:
+		return false
+	if source_action == action:
+		return true
+	var previous: String = str(mapping.get(action, ""))
+	for existing: String in mapping.keys():
+		if mapping[existing] == skill_key:
+			mapping.erase(existing)
+	if not source_action.is_empty() and not previous.is_empty():
+		mapping[source_action] = previous
+	mapping[action] = skill_key
+	_skill_loadout.store(growtype_index, mapping)
+	hotbar_changed.emit()
+	return true
+
+
+func clear_hotbar_skill(action: String) -> void:
+	var mapping := get_hotbar()
+	if not mapping.has(action):
+		return
+	mapping.erase(action)
+	_skill_loadout.store(growtype_index, mapping)
+	hotbar_changed.emit()
+
+
+func clear_hotbar() -> void:
+	_skill_loadout.store(growtype_index, {})
+	hotbar_changed.emit()
+
+
+## 接入判断不读人物等级、学习等级或SP；不能把借用的公共身体当完整技能。
+func is_skill_implemented(skill_key: String) -> bool:
+	var entry: Dictionary = _get_skills_json().get(skill_key, {})
+	if entry.get("type", "") != "[active]":
+		return false
+	var animations: Array = entry.get("animation", [])
+	if animations.is_empty():
+		return false
+	for animation: String in animations:
+		var clip: Dictionary = _anim_clips_data.get(animation, {})
+		if int(clip.get("count", 0)) <= 0:
+			return false
+	if skill_key.ends_with("/backstep.skl"):
+		return not entry.get("native_backstep", {}).is_empty()
+	var timeline: String = str(entry.get("effect", {}).get("native_timeline", ""))
+	if timeline.is_empty():
+		return false
+	return _native_skill_timeline(timeline).get("skills", {}).has(skill_key)
+
+
+func is_skill_available(skill_key: String) -> bool:
+	var entry: Dictionary = _get_skills_json().get(skill_key, {})
+	return _skill_in_current_growtype(entry) and is_skill_implemented(skill_key)
+
+
+## 技能快捷栏施放入口：按当前职业和实际接入状态校验；返回是否已尝试施放。
 ## 状态/MP/冷却门禁仍由 _try_cast_skill 内部处理（静默失败）。
 func try_cast_skill_key(skill_key: String) -> bool:
 	if skill_key.is_empty():
@@ -2137,7 +2205,7 @@ func try_cast_skill_key(skill_key: String) -> bool:
 	var entry: Variant = _get_skills_json().get(skill_key)
 	if not (entry is Dictionary):
 		return false
-	if _skill_growtype_restricted() and not _skill_in_current_growtype(entry as Dictionary):
+	if not is_skill_available(skill_key):
 		return false
 	var skill: SkillData = _build_skill_data(skill_key)
 	if skill == null:
@@ -2208,8 +2276,16 @@ func release_skill_key(skill_key: String) -> bool:
 	return true
 
 
-## 技能条目是否归属当前转职槽（growtype 含当前值或基础槽 0；规则同 _build_skill_command_table）
+## 专项原生目录按明确成员门禁；未迁移角色沿用既有growtype规则。
 func _skill_in_current_growtype(entry: Dictionary) -> bool:
+	var catalog: Dictionary = get_native_skill_catalog()
+	if not catalog.is_empty():
+		var key: String = str(entry.get("catalog_source", {}).get("pvf_path", ""))
+		var owners: Array = catalog.get("skills", {}).get(key, {}).get("professions", [])
+		for owner: Variant in owners:
+			if int(owner) == growtype_index:
+				return true
+		return false
 	var gv: Variant = entry.get("growtype", [])
 	if not (gv is Array):
 		return false
@@ -2219,11 +2295,14 @@ func _skill_in_current_growtype(entry: Dictionary) -> bool:
 	return false
 
 
-## 技能是否受转职槽（growtype）限制的钩子（指令表与 hotbar 施放共用）。
-## **2026-10-05 用户要求：所有角色取消技能转职限制** → 默认 `false`（不再按 growtype 过滤）。
-## 保留该钩子供将来需要按转职限制时子类覆盖为 `true`。
-func _skill_growtype_restricted() -> bool:
-	return false
+## 完成专项校正的角色提供独立原生树；无该文件的角色仍使用既有目录。
+func get_native_skill_catalog() -> Dictionary:
+	if not _native_skill_catalog_loaded:
+		_native_skill_catalog_loaded = true
+		var script_path: String = get_script().resource_path
+		var path: String = script_path.get_base_dir().path_join(script_path.get_file().get_basename() + "_skill_tree.json")
+		_native_skill_catalog = ConfigStore.read_dict_optional(path)
+	return _native_skill_catalog
 
 
 ## 从技能 JSON 构建 SkillData。MP/冷却来自 .skl [dungeon] 段提取（inject_skill_balance.py）。
@@ -2259,43 +2338,167 @@ func _get_skill_effect_cfg(skill_key: String) -> Dictionary:
 
 func _start_jump() -> void:
 	is_jumping = true
+	is_backstepping = false
+	_backstep_landing = false
+	_jump_landing = false
+	var clip: Dictionary = _anim_clips_data.get("Jump", {})
+	_jump_phases = clip.get("jump_phases", {})
+	var delays: Array = clip.get("delay", [])
+	_jump_prepare_left = float(DnfSpeed.animation_frame_ms(int(delays[0]), 1.0)) * 0.001 if not _jump_phases.is_empty() and not delays.is_empty() else 0.0
 	jump_z = 0.0
 	var motion: Vector2 = DnfSpeed.jump_motion(get_attr("jump power", 430.0), get_attr("weight", 68000.0), get_attr("jump speed", 95.0))
 	jump_velocity = motion.x
 	jump_gravity = motion.y
 	JUMP_DURATION = -2.0 * jump_velocity / minf(-0.001, jump_gravity)
 	JUMP_HEIGHT = jump_velocity * jump_velocity / maxf(0.001, -2.0 * jump_gravity)
-	_play_jump_sfx()
-	_change_state(State.Jump)
+	if current_state == State.Jump:
+		_play_animation(State.Jump)
+	else:
+		_change_state(State.Jump)
+	if _jump_prepare_left <= 0.0:
+		_play_jump_sfx()
+
+
+## 起跳准备→上升→最高点切下降→落地。hold只等物理事件，绝不压缩整段来匹配腾空时长。
+## 普通分支由86男鬼采样核对；三角色阶段索引随各自原生Jump导入，不固定男鬼帧号。
+func _advance_normal_jump(delta: float) -> void:
+	_jump_air_delta = 0.0
+	var left: float = maxf(0.0, delta)
+	if _hitstop_scale() == 0.0:
+		return
+	if _jump_prepare_left > 0.0:
+		var preparing: float = minf(left, _jump_prepare_left)
+		_advance_body_animation(preparing)
+		_jump_prepare_left = maxf(0.0, _jump_prepare_left - preparing)
+		left -= preparing
+		if _jump_prepare_left > 0.000000001:
+			return
+		_jump_prepare_left = 0.0
+		_play_jump_sfx()
+		_set_jump_frame(int(_jump_phases.get("takeoff", 1)))
+	while left > 0.000000001 and is_jumping:
+		var rising: bool = jump_velocity > 0.000001
+		var gravity: float = maxf(0.001, -jump_gravity)
+		var boundary: float = jump_velocity / gravity if rising else (jump_velocity + sqrt(maxf(0.0, jump_velocity * jump_velocity + 2.0 * gravity * jump_z))) / gravity
+		var step: float = minf(left, maxf(0.0, boundary))
+		_advance_body_animation(step)
+		_advance_jump(step)
+		_jump_air_delta += step
+		left = maxf(0.0, left - step)
+		if step + 0.000000001 < boundary:
+			break
+		if rising:
+			jump_velocity = 0.0
+			_set_jump_frame(int(_jump_phases.get("fall", animated_sprite.frame)))
+		else:
+			jump_z = 0.0
+			jump_velocity = 0.0
+			is_jumping = false
+			_play_landing_sfx()
+			if current_state == State.Jump and not _jump_phases.is_empty():
+				_jump_landing = true
+				_set_jump_frame(int(_jump_phases.landing))
+			elif current_state == State.Jump:
+				_change_state(State.Move if _has_move_input() else State.Stay)
+	if left > 0.0:
+		_advance_body_animation(left)
+
+
+func _set_jump_frame(frame: int) -> void:
+	if current_state == State.Jump and not _jump_phases.is_empty():
+		animated_sprite.set_frame_and_progress(frame, 0.0)
+
+
+func _body_can_advance() -> bool:
+	if _hitstop_scale() == 0.0:
+		return false
+	if not _charging_skill_key.is_empty() and _charge_hold_frame >= 0 and animated_sprite.frame >= _charge_hold_frame:
+		return false
+	if current_state == State.Jump and is_jumping and not _jump_phases.is_empty():
+		return animated_sprite.frame != int(_jump_phases.rise_hold) and animated_sprite.frame != int(_jump_phases.fall_hold)
+	if current_state == State.Backstep and is_backstepping and not _backstep_phases.is_empty():
+		return animated_sprite.frame != int(_backstep_phases.air_hold)
+	return true
+
+
+func _advance_body_animation(delta: float) -> void:
+	if is_instance_valid(animated_sprite) and animated_sprite.sprite_frames != null:
+		_body_clock.advance(animated_sprite, delta, _body_can_advance)
 
 
 ## 普通跳跃用恒加速度积分，避免先更新v再更新Z导致跳高随帧率变化。
 func _advance_jump(delta: float) -> void:
-	if is_backstepping:
-		# 后跳仍保留已验证的独立工程轨迹/距离。
-		jump_velocity += jump_gravity * delta
-		jump_z += jump_velocity * delta
-	else:
-		jump_z += jump_velocity * delta + 0.5 * jump_gravity * delta * delta
-		jump_velocity += jump_gravity * delta
+	jump_z += jump_velocity * delta + 0.5 * jump_gravity * delta * delta
+	jump_velocity += jump_gravity * delta
 
 
-## 后跳（Backstep）：按住 ↓ + 按 C 触发（对齐 pvf `backstep.skl` 指令「下(按住)+C」；
-## `.skl` [level info] 为 -600 位移，本实现按 BACKSTEP_SPEED × BACKSTEP_DURATION 折算）。
-## 复用跳跃的 Z 轴起落，额外叠加背向水平位移（Playable.move_backstep 每帧施加，不受方向键影响）。
-## 后跳无音效（pvf backstep.skl 的 sound 为空；工具 NO_SOUND_KEYWORDS 亦含 backstep）。
+## 后跳：技能169静态力→mass换算(S=100)，世界重力；背向X286×生效移速。
+## SKL level info的-600并非本分支位移；不再使用身位宽度/固定高度/固定时长。
 func _start_backstep() -> void:
+	var key: String = _backstep_skill_key()
+	var native: Dictionary = _get_skills_json().get(key, {}).get("native_backstep", {})
+	var static_data: Array = native.get("static_data", [])
+	_backstep_phases = _anim_clips_data.get("Backstep", {}).get("backstep_phases", {})
+	if static_data.is_empty() or _backstep_phases.is_empty():
+		push_warning("%s 后跳缺少86原生运动数据/阶段，跳过而不套旧工程参数" % character_id)
+		return
+	_jump_prepare_left = 0.0
+	_jump_landing = false
+	_backstep_landing = false
+	_jump_phases = _anim_clips_data.get("Jump", {}).get("jump_phases", {})
 	is_jumping = true
 	is_backstepping = true
 	_backstep_dir_x = -1.0 if playable.facing_right else 1.0
+	animated_sprite.flip_h = not playable.facing_right
 	jump_z = 0.0
-	jump_velocity = BACKSTEP_HEIGHT * 2.0 / BACKSTEP_DURATION
-	jump_gravity = -jump_velocity * 2.0 / BACKSTEP_DURATION
-	_backstep_total = BACKSTEP_DISTANCE
-	_backstep_left = _backstep_total
+	var motion: Vector2 = DnfSpeed.backstep_motion(float(static_data[0]), get_attr("weight", 68000.0))
+	jump_velocity = motion.x
+	jump_gravity = motion.y
+	BACKSTEP_HEIGHT = jump_velocity * jump_velocity / maxf(0.001, -2.0 * jump_gravity)
+	BACKSTEP_DURATION = -2.0 * jump_velocity / minf(-0.001, jump_gravity)
+	BACKSTEP_DISTANCE = DnfSpeed.backstep_velocity(get_speed_raw("move speed")) * BACKSTEP_DURATION
 	_backstep_y0 = position.y
-	log.info("后跳 Backstep 触发（↓+C）dir_x={} 距离={}", _backstep_dir_x, _backstep_total)
-	_change_state(State.Backstep)
+	if playable.running:
+		playable.running = false
+		run_stopped.emit()
+	velocity = Vector2.ZERO
+	if current_state == State.Backstep:
+		_play_animation(State.Backstep)
+	else:
+		_change_state(State.Backstep)
+
+
+func _backstep_skill_key() -> String:
+	if _backstep_key.is_empty():
+		for key: String in _get_skills_json():
+			if key.ends_with("/backstep.skl"):
+				_backstep_key = key
+				break
+	return _backstep_key
+
+
+## 只积分仍在空中的时间；碰墙/被场景约束的距离永远不在落地时补偿。
+func _advance_backstep(delta: float) -> void:
+	if _hitstop_scale() == 0.0:
+		return
+	var gravity: float = maxf(0.001, -jump_gravity)
+	var until_land: float = (jump_velocity + sqrt(maxf(0.0, jump_velocity * jump_velocity + 2.0 * gravity * jump_z))) / gravity
+	var step: float = minf(maxf(0.0, delta), maxf(0.0, until_land))
+	_advance_body_animation(step)
+	_advance_jump(step)
+	playable.move_backstep(_backstep_dir_x, DnfSpeed.backstep_velocity(get_speed_raw("move speed")) * step)
+	position.y = _backstep_y0
+	if step + 0.000000001 >= until_land:
+		jump_z = 0.0
+		jump_velocity = 0.0
+		is_jumping = false
+		is_backstepping = false
+		_play_landing_sfx()
+		if current_state == State.Backstep:
+			_backstep_landing = true
+			animated_sprite.set_frame_and_progress(int(_backstep_phases.landing), 0.0)
+		if delta > step:
+			_advance_body_animation(delta - step)
 
 
 ## 是否有任意方向输入（供跳跃落地/空中移动判定）
@@ -2309,8 +2512,8 @@ func _get_move_dir() -> Vector2:
 
 
 ## 普通Jump地面投影：委托Playable的原生X/Y分量，宿主同步装备层flip。
-func _apply_air_movement() -> void:
-	playable.move_air(get_process_delta_time())
+func _apply_air_movement(delta: float) -> void:
+	playable.move_air(delta)
 	animated_sprite.flip_h = not playable.facing_right
 	_on_animated_frame_changed()  # 同步装备图层 flip_h
 
@@ -2342,6 +2545,13 @@ func _change_state(new_state: State) -> void:
 	if current_state == State.Damage1:
 		_cleanup_damage_state()
 	if new_state in [State.Damage1, State.Dead]:
+		is_backstepping = false
+		_backstep_landing = false
+		if _jump_prepare_left > 0.0:
+			_jump_prepare_left = 0.0
+			is_jumping = false
+			jump_velocity = 0.0
+		_jump_landing = false
 		_charging_skill_key = ""
 		_charge_hold_frame = -1
 		_charge_release_from = -1
@@ -2479,22 +2689,6 @@ func _animation_speed_scale(state: State, animation: String = "") -> float:
 		return get_speed_rate("attack speed")
 	return 1.0
 
-## 跳跃/后跳动画播放速度：剪辑 fps×count 时长 vs 对应滞空时长（JUMP_DURATION / BACKSTEP_DURATION）。
-## 返回 1.0 表示正常速度；加速使整段剪辑在起落过程中正好播完。
-func _jump_speed_scale(anim_name: String, state: State) -> float:
-	var dur := JUMP_DURATION
-	if state == State.Backstep:
-		dur = BACKSTEP_DURATION
-	elif state != State.Jump:
-		return 1.0
-	var clip: Dictionary = _anim_clips_data.get(anim_name, {})
-	var count: int = clip.get("count", 0)
-	var fps: float = clip.get("fps", 8.0)
-	if count <= 0 or fps <= 0.0 or dur <= 0.0:
-		return 1.0
-	var clip_duration: float = count / fps
-	return clip_duration / dur
-
 # ============================================================================
 # Hit stop（卡肉/顿帧）：命中瞬间冻结动画时钟
 # ============================================================================
@@ -2543,6 +2737,8 @@ func _refresh_anim_speed() -> void:
 		scale = 0.0
 	if is_instance_valid(animated_sprite):
 		animated_sprite.speed_scale = _anim_speed_normal * scale
+		if not Engine.is_editor_hint():
+			animated_sprite.set_process_internal(false)
 	for n in _effect_nodes:
 		if is_instance_valid(n):
 			n.speed_scale = _anim_speed_normal * scale
@@ -2573,27 +2769,28 @@ func _play_animation(state: State) -> void:
 
 	if animated_sprite.sprite_frames and animated_sprite.sprite_frames.has_animation(anim_name):
 		animated_sprite.play(anim_name)
+		animated_sprite.set_frame_and_progress(0, 0.0)
 	else:
 		# 动画名大小写不敏感兜底（clip 键名可能与引用大小写不同，如 Attack1 vs attack1）
 		var found := _find_animation_case_insensitive(anim_name)
 		if found != "":
 			animated_sprite.play(found)
+			animated_sprite.set_frame_and_progress(0, 0.0)
 			anim_name = found
 		# 未找到则跳过播放（保持当前帧，防御空动画）
+	_body_clock.restart(animated_sprite)
+	if state == State.Jump and is_jumping and _jump_prepare_left <= 0.0:
+		_set_jump_frame(int(_jump_phases.get("takeoff", 1)) if jump_velocity > 0.0 else int(_jump_phases.get("fall", 1)))
+	if state == State.Backstep and is_backstepping and not _backstep_phases.is_empty():
+		animated_sprite.set_frame_and_progress(int(_backstep_phases.air_start), 0.0)
 	# 跳跃/后跳轨迹匹配 × 当前动作的原生速度类型。
 	_play_skill_frame_audio()  # 同名动画重播首帧可能不触发 frame_changed。
 	# 经 _set_anim_speed 统一写入：内部再乘 hit stop 冻结因子（冻结期间为 0）
-	_set_anim_speed(_jump_speed_scale(anim_name, state) * _animation_speed_scale(state, anim_name))
+	_set_anim_speed(_animation_speed_scale(state, anim_name))
 	var attack_states := _get_attack_states()
 	if state in attack_states:
 		# 新攻击状态开始：重置攻击帧防重（重播同动画同帧也要重新回调 hook）
 		_last_attack_frame_key = ""
-	if state in attack_states + [State.SkillActive, State.Damage1, State.Down, State.Dead]:
-		# 打断式切段时旧动画未播完会导致同 callable 连接残留（Godot 按对象+方法判定相等，
-		# 忽略 bind 参数）——先检查再连接，避免重复连接报错
-		var bound := _on_anim_finished.bind(state)
-		if not animated_sprite.animation_finished.is_connected(bound):
-			animated_sprite.animation_finished.connect(bound, CONNECT_ONE_SHOT)
 	if state == State.SkillActive:
 		skill_playing = true
 	if state == State.Damage1:
@@ -2603,10 +2800,24 @@ func _play_animation(state: State) -> void:
 		combo_timer = ATTACK_COMBO_WINDOW
 
 
+func _on_body_animation_finished() -> void:
+	# 只派发当前实际动作；中途受击/换段不遗留旧bind状态的ONE_SHOT连接。
+	_on_anim_finished(current_state)
+
+
 func _on_anim_finished(_state: State) -> void:
-	# 连段会用 _change_state 打断上一段动画，上一段绑定的 animation_finished(ONE_SHOT)
-	# 连接仍残留，会在后续动画结束时用过期状态触发——状态已切走则忽略。
+	# 保留给显式状态调用的防御检查；运行时只经单一结束信号派发。
 	if current_state != _state:
+		return
+	if _state == State.Backstep:
+		if _backstep_landing and not is_jumping:
+			_backstep_landing = false
+			_change_state(State.Move if _has_move_input() else State.Stay)
+		return
+	if _state == State.Jump:
+		if _jump_landing and not is_jumping:
+			_jump_landing = false
+			_change_state(State.Move if _has_move_input() else State.Stay)
 		return
 	var attack_states := _get_attack_states()
 	if _state in attack_states:
@@ -2722,7 +2933,7 @@ func _on_animated_frame_changed() -> void:
 
 	# 每动画锚点参考 = 基础参考 + (当前动画 image_pos - Stay image_pos)
 	var _ref_center := _body_ref_center
-	var _clip_pos: Variant = _anim_clips_data.get(anim_name, {}).get("image_pos", [])
+	var _clip_pos: Variant = _clip_image_position(anim_name, local_frame)
 	var _stay_pos: Variant = _anim_clips_data.get(_default_anim, {}).get("image_pos", [])
 	if _clip_pos is Array and _clip_pos.size() >= 2 and _stay_pos is Array and _stay_pos.size() >= 2:
 		_ref_center += Vector2(float(_clip_pos[0]) - float(_stay_pos[0]), float(_clip_pos[1]) - float(_stay_pos[1]))
@@ -2820,11 +3031,17 @@ func _skill_sfx_disabled(skill_key: String) -> bool:
 
 ## 当前动画 image_pos 相对 Stay 的差值（渲染锚点 _ref_center 按此平移）
 func _image_pos_delta(anim_name: String) -> Vector2:
-	var clip_pos: Variant = _anim_clips_data.get(anim_name, {}).get("image_pos", [])
+	var clip_pos: Variant = _clip_image_position(anim_name, animated_sprite.frame if is_instance_valid(animated_sprite) and animated_sprite.animation == anim_name else 0)
 	var stay_pos: Variant = _anim_clips_data.get(_default_anim, {}).get("image_pos", [])
 	if clip_pos is Array and clip_pos.size() >= 2 and stay_pos is Array and stay_pos.size() >= 2:
 		return Vector2(float(clip_pos[0]) - float(stay_pos[0]), float(clip_pos[1]) - float(stay_pos[1]))
 	return Vector2.ZERO
+
+
+func _clip_image_position(anim_name: String, frame: int) -> Array:
+	var clip: Dictionary = _anim_clips_data.get(anim_name, {})
+	var positions: Array = clip.get("image_pos_frames", [])
+	return positions[frame] if frame >= 0 and frame < positions.size() else clip.get("image_pos", [])
 
 
 ## 取一帧所有 box 的并集（包围盒）。单个 Dictionary 直接返回；数组取 min/max
@@ -3422,6 +3639,7 @@ func _build_sprite_frames_from_inline() -> void:
 		# 否则退回 fps 匀速。⚠️ 技能/攻击的起手停顿都靠这个还原（如拔刀斩第 0 帧 500ms）。
 		var delays: Array = clip.get("delay", [])
 		var use_delays: bool = not delays.is_empty()
+		var preserve_holds: bool = clip.has("jump_phases") or clip.has("backstep_phases")
 		anim_start_frames[anim_name] = start_frame
 
 		if frame_count <= 0:
@@ -3441,13 +3659,13 @@ func _build_sprite_frames_from_inline() -> void:
 			for si in frame_seq.size():
 				var frame_idx: int = int(frame_seq[si])
 				if body_texture_cache.has(frame_idx):
-					sf.add_frame(anim_name, body_texture_cache[frame_idx], _clip_frame_dur(delays, si))
+					sf.add_frame(anim_name, body_texture_cache[frame_idx], _clip_frame_dur(delays, si, preserve_holds))
 					loaded_count += 1
 		else:
 			for i in range(frame_count):
 				var frame_idx: int = start_frame + i
 				if body_texture_cache.has(frame_idx):
-					sf.add_frame(anim_name, body_texture_cache[frame_idx], _clip_frame_dur(delays, i))
+					sf.add_frame(anim_name, body_texture_cache[frame_idx], _clip_frame_dur(delays, i, preserve_holds))
 					loaded_count += 1
 
 		if loaded_count == 0 and not Engine.is_editor_hint():
@@ -3461,6 +3679,7 @@ func _build_sprite_frames_from_inline() -> void:
 	animated_sprite.sprite_frames = sf
 	animated_sprite.animation = _default_anim
 	animated_sprite.play()
+	_body_clock.restart(animated_sprite)
 
 
 ## 「hold 到脚本/下一次输入」标记帧阈值（ms）。PVF 把这类标记解析成超大毫秒
@@ -3472,13 +3691,13 @@ const HOLD_FRAME_CAP_SEC := 0.5
 ## 逐帧时长（秒）：取 clip 的 delay[i]（ms）；无该帧数据则 1.0（退回由 fps 决定）。
 ## ⚠️ 超大 delay（≥ HOLD_FRAME_THRESHOLD_MS）视为 PVF「hold」标记，压到 HOLD_FRAME_CAP_SEC，
 ## 避免单帧长时间冻结（正常 delay 不受影响）。
-func _clip_frame_dur(delays: Array, i: int) -> float:
+func _clip_frame_dur(delays: Array, i: int, preserve_holds: bool = false) -> float:
 	if i < 0 or i >= delays.size():
 		return 1.0
 	var ms := float(delays[i])
-	if ms >= float(HOLD_FRAME_THRESHOLD_MS):
+	if not preserve_holds and ms >= float(HOLD_FRAME_THRESHOLD_MS):
 		return HOLD_FRAME_CAP_SEC
-	return maxf(0.016, ms / 1000.0)
+	return maxf(0.001, ms / 1000.0)
 
 
 # ============================================================================

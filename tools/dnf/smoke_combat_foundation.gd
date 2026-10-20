@@ -120,13 +120,17 @@ func _character(char: String) -> void:
 		var clip: Dictionary = player._anim_clips_data.get(String(anim), {})
 		var ip: Array = clip.get("image_pos", stay)
 		var delta := Vector2(ip[0] - stay[0], ip[1] - stay[1])
-		var k := center + delta + Vector2(ip[0], ip[1])
 		for flip: bool in [false, true]:
 			sprite.flip_h = flip
 			sprite.animation = anim
 			for frame in sprite.sprite_frames.get_frame_count(anim):
 				sprite.frame = frame
 				player._on_animated_frame_changed()
+				# 86女鬼Jump的IMAGE POS逐帧变化，不能仍以首帧常量核对渲染。
+				# 判定盒沿用历史坐标合同；本轮不借动态渲染位置改变全局盒补偿。
+				var positions: Array = clip.get("image_pos_frames", [])
+				var render_ip: Array = positions[frame] if frame < positions.size() else ip
+				var k := center + Vector2(render_ip[0] - stay[0], render_ip[1] - stay[1]) + Vector2(render_ip[0], render_ip[1])
 				_check(player._fx_dnf_k.is_equal_approx(k), char + "/" + String(anim) + " 锚点")
 				var facing := -1.0 if flip else 1.0
 				for field: String in ["damage", "attack", "weapon"]:

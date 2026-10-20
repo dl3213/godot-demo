@@ -36,7 +36,7 @@ func _get_skill_key(slot: int) -> String:
 
 ## 转职列表（[0]=基础，[1..5]=转职；growtype 槽对应 _skills.json 的 growtype 字段）
 func _get_growtype_names() -> Array:
-	return ["鬼剑士", "剑魂", "鬼泣", "狂战士", "阿修罗", "剑影"]
+	return get_native_skill_catalog().get("professions", ["鬼剑士", "剑魂", "鬼泣", "狂战士", "阿修罗"])
 
 ## 里·鬼剑术（weaponcombo）5 武器变体：武器类型 → 段名前缀。
 ## 短剑 short / 太刀 blade / 钝器 blunt / 巨剑 heavy / 光剑 light（勿按英文直觉误配）。
