@@ -126,7 +126,7 @@ func run() -> void:
 		check(is_equal_approx(main.get_node("PlayerContainer").position.y,{"swordman":33.0,"f_swordman":30.0,"f_gunner":25.5}[cid]),"role ground origin " + cid)
 	# Native continuous legal route across the narrow market/workshop stair connector.
 	check(main.call("_move_inside_walk",Vector2(2003,280),Vector2(2003,175)) == Vector2(2003,175),"native connector remains continuous")
-	# Exercise actual GUI pointer input to Marlene, then the PopupMenu signal route.
+	# 实际点击NPC进入共享对话框，再通过同一原生区域传送回调切城。
 	var wc_path := "res://main/scene/WestCoast/WestCoast_area6.tscn"
 	var west := (load(wc_path) as PackedScene).instantiate() as Node2D
 	global.set("player_spawn_override",Vector2(-1,-1))
@@ -139,11 +139,10 @@ func run() -> void:
 		if int(float(node.get_meta("npc_id", -1))) == 60:
 			npc = node as Node2D
 	await click_control(npc.get_node("TravelInteraction"),west)
-	var menu: PopupMenu = west.get("_travel_menu")
-	check(menu != null and menu.visible,"real WestCoast Marlene GUI click opens regional travel")
-	if menu != null:
-		menu.hide()
-		menu.id_pressed.emit(0)
+	var dialogue: Node = root.get_node("GameHUD/NpcDialogue")
+	check(dialogue.opened and dialogue.get_node("Menu/Options/Travel").visible,"real WestCoast Marlene GUI click opens regional travel")
+	if dialogue.opened:
+		dialogue.get_node("Menu/Options/Travel").pressed.emit()
 	await settle()
 	check(current_scene.scene_file_path.ends_with("Ghent/Ghent.tscn"),"Marlene60→56 enters Ghent")
 	check(audio.get("_bgm_current_path") == cfg["sound_assets"]["M_SKYSTAIR"],"WestCoast exit preserves incoming Ghent music")
@@ -152,11 +151,9 @@ func run() -> void:
 	main.get_node("Camera2D").position_smoothing_enabled = false
 	main.get_node("Camera2D").force_update_scroll()
 	await click_control(main.get_node("NpcContainer/NPC_56/TravelInteraction"),main)
-	menu = main.get("_travel_menu")
-	check(menu != null and menu.visible,"real Ghent Marlene GUI click opens return travel")
-	if menu != null:
-		menu.hide()
-		menu.id_pressed.emit(0)
+	check(dialogue.opened and dialogue.get_node("Menu/Options/Travel").visible,"real Ghent Marlene GUI click opens return travel")
+	if dialogue.opened:
+		dialogue.get_node("Menu/Options/Travel").pressed.emit()
 	await settle()
 	check(current_scene.scene_file_path.ends_with("WestCoast_area6.tscn"),"Marlene56→60 returns to WestCoast")
 	check(audio.get("_bgm_current_path") == "res://main/scene/WestCoast/assets/bgm/westcoast_new.ogg","Ghent return preserves incoming WestCoast music")

@@ -31,6 +31,7 @@ var ambient_player: AudioStreamPlayer  # T3-2 环境音单路（与 BGM 并存�
 ## Polyphonic 流式混音不支持逐声部 pan/bus；使用有界播放器池和独立平移总线。
 var _poly_pan_slots: Dictionary = {}
 var _voice_serial := 0
+var _npc_voice_id: int = -1
 ## 失焦只关闭最终输出，播放进度和各通道音量保持原状。
 var _focus_muted := false
 var _master_muted_before_focus_loss := false
@@ -82,6 +83,8 @@ func _ready() -> void:
 	EventBus.voice_play.connect(_on_voice_play)
 	EventBus.sfx_play_stream.connect(_on_sfx_play_stream)
 	EventBus.voice_play_stream.connect(_on_voice_play_stream)
+	EventBus.npc_voice_play_stream.connect(_on_npc_voice_play_stream)
+	EventBus.npc_voice_stop.connect(_on_npc_voice_stop)
 	EventBus.sfx_loop_start.connect(_on_sfx_loop_start)
 	EventBus.sfx_loop_start_stream.connect(_on_sfx_loop_start_stream)
 	EventBus.sfx_loop_stop.connect(_on_sfx_loop_stop)
@@ -331,6 +334,19 @@ func _play_voice(channel: StringName, stream: AudioStream, volume_db: float, pan
 	slot.player.volume_db = volume_db + (sfx_volume if channel == &"sfx" else voice_volume)
 	slot.player.play(0.0)
 	return _voice_serial
+
+
+func _on_npc_voice_play_stream(stream: AudioStream, volume_db: float, pan: float) -> void:
+	_on_npc_voice_stop()
+	_npc_voice_id = _play_voice(&"voice", stream, volume_db, pan)
+
+
+func _on_npc_voice_stop() -> void:
+	for slot: Dictionary in _poly_pan_slots.get(&"voice", []):
+		if int(slot.id) == _npc_voice_id:
+			slot.player.stop()
+			slot.player.stream = null
+	_npc_voice_id = -1
 
 
 func _exit_tree() -> void:

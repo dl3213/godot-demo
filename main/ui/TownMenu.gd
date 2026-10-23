@@ -32,6 +32,9 @@ func _ready() -> void:
 
 func _input(event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed and event.keycode == KEY_ESCAPE:
+		for dialogue: Node in get_tree().get_nodes_in_group("npc_dialogues"):
+			if dialogue.get("opened") == true:
+				return
 		# 地图打开时Esc交给地图或地区下拉框，避免同时弹出城镇菜单。
 		for map: Node in get_tree().get_nodes_in_group("town_maps"):
 			if map.get("_is_open") == true:

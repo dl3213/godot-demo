@@ -1,0 +1,547 @@
+extends RefCounted
+## 基础主动技能的表现控制。动作/声音/轨道来自86；不在这里创建或猜测攻击盒。
+const Renderer := preload("res://main/player/NativeSkillEffects.gd")
+const PREFIX: String = "skill/swordman/"
+var player: BasePlayerCharacter
+var active: bool = false
+var key: String = ""
+var definition: Dictionary = {}
+var runtime: Dictionary = {}
+var stage: int = 0
+var elapsed_ms: float = 0.0
+var stage_ms: float = 0.0
+var waiting: bool = false
+var queued: bool = false
+var released: bool = false
+var wait_ms: float = 0.0
+var hold_action: String = ""
+var peak_z: float = 0.0
+var _events: Dictionary = {}
+var _objects: Array[Dictionary] = []
+var _grab_target: Node = null
+var _input_frame: int = -1
+var _hop_charge: float = 0.0
+var _hop_distance: float = 0.0
+var _release_ms: float = -1.0
+var _texture_cache: Dictionary = {}
+var _horizontal_time: float = 0.0
+
+func _init(owner_player: BasePlayerCharacter) -> void:
+	player = owner_player
+	_prepare_impact_resources()
+
+func _prepare_impact_resources() -> void:
+	# 特效生成/落地关键帧不能第一次解整张IMG；加载玩家时完成，仍只读项目NPK。
+	var timeline: Dictionary = player._native_skill_timeline("res://main/player/GhostKnight_male/native_skill_effects.json")
+	var definitions: Array = []
+	var sounds: Dictionary = {}
+	for slug: String in ["normalwave", "hopsmash", "khazan", "vaneslash", "tripleslash", "moonlightslash", "upperslash", "gorecross"]:
+		var skill: Dictionary = timeline.get("skills", {}).get(PREFIX + slug + ".skl", {})
+		_collect_tracks(skill, definitions)
+		_collect_audio_events(skill, sounds)
+	for track: Dictionary in definitions:
+		for frame: Dictionary in track.get("frames", []):
+			for id: String in frame.get("sounds", []):
+				sounds[id] = true
+	for id: String in ["R_MINERALSWDA", "R_KATANAA", "R_STICKA", "R_SQUARESWDA", "R_BEAMSWDA"]:
+		sounds[id] = true
+	var preparer: Node2D = Renderer.new()
+	preparer.call("use_texture_cache", _texture_cache)
+	preparer.call("prepare_tracks", player, definitions)
+	if is_instance_valid(player._native_effect_player):
+		player._native_effect_player.call("use_texture_cache", _texture_cache)
+		preparer.free()
+	else:
+		player._native_effect_player = preparer
+		player._effect_root.add_child(preparer)
+		preparer.set_process(false)
+	player._get_audio_map()
+	for id: String in sounds:
+		for event: Dictionary in player._animation_audio_events.get(id, []):
+			if not bool(event.get("silent", false)):
+				var pack: String = str(event.get("npk", ""))
+				if pack.is_empty():
+					DnfRuntimeAssets.sound_stream_any(player._sound_char_code(), str(event.file), player._char_name)
+				else:
+					DnfRuntimeAssets.packed_sound_stream(pack, str(event.file), player._char_name)
+
+func _collect_tracks(value: Variant, result: Array) -> void:
+	if value is Dictionary:
+		if value.has("ani") and value.has("frames"):
+			result.append(value)
+		else:
+			for child: Variant in value.values():
+				_collect_tracks(child, result)
+	elif value is Array:
+		for child: Variant in value:
+			_collect_tracks(child, result)
+
+func _collect_audio_events(value: Variant, result: Dictionary) -> void:
+	if value is Dictionary:
+		if value.has("id") and value.has("frame"):
+			result[str(value.id)] = true
+		else:
+			for child: Variant in value.values():
+				_collect_audio_events(child, result)
+	elif value is Array:
+		for child: Variant in value:
+			_collect_audio_events(child, result)
+
+func supports(skill_key: String) -> bool:
+	return bool(player._get_skills_json().get(skill_key, {}).get("native_basic_presentation", false))
+
+func begin(skill: SkillData) -> bool:
+	if skill == null or not supports(skill.skill_id):
+		return false
+	if active:
+		if skill.skill_id == key and _is_chain():
+			queued = true
+		return true
+	var entry: Dictionary = player._get_skills_json()[skill.skill_id]
+	var data: Dictionary = player._native_skill_timeline(str(entry.effect.native_timeline)).get("skills", {}).get(skill.skill_id, {})
+	var behavior: Dictionary = data.get("basic_runtime", {})
+	var handler: String = str(behavior.get("handler", "normal"))
+	var state: int = player.current_state
+	var cancel_attack: bool = player._can_cancel_normal_attack(skill.skill_id)
+	if handler in ["falling", "air_chain"]:
+		if not player.is_jumping or player.is_backstepping or player._jump_prepare_left > 0.0 or state not in [player.State.Jump, player.State.JumpAttack]:
+			return true
+	elif handler == "dash_chain":
+		if state != player.State.Dash:
+			return true
+	elif handler == "crouch":
+		if state != player.State.Down:
+			return true
+	elif state not in [player.State.Stay, player.State.Move] and not cancel_attack:
+		return true
+	if not player.is_skill_available(skill.skill_id) or not player._skill_has_body_anim(skill):
+		return true
+	var manager: Node = player._skill_manager()
+	if player.stats.mp < skill.mp_cost or (manager != null and manager.is_on_cooldown(skill.skill_id)):
+		return true
+	if cancel_attack:
+		player._cancel_normal_attack()
+	var old_mp: float = player.stats.mp
+	player.stats.mp -= skill.mp_cost
+	player.mp_changed.emit(old_mp, player.stats.mp, player.stats.mp_max)
+	if manager != null:
+		manager.start_cooldown(skill.skill_id, skill.cooldown)
+	key = skill.skill_id
+	definition = data
+	runtime = behavior
+	active = true
+	stage = 0
+	elapsed_ms = 0.0
+	stage_ms = 0.0
+	waiting = false
+	queued = false
+	released = false
+	_grab_target = null
+	peak_z = player.jump_z
+	_hop_charge = 0.0
+	_hop_distance = 0.0
+	_input_frame = Engine.get_process_frames()
+	_events.clear()
+	hold_action = ""
+	for action: String in player.get_hotbar():
+		if player.get_hotbar()[action] == key and Input.is_action_pressed(action):
+			hold_action = action
+	if hold_action.is_empty():
+		hold_action = "jump" if handler == "crouch" else "attack" if handler == "guard" else "skill_z"
+	_release_ms = -1.0 if Input.is_action_pressed(hold_action) else 0.0
+	player.current_skill_data = skill
+	player._skill_anim_queue.assign(skill.animation_names)
+	player._skill_anim_total = skill.animation_names.size()
+	player._skill_combo_step = 0
+	player.skill_playing = true
+	player.velocity = Vector2.ZERO
+	player._change_state(player.State.SkillActive)
+	_play_stage(false)
+	player.skill_used.emit(key)
+	return true
+
+func release(skill_key: String) -> void:
+	if active and skill_key == key:
+		released = true
+		if _release_ms < 0.0:
+			_release_ms = stage_ms
+
+func _is_chain() -> bool:
+	return str(runtime.get("handler", "")) in ["chain", "dash_chain", "air_chain"]
+
+func process(delta: float) -> bool:
+	# 独立对象离开施法动作后继续播放；切场景随宿主销毁。
+	for i in range(_objects.size() - 1, -1, -1):
+		var object: Dictionary = _objects[i]
+		object.remaining -= delta * 1000.0
+		if not is_instance_valid(object.node) or float(object.remaining) <= 0.0:
+			if is_instance_valid(object.node):
+				object.node.queue_free()
+			_objects.remove_at(i)
+	if not active:
+		# X第一击仍为原始前冲/跳攻，追加X才进入连突刺/空中连斩。
+		if Input.is_action_just_pressed("attack") and player.current_state == player.State.Dash:
+			begin(player._build_skill_data(PREFIX + "dashattackmultihit.skl"))
+		elif Input.is_action_just_pressed("attack") and player.is_jumping and not player.is_backstepping:
+			begin(player._build_skill_data(PREFIX + "jumpattackmulti.skl"))
+		elif Input.is_action_just_pressed("skill_z") and player.is_jumping and not player.is_backstepping:
+			begin(player._build_skill_data(PREFIX + "ashenfork.skl"))
+		elif Input.is_action_just_pressed("jump") and player.current_state == player.State.Down:
+			begin(player._build_skill_data(PREFIX + "quickstanding.skl"))
+		return active
+	if player._hitstop_scale() <= 0.0:
+		return true
+	var handler: String = str(runtime.handler)
+	var dt_ms: float = delta * 1000.0
+	elapsed_ms += dt_ms
+	stage_ms += dt_ms
+	if _is_chain() and Engine.get_process_frames() > _input_frame and (Input.is_action_just_pressed("attack") or Input.is_action_just_pressed(hold_action)):
+		_input_frame = Engine.get_process_frames()
+		queued = true
+	if handler == "chain":
+		_advance_chain(delta)
+		return true
+	if handler in ["guard", "crouch"]:
+		var min_ms: float = float(runtime.source.static_data[0]) if handler == "crouch" else 0.0
+		var max_ms: float = float(runtime.source.level_one[0]) if handler == "crouch" else INF
+		if (released or not Input.is_action_pressed(hold_action)) and elapsed_ms >= min_ms or elapsed_ms >= max_ms:
+			finish()
+		return true
+	if handler in ["buff", "khazan"] and stage == 0:
+		var cast_ms: float = float(runtime.source.casting_ms) / maxf(player.get_speed_rate("cast speed"), 0.001)
+		player._advance_body_animation(delta)
+		if elapsed_ms >= cast_ms:
+			stage = 1
+			_play_stage()
+		return true
+	if handler == "wave" and player.animated_sprite.frame == 0:
+		var hold_ms: float = _wave_hold_ms()
+		if elapsed_ms >= hold_ms:
+			player.animated_sprite.set_frame_and_progress(1, 0.0)
+			player._body_clock.restart(player.animated_sprite)
+			# 只消耗本帧仍在施法等待的部分，余下时间进入挥剑，不额外停一整帧。
+			player._advance_body_animation(minf(dt_ms, elapsed_ms - hold_ms) / 1000.0)
+		return true
+	if handler == "hop" and stage == 0:
+		var data: Array = runtime.source.static_data
+		var minimum: float = float(data[0])
+		var maximum: float = maxf(minimum + 1.0, float(data[1]))
+		if not Input.is_action_pressed(hold_action) and _release_ms < 0.0:
+			_release_ms = stage_ms - dt_ms
+		if (released or not Input.is_action_pressed(hold_action)) and stage_ms >= minimum or stage_ms >= maximum:
+			var release_time: float = _release_ms if _release_ms >= 0.0 else maximum
+			_hop_charge = clampf((release_time - minimum) / (maximum - minimum), 0.0, 1.0)
+			stage = 1
+			_play_stage()
+		return true
+	if handler in ["falling", "air_chain"]:
+		peak_z = maxf(peak_z, player.jump_z)
+		player._advance_normal_jump(delta)
+		player.animated_sprite.position.y = -player.jump_z
+		if is_instance_valid(player.visual_root):
+			player.visual_root.position.y = -player.jump_z
+		if not player.is_jumping:
+			if handler == "falling" and peak_z >= float(runtime.source.static_data[0]):
+				_spawn_tracks(definition.get("contact_animations", {}).get("landing", []))
+			finish()
+			return true
+		if active and handler == "air_chain" and player._has_move_input():
+			player._apply_air_movement(delta)
+	else:
+		player._advance_body_animation(delta)
+		if active and handler == "hop":
+			_update_hop_visual()
+	if not active:
+		return true
+	if waiting:
+		if queued and stage + 1 < player._skill_anim_total:
+			stage += 1
+			_play_stage()
+		else:
+			wait_ms -= dt_ms
+			if wait_ms <= 0.0:
+				finish()
+	return true
+
+func _play_stage(restart: bool = true) -> void:
+	waiting = false
+	queued = false
+	stage_ms = 0.0
+	_horizontal_time = 0.0
+	if restart:
+		_events.clear()
+	player._skill_combo_step = stage
+	if restart:
+		player._play_animation(player.State.SkillActive)
+	if str(runtime.handler) == "hop" and stage == 1:
+		var data: Array = runtime.source.static_data
+		player._set_anim_speed(player.get_speed_rate("attack speed") * lerpf(float(data[6]), float(data[7]), _hop_charge) / 100.0)
+	# 接段保留上一刀尚未消散的轨道，不在新刀开始时硬切掉尾迹。
+	player._play_skill_effect(player._get_skill_effect_cfg(key), stage if str(runtime.handler) == "chain" else 0)
+	frame_changed()
+	if str(runtime.handler) == "khazan" and stage == 1:
+		_spawn_khazan()
+
+func frame_changed() -> void:
+	if not active:
+		return
+	if _try_chain_transition():
+		return
+	var animation: String = str(player.animated_sprite.animation)
+	var frame: int = player.animated_sprite.frame
+	if str(runtime.handler) == "hop" and stage == 1:
+		_update_hop_visual()
+		if frame >= 4 and not _events.has("hop_impact"):
+			_events.hop_impact = true
+			_spawn_tracks(definition.get("contact_animations", {}).get("landing", []))
+	for event: Dictionary in runtime.get("frame_audio", {}).get(animation, []):
+		var token: String = "%s:%s:%s" % [animation, event.frame, event.id]
+		if int(event.frame) == frame and not _events.has(token):
+			_events[token] = true
+			player._emit_skill_audio_id(str(event.id))
+	var swing: int = int(runtime.get("weapon_swing", {}).get(animation, -1))
+	if frame == swing and not _events.has("swing"):
+		_events.swing = true
+		var sounds: Dictionary = {"ssword":"R_MINERALSWDA", "katana":"R_KATANAA", "club":"R_STICKA", "hsword":"R_SQUARESWDA", "beamsword":"R_BEAMSWDA"}
+		var weapon: String = player._get_weapon_type()
+		if sounds.has(weapon):
+			player._emit_skill_audio_id(str(sounds[weapon]))
+	if str(runtime.handler) == "wave" and frame == int(runtime.spawn_frame) and not _events.has("wave"):
+		_events.wave = true
+		var list: Array = _wave_tracks("wave").duplicate(true)
+		# 本轮只接视觉飞行；几何、命中/贯穿和原生对象运动另行核定。
+		for track: Dictionary in list:
+			var duration: float = _track_duration(track)
+			track.travel = [float(runtime.source.static_data[0]) * duration / 1000.0, 0.0]
+			track.lifetime_ms = duration
+		_spawn_tracks(list)
+
+func _try_chain_transition() -> bool:
+	var frames: Array = runtime.get("chain_frames", [])
+	if not active or not queued or stage >= frames.size() or player.animated_sprite.frame < int(frames[stage]):
+		return false
+	stage += 1
+	_play_stage()
+	return true
+
+func _advance_chain(delta: float) -> void:
+	_try_chain_transition()
+	var left: float = delta
+	# 每个身体帧边界积分，接段时重置该段X运动；一帧跨段也不丢剩余delta。
+	while active and left > 0.000000001 and player.animated_sprite.is_playing():
+		var sprite: AnimatedSprite2D = player.animated_sprite
+		var frame_left: float = player._body_clock.frame_seconds(sprite, sprite.frame) * (1.0 - sprite.frame_progress)
+		var step: float = minf(left, maxf(0.000000001, frame_left))
+		_advance_horizontal(step)
+		player._advance_body_animation(step)
+		left = maxf(0.0, left - step)
+	if active and waiting:
+		if _try_chain_transition():
+			return
+		wait_ms -= left * 1000.0
+		if wait_ms <= 0.0:
+			finish()
+
+func _advance_horizontal(delta: float) -> void:
+	var motion: Dictionary = runtime.get("horizontal_motion", {})
+	if motion.is_empty():
+		return
+	var data: Array = runtime.source.static_data
+	var speed: float = float(data[int(motion.velocity_index)])
+	var acceleration: float = float(data[int(motion.acceleration_index)])
+	var end: float = _horizontal_time + delta
+	if acceleration < 0.0:
+		end = minf(end, speed / -acceleration)
+	var start: float = minf(_horizontal_time, end)
+	var distance: float = speed * (end - start) + acceleration * (end * end - start * start) * 0.5
+	_horizontal_time += delta
+	player.playable.move_native_horizontal(player._facing_sign(), maxf(0.0, distance))
+
+func _wave_hold_ms() -> float:
+	# STATE24先从总casting扣除起手帧，而非第一帧等完总casting后再重复播放起手。
+	var clip: Dictionary = player._anim_clips_data.get("basic_wave", {})
+	var delays: Array = clip.get("delay", [])
+	var remaining: float = float(runtime.source.casting_ms)
+	for frame: Variant in runtime.get("casting_prepare_frames", []):
+		if int(frame) >= 0 and int(frame) < delays.size():
+			remaining -= float(delays[int(frame)])
+	return float(int(maxf(0.0, remaining) * 1000.0 / maxf(1.0, player.get_speed_raw("cast speed"))))
+
+func _wave_tracks(kind: String) -> Array:
+	var objects: Dictionary = definition.get("objects", {})
+	return objects.get(kind + "_by_profession", {}).get(str(player.growtype_index), objects.get(kind, []))
+
+func animation_finished() -> bool:
+	if not active:
+		return false
+	var handler: String = str(runtime.handler)
+	if handler in ["guard", "crouch", "falling"] or handler in ["buff", "khazan"] and stage == 0:
+		return true
+	if handler == "grab" and stage == 0:
+		if bool(runtime.get("presentation_followup", false)):
+			# 用户当前只测表现，显式允许空挥播完整后段；不伪造命中或抓取目标。
+			_start_grab_followup()
+		else:
+			finish()
+	elif _is_chain() and stage + 1 < player._skill_anim_total:
+		if queued:
+			stage += 1
+			_play_stage()
+		else:
+			waiting = true
+			wait_ms = player.SKILL_COMBO_WINDOW * 1000.0
+	elif handler == "hop" and stage == 0:
+		stage = 1
+		_play_stage()
+	else:
+		finish()
+	return true
+
+func confirm_grab(target: Node) -> void:
+	if not active or str(runtime.handler) != "grab" or stage != 0 or not is_instance_valid(target):
+		return
+	_grab_target = target
+	_start_grab_followup()
+
+func _start_grab_followup() -> void:
+	if not active or str(runtime.handler) != "grab" or stage != 0:
+		return
+	stage = 1
+	_play_stage()
+	var tracks: Array = definition.get("objects", {}).get("vane", []).duplicate(true)
+	var body_ms: float = 0.0
+	var sprite: AnimatedSprite2D = player.animated_sprite
+	for frame in sprite.sprite_frames.get_frame_count(sprite.animation):
+		body_ms += player._body_clock.frame_seconds(sprite, frame) * 1000.0
+	# 原ANI的重复10000ms帧等待抓取控制事件；空挥预览没有该事件，不能改成等身体收势。
+	# 仅预览副本跳过控制帧，前后原素材帧仍完整播放；确认抓取路径保留等待身体的旧约定。
+	for track: Dictionary in tracks:
+		var time: float = 0.0
+		var preview_frames: Array = []
+		for frame: Dictionary in track.get("frames", []):
+			if float(frame.delay) >= 3000.0:
+				if bool(runtime.get("presentation_followup", false)) and not is_instance_valid(_grab_target):
+					continue
+				frame.delay = maxf(1.0, body_ms - time)
+			preview_frames.append(frame)
+			time += float(frame.delay)
+		track.frames = preview_frames
+	_spawn_tracks(tracks, "vane")
+
+func finish(change_state: bool = true) -> void:
+	if not active:
+		return
+	if str(runtime.get("handler", "")) == "hop":
+		player.jump_z = 0.0
+		player.animated_sprite.position.y = 0.0
+		if is_instance_valid(player.visual_root):
+			player.visual_root.position.y = 0.0
+	active = false
+	key = ""
+	_grab_target = null
+	player.skill_playing = false
+	player.current_skill_data = null
+	player._skill_anim_queue.clear()
+	if change_state:
+		player._change_state(player.State.Jump if player.is_jumping else player.State.Move if player._has_move_input() else player.State.Stay)
+
+func _update_hop_visual() -> void:
+	if stage != 1:
+		return
+	# 86 STATE36：ccC08A/ccC0B7取静态距离2/3、高度4/5；cb4a03按身体帧2/4切两段。
+	# 首段前进20%并减速上升，次段前进余下80%并加速下落（11aefe0/11af480）。
+	var delays: Array = player._anim_clips_data[str(player.animated_sprite.animation)].get("delay", [])
+	if delays.size() < 5:
+		return
+	var frame: int = player.animated_sprite.frame
+	var time: float = 0.0
+	for i in frame:
+		time += float(delays[i])
+	time += float(delays[frame]) * player.animated_sprite.frame_progress
+	var top: float = float(delays[0]) + float(delays[1])
+	var land: float = top + float(delays[2]) + float(delays[3])
+	var values: Array = runtime.source.static_data
+	var distance: float = float(int(lerpf(float(values[2]), float(values[3]), _hop_charge)))
+	var height: float = float(int(lerpf(float(values[4]), float(values[5]), _hop_charge)))
+	var fraction: float
+	var z: float
+	if time < top:
+		var t: float = clampf(time / maxf(1.0, top), 0.0, 1.0)
+		fraction = 0.2 * t
+		z = height * (2.0 * t - t * t)
+	else:
+		var t: float = clampf((time - top) / maxf(1.0, land - top), 0.0, 1.0)
+		fraction = 0.2 + 0.8 * t
+		z = height * (1.0 - t * t)
+	var requested: float = distance * fraction
+	player.playable.move_native_horizontal(player._facing_sign(), maxf(0.0, requested - _hop_distance))
+	_hop_distance = requested
+	player.jump_z = maxf(0.0, float(int(z)))
+	player.animated_sprite.position.y = -player.jump_z
+	if is_instance_valid(player.visual_root):
+		player.visual_root.position.y = -player.jump_z
+
+func _spawn_khazan() -> void:
+	var data: Dictionary = definition.get("objects", {})
+	var tracks: Array = data.get("appear", []).duplicate(true)
+	var lifetime: float = float(runtime.source.level_one[1])
+	var appear_ms: float = 0.0
+	var disappear_ms: float = 0.0
+	for track: Dictionary in data.get("disappear", []):
+		disappear_ms = maxf(disappear_ms, _track_duration(track))
+	for track: Dictionary in tracks:
+		if str(track.ani).get_file().begins_with("khazanareaappear"):
+			appear_ms = maxf(appear_ms, _track_duration(track))
+	for track: Dictionary in tracks:
+		if str(track.ani).get_file() in ["khazan1.ani", "khazan2.ani"]:
+			track.loop = true
+			track.lifetime_ms = lifetime + disappear_ms
+			var alpha: float = float(runtime.ghost_alpha)
+			track.alpha_curve = [[0.0, 0.0], [appear_ms, alpha], [lifetime, alpha], [lifetime + disappear_ms, 0.0]]
+	for track: Dictionary in data.get("stay", []).duplicate(true):
+		track.start_ms = appear_ms
+		track.loop = true
+		track.lifetime_ms = maxf(1.0, lifetime - appear_ms)
+		tracks.append(track)
+	for track: Dictionary in data.get("disappear", []).duplicate(true):
+		track.start_ms = lifetime
+		tracks.append(track)
+	for track: Dictionary in tracks:
+		var offset: Array = runtime.spawn_offset
+		var original: Array = track.get("offset", [0.0, 0.0])
+		track.offset = [float(original[0]) + float(offset[0]), float(original[1]) + float(offset[1])]
+	for event: Dictionary in runtime.get("spawn_audio", []):
+		player._emit_skill_audio_id(str(event.id))
+	_spawn_tracks(tracks, "khazan")
+
+func _track_duration(track: Dictionary) -> float:
+	var result: float = 0.0
+	for frame: Dictionary in track.get("frames", []):
+		result += maxf(1.0, float(frame.delay))
+	return result
+
+func guard_contact() -> void:
+	if active and str(runtime.handler) == "guard":
+		_spawn_tracks(definition.get("contact_animations", {}).get("guard", []))
+
+func _spawn_tracks(definitions: Array, tag: String = "") -> void:
+	if definitions.is_empty():
+		return
+	if not tag.is_empty():
+		for i in range(_objects.size() - 1, -1, -1):
+			if str(_objects[i].get("tag", "")) == tag:
+				if is_instance_valid(_objects[i].node):
+					_objects[i].node.queue_free()
+				_objects.remove_at(i)
+	var tracks: Array = definitions.duplicate(true)
+	var life: float = 0.0
+	for track: Dictionary in tracks:
+		track.detached = true
+		track.group = "basic_object"
+		life = maxf(life, float(track.get("start_ms", 0.0)) + float(track.get("lifetime_ms", _track_duration(track))))
+	var renderer: Node2D = Renderer.new()
+	renderer.call("use_texture_cache", _texture_cache)
+	player._effect_root.add_child(renderer)
+	renderer.set("follow_owner_clock", false)
+	renderer.call("play_tracks", player, tracks)
+	_objects.append({"node": renderer, "remaining": life, "tag": tag})

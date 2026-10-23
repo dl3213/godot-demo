@@ -226,6 +226,7 @@ func _ready() -> void:
 		_setup_exits()
 		_setup_dungeon_gate_areas()  # T1-4：副本门占位区（D2，不接入副本）
 		_setup_town_gate_area()      # T3-4：跨城 gate 占位（西海岸等，D3）
+	_connect_training_approach()
 	if not Global.has_meta("hendonmyre_title_seen"):
 		Global.set_meta("hendonmyre_title_seen", true)
 		_play_entering_title()  # T3-1
@@ -975,6 +976,8 @@ func _setup_shonan_travel() -> void:
 		hit.mouse_filter = Control.MOUSE_FILTER_STOP
 		npc.add_child(hit)
 		hit.gui_input.connect(_on_shonan_travel_input)
+		npc.set_meta("npc_travel_action", _on_shonan_travel_selected.bind(0))
+		npc.set_meta("npc_travel_label", "区域传送：虚祖首都·素喃")
 		return
 	push_warning("HendonMyre: 诺羽传送NPC缺失")
 
@@ -1212,11 +1215,62 @@ static func dungeon_gate_name(cfg: Dictionary, aid := 0) -> String:
 	return "副本 %d" % gid
 
 
+func _connect_training_approach() -> void:
+	if area_id != 0: return
+	var gate := get_node_or_null("DungeonGateArea") as Area2D
+	if gate == null: return
+	var shape: CollisionShape2D = gate.get_child(0)
+	var rect: Rect2 = _player_container.transform.affine_inverse()*gate.transform*shape.transform*shape.shape.get_rect()
+	# 入口在编辑器中上移后与原走带有空隙，只按实际门宽接到最近的下方走带。
+	# 不改门位置、美术或PVF行走数据，其他地区不增加通道。
+	var best := Rect2()
+	for native: Rect2 in _walk_rects:
+		if rect.get_center().x < native.position.x or rect.get_center().x > native.end.x: continue
+		var left := maxf(rect.position.x,native.position.x)
+		var right := minf(rect.end.x,native.end.x)
+		if left < right and native.position.y > rect.get_center().y:
+			var corridor := Rect2(Vector2(left,rect.get_center().y),Vector2(right-left,native.position.y-rect.get_center().y+0.1))
+			if not best.has_area() or corridor.size.y < best.size.y: best = corridor
+	if best.has_area(): _walk_rects.append(best)
+
+
 func _on_dungeon_gate_body_entered(body: Node) -> void:
-	if body != _player_instance or _dungeon_gate_inside:
+	if body != _player_instance or _dungeon_gate_inside or _transitioning:
+		return
+	# 用户确认风振左侧现有入口通修炼道场；其余区域副本门保留原占位。
+	if area_id == 0:
+		var gate: Area2D = get_node("DungeonGateArea")
+		var shape: CollisionShape2D = gate.get_child(0)
+		var rect := Rect2(gate.position+shape.position-shape.shape.size*0.5,shape.shape.size)
+		var envelope := TownArrival._body_envelope(_player_instance)
+		if not Rect2(_player_instance.position+envelope.position,envelope.size).intersects(rect):
+			return  # 丢弃出生调整前缓存的碰撞，避免无意进图。
+		_dungeon_gate_inside = true
+		_transitioning = true
+		_enter_training_room.call_deferred()
 		return
 	_dungeon_gate_inside = true
 	_show_exit_toast("%s：副本暂未开放" % dungeon_gate_name(_areas_cfg, area_id))
+
+
+func _enter_training_room() -> void:
+	var gate: Area2D = get_node("DungeonGateArea")
+	var shape: CollisionShape2D = gate.get_child(0)
+	var rect := Rect2(gate.position+shape.position-shape.shape.size*0.5,shape.shape.size)
+	var area := _scene_area_dict(_areas_cfg)
+	var obstacles: Array[Rect2] = [rect]
+	for i in area.movable.size():
+		obstacles.append(TownArrival._portal_rect(self,i,area.movable[i]))
+	var result := TownArrival.solve(area,rect,TownArrival._body_envelope(_player_instance),obstacles,0.5,"down")
+	if result.is_empty():
+		_transitioning = false
+		push_error("赫顿玛尔修炼入口前没有可用回程位置")
+		return
+	var room: Node = load("res://main/scene/TrainingRoom/TrainingRoom.tscn").instantiate()
+	room.set("return_position",result.position)
+	room.set("return_facing_right",_player_instance.get("facing_right"))
+	room.set("return_scene_path",scene_file_path)
+	SceneManager.goto(room,"training_room")
 
 
 func _on_dungeon_gate_body_exited(body: Node) -> void:

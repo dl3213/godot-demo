@@ -43,6 +43,53 @@ const MODE_DEFLATE := 1
 ##   · **源 alpha 恒定（无意义，如加法式黑底特效）→ alpha = max(R,G,B)**
 ##   判定是**整张 IMG** 级的：同一技能的不同动画可能一张有真 alpha、一张没有（必须按 IMG 判，不能按技能一刀切）。
 ##   ⚠️ 0x0E 若 bit15 恒为 1，按标准 1bit alpha 解会整帧不透明（一个大黑框）——这是第一版切过来时"看起来不一样"的原因。
+## 只解指定帧及其向前LINK，供数百张立绘共用的大IMG使用；像素/alpha与decode一致。
+static func decode_frame(data: PackedByteArray, frame_index: int) -> Dictionary:
+	if data.size() < 32 or data.slice(0, 15).get_string_from_utf8() != MAGIC:
+		return {}
+	if frame_index < 0 or frame_index >= data.decode_u32(28):
+		return {}
+	var index_length: int = data.decode_u32(16)
+	var pos: int = 32
+	var dpos: int = 32 + index_length
+	var metas: Array[Dictionary] = []
+	for i in frame_index + 1:
+		if pos + 8 > data.size():
+			return {}
+		var ftype: int = data.decode_u32(pos)
+		var comp: int = data.decode_u32(pos + 4)
+		if ftype == T_LINK:
+			metas.append({"type":ftype, "link":comp})
+			pos += 8
+			continue
+		if pos + 36 > data.size():
+			return {}
+		var length: int = data.decode_u32(pos + 16)
+		metas.append({"type":ftype, "link":-1, "compress":comp,
+			"width":data.decode_u32(pos+8), "height":data.decode_u32(pos+12),
+			"x":data.decode_s32(pos+20), "y":data.decode_s32(pos+24),
+			"canvas_w":data.decode_u32(pos+28), "canvas_h":data.decode_u32(pos+32),
+			"offset":dpos, "length":length})
+		dpos += length
+		pos += 36
+	var m: Dictionary = metas[frame_index]
+	var source_index: int = frame_index
+	while int(m.type) == T_LINK:
+		var target: int = int(m.link)
+		if target < 0 or target >= source_index:
+			return {}
+		source_index = target
+		m = metas[target]
+	if int(m.offset) + int(m.length) > data.size():
+		return {}
+	m.px = _inflate(data.slice(m.offset, m.offset+m.length), m.type, m.compress, m.width, m.height)
+	var meaningful: bool = _alpha_meaningful(m)
+	m.image = _to_image(m.px, m.type, m.width, m.height, data, index_length, meaningful)
+	m.luminance_alpha = not meaningful
+	m.erase("px")
+	return m
+
+
 static func decode(data: PackedByteArray) -> Dictionary:
 	if data.size() < 32 or data.slice(0, 15).get_string_from_utf8() != MAGIC:
 		return {"version": 0, "frames": [], "error": "非 IMG 或数据过短"}

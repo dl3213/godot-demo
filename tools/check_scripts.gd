@@ -14,6 +14,16 @@ extends SceneTree
 ## 判据：全部 OK 且 `DONE fail=0`（退出码 0）；任何 FAIL / ⚠ / Parser Error / SCRIPT ERROR 都要处理。
 
 const SCRIPTS := [
+	"res://main/scene/TrainingRoom/TrainingExitMenu.gd",
+	"res://tools/dnf/smoke_training_room.gd",
+	"res://main/scene/TrainingRoom/TrainingRoom.gd",
+	"res://main/scene/TrainingRoom/TrainingVisual.gd",
+	"res://main/enemy/TrainingDummy/TrainingDummy.gd",
+	"res://main/npc/NpcInteraction.gd",
+	"res://tools/dnf/smoke_npc_interactions.gd",
+	"res://main/player/NormalAttackAfterimage.gd",
+	"res://main/player/GhostKnight_male/MaleBasicSkills.gd",
+	"res://tools/dnf/smoke_male_basic_skills.gd",
 	"res://tools/dnf/export_skillshop_ui.gd",
 	"res://tools/dnf/smoke_skill_catalog.gd",
 	"res://main/player/DnfSkillLoadout.gd",
@@ -73,6 +83,8 @@ const SCRIPTS := [
 ]
 
 const SCENES := [
+	"res://main/scene/TrainingRoom/TrainingRoom.tscn",
+	"res://main/enemy/TrainingDummy/TrainingDummy.tscn",
 	"res://main/ui/dnf/UserInfoWindow.tscn",
 	"res://main/ui/dnf/DnfInventoryWindow.tscn",
 	"res://main/ui/dnf/InventorySlot.tscn",

@@ -659,6 +659,8 @@ func _setup_travel() -> void:
 	hit.mouse_filter = Control.MOUSE_FILTER_STOP
 	npc.add_child(hit)
 	hit.gui_input.connect(_on_travel_input)
+	npc.set_meta("npc_travel_action", _on_travel_selected.bind(0))
+	npc.set_meta("npc_travel_label", "区域传送：赫顿玛尔")
 
 
 func _on_travel_input(event: InputEvent) -> void:

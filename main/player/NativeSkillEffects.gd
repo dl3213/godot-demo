@@ -9,7 +9,44 @@ var _audio: Array[Dictionary] = []
 var _origins: Dictionary = {}
 var _skill_id: String = ""
 var _rear_root: Node2D
+## 独立出生的剑气/法阵使用自己的时钟，不继承施法者后来切换的动作速度和顿帧。
+var follow_owner_clock: bool = true
 const MAX_TEXTURES: int = 512
+
+## 角色初始化时预解码并创建纹理；施放中的新对象复用同一个有界缓存。
+func use_texture_cache(cache: Dictionary) -> void:
+	_cache = cache
+
+func prepare_tracks(owner_player: Node2D, definitions: Array) -> void:
+	player = owner_player
+	for definition: Dictionary in definitions:
+		for frame: Dictionary in definition.get("frames", []):
+			var img: String = str(frame.get("img", ""))
+			if not img.is_empty():
+				_frame_texture(img, int(frame.get("index", 0)), int(frame.get("blend", 0)))
+
+func _frame_texture(img: String, source_index: int, blend: int) -> Dictionary:
+	var key: String = "%s|%d|%d" % [img, source_index, blend]
+	if _cache.has(key):
+		return _cache[key]
+	var source: Array = DnfRuntimeAssets.img_frames_by_path(img, str(player.get("_char_name")))
+	if source_index >= 0 and source_index < source.size():
+		var metadata: Dictionary = source[source_index]
+		var image: Image = metadata.get("image")
+		# LINEARDODGE的黑底帧做RGB加法，亮度alpha不能再乘一次。
+		if image != null and blend == 2 and bool(metadata.get("luminance_alpha", false)):
+			var pixels: PackedByteArray = image.get_data()
+			for pixel in range(3, pixels.size(), 4):
+				pixels[pixel] = 255
+			image = Image.create_from_data(image.get_width(), image.get_height(), false, Image.FORMAT_RGBA8, pixels)
+		_cache[key] = {"texture": ImageTexture.create_from_image(image) if image != null else null,
+			"crop": Vector2(float(metadata.x), float(metadata.y))}
+	else:
+		push_warning("原生技能特效缺帧：%s #%d" % [img, source_index])
+		_cache[key] = {"texture": null}
+	while _cache.size() > MAX_TEXTURES:
+		_cache.erase(_cache.keys()[0])
+	return _cache[key]
 
 func play_tracks(owner_player: Node2D, definitions: Array, append: bool = false, audio: Array = []) -> void:
 	if not append:
@@ -47,6 +84,11 @@ func play_tracks(owner_player: Node2D, definitions: Array, append: bool = false,
 			add_child(sprite)
 		var timed: Dictionary = definition.duplicate()
 		timed.start_ms = float(definition.get("start_ms", 0.0)) + elapsed_ms
+		var sound_time: float = float(timed.start_ms)
+		for frame: Dictionary in timed.get("frames", []):
+			for id: String in frame.get("sounds", []):
+				_audio.append({"id": id, "time_ms": sound_time, "played": false})
+			sound_time += maxf(1.0, float(frame.get("delay", 0.0)))
 		if timed.has("motion_start_ms"):
 			timed.motion_start_ms = float(timed.motion_start_ms) + elapsed_ms
 		tracks.append({"definition": timed, "sprite": sprite, "index": -1, "anchor": Vector2(player.get("_fx_dnf_k"))})
@@ -54,7 +96,7 @@ func play_tracks(owner_player: Node2D, definitions: Array, append: bool = false,
 	rear_sprites.sort_custom(func(a: Node, b: Node) -> bool: return int(a.get_meta("native_layer")) < int(b.get_meta("native_layer")))
 	for i in rear_sprites.size():
 		_rear_root.move_child(rear_sprites[i], i)
-	set_process(not tracks.is_empty())
+	set_process(not tracks.is_empty() or not _audio.is_empty())
 	update_at(elapsed_ms)
 
 func stop() -> void:
@@ -76,9 +118,10 @@ func _process(delta: float) -> void:
 		stop()
 		return
 	# 与本体共用当前速率，中途buff变化不重置elapsed、不使用施放瞬间的旧倍率。
-	_clock_speed = float(player.get("_anim_speed_normal"))
+	_clock_speed = float(player.get("_anim_speed_normal")) if follow_owner_clock else 1.0
 	# 蓄力hold只停身体，循环蓄力特效仍推进；hit stop才冻结整个技能时钟。
-	update_at(elapsed_ms + delta * 1000.0 * _clock_speed * float(player.call("_hitstop_scale")))
+	var stop_scale: float = float(player.call("_hitstop_scale")) if follow_owner_clock else 1.0
+	update_at(elapsed_ms + delta * 1000.0 * _clock_speed * stop_scale)
 
 func update_at(time_ms: float) -> void:
 	elapsed_ms = time_ms
@@ -91,7 +134,7 @@ func update_at(time_ms: float) -> void:
 		if not bool(event.played) and time_ms >= float(event.time_ms):
 			event.played = true
 			var skill: SkillData = player.get("current_skill_data")
-			if skill != null and skill.skill_id == _skill_id:
+			if not follow_owner_clock or (skill != null and skill.skill_id == _skill_id):
 				player.call("_emit_skill_audio_id", str(event.id))
 	for track: Dictionary in tracks:
 		var k: Vector2 = track.anchor
@@ -101,14 +144,14 @@ func update_at(time_ms: float) -> void:
 		var frames: Array = definition.get("frames", [])
 		var age: float = tick
 		var lifetime: float = float(definition.get("lifetime_ms", 0.0))
-		if tick >= 0.0 and (bool(definition.get("loop", false)) or (lifetime > 0.0 and tick < lifetime)):
+		if lifetime > 0.0 and tick >= lifetime:
+			tick = -1.0
+		elif tick >= 0.0 and (bool(definition.get("loop", false)) or lifetime > 0.0):
 			var cycle: float = 0.0
 			for frame: Dictionary in frames:
 				cycle += maxf(1.0, float(frame.get("delay", 0.0)))
 			if cycle > 0.0:
 				tick = fmod(tick, cycle)
-		elif lifetime > 0.0 and tick >= lifetime:
-			tick = -1.0
 		var index: int = -1
 		if tick >= 0.0:
 			for i in frames.size():
@@ -135,26 +178,7 @@ func update_at(time_ms: float) -> void:
 			continue
 		var source_index: int = int(frame.get("index", 0))
 		var blend: int = int(frame.get("blend", 0))
-		var key: String = "%s|%d|%d" % [img, source_index, blend]
-		if not _cache.has(key):
-			var source: Array = DnfRuntimeAssets.img_frames_by_path(img, str(player.get("_char_name")))
-			if source_index >= 0 and source_index < source.size():
-				var metadata: Dictionary = source[source_index]
-				var image: Image = metadata.get("image")
-				# 原生LINEARDODGE黑底帧直接做RGB加法；亮度alpha只用于普通混合兼容，不能再乘一次。
-				if image != null and blend == 2 and bool(metadata.get("luminance_alpha", false)):
-					var pixels: PackedByteArray = image.get_data()
-					for pixel in range(3, pixels.size(), 4):
-						pixels[pixel] = 255
-					image = Image.create_from_data(image.get_width(), image.get_height(), false, Image.FORMAT_RGBA8, pixels)
-				_cache[key] = {"texture": ImageTexture.create_from_image(image) if image != null else null,
-					"crop": Vector2(float(metadata.x), float(metadata.y))}
-			else:
-				push_warning("原生技能特效缺帧：%s #%d" % [img, source_index])
-				_cache[key] = {"texture": null}
-			while _cache.size() > MAX_TEXTURES:
-				_cache.erase(_cache.keys()[0])
-		var data: Dictionary = _cache[key]
+		var data: Dictionary = _frame_texture(img, source_index, blend)
 		var texture: Texture2D = data.get("texture")
 		if texture == null or texture.get_width() <= 1 or texture.get_height() <= 1:
 			continue
@@ -180,7 +204,20 @@ func update_at(time_ms: float) -> void:
 			sprite.global_position = Vector2(track.origin) + sprite.position
 		sprite.rotation = float(frame.get("rotation", 0)) * (-1.0 if flip_h else 1.0)
 		var rgba: Array = frame.get("rgba", [255, 255, 255, 255])
-		sprite.modulate = Color(float(rgba[0]) / 255.0, float(rgba[1]) / 255.0, float(rgba[2]) / 255.0, float(rgba[3]) / 255.0)
+		var alpha: float = float(rgba[3])
+		var curve: Array = definition.get("alpha_curve", [])
+		if not curve.is_empty():
+			# 程序控制的对象透明度独立于ANI颜色和循环帧，使用对象年龄，不能随取模重现。
+			var value: float = float(curve.back()[1])
+			for i in range(1, curve.size()):
+				var previous: Array = curve[i - 1]
+				var current: Array = curve[i]
+				if age <= float(current[0]):
+					var progress: float = clampf((age - float(previous[0])) / maxf(1.0, float(current[0]) - float(previous[0])), 0.0, 1.0)
+					value = float(int(lerpf(float(previous[1]), float(current[1]), progress)))
+					break
+			alpha *= value / 255.0
+		sprite.modulate = Color(float(rgba[0]) / 255.0, float(rgba[1]) / 255.0, float(rgba[2]) / 255.0, alpha / 255.0)
 		if blend == 2:
 			if sprite.material == null:
 				var material: CanvasItemMaterial = CanvasItemMaterial.new()

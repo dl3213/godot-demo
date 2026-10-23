@@ -65,7 +65,7 @@ func run() -> void:
 			continue
 		var area: Dictionary = cfg["areas"][aid]
 		var rects: Array = scene.get("_walk_rects")
-		check(rects.size() == area["walk_rects"].size()+(1 if aid == 5 else 0), "all native walk rectangles area%d" % aid)
+		check(rects.size() == area["walk_rects"].size()+(1 if aid in [0,5] else 0), "native rectangles plus edited gate approach area%d" % aid)
 		var camera := scene.get_node("Camera2D") as Camera2D
 		check(camera.limit_left == int(area["camera_x"][0]) and camera.limit_right == int(area["camera_x"][1]), "camera uses drawing bounds area%d" % aid)
 		if aid == 0:

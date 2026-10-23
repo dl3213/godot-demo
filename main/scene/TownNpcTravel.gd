@@ -22,6 +22,8 @@ func setup(scene: Node2D,spec: Dictionary) -> void:
 		hit.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 		hit.mouse_filter = Control.MOUSE_FILTER_STOP
 		npc.add_child(hit)
+		npc.set_meta("npc_travel_action", _on_selected.bind(0))
+		npc.set_meta("npc_travel_label", "区域传送："+str(_spec["label"]))
 		hit.gui_input.connect(_on_input)
 		return
 	push_warning("TownNpcTravel: configured NPC missing: %d" % int(spec["npc"]))

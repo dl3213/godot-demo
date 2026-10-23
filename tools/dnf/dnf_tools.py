@@ -5,11 +5,14 @@
 运行方式:
     python tools/dnf/dnf_tools.py <子命令> [参数...]
 
-子命令分组总览（28 个，平铺一级）:
+子命令分组总览（平铺一级，完整列表见 --help）:
   【提取类】从 DNF 客户端 / PVF 提取数据为项目资产
     chr-parser            #PVF_File 明文解析器冒烟自检（原 chr_parser.py，共享解析器）
     extract-chr           三角色 .chr → 明文缓存 + chr_attributes JSON（原 extract_chr.py）
     import-chr-attributes  显式客户端PVF直读原生属性/转职觉醒，迁出工程运动参数
+    import-male-basic-assets  男鬼基础身体原始帧/DELAY/IMAGE POS，默认不写武器盒
+    import-male-basic-presentation  男鬼基础主动ANI/ALS/对象表现与声音；不接被动数值
+    import-npc-interactions  86城镇NPC普通台词/头像与接近、招呼、告别音频映射
     skl-skills            PVF .skl 批量反编译 → {职业}_skills.json（原 extract_skl_skills.py）
     bullet-boxes          子弹 .ani ATTACK_BOX → bullet_boxes.json（原 extract_bullet_boxes.py）
     char-attack-boxes                      角色 .ani ATTACK_BOX → {角色}_weapon_attack_boxes.json
@@ -3545,7 +3548,7 @@ class NpkPartsTool:
 
 
 # ============================================================================
-# 总入口：28 个子命令平铺注册（argparse choices 分发，argv 透传各 Tool.run）
+# 总入口：子命令平铺注册（argparse choices 分发，argv 透传各 Tool.run）
 # ============================================================================
 
 class EffectAnimsTool:
@@ -4405,6 +4408,500 @@ class ImportSkillCatalogTool:
         print('SKILL CATALOG IMPORT DONE write=', args.write)
 
 
+class ImportMaleBasicAssetsTool:
+    """86男鬼基础动作与逐帧身体/武器盒。仅导入原件，不将缺控制器的技能自动开放。"""
+    BODIES = [
+        'hardattack', 'dashattackmultihit', 'tripleslash1', 'tripleslash2', 'tripleslash3',
+        'moonlightslash1', 'moonlightslash2', 'vaneslashtry', 'vaneslash',
+        'hopsmashready', 'hopsmash', 'wave', 'summon1', 'summon2', 'throw1', 'throw2', 'sit',
+        'jumpattackmultislash1', 'jumpattackmultislash2', 'guard', 'jumpattack', 'dashattack',
+    ]
+
+    @staticmethod
+    def run(argv):
+        import hashlib
+        from pathlib import Path
+        ap = argparse.ArgumentParser(description=ImportMaleBasicAssetsTool.__doc__)
+        ap.add_argument('--client-root', required=True)
+        ap.add_argument('--write', action='store_true')
+        ap.add_argument('--include-weapon-boxes', action='store_true', help='显式附带原始武器盒；本轮表现接入默认不写')
+        args = ap.parse_args(argv)
+        client = Path(args.client_root).resolve()
+        if client != Path('C:/Workspace/game/86幻境/86幻境客户端').resolve():
+            raise ValueError('基础技能仅允许本轮86源')
+        folder = Path(PROJ_ROOT) / 'main/player/GhostKnight_male'
+        role_path = folder / 'GhostKnight_male.json'
+        boxes_path = folder / 'GhostKnight_male_weapon_attack_boxes.json'
+        role_text = role_path.read_text(encoding='utf-8-sig')
+        weapons = json.loads(boxes_path.read_text(encoding='utf-8-sig'))
+        archive = ImportChrAttributesTool.Archive(client / 'Script.pvf')
+        source_hashes = {}
+        clips = {}
+        missing_weapons = []
+        weapon_total = 0
+        try:
+            def read(path):
+                data = archive.read(path)
+                source_hashes[path] = hashlib.sha256(data).hexdigest()
+                return data
+
+            def parse(path):
+                data = read(path)
+                _, frames = ParseAniTool.parse_ani(data)
+                if len(frames) != struct.unpack_from('<H', data)[0]:
+                    raise ValueError('ANI解析帧数不完整: ' + path)
+                return frames
+
+            for name in ImportMaleBasicAssetsTool.BODIES:
+                path = 'character/swordman/animation/' + name + '.ani'
+                frames = parse(path)
+                if any(f['rotation'] or f['rx'] != 1 or f['ry'] != 1 for f in frames):
+                    raise ValueError('身体存在未接入的旋转/缩放，不能隐去: ' + path)
+                alias = 'basic_' + name
+                clip = {
+                    'dir': 'skill/' + name, 'pvf_path': path, 'source_sha256': source_hashes[path],
+                    'start': min(f['param'] for f in frames), 'count': len(frames), 'fps': 1.0,
+                    'loop': False, 'frames': [f['param'] for f in frames],
+                    'delay': [f['delay'] if f['delay'] is not None else 100 for f in frames],
+                    'image_pos': [frames[0]['x'], frames[0]['y']],
+                    'image_pos_frames': [[f['x'], f['y']] for f in frames],
+                    # 显式保留空盒帧；同IMG重复出现时也按原生帧序，不按首次IMG去重。
+                    'damage_box': {str(i): f['damage_box'] for i, f in enumerate(frames)},
+                    'attack_box': {str(i): f['attack_box'] for i, f in enumerate(frames)},
+                    'sounds': {str(i): [f['sound']] for i, f in enumerate(frames) if f['sound']},
+                }
+                clips[alias] = clip
+                # 武器模型与条目共享，仍写原v5单一盒源；不用身体盒或可视刀光代替武器盒。
+                for model in weapons['weapon_dir'] if args.include_weapon_boxes else []:
+                    suffix = '/' + model.lower() + '/' + name + '.ani'
+                    candidates = [n for n in archive.index if n.startswith('equipment/character/swordman/weapon/') and n.endswith(suffix)]
+                    if len(candidates) != 1:
+                        missing_weapons.append({'model': model, 'animation': alias, 'candidates': candidates})
+                        continue
+                    source = candidates[0]
+                    weapon_frames = parse(source)
+                    # 装备层跟随身体帧索引；武器ANI中的独立DELAY并非身体计时器。
+                    # 原生三段斩收势身体300ms/武器70ms，不能因此丢掉真实刀刃盒。
+                    # 仍逐项验证IMAGE索引，防止不同动作误按同帧数接上。
+                    if len(weapon_frames) != len(frames) or any(a['param'] != b['param'] for a,b in zip(frames,weapon_frames)):
+                        missing_weapons.append({'model': model, 'animation': alias, 'source': source, 'reason': 'frame_or_image_mismatch'})
+                        continue
+                    weapons['weapon_dir'][model][alias] = {
+                        'frames': {str(i): f['attack_box'] for i, f in enumerate(weapon_frames)},
+                        'source_delays': [f['delay'] for f in weapon_frames],
+                        'pvf_path': source, 'source_sha256': source_hashes[source],
+                    }
+                    weapon_total += 1
+            # 旧上挑被统一成9×100ms，86原件为8×50+150ms；只恢复时长，不改既有盒与坐标。
+            upper_path = 'character/swordman/animation/up_attack.ani'
+            upper_frames = parse(upper_path)
+            upper_clip = dict(json.loads(role_text)['anim_clips']['Up_Attack'])
+            assert [f['param'] for f in upper_frames] == list(range(upper_clip['start'], upper_clip['start']+upper_clip['count']))
+            upper_clip['delay'] = [f['delay'] for f in upper_frames]
+            upper_clip['source_sha256'] = source_hashes[upper_path]
+            clips['Up_Attack'] = upper_clip
+            report = {
+                'client_root': str(client),
+                'source_pvf_sha256': hashlib.sha256((client / 'Script.pvf').read_bytes()).hexdigest(),
+                'scope': '基础身体/武器逐帧导入；不声明技能控制器和硬编码挂接已完成',
+                'body_aliases': list(clips), 'files_sha256': source_hashes,
+                'weapon_boxes_imported': args.include_weapon_boxes,
+                'missing_weapon_animations': missing_weapons,
+            }
+        finally:
+            archive.file.close()
+        if args.write:
+            for name, clip in clips.items():
+                role_text = ImportChrAttributesTool.replace_field(role_text, ['anim_clips'], name, clip)
+            raw = role_text.encode('utf-8')
+            if role_path.read_bytes().startswith(b'\xef\xbb\xbf'):
+                raw = b'\xef\xbb\xbf' + raw
+            pending = {
+                role_path: raw,
+                folder / 'native_basic_assets.manifest.json': (json.dumps(report, ensure_ascii=False, indent=2) + '\n').encode('utf-8'),
+            }
+            if args.include_weapon_boxes:
+                pending[boxes_path] = (json.dumps(weapons, ensure_ascii=False, separators=(',', ':')) + '\n').encode('utf-8')
+            for path, data in pending.items():
+                if not path.exists() or path.read_bytes() != data:
+                    path.write_bytes(data)
+        print('MALE BASIC ASSETS bodies=', len(clips), 'weapon_anims=', weapon_total,
+              'missing_weapon_anims=', len(missing_weapons), 'write=', args.write)
+
+
+class ImportMaleBasicPresentationTool:
+    """86男鬼基础主动技能表现：ANI/ALS、对象生命周期和audio.xml；不重做战斗判定。"""
+
+    @staticmethod
+    def run(argv):
+        import copy
+        import hashlib
+        import posixpath
+        import shutil
+        import xml.etree.ElementTree as ET
+        from collections import defaultdict
+        from pathlib import Path
+        ap = argparse.ArgumentParser(description=ImportMaleBasicPresentationTool.__doc__)
+        ap.add_argument('--client-root', required=True)
+        ap.add_argument('--write', action='store_true')
+        args = ap.parse_args(argv)
+        client = Path(args.client_root).resolve()
+        if client != Path('C:/Workspace/game/86幻境/86幻境客户端').resolve():
+            raise ValueError('仅允许本轮86源')
+        folder = Path(PROJ_ROOT) / 'main/player/GhostKnight_male'
+        role = json.loads((folder / 'GhostKnight_male.json').read_text(encoding='utf-8-sig'))
+        skill_path = folder / 'GhostKnight_male_skills.json'
+        skill_text = skill_path.read_text(encoding='utf-8-sig')
+        skills = json.loads(skill_text)
+        effect_path = folder / 'native_skill_effects.json'
+        effects = json.loads(effect_path.read_text(encoding='utf-8-sig'))
+        archive = ImportChrAttributesTool.Archive(client / 'Script.pvf')
+        hashes, absent, sound_ids = {}, set(), set()
+        fx = 'character/swordman/effect/animation/'
+        obj = 'passiveobject/character/swordman/animation/'
+        common = 'common/commoneffect/animation/'
+
+        def raw(n):
+            data = archive.read(n)
+            hashes[n] = hashlib.sha256(data).hexdigest()
+            return data
+
+        def track(n, start=0, layer=10000, stack=()):
+            if n in stack:
+                raise ValueError('循环ALS: ' + n)
+            if n not in archive.index:
+                absent.add(n)
+                return []
+            data = raw(n)
+            _, fs = ParseAniTool.parse_ani(data)
+            if len(fs) != struct.unpack_from('<H', data)[0]:
+                raise ValueError('不完整ANI: ' + n)
+            frames = []
+            for f in fs:
+                img = 'sprite/' + f['path'].lower() if f['path'] not in ('?', '') else ''
+                if '%' in img:
+                    raise ValueError('特效含未解析模板: ' + n)
+                frames.append({'img': img, 'index': f['param'], 'delay': max(1, f['delay'] or 1),
+                               'pos': [f['x'], f['y']], 'rate': [f['rx'], f['ry']],
+                               'rgba': f['rgba'], 'rotation': f['rotation'],
+                               'blend': f['graphic_effect'], 'flip': f['flip_type'],
+                               'sounds': [f['sound']] if f['sound'] else []})
+                if f['sound']:
+                    sound_ids.add(f['sound'])
+            result = [{'ani': n, 'start_ms': start, 'layer': layer, 'frames': frames}]
+            als = n + '.als'
+            if als in archive.index:
+                ss = archive.sections(raw(als), 'cp950')
+                refs = {v[1].lower(): posixpath.normpath(posixpath.join(posixpath.dirname(n), v[0].lower()))
+                        for k, v in ss if k == 'use animation'}
+                for tag, v in ss:
+                    if tag not in ['add', 'none effect add', 'create draw only object', 'create draw only object follow parent']:
+                        continue
+                    dx = dy = dz = 0
+                    if tag.startswith('create draw only object'):
+                        frame, ref, dx, dy, dz = v[:5]
+                        z = 10000
+                    else:
+                        frame, z, ref = v[:3]
+                    if not 0 <= frame < len(fs):
+                        raise ValueError('ALS帧越界: ' + als)
+                    delay = sum(max(1, f['delay'] or 1) for f in fs[:frame])
+                    for child in track(refs[ref.lower()], start + delay, z, stack + (n,)):
+                        previous = child.get('offset', [0, 0])
+                        child['offset'] = [previous[0] + dx, previous[1] + dy - dz]
+                        child['binding'] = {'file': als, 'tag': tag, 'frame': frame}
+                        result.append(child)
+            return result
+
+        def pair(*names):
+            return [v for name in names for v in track(name)]
+
+        def sound(ident, frame=0):
+            sound_ids.add(ident)
+            return {'id': ident, 'frame': frame}
+
+        def dungeon(n):
+            sections = archive.sections(raw(n), 'cp950')
+            out, mode = {}, ''
+            for tag, values in sections:
+                if tag in ['pvp', 'death tower', 'warroom']:
+                    mode = tag
+                elif tag == 'dungeon':
+                    mode = 'dungeon'
+                elif tag.startswith('/') and tag[1:] == mode:
+                    mode = ''
+                elif mode in ['', 'dungeon'] and not tag.startswith('/'):
+                    out[tag] = values
+            values = out.get('level info', [])
+            width = int(values[0]) if values else 0
+            return {'static_data': out.get('static data', []),
+                    'level_one': values[1:1+width], 'level_width': width,
+                    'casting_ms': int(out.get('casting time', [0])[0])}
+
+        entries = {}
+        def register(slug, animations, handler='normal', **metadata):
+            key = 'skill/swordman/' + slug + '.skl'
+            names = ['basic_' + n for n in animations]
+            for name in names:
+                if name not in role['anim_clips']:
+                    raise ValueError('请先导入基础身体: ' + name)
+            node = {'animations': {name: [] for name in names},
+                    'basic_runtime': {'handler': handler, 'presentation_only': True,
+                                      'source': dungeon(key), **metadata}}
+            entry = copy.deepcopy(skills[key])
+            entry['animation'] = names
+            entry['effect'] = {'native_timeline': 'res://main/player/GhostKnight_male/native_skill_effects.json'}
+            entry['native_basic_presentation'] = True
+            entry['speed_type'] = 'cast speed' if handler in ['buff', 'khazan'] else 'attack speed'
+            # 旧猜测声音/手拼效果不再和原生时间轴叠播；等级、MP/CD政策保持现状。
+            for field in ['sound', 'cast_sound', 'cast_voice', 'segment_sounds', 'charge', 'chain_auto_final']:
+                entry.pop(field, None)
+            entries[key] = entry
+            effects['skills'][key] = node
+            effects.setdefault('audit', {})[key] = {'name': entry['name'], 'animations': names,
+                'note': '86基础主动表现：原始身体/ANI/ALS/对象素材及声音；判定、伤害和被动数值不属于本次完成声明。'}
+            return node
+
+        try:
+            hard = register('hardattack', ['hardattack'])
+            hard['animations']['basic_hardattack'] = pair(fx+'hardattack1.ani', fx+'hardattack2.ani')
+            hard['basic_runtime']['frame_audio'] = {'basic_hardattack': [sound('R_SM_GUE')]}
+            hard['basic_runtime']['weapon_swing'] = {'basic_hardattack': 0}
+            entries['skill/swordman/hardattack.skl']['command_seq'] = {'dirs':['U'],'key':'Z'}
+            hard['basic_runtime']['evidence'] = '86 CSlayer STATE20 enter cc6352: 普通分支0；不叠蓄力后鬼斩轨道。'
+            tri = register('tripleslash', ['tripleslash1', 'tripleslash2', 'tripleslash3'], 'chain', max_steps=3)
+            tri['basic_runtime']['chain_frames'] = [3, 3]
+            tri['basic_runtime']['horizontal_motion'] = {'velocity_index': 0, 'acceleration_index': 1}
+            tri['basic_runtime']['frame_audio'] = {}
+            entries['skill/swordman/tripleslash.skl']['command_seq'] = {'dirs':['R'],'key':'Z'}
+            for i in [1, 2, 3]:
+                name = 'basic_tripleslash'+str(i)
+                tri['animations'][name] = pair(fx+'tripleslash/move1.ani', fx+'tripleslash/move2.ani', fx+f'tripleslash/slash{i}.ani')
+                tri['basic_runtime']['frame_audio'][name] = [sound('SM_TRIPLE'+str(i)), sound('R_TSLASH')]
+            tri['basic_runtime']['evidence'] = '86 STATE22：cb9eef/cb9ef6按16eb9d8=[3,3,3,3]允许接段；cc7bdd..cc7c0e取static[0]=600/static[1]=-1000送入X运动828330。cc7cba/cc7d4c/cc7d9f人物声及cc7e17 R_TSLASH。'
+            moon = register('moonlightslash', ['moonlightslash1', 'moonlightslash2'], 'chain', max_steps=2)
+            moon['basic_runtime']['chain_frames'] = [3]
+            for i in [1, 2]:
+                name = 'basic_moonlightslash'+str(i)
+                moon['animations'][name] = track(fx+f'moonlightslash{i}.ani')
+            moon['basic_runtime']['frame_audio'] = {'basic_moonlightslash1': [sound('MOON_ATK_01'), sound('SM_MOON_ATK')],
+                                                    'basic_moonlightslash2': [sound('MOON_ATK_02')]}
+            moon['basic_runtime']['evidence'] = '86 STATE42 cd09c8..cd0d7b；cbf8d9..cbf92c在身体frame>=3可接第二段，非等300ms收势结束；基础两段，不追加鬼泣满月斩。'
+            dash = register('dashattackmultihit', ['dashattack', 'dashattackmultihit'], 'dash_chain', max_steps=2)
+            dash['animations']['basic_dashattackmultihit'] = pair(fx+'dashattackmultihit1.ani', fx+'dashattackmultihit2.ani')
+            dash['basic_runtime']['weapon_swing'] = {'basic_dashattack': 0, 'basic_dashattackmultihit': 0}
+            dash['basic_runtime']['frame_audio'] = {'basic_dashattackmultihit': [sound('SM_THRUST')]}
+            air = register('jumpattackmulti', ['jumpattack', 'jumpattackmultislash1', 'jumpattackmultislash2'], 'air_chain', max_steps=3)
+            air['weapons'] = {}
+            for weapon in ['ssword', 'club', 'hsword', 'katana', 'beamsword']:
+                mapping = {'basic_jumpattack': track(fx+'jumpattackmulti/jumpchainattacknormal_upper_effect.ani')}
+                for i in [1, 2]:
+                    suffix = 'katana_' if weapon == 'katana' else ''
+                    tail = '' if weapon == 'katana' else '_effect'
+                    mapping[f'basic_jumpattackmultislash{i}'] = pair(*[fx+f'jumpattackmulti/jumpchainattackslash{i}_{suffix}{side}{tail}.ani' for side in ['under','upper']])
+                air['weapons'][weapon] = {'animations': mapping}
+            air['basic_runtime']['weapon_swing'] = {n: 0 for n in air['animations']}
+            air['basic_runtime']['frame_audio'] = {n: [sound('R_SM_JUMP_ATK')] for n in air['animations']}
+            silver = register('ashenfork', ['jumpattack'], 'falling')
+            silver['animations']['basic_jumpattack'] = track(fx+'jumpattackhold.ani')
+            silver['basic_runtime']['frame_audio'] = {'basic_jumpattack': [sound('R_SM_JUMP_ATK')]}
+            silver['contact_animations'] = {'landing': pair(obj+'ashenforksub.ani', obj+'ashenforksubdust.ani', obj+'ashenforksubflash.ani')}
+            raw('passiveobject/character/swordman/ashenforksub.obj')
+            hop = register('hopsmash', ['hopsmashready','hopsmash'], 'hop')
+            hop['animations']['basic_hopsmash'] = pair(fx+'hopsmash/sword.ani', fx+'hopsmash/smash.ani')
+            hop['contact_animations'] = {'landing': pair(obj+'hopsmashsubfront1.ani', obj+'hopsmashsubfront2.ani')}
+            hop['basic_runtime']['frame_audio'] = {'basic_hopsmash': [sound('SM_BOONGSAN', 2)]}
+            hop['basic_runtime']['weapon_swing'] = {'basic_hopsmash': 2}
+            raw('passiveobject/character/swordman/hopsmashsub.obj')
+            vane = register('vaneslash', ['vaneslashtry','vaneslash'], 'grab')
+            vane['animations']['basic_vaneslashtry'] = pair(fx+'vaneslash/upper.ani', fx+'vaneslash/dust.ani')
+            vane['animations']['basic_vaneslash'] = track(fx+'vaneslash/smash.ani')
+            vane['basic_runtime']['presentation_followup'] = True
+            vane['basic_runtime']['evidence'] = '用户明确空挥也完整播放后段测试表现；不生成伤害/假目标/抓取。Upper/Dust起手与Smash收招采用86原ANI；被动对象基本VaneSlash和不可抓取Normal变体分开。空挥预览去掉等待抓取事件的重复10000ms控制帧，完整保留其前后70ms素材帧，不再拉长成身体收势等待；不宣称真实抓取控制已还原。'
+            vane['basic_runtime']['frame_audio'] = {'basic_vaneslashtry': [sound('UPPER_SLASH_02')],
+                                                  'basic_vaneslash': [sound('SM_YEOLPA_UP'), sound('SM_YEOLPA_DOWN', 4)]}
+            vane['objects'] = {'vane': track(obj+'vaneslash.ani'), 'vane_normal': track(obj+'vaneslashnormal.ani')}
+            raw('passiveobject/character/swordman/vaneslash.obj')
+            wave = register('normalwave', ['wave'], 'wave')
+            entries['skill/swordman/normalwave.skl']['speed_type'] = 'cast speed'
+            wave['basic_runtime']['frame_audio'] = {'basic_wave': [sound('HADOUKEN')]}
+            wave['basic_runtime'].update(spawn_frame=3, casting_prepare_frames=[1,2,3])
+            wave['basic_runtime']['evidence'] = '86 STATE24 cc8a94..cc8afa：casting先减身体1..3帧DELAY再按cast缩放；cc8b7c设生成帧3。用户确认保留原蓝白波动的形态，仅基础改同系列hadouken_hadou黄色原图；不使用旧NormalWave1/2或额外起手层。'
+            wave['objects'] = {'wave': track('passiveobject/unclebang_shared_passive_object/swordman/animation/normalwave/normalwave.ani'),
+                               'wave_by_profession': {'4': track(obj+'normalwavefire_light/light_normalwavefire.ani')}}
+            raw('passiveobject/character/swordman/normalwave.obj')
+            kazan = register('khazan', ['throw1','throw2'], 'khazan')
+            kazan['basic_runtime']['frame_audio'] = {'basic_throw2': [sound('SM_GHOST_KAZHAN')]}
+            kazan['basic_runtime']['spawn_audio'] = [sound('GHOST_KAJAN')]
+            kazan['basic_runtime']['spawn_offset'] = [122, 0]
+            kazan['basic_runtime']['ghost_alpha'] = 180
+            kazan['basic_runtime']['evidence'] = '86 cd5f64..cd6040：人物SM_GHOST_KAZHAN，对象20011前方X=122；CNGhost a67b71..a67bde播GHOST_KAJAN，a66680..a66732仅对前两条鬼神动画按出现/退场阶段整数插值0..180透明度；a67d9d..a67f02切出现/停留/消失，时长取对应ANI。'
+            kazan['basic_runtime']['body_evidence'] = '用户纠正卡赞应伸手而非举手；86 CHR throw motion 1-1/1-2对应Throw1/Throw2，使用整对原始伸手动作；Summon1/2保留供其他增益技能，不全局替换。'
+            kazan['objects'] = {'appear': pair(obj+'khazan1.ani',obj+'khazan2.ani',obj+'khazanareaappear1.ani',obj+'khazanareaappear2.ani'),
+                                'stay': track(obj+'khazanareastay.ani', layer=-1),
+                                'disappear': track(obj+'khazanareadisappear.ani', layer=-1)}
+            raw('passiveobject/character/swordman/khazan.obj')
+            upper = effects['skills']['skill/swordman/upperslash.skl']
+            upper.pop('cancel_normal_attack', None)
+            upper.pop('cancel_evidence', None)
+            upper['frame_audio'] = {'Up_Attack': [sound('UPPER_SLASH_01')]}
+            upper['audio_evidence'] = '86 cd40a6..cd411f：上挑开始身体与UPPER_SLASH_01；原ANI的SM_UPPER_SLASH另保留，不能只播人物声。'
+            cross = effects['skills']['skill/swordman/gorecross.skl']
+            cross['frame_audio'] = {'gorecross': [sound('GORECROSS_ATK3', 2), sound('GORECROSS_ATK3', 8)]}
+            cross.pop('weapon_frame_audio', None)
+            cross['audio_evidence'] = '用户试听明确三刀均应使用第三刀音色：第2/8帧同播GORECROSS_ATK3，第14帧保留源ANI同ID，不重复添加第三刀。不再沿用上一轮程序武器A组/SWD_BAL_END配音；此处为用户确认的表现配置。'
+            for slug in ['jumppowerup', 'magicalattackup', 'superarmoroncast']:
+                buff = register(slug, ['summon1','summon2'], 'buff')
+                buff['animations']['basic_summon1'] = pair(common+'buffchargeglow.ani', common+'buffchargeparticle.ani')
+                buff['animations']['basic_summon2'] = pair(common+'buffstartglow.ani', common+'buffstartparticle.ani')
+                if slug != 'superarmoroncast':
+                    ident = 'SM_LEAP_BUFF' if slug == 'jumppowerup' else 'SM_ANCIENT_MEMORY'
+                    buff['basic_runtime']['frame_audio'] = {'basic_summon2': [sound(ident)]}
+            quick = register('quickstanding', ['sit'], 'crouch')
+            quick['animations']['basic_sit'] = track(common+'quickstandingeffect.ani')
+            guard = register('guard', ['guard'], 'guard')
+            guard['basic_runtime']['frame_audio'] = {'basic_guard': [sound('SWD_GUARD'),sound('SM_GUARD')]}
+            guard['contact_animations'] = {'guard': pair(fx+'guard/dust.ani', fx+'guard/spark.ani')}
+            cancel_groups = [values for tag, values in archive.sections(raw('clientonly/cancelskilllist.co'), 'cp950')
+                             if tag == 'character job' and values and values[0] == '[swordman]']
+            if len(cancel_groups) != 5 or any(not {46,169,1,5,8,58}.issubset(set(row[2:])) for row in cancel_groups):
+                raise ValueError('男鬼原生取消名单改变，不能继续沿用用户确认的六项映射')
+            # 光效逐帧PLAY SOUND同样导出，不能只保留技能级猜测声音。
+            for entry in entries.values():
+                for name in entry['animation']:
+                    sound_ids.update(s for ids in role['anim_clips'][name].get('sounds', {}).values() for s in ids)
+            effects['missing_source_animations'] = sorted(set(effects.get('missing_source_animations', [])) | absent)
+        finally:
+            archive.file.close()
+
+        def visit(node):
+            if isinstance(node, dict):
+                if 'ani' in node and 'frames' in node:
+                    yield node
+                else:
+                    for v in node.values():
+                        yield from visit(v)
+            elif isinstance(node, list):
+                for v in node:
+                    yield from visit(v)
+
+        wanted = {f['img'] for k in entries for t in visit(effects['skills'][k]) for f in t['frames'] if f['img']}
+        key_bytes = bytearray(256)
+        head = b'puchikon@neople dungeon and fighter '
+        key_bytes[:len(head)] = head
+        for i in range(len(head), 255):
+            key_bytes[i] = b'DNF'[i % 3]
+        index = defaultdict(list)
+        for pack in (client / 'ImagePacks2').iterdir():
+            if pack.suffix.lower() != '.npk':
+                continue
+            with pack.open('rb') as file:
+                if file.read(16) != b'NeoplePack_Bill\0':
+                    continue
+                count = struct.unpack('<I', file.read(4))[0]
+                table = file.read(count * 264)
+                for i in range(count):
+                    name = bytes(a ^ b for a, b in zip(table[i*264+8:(i+1)*264],key_bytes)).split(b'\0')[0].decode('utf8',errors='surrogateescape').lower()
+                    if name in wanted:
+                        offset, size = struct.unpack_from('<II', table, i*264)
+                        index[name].append((pack,offset,size))
+        selected, missing, choices = set(), [], []
+        for img in sorted(wanted):
+            matches = index[img]
+            canonical = 'sprite_'+posixpath.dirname(img).removeprefix('sprite/').replace('/','_')+'.npk'
+            exact = [x for x in matches if x[0].name.lower() == canonical]
+            if exact:
+                chosen = exact[0]
+            elif matches:
+                variants = {}
+                for pack, offset, size in matches:
+                    with pack.open('rb') as file:
+                        file.seek(offset)
+                        variants[pack] = hashlib.sha256(file.read(size)).hexdigest()
+                if len(set(variants.values())) != 1:
+                    raise ValueError('同名IMG有冲突，须显式核对: '+img+' '+str(variants))
+                chosen = min(matches,key=lambda x:x[0].stat().st_size)
+            else:
+                missing.append(img)
+                continue
+            selected.add(chosen[0])
+            with chosen[0].open('rb') as file:
+                file.seek(chosen[1])
+                image_hash = hashlib.sha256(file.read(chosen[2])).hexdigest()
+            choices.append({'img':img,'source_npk':str(chosen[0]),'offset':chosen[1],'length':chosen[2],
+                            'img_sha256':image_hash})
+        xml = ET.parse(client / 'audio.xml').getroot()
+        by_id = {e.get('ID'):e for e in xml.iter() if e.get('ID')}
+        sound_packages = set()
+        def audio(ident, weight=1.0, seen=()):
+            if ident in seen:
+                raise ValueError('循环音效ID: '+ident)
+            e = by_id[ident]
+            if e.tag == 'RANDOM':
+                result = []
+                for item in e:
+                    w = weight*float(item.get('PROB',1))
+                    result.extend(audio(item.get('TAG'),w,seen+(ident,)) if item.get('TAG') else [{'silent':True,'file':'','channel':'voice','weight':w}])
+                return result
+            file = e.get('FILE').replace('\\','/').lower()
+            event = {'file':posixpath.basename(file),'channel':'sfx' if '/effect/' in file or '/weapon/' in file else 'voice','weight':weight}
+            if not file.startswith('sounds/char/'):
+                pack_name = posixpath.dirname(file).replace('/','_') + '.npk'
+                pack = client/'SoundPacks'/pack_name
+                if not pack.is_file():
+                    raise ValueError('audio.xml通用音效明确子包缺失: '+str(pack))
+                event['npk'] = pack_name
+                sound_packages.add(pack)
+            return [event]
+        audio_path = Path(PROJ_ROOT) / 'config/dnf_audio_map.json'
+        audio_text = audio_path.read_text(encoding='utf-8-sig')
+        for ident in sorted(sound_ids):
+            audio_text = ImportChrAttributesTool.replace_field(audio_text,['events'],ident,audio(ident))
+        asset_path = Path(PROJ_ROOT) / 'config/skill_asset_source.json'
+        asset_text = asset_path.read_text(encoding='utf-8-sig')
+        asset_config = json.loads(asset_text)
+        names = asset_config.get('img_packs',{}).get('GhostKnight_male',[])
+        for pack in sorted(selected):
+            if pack.name not in names:
+                names.append(pack.name)
+        asset_text = ImportChrAttributesTool.replace_field(asset_text,['img_packs'],'GhostKnight_male',names)
+        for k, entry in entries.items():
+            skill_text = ImportChrAttributesTool.replace_field(skill_text,[],k,entry)
+        normal_cancels = ['skill/swordman/'+slug+'.skl' for slug in
+                          ['upperslash','backstep','guard','hardattack','tripleslash','vaneslash']]
+        for key in normal_cancels:
+            skill_text = ImportChrAttributesTool.replace_field(skill_text,[key],'cancel_normal_attack',True)
+            skill_text = ImportChrAttributesTool.replace_field(skill_text,[key],'cancel_evidence',
+                '用户86原机确认该技能默认可中断地面普攻，不依赖体术逆改；精确原机帧/命中窗口尚未核定。指令与快捷栏共用目标技能权限。')
+        packages = [{'source':str(pack), 'project':'res://main/player/GhostKnight_male/npk/'+pack.name,
+                     'sha256':hashlib.sha256(pack.read_bytes()).hexdigest(), 'bytes':pack.stat().st_size}
+                    for pack in sorted(selected)]
+        manifest = {'client_root':str(client),'scope':'基础主动技能表现；用户明确先不做判定盒；不宣称被动/伤害/抓取机制完整还原',
+                    'files_sha256':hashes,'audio_xml_sha256':hashlib.sha256((client/'audio.xml').read_bytes()).hexdigest(),
+                    'audio_ids':sorted(sound_ids),'missing_source_animations':sorted(absent),'missing_source_imgs':missing,
+                    'images':choices,'packages':packages,'skills':list(entries),'normal_attack_cancels':normal_cancels,
+                    'audio_packages':[{'source':str(pack),'project':'res://main/player/GhostKnight_male/npk/'+pack.name,
+                                       'sha256':hashlib.sha256(pack.read_bytes()).hexdigest(),'bytes':pack.stat().st_size}
+                                      for pack in sorted(sound_packages)]}
+        if args.write:
+            for pack in selected | sound_packages:
+                target = folder/'npk'/pack.name
+                if target.exists() and hashlib.sha256(target.read_bytes()).digest()!=hashlib.sha256(pack.read_bytes()).digest():
+                    raise ValueError('项目包与86源不同，不自动覆盖: '+str(target))
+                if not target.exists():
+                    shutil.copy2(pack,target)
+            for path, value in [(skill_path,skill_text),(effect_path,json.dumps(effects,ensure_ascii=False,indent=1)+'\n'),
+                                (audio_path,audio_text),(asset_path,asset_text),
+                                (folder/'npk/86幻境男鬼基础技能表现来源.manifest.json',json.dumps(manifest,ensure_ascii=False,indent=2)+'\n')]:
+                data = value.encode('utf8')
+                if path.exists() and path.read_bytes().startswith(b'\xef\xbb\xbf'):
+                    data = b'\xef\xbb\xbf'+data
+                if not path.exists() or path.read_bytes()!=data:
+                    path.write_bytes(data)
+        print('BASIC PRESENTATION skills=',len(entries),'tracks=',sum(1 for k in entries for t in visit(effects['skills'][k])),
+              'audio=',len(sound_ids),'packages=',len(selected),'missing=',missing,'write=',args.write)
+
+
 class ImportMaleSkillTreeTool:
     """86男鬼原生SP/TP树：去剑影、保留基础及四转职，职业由显式树成员确定。"""
     COMMON = ['basicattackup', 'backstep', 'cancelbackstep', 'quickstanding',
@@ -4594,7 +5091,301 @@ class ImportFemaleSkillTreeTool:
         print('FEMALE NATIVE TREE DONE common=', len(result['common']), 'write=', args.write)
 
 
+class ImportNpcInteractionsTool:
+    """86 NPC台词/头像/场景与点击语音，按真实npc.lst映射；不启用交易/任务系统。"""
+    @staticmethod
+    def run(argv):
+        from pathlib import Path
+        import hashlib
+        import shutil
+        import xml.etree.ElementTree as ET
+        import ctypes
+        # 原NPC文件使用台湾繁体；保留原文，另存简体显示文本，不伪称另有简体PVF。
+        mapper = ctypes.WinDLL('kernel32', use_last_error=True).LCMapStringEx
+        mapper.argtypes = [ctypes.c_wchar_p, ctypes.c_uint, ctypes.c_wchar_p, ctypes.c_int,
+                           ctypes.c_wchar_p, ctypes.c_int, ctypes.c_void_p, ctypes.c_void_p, ctypes.c_ssize_t]
+        mapper.restype = ctypes.c_int
+        def simplified(text):
+            if not text:
+                return text
+            size = mapper('zh-CN', 0x02000000, text, -1, None, 0, None, None, 0)
+            if not size:
+                raise ctypes.WinError(ctypes.get_last_error())
+            buffer = ctypes.create_unicode_buffer(size)
+            if not mapper('zh-CN', 0x02000000, text, -1, buffer, size, None, None, 0):
+                raise ctypes.WinError(ctypes.get_last_error())
+            return buffer.value
+        client = Path('C:/Workspace/game/86幻境/86幻境客户端')
+        project = Path(PROJ_ROOT)
+        archive = ImportChrAttributesTool.Archive(client / 'Script.pvf')
+        try:
+            portrait_path = 'etc/dialogwindowimageindex.etc'
+            portrait_raw = archive.read(portrait_path)
+            portrait_sections = archive.sections(portrait_raw, 'cp950')
+            portrait_values = next(v for k,v in portrait_sections if k=='npc image index pair')
+            portrait_indices = dict(zip(portrait_values[1::2], portrait_values[2::2]))
+            raw = archive.read('npc/npc.lst')
+            listing = {}
+            index = None
+            for offset in range(2, len(raw)-4, 5):
+                kind = raw[offset]
+                value = struct.unpack_from('<I', raw, offset+1)[0]
+                if kind == 2:
+                    index = value
+                elif kind == 7 and index is not None:
+                    start, end = struct.unpack_from('<II', archive.strings, 4+4*value)
+                    listing[index] = 'npc/' + archive.strings[4+start:4+end].decode('cp950').replace('\\','/').lower()
+            ids = set()
+            for scene in (project/'main/scene').rglob('*.tscn'):
+                ids.update(int(float(x)) for x in re.findall(r'metadata/npc_id\s*=\s*"?([\d.]+)', scene.read_text(encoding='utf-8-sig')))
+            xml = ET.parse(client/'audio.xml').getroot()
+            by_id = {e.get('ID'): e for e in xml.iter() if e.get('ID')}
+            events, timing, missing_audio, packs = {}, {}, set(), set()
+            def resolve(ident, trail=()):
+                if not ident:
+                    return [{'silent':True,'weight':1.0}]
+                if ident in trail or ident not in by_id:
+                    missing_audio.add(ident)
+                    return []
+                e = by_id[ident]
+                if e.tag == 'RANDOM':
+                    result = []
+                    total = sum(float(i.get('PROB',1)) for i in e)
+                    for item in e:
+                        nested = resolve(item.get('TAG'), trail+(ident,)) if item.get('TAG') else [{'silent':True,'weight':1.0}]
+                        for event in nested:
+                            event = dict(event)
+                            event['weight'] *= float(item.get('PROB',1))/max(total,1.0)
+                            result.append(event)
+                    return result
+                file = (e.get('FILE') or '').replace('\\','/').lower()
+                if not file.startswith('sounds/'):
+                    missing_audio.add(ident)
+                    return []
+                pack = file.rsplit('/',1)[0].replace('/','_')+'.npk'
+                if not (client/'SoundPacks'/pack).is_file():
+                    missing_audio.add(ident)
+                    return []
+                packs.add(client/'SoundPacks'/pack)
+                return [{'file':file.rsplit('/',1)[1],'npk':pack,'weight':1.0}]
+            npcs, missing_npcs = {}, []
+            for index in sorted(ids):
+                path = listing.get(index)
+                if not path or path not in archive.index:
+                    missing_npcs.append(index)
+                    continue
+                data = archive.read(path)
+                sections = archive.sections(data,'cp950')
+                first = {k:v for k,v in sections if not k.startswith('/')}
+                popup = first.get('popup wav',[])
+                field = first.get('field wav',[])
+                roles = [v for k,v in sections if k=='role']
+                dialogs = []
+                for key, values in sections:
+                    if key=='dialog' and len(values)>=7 and values[0] in (1,2) and values[4:6]==[0,0]:
+                        texts = [v for v in values[6:] if isinstance(v,str)]
+                        if texts:
+                            dialogs.append({'conditions':values[:6],'text':texts[0], 'display_text':simplified(texts[0])})
+                entry = {'pvf_path':path,'sha256':hashlib.sha256(data).hexdigest(),
+                         'name':(first.get('field name') or first.get('name') or [''])[0],
+                         'portrait':first.get('big face',first.get('popup face',[])),
+                         'popup_portrait':first.get('popup face',[]),'roles':roles,'dialogs':dialogs,
+                         'field_voice':field,'click_voice':popup[:1],'close_voice':popup[1:2],
+                         'quest_speech':first.get('quest speech',[])}
+                entry['display_name'] = simplified(entry['name']) if entry['name'] else ''
+                entry['quest_speech_display'] = [simplified(v) if isinstance(v,str) and v else v for v in entry['quest_speech']]
+                # -2/1000等源占位值保留，由实际IMG帧数验证，不用头像替代立绘。
+                entry['illustration'] = {'img':'sprite/'+portrait_values[0].lower(),
+                                         'frame':portrait_indices.get(index, -2), 'npk':'sprite_interface.NPK'}
+                if entry['illustration']['frame'] < 0:
+                    entry['illustration']['missing_source'] = True
+                npcs[str(index)] = entry
+                for ident in field+popup:
+                    if ident not in events:
+                        events[ident] = resolve(ident)
+                        timing[ident] = {k:v for k,v in by_id.get(ident, ET.Element('missing')).attrib.items() if k!='ID'}
+            asset_root = project/'assets/dnf/npc/npk'
+            asset_root.mkdir(parents=True,exist_ok=True)
+            packs.update(client/'ImagePacks2'/name for name in ['sprite_interface2.NPK','sprite_map_npc.NPK','sprite_interface.NPK'])
+            sources = []
+            for source in sorted(packs):
+                digest = hashlib.sha256(source.read_bytes()).hexdigest()
+                target = asset_root/source.name
+                if not target.exists() or hashlib.sha256(target.read_bytes()).hexdigest()!=digest:
+                    shutil.copyfile(source,target)
+                sources.append({'source':str(source),'project':'res://assets/dnf/npc/npk/'+source.name,'sha256':digest})
+            # 逐条核对源包目录；XML引用的缺失文件仍保概率，不改名猜测或重抽其它候选。
+            names_by_pack = {}
+            key = (b'puchikon@neople dungeon and fighter '+b'DNF'*100)[:256]
+            for pack in packs:
+                if pack.parent.name!='SoundPacks':
+                    continue
+                names = set()
+                with pack.open('rb') as file:
+                    assert file.read(16)==b'NeoplePack_Bill\x00'
+                    count = struct.unpack('<I',file.read(4))[0]
+                    for _ in range(count):
+                        file.read(8)
+                        name = bytes(x^y for x,y in zip(file.read(256),key)).split(b'\0')[0].decode('cp949').replace('\\','/').lower()
+                        names.add(name.rsplit('/',1)[-1])
+                names_by_pack[pack.name.lower()] = names
+            missing_files = []
+            for ident, candidates in events.items():
+                for event in candidates:
+                    if not event.get('silent') and event['file'] not in names_by_pack.get(event['npk'].lower(),set()):
+                        event['missing_source'] = True
+                        missing_files.append({'id':ident,'npk':event['npk'],'file':event['file']})
+            config_path = project/'config/skill_asset_source.json'
+            text = config_path.read_text(encoding='utf-8-sig')
+            text = ImportChrAttributesTool.replace_field(text,['npk_roots'],'Npc','res://assets/dnf/npc/npk')
+            if config_path.read_text(encoding='utf-8-sig') != text:
+                config_path.write_text(text,encoding='utf8',newline='\n')
+            result = {'schema_version':2,'source':{'client_root':str(client),'npc_list_sha256':hashlib.sha256(raw).hexdigest(),
+                      'portrait_index_path':portrait_path,'portrait_index_sha256':hashlib.sha256(portrait_raw).hexdigest(),
+                      'display_localization':'Windows NLS LCMAP_SIMPLIFIED_CHINESE; 原始繁体字段保留，display字段为转换结果，并非独立简体源。',
+                      'audio_xml_sha256':hashlib.sha256((client/'audio.xml').read_bytes()).hexdigest(),'packages':sources},
+                      'interaction':{'approach_radius':[220,110],'click_radius':[500,260],
+                        'reenter_cooldown':10.0,'voice_gap':0.25,'move_close_distance':24.0,
+                        'timing_note':'接近范围/离开重入冷却为工程交互参数；进入范围单次播放，重复间隔采用XML LOOP_DELAY+随机0..RANGE秒，非原引擎时序完整还原。'},
+                      'ui':{'img':'sprite/interface2/npc_dialogue_ui.img','frame':0,'size':[816,156]},
+                      'npcs':npcs,'events':events,'timing':timing,
+                      'missing_illustrations':[int(k) for k,v in npcs.items() if v['illustration'].get('missing_source')],
+                      'missing_npcs':missing_npcs,'missing_audio':sorted(missing_audio),'missing_files':missing_files}
+            output = project/'config/npc_interactions.json'
+            rendered = json.dumps(result,ensure_ascii=False,indent=2)+'\n'
+            if not output.exists() or output.read_text(encoding='utf8')!=rendered:
+                output.write_text(rendered,encoding='utf8',newline='\n')
+            print('NPC INTERACTIONS IMPORT',len(npcs),'NPC',len(events),'audio IDs',len(packs),'packs; missing NPC',missing_npcs,'audio',sorted(missing_audio))
+            print('SOURCE MISSING FILES',missing_files)
+        finally:
+            archive.file.close()
+
+
+class ImportTrainingRoomTool:
+    """86修炼道场场景/行走格/沙包原生数据；只更新数据及同源素材，不覆盖场景摆位。"""
+    @staticmethod
+    def run(argv):
+        from pathlib import Path
+        import hashlib, shutil, posixpath, xml.etree.ElementTree as ET
+        client = Path('C:/Workspace/game/86幻境/86幻境客户端')
+        project = Path(PROJ_ROOT)
+        archive = ImportChrAttributesTool.Archive(client/'Script.pvf')
+        hashes, tracks, images = {}, {}, set()
+        def read(path):
+            data = archive.read(path.lower())
+            hashes[path.lower()] = hashlib.sha256(data).hexdigest()
+            return data
+        def section(path):
+            return archive.sections(read(path),'cp950')
+        def track(path):
+            if path not in tracks:
+                sprites, frames = ParseAniTool.parse_ani(read(path))
+                for frame in frames:
+                    frame['img'] = 'sprite/'+frame['path'].lower()
+                    images.add(frame['img'])
+                tracks[path] = frames
+            return path
+        try:
+            map_path = 'map/poongjintrainingroom/poongjintrainingroom.map'
+            dgn_path = 'dungeon/poongjintrainingroom/poongjintrainingroom.dgn'
+            data = dict(section(map_path)); dgn = dict(section(dgn_path))
+            tiles, props, rows = [], [], [[] for _ in range(30)]
+            for index, name in enumerate(data['tile']):
+                til = dict(section('map/poongjintrainingroom/'+name.lower()))
+                img, frame = til['IMAGE']; img = 'sprite/'+img.lower(); images.add(img)
+                tiles.append({'img':img,'frame':frame,'position':[index*224,-int(til['img pos'][0])]})
+                cells = til['pass type']
+                assert len(cells)==14*30, '训练地图原生行走格规格变动，禁止猜栅格'
+                for y in range(30): rows[y].extend(cells[y*14:(y+1)*14])
+            # DNF TIL沿用现有城镇16px格，保每行不可通行格，合并连续0格而不填空白。
+            walks = []
+            for y, row in enumerate(rows):
+                start = None
+                for x, value in enumerate(row+[2]):
+                    if value==0 and start is None: start=x
+                    if value!=0 and start is not None:
+                        walks.append([start*16,y*16,x*16,(y+1)*16]); start=None
+            for i in range(0,len(data['animation']),5):
+                name, layer, x,y,z = data['animation'][i:i+5]
+                props.append({'track':track('map/poongjintrainingroom/'+name.lower()),
+                              'layer':layer,'position':[x,y],'source_z':z})
+            base = 'monster/poongjintrainingroom/sandbag/'
+            mob = dict(section(base+'sandbag.mob'))
+            idle = track(base+'animation/stay.ani')
+            damage = track(base+'animation/front_0.ani')
+            for name in ['stay','damage','front_0']: section(base+'action/'+name+'.act')
+            # 当前UI只接用户授权的召唤/清除/资源恢复/清CD，不导统计/属性/其它怪物功能。
+            panel_track = track('map/trainingroom/trainingroomback.ani')
+            packages = {}; sources = {}; key=(b'puchikon@neople dungeon and fighter '+b'DNF'*100)[:256]
+            for pack in (client/'ImagePacks2').iterdir():
+                if not pack.is_file() or pack.suffix.lower()!='.npk': continue
+                with pack.open('rb') as f:
+                    if f.read(16)!=b'NeoplePack_Bill\x00': continue
+                    for _ in range(struct.unpack('<I',f.read(4))[0]):
+                        off,length=struct.unpack('<II',f.read(8))
+                        name=bytes(x^y for x,y in zip(f.read(256),key)).split(b'\0')[0].decode('cp949',errors='replace').lower()
+                        if name in images: sources.setdefault(name,[]).append((pack,off,length))
+            for img in sorted(images):
+                canonical = 'sprite_'+posixpath.dirname(img).removeprefix('sprite/').replace('/','_')+'.npk'
+                choices = sources.get(img,[])
+                # 用户原机截图底部为600px整图；规范包560px版不足一屏。
+                # 只显式选择这一个IMG的宽屏版本，不推断全局NPK覆盖优先级。
+                selected = '!        宽屏黑边.npk' if img == 'sprite/map/chn_pvp/chn_studio/map1_tile.img' else canonical
+                chosen = next((v for v in choices if v[0].name.lower()==selected),None)
+                if chosen is None and selected != canonical:
+                    raise RuntimeError('86修炼道场截图对应宽屏地板源缺失：'+selected)
+                if chosen is None:
+                    if len(choices)!=1: raise RuntimeError('训练素材缺失/来源冲突：'+img+' '+str([v[0].name for v in choices]))
+                    chosen=choices[0]
+                pack, off,length=chosen
+                with pack.open('rb') as f: f.seek(off); digest=hashlib.sha256(f.read(length)).hexdigest()
+                packages[img]={'npk':pack.name,'sha256':digest}
+            for tile in tiles:
+                tile.update(npk=packages[tile['img']]['npk'], size=[224,600], opaque=True)
+            folder=project/'assets/dnf/training/npk';folder.mkdir(parents=True,exist_ok=True)
+            pack_sources=[]
+            for name in sorted({v['npk'] for v in packages.values()}):
+                source=client/'ImagePacks2'/name; target=folder/name; digest=hashlib.sha256(source.read_bytes()).hexdigest()
+                if not target.exists(): shutil.copyfile(source,target)
+                elif hashlib.sha256(target.read_bytes()).hexdigest()!=digest: raise RuntimeError('项目训练包与86源不同，未覆盖：'+name)
+                pack_sources.append({'source':str(source),'project':'res://assets/dnf/training/npk/'+name,'sha256':digest})
+            audio = ET.parse(client/'audio.xml').getroot()
+            music = next(e.get('FILE') for e in audio.iter() if e.get('ID')=='M_AGANZO').replace('\\','/')
+            source = next((client/p for p in [music,music.replace('music/','Music/')] if (client/p).is_file()),None)
+            if source is None: raise RuntimeError('86源缺少修炼道场BGM')
+            target=project/'assets/dnf/training/aganzo.ogg';digest=hashlib.sha256(source.read_bytes()).hexdigest()
+            if not target.exists(): shutil.copyfile(source,target)
+            elif hashlib.sha256(target.read_bytes()).hexdigest()!=digest: raise RuntimeError('项目训练BGM与源不同，未覆盖')
+            cfgpath=project/'config/skill_asset_source.json';text=cfgpath.read_text(encoding='utf-8-sig')
+            text=ImportChrAttributesTool.replace_field(text,['npk_roots'],'TrainingRoom','res://assets/dnf/training/npk')
+            if cfgpath.read_text(encoding='utf-8-sig')!=text: cfgpath.write_text(text,encoding='utf8',newline='\n')
+            result={'schema_version':1,'id':6000,'map_id':18500,'name':'修炼道场',
+              'source':{'client_root':str(client),'entries_sha256':hashes,'packages':pack_sources,
+                        'bgm':{'source':str(source),'sha256':digest}},
+              'tiles':tiles,'props':props,'tracks':tracks,'images':packages,'walk_rects':walks,
+              'grid':{'cell_size':16,'columns':98,'rows':30,'pass_rows':rows},
+              'map_size':[1568,480],'view_y':[-80,520],'spawn_rect':data['dungeon start area'],
+              'controller':{'ground_y':[280,480],'initial_spawn':'scene_marker',
+                            'note':'脚底上界对应600px视口y360（场景y280），下界保留原通行格480；玩家出生Marker和沙包位置/盒由TSCN静态保存，导入不覆盖。'},
+              'presentation':{'props_origin':[0,120],
+                              'evidence':'用户2026-10-23左右对比截图：人物/摆件下移120px对齐原机；局部显示映射，保留原MAP/ANI坐标与TIL通行格。',
+                              'floor':'显式选86宽屏黑边包600px原始地板，不拉伸560px规范版，不补造地面。'},
+              'bgm':'res://assets/dnf/training/aganzo.ogg','ui_track':panel_track,
+              'dummy':{'id':56923,'name':'沙包','pvf':base+'sandbag.mob','idle':idle,'damage':damage,
+                       'attributes':mob,'infinite_hp':True},
+              'entry':{'town':2,'area':0,'gate_id':102,'note':'用户确认：赫顿玛尔风振左侧入口；使用既有DungeonGateArea，不移动城镇美术/走带。'},
+              'scope':{'statistics':False,'other_monsters':False,'note':'静态可编辑沙包；Esc仅返回来源城镇/结束游戏；修炼设置、统计、计时和属性增益不启用。'}}
+            out=project/'config/training_room.json';text=json.dumps(result,ensure_ascii=False,indent=2)+'\n'
+            if not out.exists() or out.read_text(encoding='utf8')!=text:out.write_text(text,encoding='utf8',newline='\n')
+            print('TRAINING ROOM IMPORT',len(tiles),'tiles',len(props),'props',len(images),'IMG',len(pack_sources),'NPK',len(walks),'walk rows')
+        finally: archive.file.close()
+
+
 SUBCOMMANDS = {
+    "import-training-room": ImportTrainingRoomTool,
+    "import-npc-interactions": ImportNpcInteractionsTool,
+    "import-male-basic-assets": ImportMaleBasicAssetsTool,
+    "import-male-basic-presentation": ImportMaleBasicPresentationTool,
     "import-gunner-skill-tree": ImportGunnerSkillTreeTool,
     "import-female-skill-tree": ImportFemaleSkillTreeTool,
     "import-male-skill-tree": ImportMaleSkillTreeTool,
@@ -4643,6 +5434,7 @@ SUBCOMMANDS = {
 
 EPILOG = """子命令分组与参数速查（来源: tools/dnf/ 20 个 Python 脚本机械合并）:
   【提取类】
+    import-training-room                    仅86修炼道场6000：原始地图/通行格/沙包数据及同源NPK；不重烘场景
     chr-parser                              冒烟自检（无参数）
     extract-chr                             .chr → 明文缓存+JSON（需 pvfUtility localhost:27000）
     import-chr-attributes --client-root <目录> [--write]
@@ -4659,6 +5451,10 @@ EPILOG = """子命令分组与参数速查（来源: tools/dnf/ 20 个 Python �
                                             女鬼保留刃影为第五转职，原生none显式映射5，基础单独投影
     import-gunner-skill-tree --client-root <86目录> [--write]
                                             女枪完整11项通用栏及基础/四转职SP/TP原生树
+    import-male-basic-assets --client-root <86目录> [--write] [--include-weapon-boxes]
+                                            男鬼20条基础身体，默认不写武器盒，保留穿戴及其他动作
+    import-male-basic-presentation --client-root <86目录> [--write]
+                                            15项基础主动表现的ANI/ALS/对象/声音与NPK来源，不接被动数值
     skl-skills                              .skl 批量反编译 → *_skills.json（需 pvfUtility）
     bullet-boxes                            子弹判定盒提取（无参数）
     item-icons-extract [icon_map.txt]       装备图标 PNG + icon_map.json（默认 _icon_map.txt）
@@ -4696,7 +5492,7 @@ def main():
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
     ap = argparse.ArgumentParser(
         prog="python tools/dnf/dnf_tools.py",
-        description="DNF 素材工具链单一入口（tools/dnf/ 20 个 Python 脚本机械合并，28 个平铺子命令）",
+        description=f"DNF 素材工具链单一入口（{len(SUBCOMMANDS)} 个平铺子命令）",
         epilog=EPILOG,
         formatter_class=argparse.RawDescriptionHelpFormatter,
     )

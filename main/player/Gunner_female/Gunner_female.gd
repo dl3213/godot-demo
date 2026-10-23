@@ -208,8 +208,9 @@ func _ready() -> void:
 ## EventBus 运行时解析（--script/headless 编译期 autoload 名不可见）
 func _play_paning(path: String) -> void:
 	var bus := get_tree().root.get_node_or_null("EventBus")
-	if bus:
-		bus.emit_signal("sfx_play", path, -2.0, 0.0)
+	var stream := _runtime_sfx_stream(path)
+	if bus and stream != null:
+		bus.emit_signal("sfx_play_stream", stream, -2.0, 0.0)
 
 
 ## 近战判定关闭：女枪普攻伤害全部由子弹承担

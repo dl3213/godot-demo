@@ -150,11 +150,10 @@ func run() -> void:
 		var npc := hendon.get_node("NpcContainer/npc_123") as Node2D
 		check(npc.position == Vector2(321,87),"preserve editor Noyu placement")
 		await click_control(npc.get_node("TravelInteraction"),hendon)
-		var menu: PopupMenu = hendon.get("_shonan_travel_menu")
-		check(menu != null and menu.visible,"Hendon Noyu123 real GUI "+cid)
-		if menu != null:
-			menu.hide()
-			menu.id_pressed.emit(0)
+		var dialogue: Node = root.get_node("GameHUD/NpcDialogue")
+		check(dialogue.opened and dialogue.get_node("Menu/Options/Travel").visible,"Hendon Noyu123 real GUI "+cid)
+		if dialogue.opened:
+			dialogue.get_node("Menu/Options/Travel").pressed.emit()
 		await settle()
 		check(current_scene.scene_file_path.ends_with("Shonan_area1.tscn"),"Noyu123→122 lands in workshop "+cid)
 		check(current_scene.has_node("EnteringTitle"),"first entering art/title works from workshop")
@@ -163,11 +162,9 @@ func run() -> void:
 		workshop.get_node("Camera2D").position_smoothing_enabled = false
 		workshop.get_node("Camera2D").force_update_scroll()
 		await click_control(workshop.get_node("NpcContainer/NPC_122/TravelInteraction"),workshop)
-		menu = workshop.get("_travel_menu")
-		check(menu != null and menu.visible,"Shonan Noyu122 real GUI "+cid)
-		if menu != null:
-			menu.hide()
-			menu.id_pressed.emit(0)
+		check(dialogue.opened and dialogue.get_node("Menu/Options/Travel").visible,"Shonan Noyu122 real GUI "+cid)
+		if dialogue.opened:
+			dialogue.get_node("Menu/Options/Travel").pressed.emit()
 		await settle()
 		check(current_scene.scene_file_path.ends_with("HendonMyre_area6.tscn"),"Noyu122→123 returns to same area "+cid)
 		check(audio.get("_bgm_current_path") == "res://main/scene/HendonMyre/assets/bgm/hendonmyre_new.ogg","incoming Hendon BGM")

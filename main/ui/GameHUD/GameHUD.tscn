@@ -1,6 +1,7 @@
 [gd_scene format=3 uid="uid://esawuvp1lgf6"]
 
 [ext_resource type="Script" path="res://main/ui/GameHUD/GameHUD.gd" id="1"]
+[ext_resource type="PackedScene" path="res://main/ui/dnf/NpcDialogue.tscn" id="npc_dialogue"]
 [ext_resource type="Script" path="res://main/ui/GameHUD/SkillBar.gd" id="70"]
 
 [ext_resource type="Script" path="res://main/ui/GameHUD/SkillHotbarSlot.gd" id="71"]
@@ -552,3 +553,4 @@ horizontal_alignment = 2
 vertical_alignment = 2
 
 
+[node name="NpcDialogue" parent="." instance=ExtResource("npc_dialogue")]

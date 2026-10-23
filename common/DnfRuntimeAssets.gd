@@ -419,6 +419,28 @@ static func img_npk_path(img_path: String, char_dir: String = "") -> String:
 
 
 ## 任意 IMG 逻辑路径的某帧纹理（runtime 直读的通用入口；缓存）。char_dir 供 npk_source=project 定位副本。
+## 来源清单明确的静态大图，精确包/IMG/帧读取，避免为一张立绘解码整个754帧IMG。
+static func packed_img_frame_texture(pack_name: String, img_path: String, frame_index: int, char_dir: String) -> Texture2D:
+	var path := _resolve_npk(char_dir, pack_name, IMAGE_PACKS_DIR)
+	var key := "packed-img|%s|%s|%d" % [path, img_path, frame_index]
+	if _tex_cache.has(key):
+		_cache_touch(_tex_cache, key)
+		_note_source(char_dir, path)
+		return _tex_cache[key]
+	var texture: Texture2D
+	var reader := npk(path)
+	if reader != null:
+		var frame := DnfImgDecoder.decode_frame(reader.read_bytes(img_path), frame_index)
+		var im: Image = frame.get("image")
+		if im != null:
+			texture = ImageTexture.create_from_image(im)
+			_note_source(char_dir, path)
+	if texture == null:
+		push_warning("指定立绘源缺失：%s / %s #%d" % [pack_name, img_path, frame_index])
+	_cache_put(_tex_cache, key, texture, MAX_TEX_ENTRIES, "tex")
+	return texture
+
+
 static func img_frame_texture(img_path: String, frame_index: int, char_dir: String = "") -> Texture2D:
 	var key := "img|%s|%d|%s|%s" % [img_path, frame_index, char_dir, npk_source()]
 	if _tex_cache.has(key):
@@ -692,7 +714,12 @@ static func sound_stream_any(char_code: String, file_name: String, char_dir: Str
 
 ## 通用音效包 `sounds_effect.npk`（走路/跑步/跳跃/落地等**共用音**，非角色专属）。char_dir 供 project 源定位副本。
 static func common_sound_stream(file_name: String, char_dir: String = "", quiet: bool = false) -> AudioStream:
-	var npk_path := _resolve_npk(char_dir, "sounds_effect.npk", "SoundPacks")
+	return packed_sound_stream("sounds_effect.npk", file_name, char_dir, quiet)
+
+
+## audio.xml明确指定通用子包的技能音；保持project/client单源，不按文件名跨包猜测。
+static func packed_sound_stream(pack_name: String, file_name: String, char_dir: String = "", quiet: bool = false) -> AudioStream:
+	var npk_path := _resolve_npk(char_dir, pack_name, "SoundPacks")
 	var key := npk_path + "|" + file_name
 	if _stream_cache.has(key):
 		_cache_touch(_stream_cache, key)

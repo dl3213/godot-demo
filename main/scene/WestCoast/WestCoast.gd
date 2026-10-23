@@ -533,6 +533,8 @@ func _setup_ghent_travel() -> void:
 	hit.mouse_filter = Control.MOUSE_FILTER_STOP
 	npc.add_child(hit)
 	hit.gui_input.connect(_on_ghent_travel_input)
+	npc.set_meta("npc_travel_action", _on_ghent_travel_selected.bind(0))
+	npc.set_meta("npc_travel_label", "区域传送：根特")
 
 
 func _on_ghent_travel_input(event: InputEvent) -> void:

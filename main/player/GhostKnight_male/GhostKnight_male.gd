@@ -3,10 +3,55 @@ class_name GhostKnight_male extends BasePlayerCharacter
 
 ## 来源标记：本角色出自哪条素材链（DNF 原版 = "dnf"；MUGEN 侧角色为 "mugen"）
 @export var from: String = "dnf"
+const BasicSkills := preload("res://main/player/GhostKnight_male/MaleBasicSkills.gd")
+var _basic_skills: BasicSkills
 
 func _ready() -> void:
 	_setup()
+	if not Engine.is_editor_hint():
+		_basic_skills = BasicSkills.new(self)
 	_refresh_name_tag()
+
+func _native_skill_active() -> bool:
+	return _basic_skills != null and _basic_skills.active
+
+func _process_native_skill(delta: float) -> bool:
+	return _basic_skills.process(delta) if _basic_skills != null else false
+
+func _try_cast_skill(skill: SkillData) -> void:
+	if _basic_skills != null and _basic_skills.begin(skill):
+		return
+	super._try_cast_skill(skill)
+
+func release_skill_key(skill_key: String) -> bool:
+	if _basic_skills != null:
+		_basic_skills.release(skill_key)
+	return super.release_skill_key(skill_key)
+
+func _on_anim_finished(state: State) -> void:
+	if _basic_skills != null and _basic_skills.animation_finished():
+		return
+	super._on_anim_finished(state)
+
+func _on_animated_frame_changed() -> void:
+	super._on_animated_frame_changed()
+	if _basic_skills != null:
+		_basic_skills.frame_changed()
+
+func _change_state(state: State) -> void:
+	if _basic_skills != null and state in [State.Damage1, State.Dead]:
+		_basic_skills.finish(false)
+	super._change_state(state)
+
+func _on_attack_landed(target: Node, damage: float) -> void:
+	super._on_attack_landed(target, damage)
+	if _basic_skills != null:
+		_basic_skills.confirm_grab(target)
+
+func _on_damage_received(damage: float, knockback: Vector2) -> void:
+	if _basic_skills != null:
+		_basic_skills.guard_contact()
+	super._on_damage_received(damage, knockback)
 
 ## 头顶名字显示（场景静态 NameTag Label）：文本 = 当前转职名，**从角色 JSON 读取**
 ## （`chr_attributes.growtype_names`，单一事实源）。转职切换（Tab → set_growtype）时同步刷新。
@@ -25,6 +70,8 @@ func _refresh_name_tag() -> void:
 
 ## 转职切换：基类重建指令表后，刷新头顶名字为新职业名
 func set_growtype(idx: int) -> void:
+	if _basic_skills != null:
+		_basic_skills.finish()
 	super.set_growtype(idx)
 	_refresh_name_tag()
 

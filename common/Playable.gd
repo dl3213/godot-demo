@@ -178,6 +178,10 @@ func move_air(delta: float) -> void:
 ## 后跳水平位移：按宿主给的"本帧距离"推进（显式向量 `move_and_collide` → 落点确定，
 ## 不受物理步长影响；带碰撞与视口 clamp）。Z 轴起落视觉由宿主负责。
 func move_backstep(dir_x: float, step: float) -> void:
+	move_native_horizontal(dir_x, step)
+
+## 技能提供本帧水平距离；共用碰撞/视口约束，不修改走跑速度或在碰墙后补距。
+func move_native_horizontal(dir_x: float, step: float) -> void:
 	var body := host as CharacterBody2D
 	body.velocity = Vector2.ZERO
 	if step > 0.0:

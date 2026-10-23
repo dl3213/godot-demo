@@ -50,6 +50,7 @@ func bind_player(player: Node) -> void:
 			and not _skill_bar.skill_released.is_connected(_on_skill_released):
 		_skill_bar.skill_released.connect(_on_skill_released)
 	show()
+	$NpcDialogue.bind_player(_player)
 	_skill_bar.set_process_unhandled_input(true)
 	_refresh_values()
 
@@ -62,6 +63,7 @@ func ensure_bound(player: Node) -> void:
 
 ## 场景切换前/玩家出树时立即解绑，避免旧 HUD 留到下一帧或暂停期间。
 func clear_player() -> void:
+	$NpcDialogue.clear_player()
 	_disconnect_player()
 	_player = null
 	hide()

@@ -12,6 +12,9 @@ signal voice_play(path: String, volume_db: float, pan: float)
 ## 一次性音效/喊声——内存流版：运行时直读 SoundPacks NPK 解出的 AudioStream（不落 res:// 文件）
 signal sfx_play_stream(stream: AudioStream, volume_db: float, pan: float)
 signal voice_play_stream(stream: AudioStream, volume_db: float, pan: float)
+## NPC共用voice通道的单一发声槽：招呼/告别替换场景语音，离场只停止NPC。
+signal npc_voice_play_stream(stream: AudioStream, volume_db: float, pan: float)
+signal npc_voice_stop()
 ## 循环音效（移动脚步/冲刺；AudioManager 维护单路循环槽，新循环替换旧循环）
 signal sfx_loop_start(path: String, volume_db: float, pan: float)
 ## 循环音效——内存流版（运行时直读 SoundPacks NPK 解出的 AudioStream）

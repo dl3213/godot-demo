@@ -83,6 +83,8 @@ var box_painter: BoxPainterScript = null
 # 可见角色渲染层（Equipment 装备根）。运行时 animated_sprite 隐藏（纯动画驱动），
 # 实际可见的是 Equipment 下的 skin/coat/weapon 层——跳跃 Z 位移必须作用到这里。
 var visual_root: Node2D = null
+const NormalAttackAfterimage := preload("res://main/player/NormalAttackAfterimage.gd")
+var _normal_attack_afterimage: NormalAttackAfterimage
 
 # 动画进度条（头顶名字上方，tscn 根下静态 ColorRect：AnimBarBg 背景 / AnimBarFill 金色填充；
 # AnimName Label 可选——进度条上方显示当前动画名，缺该节点不影响进度条）：
@@ -470,6 +472,7 @@ func get_mp() -> float:
 
 func get_mp_max() -> float:
 	return stats.mp_max if stats else 0.0
+
 
 ## 用 chr_attributes.initial_value（PVF .chr 原始属性）覆盖 BaseStats 可映射字段，
 ## 并把资源池当前值置满。仅运行时调用（编辑器 _setup 提前 return，不会写回共享 .tres）。
@@ -1258,7 +1261,9 @@ func _process(delta: float) -> void:
 		return
 
 	# 普通Jump由物理阶段分段推进身体；其余动作使用同一个逐帧整数毫秒时钟。
-	if not is_jumping:
+	if is_instance_valid(_normal_attack_afterimage):
+		_normal_attack_afterimage.advance(delta)
+	if not is_jumping and not _native_skill_active():
 		_advance_body_animation(delta)
 
 	# 动画进度条：始终跟踪当前动画进度（所有动画都显示；编辑器下上面已 return，不会改写场景）
@@ -1351,6 +1356,10 @@ func _process(delta: float) -> void:
 		var am := _audio_manager()
 		if (am == null or not am.is_loop_sfx_playing()) and current_state in [State.Move, State.Dash]:
 			_update_move_sfx(current_state)
+
+	# 条件技能的表现控制在公共UI/输入采集后运行，避免空中技能重复推进身体时钟。
+	if _process_native_skill(delta):
+		return
 
 	# Jump / Backstep Z-axis visual
 	if is_jumping:
@@ -1458,6 +1467,13 @@ func _process(delta: float) -> void:
 	if current_state not in attack_states + [State.Skill1, State.Skill2, State.SkillActive, State.Dash, State.Dead]:
 		_handle_input()
 
+
+## 子类可接管条件技能的身体时钟和状态推进，公共UI/输入仍由基类处理。
+func _native_skill_active() -> bool:
+	return false
+
+func _process_native_skill(_delta: float) -> bool:
+	return false
 
 # ============================================================================
 # Animation progress bar（头顶名字上方：当前动画 start→end 进度）
@@ -1650,16 +1666,20 @@ func _handle_input() -> void:
 			_queue_attack_combo()
 			return
 
-	# Skill1 (Z)：主动技能（无指令匹配时的兜底 = slot 0；攻击中 _try_use_skill 会拒绝）
+	# Skill1 (Z)：无指令匹配时兜底slot0；普攻取消权限由目标技能统一判定。
 	if z_just:
 		_trigger_skill(0)
 	if Input.is_action_pressed("skill_z"):
 		return
 
-	# Jump (C) / 后跳 (↓+C)：攻击中不可跳跃打断（攻击锁定，仅 X 可追加连段）
-	if Input.is_action_just_pressed("jump") and not is_jumping and current_state not in _get_attack_states():
+	# 普攻中只允许已确认的后跳取消；普通C跳跃仍保持攻击锁定。
+	if Input.is_action_just_pressed("jump") and not is_jumping:
 		# ↓ 判定双保险：InputMap 的 down 动作，或 Playable 的方向读取（KEY_DOWN，与移动同源）
 		var down_held: bool = Input.is_action_pressed("down") or _get_move_dir().y > 0.0
+		if current_state in _get_attack_states():
+			if down_held:
+				try_cast_skill_key(_backstep_skill_key())
+			return
 		if down_held:
 			_start_backstep()
 		else:
@@ -1801,6 +1821,41 @@ func _try_use_skill(slot: int) -> void:
 	_try_cast_skill(skill)
 
 
+## 已确认的技能普攻取消权限；不将物理Z或体术逆改当成全局取消开关。
+func _can_cancel_normal_attack(skill_key: String) -> bool:
+	if current_state not in _get_attack_states() or is_jumping or skill_playing:
+		return false
+	return bool(_get_skills_json().get(skill_key, {}).get("cancel_normal_attack", false))
+
+
+func _cancel_normal_attack() -> void:
+	_capture_normal_attack_afterimage()
+	combo_step = 0
+	_attack_hit = 0
+	combo_timer = 0.0
+	_last_attack_frame_key = ""
+	velocity = Vector2.ZERO
+
+
+func _capture_normal_attack_afterimage() -> void:
+	if not is_instance_valid(visual_root) or current_state not in _get_attack_states():
+		return
+	if not is_instance_valid(_normal_attack_afterimage):
+		_normal_attack_afterimage = NormalAttackAfterimage.new()
+		visual_root.add_child(_normal_attack_afterimage)
+		visual_root.move_child(_normal_attack_afterimage, 0)
+	# 按场景真实树序收集装备，保留同z层的遮盖顺序；不复制SkillEffects。
+	var layers: Array[Sprite2D] = []
+	for part: Node in visual_root.get_children():
+		for node: Node in part.get_children():
+			if node is Sprite2D:
+				for sprites: Dictionary in _equip_layer_sprites.values():
+					if sprites.values().has(node):
+						layers.append(node as Sprite2D)
+						break
+	_normal_attack_afterimage.capture(visual_root, layers)
+
+
 ## 施放技能核心（slot 与指令两条路径共用）：
 ## 按键连段推进 / 状态与 MP 冷却检查 / 进入 SkillActive（动画存在时）/ 特效 / 音效。
 func _try_cast_skill(skill: SkillData) -> void:
@@ -1822,7 +1877,8 @@ func _try_cast_skill(skill: SkillData) -> void:
 			_play_skill_effect(fx, _skill_combo_step, "", _get_skill_effect_variant(skill))
 		return
 
-	if current_state not in [State.Stay, State.Move]:
+	var cancel_attack: bool = _can_cancel_normal_attack(skill.skill_id)
+	if current_state not in [State.Stay, State.Move] and not cancel_attack:
 		return
 
 	# 身体动画缺失时提前退出，避免不可用技能消耗 MP/冷却却没有任何表现。
@@ -1838,6 +1894,10 @@ func _try_cast_skill(skill: SkillData) -> void:
 	var skm := _skill_manager()
 	if skm and skm.is_on_cooldown(skill.skill_id):
 		return
+
+	# 目标技能验证成功后才取消普攻；失败不能吞掉当前攻击或已缓存的下一击。
+	if cancel_attack:
+		_cancel_normal_attack()
 
 	# Consume MP
 	var old_mp := stats.mp
@@ -2054,8 +2114,9 @@ func _play_skill_frame_audio() -> void:
 	# 尚无原生身体状态的施放占位不能泄漏借用动画的其他技能喊声。
 	var fx: Dictionary = _get_skill_effect_cfg(current_skill_data.skill_id)
 	var native_path: String = str(fx.get("native_timeline", ""))
+	var native: Dictionary = {}
 	if not native_path.is_empty():
-		var native: Dictionary = _native_skill_timeline(native_path).get("skills", {}).get(current_skill_data.skill_id, {})
+		native = _native_skill_timeline(native_path).get("skills", {}).get(current_skill_data.skill_id, {})
 		if bool(native.get("suppress_body_audio", false)):
 			return
 	var anim := String(animated_sprite.animation)
@@ -2067,6 +2128,12 @@ func _play_skill_frame_audio() -> void:
 	_get_audio_map()
 	for id: String in sounds.get(str(animated_sprite.frame), []):
 		_emit_skill_audio_id(id)
+	# 程序硬编码的声音与ANI内PLAY SOUND并存，逐身体帧派发，变速/顿帧不靠估算秒数。
+	var events: Array = native.get("frame_audio", {}).get(anim, []).duplicate()
+	events.append_array(native.get("weapon_frame_audio", {}).get(_get_weapon_type(), {}).get(anim, []))
+	for event: Dictionary in events:
+		if int(event.frame) == animated_sprite.frame:
+			_emit_skill_audio_id(str(event.id))
 
 
 func _emit_skill_audio_id(id: String) -> void:
@@ -2085,7 +2152,7 @@ func _emit_skill_audio_id(id: String) -> void:
 			if bool(event.get("silent", false)):
 				break
 			var voice: bool = event.get("channel", "sfx") == "voice"
-			_emit_skill_audio(str(event.file), -8.0 if voice else 0.0, voice)
+			_emit_skill_audio(str(event.file), -8.0 if voice else 0.0, voice, str(event.get("npk", "")))
 			break
 
 
@@ -3324,6 +3391,8 @@ func _reorder_equip_containers(equip_root: Node) -> void:
 		if part_container:
 			equip_root.move_child(part_container, idx)
 			idx += 1
+	if is_instance_valid(_normal_attack_afterimage) and _normal_attack_afterimage.get_parent() == equip_root:
+		equip_root.move_child(_normal_attack_afterimage, 0)
 
 ## 根据当前 _equipment_config 重建所有装扮节点（部件容器 + 层 Sprite）。
 ## 新增的部件/层创建，移除的部件/层清理。
@@ -3382,6 +3451,8 @@ func _rebuild_equip_nodes() -> void:
 
 	# 清理不再需要的部件容器和层节点
 	for child in equip_root.get_children():
+		if child == _normal_attack_afterimage:
+			continue  # 换装不删除已冻结的旧姿态，仍按其600ms生命周期清理。
 		if not (child is Node2D):
 			continue
 		var child_name_lower: String = child.name.to_lower()
@@ -4126,13 +4197,13 @@ func _load_effect_frames(dir: String, anim_name: String, frame_range: Array = []
 ## 只读 SoundPacks NPK（`sound_stream_any` 按 weapon→effect→char 找），**不回落 res:// ogg**——
 ## 读不到就是没声音（解码层 push_warning）。is_voice=true 走 voice 通道，否则 sfx。
 ## res_path 形如 res://main/player/{char}/sound/{char|effect|weapon}/{file}.ogg（仅作"文件名载体"）
-func _emit_skill_audio(res_path: String, volume_db: float = 0.0, is_voice: bool = false) -> void:
+func _emit_skill_audio(res_path: String, volume_db: float = 0.0, is_voice: bool = false, pack_name: String = "") -> void:
 	var bus := get_tree().root.get_node_or_null("EventBus")
 	if bus == null or res_path.is_empty():
 		return
 	var code := _sound_char_code()
 	if code.is_empty():
 		return
-	var stream := DnfRuntimeAssets.sound_stream_any(code, res_path.get_file(), _char_name)
+	var stream: AudioStream = DnfRuntimeAssets.packed_sound_stream(pack_name, res_path.get_file(), _char_name) if not pack_name.is_empty() else DnfRuntimeAssets.sound_stream_any(code, res_path.get_file(), _char_name)
 	if stream != null:
 		bus.emit_signal("voice_play_stream" if is_voice else "sfx_play_stream", stream, volume_db, 0.0)

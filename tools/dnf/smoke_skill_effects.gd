@@ -151,6 +151,10 @@ func run() -> void:
 		var skills: Dictionary = player.call("_get_skills_json")
 		var casts: int = 0
 		for key: String in skills:
+			# 条件基础技能由smoke_male_basic_skills实际模拟地面/空中/倒地及连段；
+			# 本门禁上方仍逐帧对拍它们的全部轨道，不能按统一Stay施放模型误测。
+			if bool(skills[key].get("native_basic_presentation", false)):
+				continue
 			if not skills[key].get("effect", {}).has("native_timeline"):
 				var names: Array = skills[key].get("animation", [])
 				if not names.is_empty() and player.get("_anim_clips_data").has(str(names[0])):
