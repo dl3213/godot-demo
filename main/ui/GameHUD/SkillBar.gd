@@ -31,24 +31,25 @@ func refresh_hotbar(hotbar: Dictionary, player: Node = null) -> void:
 		if not is_instance_valid(player) or not player.is_skill_available(skill_key):
 			skill_key = ""
 		var tex: Texture2D = null if skill_key.is_empty() else _skill_icon_texture(skill_key, player)
-		slot.configure(player, action, skill_key, tex)
+		var gray: Texture2D = null if skill_key.is_empty() else _skill_icon_texture(skill_key, player, true)
+		slot.configure(player, action, skill_key, tex, gray)
 
 
 ## 技能图标：skills JSON 的 icon_img + icon_index → DnfRuntimeAssets NPK 直读。
 ## 读不到返回 null（DnfRuntimeAssets 已 push_warning），由调用方隐藏该槽图标——
 ## 遵循项目「素材单一事实源、不回落」约定。
-func _skill_icon_texture(skill_key: String, player: Node) -> Texture2D:
+func _skill_icon_texture(skill_key: String, player: Node, disabled: bool = false) -> Texture2D:
 	if player == null or not player.has_method("_get_skills_json"):
 		return null
 	var entry: Variant = player._get_skills_json().get(skill_key)
 	if not (entry is Dictionary):
 		return null
-	var img := str((entry as Dictionary).get("icon_img", ""))
+	var img := str((entry as Dictionary).get("icon_disabled_img" if disabled else "icon_img", ""))
 	if img.is_empty():
 		return null
 	var char_dir := _icon_char_dir(entry as Dictionary, player)
 	return DnfRuntimeAssets.img_frame_texture(
-		img, int((entry as Dictionary).get("icon_index", -1)), char_dir)
+		img, int((entry as Dictionary).get("icon_disabled_index" if disabled else "icon_index", -1)), char_dir)
 
 
 ## 角色目录名（res://main/player/<char>/npk/ 的 <char>）：优先 icon_path（assets/dnf/<char>/icon/…），
@@ -84,6 +85,10 @@ func _unhandled_input(event: InputEvent) -> void:
 func trigger_slot(action: String) -> void:
 	var slot_name: String = KEY_SLOTS.get(action, "")
 	var slot := get_node_or_null("Slots/%s" % slot_name) as Control
+	if slot != null:
+		slot.refresh_cast_state()
+		if not slot.cast_enabled:
+			return
 	skill_triggered.emit(action, slot)
 	if slot != null:
 		_flash(slot)
@@ -98,6 +103,4 @@ func release_slot(action: String) -> void:
 
 ## 触发反馈：槽短暂高亮
 func _flash(slot: Control) -> void:
-	var tw := slot.create_tween()
-	slot.modulate = Color(1.5, 1.5, 0.9, 1.0)
-	tw.tween_property(slot, "modulate", Color.WHITE, 0.12)
+	slot.flash()

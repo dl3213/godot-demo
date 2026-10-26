@@ -1,0 +1,58 @@
+extends SceneTree
+## 实际IMG v1、单帧/LINK/边界验证；原进度条的完整四层已在combat_feedback测试。
+var fails := 0
+func _initialize() -> void: call_deferred("run")
+func check(ok: bool, message: String) -> void:
+	if not ok:
+		fails += 1
+		print("FAIL ",message)
+func run() -> void:
+	var cfg := ConfigStore.read_dict("res://config/buff_cast_ui.json")
+	var path: String = ProjectSettings.globalize_path("res://assets/dnf/ui/casting/npk/"+str(cfg.npk))
+	var pack := DnfNpkReader.open(path)
+	var raw := pack.read_bytes(cfg.img)
+	check(FileAccess.get_sha256(path)==str(cfg.npk_sha256),"project package matches recorded 86 source hash")
+	var hashing := HashingContext.new()
+	hashing.start(HashingContext.HASH_SHA256)
+	hashing.update(raw)
+	check(hashing.finish().hex_encode()==str(cfg.img_sha256),"exact CastingGage IMG hash")
+	var all_frames: Dictionary = DnfImgDecoder.decode(raw)
+	check(int(all_frames.version)==1 and all_frames.frames.size()==10,"original inline v1 CastingGage decodes all ten frames")
+	for i in all_frames.frames.size():
+		var single := DnfImgDecoder.decode_frame(raw,i)
+		check(single.get("image")!=null,"v1 single frame exists "+str(i))
+		check(single.image.get_data()==all_frames.frames[i].image.get_data(),"single and full v1 decode match "+str(i))
+	check(DnfImgDecoder.decode_frame(raw,-1).is_empty() and DnfImgDecoder.decode_frame(raw,10).is_empty(),"v1 indices validated")
+	check(DnfImgDecoder.decode(raw.slice(0,raw.size()-1)).frames.is_empty(),"truncated inline payload rejected")
+	var legacy := PackedByteArray()
+	legacy.resize(32)
+	var magic := "Neople Image File".to_ascii_buffer()
+	for i in magic.size(): legacy[i] = magic[i]
+	legacy.encode_u32(24,1)
+	legacy.encode_u32(28,2)
+	var header := PackedByteArray()
+	header.resize(36)
+	header.encode_u32(0,16)
+	header.encode_u32(4,5)
+	header.encode_u32(8,1)
+	header.encode_u32(12,1)
+	header.encode_u32(16,4)
+	header.encode_u32(20,7)
+	header.encode_u32(24,9)
+	header.encode_u32(28,12)
+	header.encode_u32(32,14)
+	legacy.append_array(header)
+	legacy.append_array(PackedByteArray([33,55,77,128])) # source BGRA, meaningful alpha.
+	legacy.append_array(PackedByteArray([17,0,0,0,0,0,0,0]))
+	var linked := DnfImgDecoder.decode_frame(legacy,1)
+	check(linked.x==7 and linked.y==9 and linked.canvas_w==12 and linked.canvas_h==14,"inline LINK preserves source coordinates")
+	check(linked.image.get_data()==PackedByteArray([77,55,33,128]),"v1 BGRA payload channels and alpha preserved")
+	var full_link := DnfImgDecoder.decode(legacy)
+	check(full_link.frames[1].image.get_data()==linked.image.get_data(),"v1 full decode resolves LINK")
+	legacy.encode_u32(legacy.size()-4,1)
+	check(DnfImgDecoder.decode_frame(legacy,1).is_empty(),"self/forward LINK rejected")
+	var health := ConfigStore.read_dict("res://config/enemy_health_ui.json")
+	var old := DnfRuntimeAssets.packed_img_frame_texture(health.npk,health.img,0,"CastingUI")
+	check(old.get_size()==Vector2(71,5),"enemy APC HP texture remains independent")
+	print("BUFF CAST UI DONE fail=",fails)
+	quit(fails)

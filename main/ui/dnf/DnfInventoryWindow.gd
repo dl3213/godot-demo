@@ -1,10 +1,15 @@
 @tool
 class_name DnfInventoryWindow
 extends Control
+const Explanation := preload("res://main/ui/dnf/ExplanationTooltip.gd")
 ## 三职业共享物品窗：场景负责外观，脚本切页并调用原有换装入口。
 const PARTS := {"hair": "头发", "cap": "帽子", "face": "脸部", "neck": "胸部", "coat": "上衣", "skin": "皮肤", "belt": "腰部", "pants": "下装", "shoes": "鞋", "weapon": "武器"}
 const PAGES := ["Equipment", "Fashion", "Pet"]
-const CATEGORIES := [["装备", "消耗品", "材料", "副职业", "任务"], ["时装", "徽章"], ["宠物", "宠物装备", "消耗品"]]
+const CATEGORIES := [["装备", "消耗品", "材料", "副职业", "任务"], ["时装", "徽章", "预设"], ["宠物", "宠物装备", "消耗品"]]
+const WEAPON_TABS := {
+	"swordman": [["短剑", "ssword"], ["太刀", "katana"], ["钝器", "club"], ["巨剑", "hsword"], ["光剑", "beamsword"]],
+	"gunner": [["左轮", "revolver"], ["自动", "automatic"], ["步枪", "musket"], ["手炮", "hcannon"], ["手弩", "bowgun"]],
+}
 const PAGE_SIZE := 48
 var _player: Node = null
 var _active_tab := 0
@@ -14,10 +19,16 @@ var _items: Array[Dictionary] = []
 var _orders: Dictionary = {}
 var _dragging := false
 var _drag_offset := Vector2.ZERO
+var _weapon_tab := -1
+var _preset_names: Array[String] = []
 
 func _ready() -> void:
 	for i in PAGES.size(): get_node("Tabs/Tab%d" % i).pressed.connect(_switch_tab.bind(i))
 	for i in 5: get_node("Categories/Tab%d" % i).pressed.connect(_switch_category.bind(i))
+	for i in 5: get_node("WeaponTabs/Tab%d" % i).pressed.connect(_switch_weapon.bind(i))
+	$Presets/List.item_selected.connect(_select_preset)
+	$Presets/List.item_activated.connect(_activate_preset)
+	$Presets/Apply.pressed.connect(_apply_selected_preset)
 	for i in PAGE_SIZE:
 		var cell: Control = $BagGrid.get_child(i)
 		cell.set("slot_index", i)
@@ -39,6 +50,7 @@ func _ready() -> void:
 
 func setup(player: Node) -> void:
 	_player = player
+	_weapon_tab = -1
 	$Equipment/Preview.player = player
 	$Fashion/Preview.player = player
 	refresh()
@@ -66,9 +78,68 @@ func _switch_tab(index: int) -> void:
 
 func _switch_category(index: int) -> void:
 	_sub_tabs[_active_tab] = clampi(index, 0, CATEGORIES[_active_tab].size() - 1)
+	if _active_tab == 0: _weapon_tab = -1
 	_page = 0
 	for i in 5: get_node("Categories/Tab%d" % i).set_pressed_no_signal(i == _sub_tabs[_active_tab])
 	_rebuild_items()
+
+func _weapon_categories() -> Array:
+	var id := str(_player.get("character_id")) if is_instance_valid(_player) else ""
+	return WEAPON_TABS.gunner if id == "f_gunner" or id == "atgunner" else WEAPON_TABS.swordman
+
+func _switch_weapon(index: int) -> void:
+	if _active_tab != 0: return
+	_weapon_tab = clampi(index, 0, 4)
+	_page = 0
+	for i in 5: get_node("Categories/Tab%d" % i).set_pressed_no_signal(false)
+	_rebuild_items()
+
+func _refresh_filters() -> void:
+	$WeaponTabs.visible = _active_tab == 0
+	var categories := _weapon_categories()
+	for i in 5:
+		var tab := get_node("WeaponTabs/Tab%d" % i) as Button
+		tab.text = categories[i][0]
+		tab.set_pressed_no_signal(_weapon_tab == i)
+	$BagGrid.position.y = 254 if _active_tab == 0 else 232
+	var is_preset := _active_tab == 1 and _sub_tabs[1] == 2
+	$Presets.visible = is_preset
+	$BagGrid.visible = not is_preset
+	if is_preset: _refresh_presets()
+
+func _refresh_presets() -> void:
+	var selected: PackedInt32Array = $Presets/List.get_selected_items()
+	var previous := _preset_names[selected[0]] if not selected.is_empty() and selected[0] < _preset_names.size() else ""
+	_preset_names.clear()
+	$Presets/List.clear()
+	$Presets/Apply.disabled = true
+	if not is_instance_valid(_player): return
+	var presets: Dictionary = _player.call("get_equipment_presets")
+	for name: String in presets:
+		_preset_names.append(name)
+		$Presets/List.add_item(name)
+		var error := str(_player.call("get_equipment_preset_error", name))
+		$Presets/List.set_item_tooltip(_preset_names.size() - 1, name + ("\n" + error if not error.is_empty() else "\n双击或点击穿戴预设"))
+		$Presets/List.set_item_custom_fg_color(_preset_names.size() - 1, Color(0.5, 0.5, 0.5) if not error.is_empty() else Color(0.95, 0.9, 0.75))
+		if name == previous:
+			$Presets/List.select(_preset_names.size() - 1)
+			_select_preset(_preset_names.size() - 1)
+
+func _select_preset(index: int) -> void:
+	var error := str(_player.call("get_equipment_preset_error", _preset_names[index]))
+	$Presets/Apply.disabled = not error.is_empty()
+	$Presets/Apply.tooltip_text = error
+
+func _activate_preset(index: int) -> void:
+	$Presets/List.select(index)
+	_select_preset(index)
+	_apply_selected_preset()
+
+func _apply_selected_preset() -> void:
+	var selected: PackedInt32Array = $Presets/List.get_selected_items()
+	if not is_instance_valid(_player) or selected.is_empty(): return
+	if bool(_player.call("apply_equipment_preset", _preset_names[selected[0]])):
+		refresh()
 
 func _refresh_worn() -> void:
 	if not is_instance_valid(_player): return
@@ -79,17 +150,22 @@ func _refresh_worn() -> void:
 		var slot := get_node(path) as TextureRect
 		var item: Dictionary = config.get(part, {})
 		slot.texture = EquipIconLoader.make_icon_auto(base, item) if not item.is_empty() else null
-		slot.get_parent().tooltip_text = str(PARTS[part]) + ("：" + str(item.get("name", "")) if not item.is_empty() else "（空）")
+		Explanation.bind_item(slot.get_parent(),_player,item)
 
 func _rebuild_items() -> void:
 	_items.clear()
-	if is_instance_valid(_player) and _active_tab != 2 and _sub_tabs[_active_tab] == 0:
+	_refresh_filters()
+	if is_instance_valid(_player) and ((_active_tab == 0 and _weapon_tab >= 0) or (_active_tab == 1 and _sub_tabs[1] == 0)):
 		var db: Dictionary = _player.call("_get_equip_db")
 		var config: Dictionary = _player.get("_equipment_config")
 		for part: String in PARTS:
 			if (_active_tab == 0) != (part == "weapon"): continue
 			var entries: Dictionary = db.get(part, {})
 			for id: String in entries:
+				if part == "weapon":
+					var path := str(entries[id].get("equ_path", ""))
+					var type := path.get_slice("weapon/", 1).get_slice("/", 0)
+					if type != _weapon_categories()[_weapon_tab][1]: continue
 				if str(config.get(part, {}).get("id", "")) == id: continue
 				var item: Dictionary = entries[id].duplicate()
 				item.merge({"part": part, "eid": id, "part_label": PARTS[part]})
@@ -111,11 +187,14 @@ func _fill_page() -> void:
 		var index := _page * PAGE_SIZE + i
 		var item: Dictionary = _items[index] if index < _items.size() else {}
 		var icon := EquipIconLoader.make_icon_auto(base, item) if not item.is_empty() else null
-		$BagGrid.get_child(i).call("show_item", item, icon)
+		$BagGrid.get_child(i).call("show_item", item, icon, _player)
 	$Footer/Page.text = "%d/%d" % [_page + 1, maxi(1, ceili(float(_items.size()) / PAGE_SIZE))]
 	$Footer/Previous.disabled = _page == 0
 	$Footer/Next.disabled = (_page + 1) * PAGE_SIZE >= _items.size()
 	$Footer/Sort.disabled = _items.is_empty()
+	var preset := _active_tab == 1 and _sub_tabs[1] == 2
+	for name: String in ["Previous", "Next", "Page", "Sort"]:
+		get_node("Footer/" + name).visible = not preset
 
 func _equip_item(cell: int) -> void:
 	var index := _page * PAGE_SIZE + cell

@@ -1,9 +1,11 @@
-[gd_scene load_steps=6 format=3]
+[gd_scene load_steps=8 format=3]
 
 [ext_resource type="Script" path="res://main/scene/TrainingRoom/TrainingRoom.gd" id="1"]
 [ext_resource type="Script" path="res://main/scene/TrainingRoom/TrainingVisual.gd" id="2"]
 [ext_resource type="PackedScene" path="res://main/enemy/TrainingDummy/TrainingDummy.tscn" id="3"]
 [ext_resource type="Script" path="res://main/scene/TrainingRoom/TrainingExitMenu.gd" id="4"]
+[ext_resource type="PackedScene" path="res://main/enemy/Goblin/Goblin.tscn" id="goblin"]
+[ext_resource type="Script" path="res://main/scene/TrainingRoom/TrainingGoblin.gd" id="training_goblin"]
 
 [sub_resource type="StyleBoxFlat" id="ControlStyle"]
 bg_color = Color(0.035, 0.03, 0.025, 0.94)
@@ -86,6 +88,18 @@ y_sort_enabled = true
 
 [node name="TrainingDummy" parent="Actors" instance=ExtResource("3")]
 position = Vector2(874, 380)
+
+[node name="Goblin1" parent="Actors" instance=ExtResource("goblin")]
+position = Vector2(780, 400)
+script = ExtResource("training_goblin")
+
+[node name="Goblin2" parent="Actors" instance=ExtResource("goblin")]
+position = Vector2(1010, 420)
+script = ExtResource("training_goblin")
+
+[node name="Goblin3" parent="Actors" instance=ExtResource("goblin")]
+position = Vector2(1150, 450)
+script = ExtResource("training_goblin")
 
 [node name="Prop_0" type="Sprite2D" parent="Back"]
 position = Vector2(300, -99)

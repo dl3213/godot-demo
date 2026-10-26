@@ -346,18 +346,16 @@ func _smoke_bullets(ch: String) -> void:
 	print("  子弹素材    %d/%d" % [anims.size() - miss, anims.size()])
 
 
-## 子弹动画名：直接读 Gunner_female.gd 的 `BULLET_CFG` 常量（单一来源）+ 抛壳 `automaticshell`。
+## 普通弹素材来自PTL→OBJ→ANI导入配置；手炮无飞行IMG，不造子弹名。
 func _bullet_anims() -> Array:
 	var out: Array = ["automaticshell"]
-	var scr: Variant = load("res://main/player/Gunner_female/Gunner_female.gd")
-	if scr is GDScript:
-		var map: Dictionary = (scr as GDScript).get_script_constant_map()
-		var cfg: Variant = map.get("BULLET_CFG", {})
-		if cfg is Dictionary:
-			for wt: String in (cfg as Dictionary).keys():
-				var a := str(((cfg as Dictionary)[wt] as Dictionary).get("anim", ""))
-				if not a.is_empty() and not out.has(a):
-					out.append(a)
+	var config: Dictionary = ConfigStore.read_dict("res://main/player/Gunner_female/Gunner_female.json").get("native_normal_attack", {})
+	for weapon: Dictionary in config.get("projectiles", {}).values():
+		for direction: Dictionary in weapon.values():
+			for frame: Dictionary in direction.tracks[0].frames:
+				var img: String = str(frame.img)
+				if not img.is_empty() and not out.has(img.get_file().get_basename()):
+					out.append(img.get_file().get_basename())
 	return out
 
 

@@ -1,16 +1,54 @@
 extends ColorRect
+const Explanation := preload("res://main/ui/dnf/ExplanationTooltip.gd")
 ## 槽节点静态挂载；拖放只接受当前绑定玩家且仍可用的技能。
 var player: Node = null
 var action: String = ""
 var skill_key: String = ""
+var cast_enabled: bool = false
+var _normal_texture: Texture2D
+var _disabled_texture: Texture2D
+var _flash_tween: Tween
+var _configured: bool = false
 
-func configure(owner_player: Node, input_action: String, key: String, texture: Texture2D) -> void:
+func configure(owner_player: Node, input_action: String, key: String, texture: Texture2D, disabled_texture: Texture2D = null) -> void:
+	_stop_flash()
+	_configured = true
 	player = owner_player
 	action = input_action
 	skill_key = key
+	_normal_texture = texture
+	_disabled_texture = disabled_texture
 	$Icon.texture = texture
 	$Icon.visible = texture != null
-	tooltip_text = "拖入技能；右键移除" if key.is_empty() else "%s\n拖动交换；右键移除" % player._get_skills_json()[key].get("name", "")
+	Explanation.bind_skill(self,player,key)
+	refresh_cast_state()
+
+func _process(_delta: float) -> void:
+	refresh_cast_state()
+
+func refresh_cast_state() -> void:
+	if not _configured:
+		return  # 独立F6场景仍可显示编辑器静态预览。
+	cast_enabled = is_instance_valid(player) and not skill_key.is_empty() and player.is_skill_hotbar_enabled(skill_key)
+	var texture: Texture2D = _normal_texture if cast_enabled else _disabled_texture
+	if not cast_enabled:
+		_stop_flash()
+	if $Icon.texture != texture:
+		$Icon.texture = texture
+	$Icon.visible = texture != null
+
+func _stop_flash() -> void:
+	if _flash_tween != null and _flash_tween.is_valid():
+		_flash_tween.kill()
+	modulate = Color.WHITE
+
+func flash() -> void:
+	if not cast_enabled:
+		return
+	_stop_flash()
+	_flash_tween = create_tween()
+	modulate = Color(1.5, 1.5, 0.9, 1.0)
+	_flash_tween.tween_property(self, "modulate", Color.WHITE, 0.12)
 
 func _get_drag_data(_at_position: Vector2) -> Variant:
 	if not is_instance_valid(player) or not player.is_skill_available(skill_key):

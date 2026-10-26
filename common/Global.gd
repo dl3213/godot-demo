@@ -1,6 +1,13 @@
 extends Node
 
-var current_character_id: String = ""
+var current_character_id: String = "":
+	set(value):
+		current_character_id = value
+		# 选角和所有城镇换角统一经过这里；退出时另由 SaveManager 兜底落盘。
+		if is_inside_tree():
+			var saves := get_tree().root.get_node_or_null("SaveManager")
+			if saves != null:
+				saves.remember_current_character(value)
 var serias_bgm_index: int = -1  # 赛利亚房间上次退出时的 BGM 索引
 var player_spawn_override: Vector2 = Vector2(-1, -1)  # 覆盖玩家出生点（用于跨场景返回）
 

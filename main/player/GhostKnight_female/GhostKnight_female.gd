@@ -3,10 +3,95 @@ class_name GhostKnight_female extends BasePlayerCharacter
 
 ## 来源标记：本角色出自哪条素材链（DNF 原版 = "dnf"；MUGEN 侧角色为 "mugen"）
 @export var from: String = "dnf"
+const BasicSkills := preload("res://main/player/FemaleBasicSkills.gd")
+var _basic_skills: BasicSkills
+
+## 86活动state108的未启被动基础分支；第四/第五刀须实际被动，不凭转职名开启。
+func _get_max_combo() -> int:
+	return int(_normal_presentation.get("combo_count", 3))
+
+func _get_attack_states() -> Array:
+	return [State.Attack1, State.Attack2, State.Attack3, State.DashAttack]
+
+func _animation_speed_scale(state: State, animation: String = "") -> float:
+	if state in [State.Attack1, State.Attack2, State.Attack3]:
+		var index: int = [State.Attack1, State.Attack2, State.Attack3].find(state)
+		var rates: Array = _normal_presentation.get("stage_speed", [1.8, 1.2, 1.2])
+		return maxf(1.0, float(int(get_speed_raw("attack speed") * float(rates[index])))) / 1000.0
+	return super._animation_speed_scale(state, animation)
+
+func _queue_attack_combo() -> void:
+	if current_state == State.DashAttack: return
+	combo_step = mini(_attack_hit + 1, _get_max_combo())
+	_try_advance_attack_combo()
+
+func _try_advance_attack_combo() -> void:
+	if current_state not in [State.Attack1, State.Attack2] or _hitstop_scale() == 0.0: return
+	if animated_sprite.frame <= int(_normal_presentation.get("next_after_frame", 3)): return
+	if combo_step <= _attack_hit and not Input.is_action_pressed("attack"): return
+	combo_step = _attack_hit + 1
+	_advance_attack_combo()
+
+func _advance_body_animation(delta: float) -> void:
+	# 按本帧真实消耗时间积分，跨帧/接段后的剩余delta继续消费；不改走跑速度。
+	var left: float = delta
+	while left > 0.000000001 and current_state in [State.Attack1, State.Attack2, State.Attack3]:
+		if not _body_can_advance() or not animated_sprite.is_playing(): return
+		var remaining: float = _body_clock.frame_seconds(animated_sprite, animated_sprite.frame) * (1.0 - animated_sprite.frame_progress)
+		var step: float = minf(left, maxf(0.000000001, remaining))
+		var input_x: float = Input.get_axis("left", "right")
+		var move_cfg: Dictionary = _normal_presentation.get("movement", {})
+		var key: String = "neutral" if is_zero_approx(input_x) else ("same" if input_x * _facing_sign() > 0.0 else "opposite")
+		playable.move_native_horizontal(_facing_sign(), float(move_cfg.get(key, 0)) * step)
+		_body_clock.advance(animated_sprite, step, _body_can_advance)
+		left -= step
+		_try_advance_attack_combo()
+	if left > 0.000000001: super._advance_body_animation(left)
+
+func _try_start_dash_attack() -> bool:
+	combo_step = 0
+	_attack_hit = 0
+	velocity = Vector2.ZERO # 原Basic4明确sq_StopMove，位姿由原逐帧IMAGE POS驱动。
+	_change_state(State.DashAttack)
+	return true
 
 func _ready() -> void:
 	_setup()
+	if not Engine.is_editor_hint():
+		_basic_skills = BasicSkills.new(self)
 	_refresh_name_tag()
+
+func _native_skill_active() -> bool:
+	return _basic_skills != null and _basic_skills.active
+
+func _process_native_skill(delta: float) -> bool:
+	return _basic_skills.process(delta) if _basic_skills != null else false
+
+func _try_cast_skill(skill: SkillData) -> void:
+	if _basic_skills != null and _basic_skills.begin(skill):
+		return
+	super._try_cast_skill(skill)
+
+func release_skill_key(skill_key: String) -> bool:
+	if _basic_skills != null:
+		_basic_skills.release(skill_key)
+	return super.release_skill_key(skill_key)
+
+func _on_anim_finished(state: State) -> void:
+	if _basic_skills != null and _basic_skills.animation_finished():
+		return
+	super._on_anim_finished(state)
+
+func _on_animated_frame_changed() -> void:
+	super._on_animated_frame_changed()
+	if _basic_skills != null:
+		_basic_skills.frame_changed()
+	_try_advance_attack_combo()
+
+func _change_state(state: State) -> void:
+	if _basic_skills != null and state in [State.Damage1, State.Dead, State.Down]:
+		_basic_skills.finish(false)
+	super._change_state(state)
 
 ## 名称使用已校正的运行职业映射；86原始CHR末位仍为“鬼剑士”，不能当刃影显示名。
 func _refresh_name_tag() -> void:
@@ -21,6 +106,8 @@ func _refresh_name_tag() -> void:
 
 ## 转职切换：基类重建指令表后，刷新头顶名字为新职业名
 func set_growtype(idx: int) -> void:
+	if _basic_skills != null:
+		_basic_skills.finish()
 	super.set_growtype(idx)
 	_refresh_name_tag()
 

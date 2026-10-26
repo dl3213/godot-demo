@@ -11,7 +11,7 @@ extends RefCounted
 static func current_cid() -> String:
 	var cid := ""
 	var loop := Engine.get_main_loop()
-	if loop and loop.current_scene:
+	if loop:
 		var g: Node = loop.root.get_node_or_null("Global")
 		if g != null:
 			cid = str(g.current_character_id)
@@ -43,6 +43,7 @@ static func swap_player(old_player: Node, cid: String, viewport_clamp: bool = tr
 	parent.add_child(new_player)
 	if new_player.has_method("set_active"):
 		new_player.set_active(true)
+	_remember_spawned_character(new_player, cid)
 	# 新角色已成功进入场景树，再移除旧角色，失败时不会丢失当前玩家。
 	if old_player.has_method("set_active"):
 		old_player.set_active(false)
@@ -86,7 +87,16 @@ static func spawn_player(cid: String, parent: Node, pos: Vector2, viewport_clamp
 		parent.add_child(ci)
 	if ci.has_method("set_active"):
 		ci.set_active(true)
+	_remember_spawned_character(ci, cid)
 	return ci
+
+
+static func _remember_spawned_character(player: Node, cid: String) -> void:
+	if not player.is_inside_tree() or cid not in ["swordman", "f_swordman", "f_gunner"]:
+		return
+	var global := player.get_tree().root.get_node_or_null("Global")
+	if global != null:
+		global.current_character_id = cid
 
 
 ## 只负责构造和配置玩家，不挂场景树；供 spawn_player/swap_player 共用。

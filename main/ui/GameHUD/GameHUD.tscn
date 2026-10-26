@@ -2,12 +2,15 @@
 
 [ext_resource type="Script" path="res://main/ui/GameHUD/GameHUD.gd" id="1"]
 [ext_resource type="PackedScene" path="res://main/ui/dnf/NpcDialogue.tscn" id="npc_dialogue"]
+[ext_resource type="PackedScene" path="res://main/ui/dnf/ExplanationTooltip.tscn" id="explanation"]
 [ext_resource type="Script" path="res://main/ui/GameHUD/SkillBar.gd" id="70"]
 
 [ext_resource type="Script" path="res://main/ui/GameHUD/SkillHotbarSlot.gd" id="71"]
 
 [node name="GameHUD" type="CanvasLayer" unique_id=1730237893]
 script = ExtResource("1")
+
+[node name="ExplanationTooltip" parent="." instance=ExtResource("explanation")]
 
 [node name="Backing" type="TextureRect" parent="." unique_id=507679100]
 offset_left = 149.5

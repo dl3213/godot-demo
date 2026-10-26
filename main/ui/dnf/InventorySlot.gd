@@ -3,15 +3,16 @@ extends TextureRect
 ## 静态物品格；拖动预览是临时控件。
 signal activated(index: int)
 signal moved(from: int, to: int)
+const Explanation := preload("res://main/ui/dnf/ExplanationTooltip.gd")
 var slot_index := -1
 var window_id := 0
 var item: Dictionary = {}
 
-func show_item(value: Dictionary, icon: Texture2D) -> void:
+func show_item(value: Dictionary, icon: Texture2D, player: Node = null) -> void:
 	item = value
 	$Icon.texture = icon
 	$Placeholder.text = str(value.get("part_label", "")) if icon == null else ""
-	tooltip_text = "" if value.is_empty() else "%s\n%s\n右键穿戴，拖动排序" % [value.get("name", ""), value.get("part_label", "")]
+	Explanation.bind_item(self,player,value)
 
 func _gui_input(event: InputEvent) -> void:
 	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_RIGHT and event.pressed:

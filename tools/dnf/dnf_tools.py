@@ -2009,6 +2009,7 @@ class ParseAniTool:
                 y = r32()
                 delay = None
                 sound = None
+                flags = []
                 # IMAGE RATE = 绘制缩放倍率（默认 1.0；如聚光 0.5 = 画成一半大），非锚点
                 rx = 1.0
                 ry = 1.0
@@ -2016,13 +2017,16 @@ class ParseAniTool:
                 rgba = [255, 255, 255, 255]
                 graphic_effect = 0
                 flip_type = 0
+                interpolation = False
                 coord = 0  # COORD 坐标系选择子（默认 0）；可能改变 IMAGE POS 的参考原点
                 prop_count = r16()
                 for _ in range(prop_count):
                     pt = r16()
                     if pt in ParseAniTool.NO_DATA_TYPES:
                         continue
-                    if pt == ParseAniTool.LOOP or pt == ParseAniTool.SHADOW or pt == ParseAniTool.INTERPOLATION:
+                    if pt == ParseAniTool.INTERPOLATION:
+                        interpolation = bool(r8())
+                    elif pt == ParseAniTool.LOOP or pt == ParseAniTool.SHADOW:
                         r8()
                     elif pt == ParseAniTool.COORD:
                         coord = r16()
@@ -2055,7 +2059,7 @@ class ParseAniTool:
                             sound = None
                         pos += n
                     elif pt == ParseAniTool.SET_FLAG:
-                        r32()
+                        flags.append(r32())
                     elif pt == ParseAniTool.LOOP_END:
                         r32()
                     elif pt == ParseAniTool.CLIP:
@@ -2069,7 +2073,9 @@ class ParseAniTool:
                     'rx': rx, 'ry': ry, 'coord': coord,
                     'rotation': rotation, 'rgba': rgba, 'graphic_effect': graphic_effect,
                     'flip_type': flip_type,
+                    'interpolation': interpolation,
                     'damage_box': damage_boxes, 'attack_box': attack_boxes,
+                    'flags': flags,
                 })
             except EOFError:
                 break  # 文件比声明略短，返回已解析帧
@@ -4471,6 +4477,11 @@ class ImportMaleBasicAssetsTool:
                     'sounds': {str(i): [f['sound']] for i, f in enumerate(frames) if f['sound']},
                 }
                 clips[alias] = clip
+                previous = json.loads(role_text)['anim_clips'].get(alias, {})
+                if 'native_basic_collision' in previous:
+                    if previous['native_basic_collision']['source_sha256'] != source_hashes[path]:
+                        raise ValueError('碰撞源变更，须重新审计: ' + path)
+                    clip['native_basic_collision'] = previous['native_basic_collision']
                 # 武器模型与条目共享，仍写原v5单一盒源；不用身体盒或可视刀光代替武器盒。
                 for model in weapons['weapon_dir'] if args.include_weapon_boxes else []:
                     suffix = '/' + model.lower() + '/' + name + '.ani'
@@ -4672,6 +4683,7 @@ class ImportMaleBasicPresentationTool:
             tri = register('tripleslash', ['tripleslash1', 'tripleslash2', 'tripleslash3'], 'chain', max_steps=3)
             tri['basic_runtime']['chain_frames'] = [3, 3]
             tri['basic_runtime']['horizontal_motion'] = {'velocity_index': 0, 'acceleration_index': 1}
+            tri['basic_runtime']['direction_control'] = True  # 用户授权：释放中左右切换，保原段速度/距离。
             tri['basic_runtime']['frame_audio'] = {}
             entries['skill/swordman/tripleslash.skl']['command_seq'] = {'dirs':['R'],'key':'Z'}
             for i in [1, 2, 3]:
@@ -4705,6 +4717,8 @@ class ImportMaleBasicPresentationTool:
             silver = register('ashenfork', ['jumpattack'], 'falling')
             silver['animations']['basic_jumpattack'] = track(fx+'jumpattackhold.ani')
             silver['basic_runtime']['frame_audio'] = {'basic_jumpattack': [sound('R_SM_JUMP_ATK')]}
+            silver['basic_runtime']['falling_horizontal_ratio'] = 1.0
+            silver['basic_runtime']['motion_note'] = '按用户纠正加入朝向斜落：每下降1px推进1px，沿现有碰撞移动。1:1斜率为工程映射，非原程序绝对斜落速度取证；普通跳跃不改。'
             silver['contact_animations'] = {'landing': pair(obj+'ashenforksub.ani', obj+'ashenforksubdust.ani', obj+'ashenforksubflash.ani')}
             raw('passiveobject/character/swordman/ashenforksub.obj')
             hop = register('hopsmash', ['hopsmashready','hopsmash'], 'hop')
@@ -4712,12 +4726,13 @@ class ImportMaleBasicPresentationTool:
             hop['contact_animations'] = {'landing': pair(obj+'hopsmashsubfront1.ani', obj+'hopsmashsubfront2.ani')}
             hop['basic_runtime']['frame_audio'] = {'basic_hopsmash': [sound('SM_BOONGSAN', 2)]}
             hop['basic_runtime']['weapon_swing'] = {'basic_hopsmash': 2}
+            hop['basic_runtime']['impact_professions'] = [3]  # 用户确认：狂战后才有地波。
             raw('passiveobject/character/swordman/hopsmashsub.obj')
             vane = register('vaneslash', ['vaneslashtry','vaneslash'], 'grab')
             vane['animations']['basic_vaneslashtry'] = pair(fx+'vaneslash/upper.ani', fx+'vaneslash/dust.ani')
             vane['animations']['basic_vaneslash'] = track(fx+'vaneslash/smash.ani')
-            vane['basic_runtime']['presentation_followup'] = True
-            vane['basic_runtime']['evidence'] = '用户明确空挥也完整播放后段测试表现；不生成伤害/假目标/抓取。Upper/Dust起手与Smash收招采用86原ANI；被动对象基本VaneSlash和不可抓取Normal变体分开。空挥预览去掉等待抓取事件的重复10000ms控制帧，完整保留其前后70ms素材帧，不再拉长成身体收势等待；不宣称真实抓取控制已还原。'
+            vane['basic_runtime']['presentation_followup'] = False
+            vane['basic_runtime']['evidence'] = '2026-10-25恢复真实接触门禁：Try未接触则结束，仅真实HurtBox触发后段；对象出生坐标由data/skill/swordman.sd与cb3ae5..cb3b3e校验。非完整3D抓取AI。'
             vane['basic_runtime']['frame_audio'] = {'basic_vaneslashtry': [sound('UPPER_SLASH_02')],
                                                   'basic_vaneslash': [sound('SM_YEOLPA_UP'), sound('SM_YEOLPA_DOWN', 4)]}
             vane['objects'] = {'vane': track(obj+'vaneslash.ani'), 'vane_normal': track(obj+'vaneslashnormal.ani')}
@@ -5381,7 +5396,108 @@ class ImportTrainingRoomTool:
         finally: archive.file.close()
 
 
+class ImportFemaleBasicPresentationTool:
+    """86女鬼剑/女枪基础主动表现；保原生目录与同源素材，不写场景/穿戴/武器盒。"""
+    @staticmethod
+    def run(argv):
+        from pathlib import Path
+        import runpy
+        runpy.run_path(str(Path(__file__).with_name('import_female_basic.py')))['run'](argv, globals())
+
+
+class AuditBasicSkillCollisionsTool:
+    """86三角色基础技能碰撞来源只读审计；报告写.tmp，不启用判定。"""
+    @staticmethod
+    def run(argv):
+        from pathlib import Path
+        import runpy
+        runpy.run_path(str(Path(__file__).with_name('audit_basic_skill_collisions.py')))['run'](argv, globals())
+
+
+class ImportBasicCollisionsTool:
+    @staticmethod
+    def run(argv):
+        from pathlib import Path
+        import runpy
+        runpy.run_path(str(Path(__file__).with_name('import_basic_collisions.py')))['run'](argv, globals())
+
+
+class ImportGoblinTool:
+    @staticmethod
+    def run(argv):
+        import runpy
+        from pathlib import Path
+        runpy.run_path(str(Path(__file__).with_name('import_goblin.py')))['run'](argv, globals())
+
+
+class ImportBuffCastUITool:
+    @staticmethod
+    def run(argv):
+        from pathlib import Path
+        import runpy
+        runpy.run_path(str(Path(__file__).with_name('import_buff_cast_ui.py')))['run'](argv, globals())
+
+
+class ImportMaleObjectCollisionsTool:
+    @staticmethod
+    def run(argv):
+        from pathlib import Path
+        import runpy
+        runpy.run_path(str(Path(__file__).with_name('import_male_object_collisions.py')))['run'](argv, globals())
+
+
+class AuditNormalAttacksTool:
+    @staticmethod
+    def run(argv):
+        import runpy
+        from pathlib import Path
+        runpy.run_path(str(Path(__file__).with_name('audit_normal_attacks.py')))['run'](argv, globals())
+
+
+class ImportNormalAttacksTool:
+    @staticmethod
+    def run(argv):
+        import runpy
+        from pathlib import Path
+        runpy.run_path(str(Path(__file__).with_name('import_normal_attacks.py')))['run'](argv, globals())
+
+
+class ImportTooltipsTool:
+    @staticmethod
+    def run(argv):
+        import runpy
+        from pathlib import Path
+        runpy.run_path(str(Path(__file__).with_name('import_tooltips.py')))['run'](argv, globals())
+
+
+class ImportHitVisualsTool:
+    @staticmethod
+    def run(argv):
+        import runpy
+        from pathlib import Path
+        runpy.run_path(str(Path(__file__).with_name('import_hit_visuals.py')))['run'](argv, globals())
+
+
+class ImportHitFeedbackTool:
+    @staticmethod
+    def run(argv):
+        import runpy
+        from pathlib import Path
+        runpy.run_path(str(Path(__file__).with_name('import_hit_feedback.py')))['run'](argv, globals())
+
+
 SUBCOMMANDS = {
+    "import-hit-feedback": ImportHitFeedbackTool,
+    "import-hit-visuals": ImportHitVisualsTool,
+    "import-normal-attacks": ImportNormalAttacksTool,
+    "audit-normal-attacks": AuditNormalAttacksTool,
+    "import-tooltips": ImportTooltipsTool,
+    "import-goblin": ImportGoblinTool,
+    "import-buff-cast-ui": ImportBuffCastUITool,
+    "import-male-object-collisions": ImportMaleObjectCollisionsTool,
+    "import-basic-collisions": ImportBasicCollisionsTool,
+    "audit-basic-skill-collisions": AuditBasicSkillCollisionsTool,
+    "import-female-basic-presentation": ImportFemaleBasicPresentationTool,
     "import-training-room": ImportTrainingRoomTool,
     "import-npc-interactions": ImportNpcInteractionsTool,
     "import-male-basic-assets": ImportMaleBasicAssetsTool,
@@ -5434,6 +5550,13 @@ SUBCOMMANDS = {
 
 EPILOG = """子命令分组与参数速查（来源: tools/dnf/ 20 个 Python 脚本机械合并）:
   【提取类】
+    import-male-object-collisions --client-root <86目录> [--write]
+    import-buff-cast-ui --client-root <86目录> [--write]
+                                            男鬼基础独立OBJ/ATK/ANI判定与职业分支元数据
+    import-basic-collisions --client-root <86目录> [--write]
+                                            首批基础/common身体和真实职业武器盒；默认预览
+    audit-basic-skill-collisions --client-root <86目录> [--output .tmp/...json]
+                                            三角色基础/common主动盒来源审计，不导入或启用判定
     import-training-room                    仅86修炼道场6000：原始地图/通行格/沙包数据及同源NPK；不重烘场景
     chr-parser                              冒烟自检（无参数）
     extract-chr                             .chr → 明文缓存+JSON（需 pvfUtility localhost:27000）

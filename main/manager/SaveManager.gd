@@ -7,12 +7,16 @@ extends Node
 
 const SAVE_PATH: String = "user://savedata.tres"
 const TOWN_SAVE_PATH := "user://character_towns.json"
+const CHARACTER_SAVE_PATH := "user://current_character.json"
 const TownArrival := preload("res://common/TownArrival.gd")
 
 var _character_towns: Dictionary = {}
 var _town_rooms: Dictionary = {}
 var _town_save_path := TOWN_SAVE_PATH
 var _town_persistence_enabled := true
+var _character_save_path := CHARACTER_SAVE_PATH
+var _character_persistence_enabled := false
+var _last_character_id := ""
 
 
 func _ready() -> void:
@@ -20,6 +24,36 @@ func _ready() -> void:
 	_town_persistence_enabled = not OS.get_cmdline_args().has("--script")
 	if _town_persistence_enabled:
 		load_character_towns()
+		load_current_character()
+
+
+func _valid_character(cid: String) -> bool:
+	for entry: Dictionary in ConfigStore.read_dict("res://config/selectable_characters.json").get("characters", []):
+		if str(entry.get("id", "")) == cid and bool(entry.get("available", false)):
+			return not str(entry.get("target_scene", "")).is_empty() or not str(entry.get("scene", "")).is_empty()
+	return false
+
+
+func load_current_character(path: String = CHARACTER_SAVE_PATH) -> void:
+	_character_save_path = path
+	_character_persistence_enabled = true
+	var data := ConfigStore.read_dict_optional(path)
+	var cid: Variant = data.get("character_id", "")
+	_last_character_id = cid if cid is String and _valid_character(cid) else ""
+	if not _last_character_id.is_empty():
+		get_tree().root.get_node("Global").current_character_id = _last_character_id
+
+
+func remember_current_character(cid: String) -> void:
+	if not _character_persistence_enabled or cid == _last_character_id or not _valid_character(cid):
+		return
+	_last_character_id = cid
+	_save_current_character()
+
+
+func _save_current_character() -> void:
+	if _character_persistence_enabled and not _last_character_id.is_empty():
+		ConfigStore.write_json(_character_save_path, {"version":1, "character_id":_last_character_id})
 
 
 func load_character_towns(path: String = TOWN_SAVE_PATH) -> void:
@@ -77,6 +111,7 @@ func _save_character_towns() -> void:
 
 func _exit_tree() -> void:
 	_save_character_towns()
+	_save_current_character()
 
 
 func save(data: SaveData) -> void:

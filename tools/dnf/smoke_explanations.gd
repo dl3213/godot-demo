@@ -1,0 +1,169 @@
+extends SceneTree
+const Data := preload("res://main/ui/dnf/ExplanationData.gd")
+const Tips := preload("res://main/ui/dnf/ExplanationTooltip.gd")
+var fails := 0
+var hud: Node
+var tooltip: Node
+func _initialize() -> void: call_deferred("run")
+func check(ok: bool, message: String) -> void:
+	if not ok: fails += 1; print("FAIL ",message)
+func frames(count: int = 3) -> void:
+	for i in count: await process_frame
+func hover(control: Control) -> void:
+	var event := InputEventMouseMotion.new()
+	event.position = control.get_global_rect().get_center()
+	event.global_position = event.position
+	root.push_input(event,true)
+	await frames(16)
+func capture(name: String) -> void:
+	if DisplayServer.get_name() == "headless": return
+	await RenderingServer.frame_post_draw
+	root.get_texture().get_image().save_png("res://.tmp/tooltips/"+name+".png")
+func command_lock(player: BasePlayerCharacter, role: String) -> void:
+	check(not player.is_skill_command_enabled(),"commands locked globally "+role)
+	var before_mp := player.stats.mp
+	for key: String in player._get_skills_json():
+		check(not player.is_skill_command_enabled(key),"every skill command locked")
+		var info := Data.skill(player,key)
+		check(not info.body.contains("<null>") and not info.body.contains("<int>") and not info.body.contains("<float"),"all descriptions are safe to render "+key)
+	player._change_state(player.State.Stay)
+	Input.action_press("skill_z")
+	player._handle_input()
+	check(player.current_state == player.State.Stay and player.current_skill_data == null,"default Z no longer casts")
+	Input.action_release("skill_z")
+	await frames()
+	for ending: String in ["Z","X","Space"]:
+		check(not player._try_cast_by_command(ending),"command dispatcher rejects "+ending)
+	Input.action_press("down")
+	Input.action_press("jump")
+	player._handle_input()
+	check(player.is_jumping and not player.is_backstepping,"C still jumps, down+C cannot hand cast backstep")
+	Input.action_release("down")
+	Input.action_release("jump")
+	player.is_jumping = false
+	player.jump_z = 0.0
+	player._change_state(player.State.Stay)
+	await frames()
+	Input.action_press("attack")
+	player._handle_input()
+	check(player.current_state in player._get_attack_states(),"X still starts normal attack")
+	Input.action_release("attack")
+	player._change_state(player.State.Stay)
+	await frames()
+	var bar: Node = hud.get_node("SkillBar")
+	var backstep := player._backstep_skill_key()
+	check(player.assign_hotbar_skill("skill_q",backstep),"shared active skill can still bind "+role)
+	bar.trigger_slot("skill_q")
+	check(player.is_backstepping,"hotbar cast remains enabled "+role)
+	check(player.stats.mp <= before_mp,"manual lock does not grant extra resources")
+func run() -> void:
+	root.size = Vector2i(1119,600)
+	hud = root.get_node("GameHUD")
+	tooltip = hud.get_node("ExplanationTooltip")
+	var db := Data.database()
+	check(db.items.size() == 199 and db.skills.size() == 733,"current three-role native metadata imported")
+	var world := Node2D.new()
+	root.add_child(world)
+	current_scene = world
+	var backdrop := ColorRect.new()
+	backdrop.color = Color(0.21,0.28,0.24)
+	backdrop.size = Vector2(1119,600)
+	backdrop.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	world.add_child(backdrop)
+	for role: String in ["GhostKnight_male","GhostKnight_female","Gunner_female"]:
+		var player: BasePlayerCharacter = load("res://main/player/"+role+"/"+role+".tscn").instantiate()
+		world.add_child(player)
+		await frames(50)
+		player.set_process(false)
+		hud.bind_player(player)
+		var hp := player.stats.hp
+		var mp := player.stats.mp
+		var inventory: DnfInventoryWindow = player.find_child("DnfInventory",true,false)
+		check(inventory != null,"inventory exists "+role)
+		if inventory == null: continue
+		inventory.show()
+		inventory.position = Vector2(80,30)
+		inventory._switch_weapon(0)
+		await frames()
+		var slot: Control = inventory.get_node("BagGrid").get_child(0)
+		check(not slot.get("item").is_empty(),"weapon row populated "+role)
+		await hover(slot)
+		check(tooltip.panel.visible,"actual inventory hover opens rich explanation "+role)
+		check(tooltip.panel.get_global_rect().end.x <= 1119 and tooltip.panel.get_global_rect().end.y <= 600,"tooltip clamps to viewport "+role)
+		check(not str(tooltip.get("_payload").get("body", "")).is_empty(),"native item body shown "+role)
+		await capture(role+"_item")
+		var worn: Control = inventory.get_node("Equipment/Weapon")
+		await hover(worn)
+		check(tooltip.panel.visible,"equipped weapon has same rich explanation")
+		inventory.hide()
+		await frames()
+		check(not tooltip.panel.visible,"closing inventory clears explanation")
+		var profile: UserInfoWindow = player.get_node("EquipmentUI/UserInfo")
+		profile.show()
+		profile.position = Vector2(650,20)
+		await frames()
+		await hover(profile.get_node("Character/Weapon"))
+		check(tooltip.panel.visible,"personal info equipped weapon shares explanation")
+		profile.hide()
+		var skills: Dictionary = player._get_skills_json()
+		var key: String = "skill/swordman/gorecross.skl" if role == "GhostKnight_male" else "skill/atswordman/gorecross.skl" if role == "GhostKnight_female" else "skill/atgunner/flamethrower.skl"
+		var info := Data.skill(player,key)
+		check(info.title.contains("Lv1"),"explicit reference level")
+		check(not info.body.contains("<int>") and not info.body.contains("<float"),"no unexpanded placeholders")
+		check(info.body.contains("操作指令") and info.body.contains("冷却时间"),"skill source command and cooldown")
+		check(info.body.contains("已锁定"),"description marks native command locked")
+		if role == "GhostKnight_male":
+			check(info.body.contains("90%") and info.body.contains("149% + 35"),"dungeon first level row chosen, not PvP table")
+		var button: Button = load("res://main/ui/dnf/SkillIcon.tscn").instantiate()
+		button.position = Vector2(1060,540)
+		button.configure(player,key,null,false,"test")
+		hud.get_node("SkillBar").add_child(button)
+		# Root位置固定到右下角，验证灰色技能和边缘回摆。
+		button.global_position = Vector2(1060,540)
+		await frames()
+		await hover(button)
+		check(tooltip.panel.visible and button.disabled,"disabled skill still shows full hover explanation")
+		check(tooltip.panel.position.x < button.global_position.x,"right edge moves tooltip to left")
+		await capture(role+"_skill")
+		var scroll: ScrollContainer = tooltip.get_node("Panel/Content/BodyScroll")
+		var wheel := InputEventMouseButton.new()
+		wheel.position = button.get_global_rect().get_center()
+		wheel.button_index = MOUSE_BUTTON_WHEEL_DOWN
+		wheel.pressed = true
+		root.push_input(wheel,true)
+		await frames()
+		check(scroll.scroll_vertical > 0 or scroll.get_v_scroll_bar().max_value <= scroll.size.y,"long text remains scrollable")
+		if role == "GhostKnight_male":
+			var previous_scale_size := root.content_scale_size
+			root.content_scale_size = Vector2i(400,300)
+			root.size = Vector2i(400,300)
+			button.global_position = Vector2(350,245)
+			await frames()
+			await hover(button)
+			var bounds: Rect2 = tooltip.panel.get_global_rect()
+			check(bounds.position.x >= 0 and bounds.position.y >= 0 and bounds.end.x <= 400 and bounds.end.y <= 300,"small viewport clamps full panel")
+			check(tooltip.get_node("Panel/Content/More").visible,"overflow advertises wheel scrolling")
+			wheel.position = button.get_global_rect().get_center()
+			root.push_input(wheel,true)
+			await frames()
+			check(scroll.scroll_vertical > 0,"overflow body actually scrolls")
+			root.size = Vector2i(1119,600)
+			root.content_scale_size = previous_scale_size
+			await frames()
+		button.hide()
+		await frames()
+		check(not tooltip.panel.visible,"hidden source dismisses explanation")
+		button.queue_free()
+		check(player.stats.hp == hp and player.stats.mp == mp,"description never consumes resources")
+		await command_lock(player,role)
+		hud.clear_player()
+		player.queue_free()
+		await frames()
+		check(tooltip.source_control() == null and not tooltip.panel.visible,"character exit clears weak source")
+	check(Data.escape("[color=red]X[/color]").begins_with("[lb]color"),"PVF text cannot inject BBCode")
+	var unknown := Data.item(null,{"name":"旧物品","equ_path":"missing.equ"})
+	check(unknown.body.contains("未提供") and not unknown.body.contains("普通"),"missing source never invents item stats or rarity")
+	world.queue_free()
+	await frames()
+	print("EXPLANATIONS DONE fail=",fails)
+	quit(0 if fails == 0 else 1)

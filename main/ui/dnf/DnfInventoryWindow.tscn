@@ -19,7 +19,7 @@ anchor_bottom = 0.5
 offset_left = -127.0
 offset_top = -257.0
 offset_right = 127.0
-offset_bottom = 229.0
+offset_bottom = 251.0
 grow_horizontal = 2
 grow_vertical = 2
 mouse_filter = 0
@@ -32,7 +32,7 @@ layout_mode = 0
 offset_left = 0.0
 offset_top = 26.0
 offset_right = 254.0
-offset_bottom = 486.0
+offset_bottom = 508.0
 
 mouse_filter = 2
 
@@ -79,7 +79,7 @@ layout_mode = 0
 offset_left = 0.0
 offset_top = 10.0
 offset_right = 10.0
-offset_bottom = 450.0
+offset_bottom = 472.0
 
 mouse_filter = 2
 texture = null
@@ -91,7 +91,7 @@ layout_mode = 0
 offset_left = 10.0
 offset_top = 10.0
 offset_right = 244.0
-offset_bottom = 450.0
+offset_bottom = 472.0
 
 mouse_filter = 2
 texture = null
@@ -103,7 +103,7 @@ layout_mode = 0
 offset_left = 244.0
 offset_top = 10.0
 offset_right = 254.0
-offset_bottom = 450.0
+offset_bottom = 472.0
 
 mouse_filter = 2
 texture = null
@@ -113,9 +113,9 @@ expand_mode = 1
 
 layout_mode = 0
 offset_left = 0.0
-offset_top = 450.0
+offset_top = 472.0
 offset_right = 10.0
-offset_bottom = 460.0
+offset_bottom = 482.0
 
 mouse_filter = 2
 texture = null
@@ -125,9 +125,9 @@ expand_mode = 1
 
 layout_mode = 0
 offset_left = 10.0
-offset_top = 450.0
+offset_top = 472.0
 offset_right = 244.0
-offset_bottom = 460.0
+offset_bottom = 482.0
 
 mouse_filter = 2
 texture = null
@@ -137,9 +137,9 @@ expand_mode = 1
 
 layout_mode = 0
 offset_left = 244.0
-offset_top = 450.0
+offset_top = 472.0
 offset_right = 254.0
-offset_bottom = 460.0
+offset_bottom = 482.0
 
 mouse_filter = 2
 texture = null
@@ -807,9 +807,9 @@ toggle_mode = true
 
 layout_mode = 0
 offset_left = 7.0
-offset_top = 232.0
+offset_top = 254.0
 offset_right = 247.0
-offset_bottom = 412.0
+offset_bottom = 434.0
 
 mouse_filter = 1
 theme_override_constants/h_separation = 0
@@ -1012,9 +1012,9 @@ layout_mode = 2
 
 layout_mode = 0
 offset_left = 4.0
-offset_top = 416.0
+offset_top = 438.0
 offset_right = 250.0
-offset_bottom = 482.0
+offset_bottom = 504.0
 
 mouse_filter = 2
 
@@ -1196,3 +1196,145 @@ theme_override_colors/font_color = Color(0.85, 0.81, 0.66, 1)
 vertical_alignment = 1
 horizontal_alignment = 2
 tooltip_text = "货币数据尚未接入"
+
+[node name="WeaponTabs" type="Control" parent="."]
+layout_mode = 0
+offset_left = 6.0
+offset_top = 232.0
+offset_right = 248.0
+offset_bottom = 252.0
+mouse_filter = 2
+
+[node name="Tab0" type="Button" parent="WeaponTabs"]
+
+layout_mode = 0
+offset_left = 0.0
+offset_top = 0.0
+offset_right = 48.0
+offset_bottom = 20.0
+
+focus_mode = 0
+theme_override_font_sizes/font_size = 12
+theme_override_colors/font_color = Color(0.69, 0.65, 0.51, 1)
+theme_override_colors/font_pressed_color = Color(1, 0.89, 0.65, 1)
+theme_override_colors/font_hover_color = Color(1, 0.93, 0.75, 1)
+theme_override_styles/normal = null
+theme_override_styles/hover = null
+theme_override_styles/pressed = null
+theme_override_styles/hover_pressed = null
+text = "短剑"
+toggle_mode = true
+
+
+[node name="Tab1" type="Button" parent="WeaponTabs"]
+
+layout_mode = 0
+offset_left = 48.0
+offset_top = 0.0
+offset_right = 96.0
+offset_bottom = 20.0
+
+focus_mode = 0
+theme_override_font_sizes/font_size = 12
+theme_override_colors/font_color = Color(0.69, 0.65, 0.51, 1)
+theme_override_colors/font_pressed_color = Color(1, 0.89, 0.65, 1)
+theme_override_colors/font_hover_color = Color(1, 0.93, 0.75, 1)
+theme_override_styles/normal = null
+theme_override_styles/hover = null
+theme_override_styles/pressed = null
+theme_override_styles/hover_pressed = null
+text = "太刀"
+toggle_mode = true
+
+
+[node name="Tab2" type="Button" parent="WeaponTabs"]
+
+layout_mode = 0
+offset_left = 96.0
+offset_top = 0.0
+offset_right = 144.0
+offset_bottom = 20.0
+
+focus_mode = 0
+theme_override_font_sizes/font_size = 12
+theme_override_colors/font_color = Color(0.69, 0.65, 0.51, 1)
+theme_override_colors/font_pressed_color = Color(1, 0.89, 0.65, 1)
+theme_override_colors/font_hover_color = Color(1, 0.93, 0.75, 1)
+theme_override_styles/normal = null
+theme_override_styles/hover = null
+theme_override_styles/pressed = null
+theme_override_styles/hover_pressed = null
+text = "钝器"
+toggle_mode = true
+
+
+[node name="Tab3" type="Button" parent="WeaponTabs"]
+
+layout_mode = 0
+offset_left = 144.0
+offset_top = 0.0
+offset_right = 192.0
+offset_bottom = 20.0
+
+focus_mode = 0
+theme_override_font_sizes/font_size = 12
+theme_override_colors/font_color = Color(0.69, 0.65, 0.51, 1)
+theme_override_colors/font_pressed_color = Color(1, 0.89, 0.65, 1)
+theme_override_colors/font_hover_color = Color(1, 0.93, 0.75, 1)
+theme_override_styles/normal = null
+theme_override_styles/hover = null
+theme_override_styles/pressed = null
+theme_override_styles/hover_pressed = null
+text = "巨剑"
+toggle_mode = true
+
+
+[node name="Tab4" type="Button" parent="WeaponTabs"]
+
+layout_mode = 0
+offset_left = 192.0
+offset_top = 0.0
+offset_right = 240.0
+offset_bottom = 20.0
+
+focus_mode = 0
+theme_override_font_sizes/font_size = 12
+theme_override_colors/font_color = Color(0.69, 0.65, 0.51, 1)
+theme_override_colors/font_pressed_color = Color(1, 0.89, 0.65, 1)
+theme_override_colors/font_hover_color = Color(1, 0.93, 0.75, 1)
+theme_override_styles/normal = null
+theme_override_styles/hover = null
+theme_override_styles/pressed = null
+theme_override_styles/hover_pressed = null
+text = "光剑"
+toggle_mode = true
+
+
+[node name="Presets" type="Control" parent="."]
+visible = false
+layout_mode = 0
+offset_left = 7.0
+offset_top = 232.0
+offset_right = 247.0
+offset_bottom = 434.0
+mouse_filter = 2
+
+[node name="List" type="ItemList" parent="Presets"]
+layout_mode = 0
+offset_right = 240.0
+offset_bottom = 174.0
+theme_override_font_sizes/font_size = 14
+allow_reselect = true
+
+[node name="Apply" type="Button" parent="Presets"]
+layout_mode = 0
+offset_left = 150.0
+offset_top = 178.0
+offset_right = 240.0
+offset_bottom = 200.0
+theme_override_font_sizes/font_size = 12
+theme_override_styles/normal = null
+theme_override_styles/hover = null
+theme_override_styles/pressed = null
+text = "穿戴预设"
+disabled = true

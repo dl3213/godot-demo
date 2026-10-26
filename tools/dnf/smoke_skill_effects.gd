@@ -153,7 +153,7 @@ func run() -> void:
 		for key: String in skills:
 			# 条件基础技能由smoke_male_basic_skills实际模拟地面/空中/倒地及连段；
 			# 本门禁上方仍逐帧对拍它们的全部轨道，不能按统一Stay施放模型误测。
-			if bool(skills[key].get("native_basic_presentation", false)):
+			if bool(skills[key].get("native_basic_presentation", false)) or bool(skills[key].get("native_female_basic_presentation", false)):
 				continue
 			if not skills[key].get("effect", {}).has("native_timeline"):
 				var names: Array = skills[key].get("animation", [])

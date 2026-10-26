@@ -1,6 +1,7 @@
 @tool
 class_name UserInfoWindow
 extends Control
+const Explanation := preload("res://main/ui/dnf/ExplanationTooltip.gd")
 ## 原生个人信息窗：静态节点，共享装备预览；属性只从玩家API读取。
 const TAB_PAGES := ["Character", "FashionPet", "Proficiency"]
 const FASHION_PARTS := ["hair", "cap", "face", "neck", "coat", "skin", "belt", "pants", "shoes"]
@@ -104,7 +105,7 @@ func _refresh_equipment() -> void:
 		var slot := get_node(path) as Control
 		var item: Dictionary = config.get(part, {})
 		slot.get_node("Icon").texture = EquipIconLoader.make_icon_auto(base,item) if not item.is_empty() else null
-		slot.tooltip_text = str(item.get("name", "空槽"))
+		Explanation.bind_item(slot,_player,item)
 
 func _on_resource_changed(_old: float, _value: float, _maximum: float) -> void:
 	_refresh_vitals()

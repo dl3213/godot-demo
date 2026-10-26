@@ -42,6 +42,9 @@ func setup(p_shooter: Node2D, p_direction: Vector2, p_speed: float, p_range: flo
 
 func _ready() -> void:
 	super()  # HitBox: body_entered -> _on_body_entered（伤害判定）
+	segment_ledger = true
+	set_attack_segment(true, "bullet")
+	hit_resolved.connect(_on_resolved_contact)
 	collision_layer = CombatLayers.PLAYER_ATTACK   # 玩家攻击层（与 AttackHitBox 一致）
 	collision_mask = CombatLayers.ENEMY_HURT   # 敌人受击层
 	monitoring = true
@@ -133,8 +136,13 @@ func _physics_process(delta: float) -> void:
 func _on_area_entered(area: Area2D) -> void:
 	if area is HurtBox:
 		CombatLog.hit(self, area, "(位移 %d)" % int(_traveled))
-		hit_landed.emit(area, damage)
+		# Area两侧信号先后不固定；统一经受击侧账本，只有实际接受命中才回发一次。
+		area.receive_hit(self)
 		_despawn("命中")
+
+func _on_resolved_contact(_target: Node, _amount: float, _feedback: Dictionary) -> void:
+	# 受击侧可能比本弹Area信号先执行；首次真实结算即标记销毁，后续目标不再接旧事件。
+	_despawn("已结算命中")
 
 
 ## 物理体直接命中（备用路径：body 层与 mask 匹配时，super 已结算伤害）

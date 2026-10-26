@@ -1,4 +1,4 @@
-[gd_scene load_steps=8 format=3]
+[gd_scene load_steps=9 format=3]
 
 [ext_resource type="Script" path="res://main/enemy/Goblin/Goblin.gd" id="1"]
 [ext_resource type="Script" path="res://main/combat/HurtBox.gd" id="2"]
@@ -6,6 +6,8 @@
 [ext_resource type="Script" path="res://main/enemy/ai/AIStateMachine.gd" id="4"]
 
 [ext_resource type="Script" path="res://main/enemy/EnemyHitboxDebug.gd" id="5_enemydbg"]
+
+[ext_resource type="PackedScene" path="res://main/enemy/EnemyHealthBar.tscn" id="healthbar"]
 
 [sub_resource type="RectangleShape2D" id="body"]
 size = Vector2(32, 48)
@@ -30,11 +32,11 @@ position = Vector2(0, -24)
 shape = SubResource("body")
 
 [node name="HurtBox" type="Area2D" parent="."]
-invincible_time = 0.0
 z_index = -1
 collision_layer = 0
 collision_mask = 0
 script = ExtResource("2")
+invincible_time = 0.0
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="HurtBox"]
 position = Vector2(0, -24)
@@ -80,3 +82,5 @@ theme_override_font_sizes/font_size = 13
 text = ""
 horizontal_alignment = 1
 mouse_filter = 2
+
+[node name="HealthBar" parent="." instance=ExtResource("healthbar")]

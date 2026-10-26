@@ -9,8 +9,11 @@ signal damage_received(damage: float, knockback: Vector2)
 
 var _invincible: bool = false
 var _invincible_timer: Timer
+## 只在本次同步damage_received回调期间有效；嵌套命中恢复上层上下文。
+var current_hit_feedback: Dictionary = {}
 
 func _ready() -> void:
+	CombatImpact.prepare()
 	area_entered.connect(_on_area_entered)
 	_invincible_timer = Timer.new()
 	_invincible_timer.one_shot = true
@@ -19,20 +22,33 @@ func _ready() -> void:
 
 
 func _on_area_entered(area: Area2D) -> void:
-	CombatLog.hit(area, self, "[被无敌帧忽略]" if _invincible else "")
+	var hit_box := area as HitBox
+	if hit_box:
+		receive_hit(hit_box)
+
+
+func receive_hit(hit_box: HitBox) -> void:
 	if _invincible:
 		return
-	var hit_box := area as HitBox
-	if not hit_box:
-		CombatLog.line("对方不是 HitBox，忽略")
+	if not hit_box.accept_segment_hit(self):
 		return
+	if hit_box.contact_only:
+		hit_box.contact_detected.emit(self)
+		return
+	CombatLog.hit(hit_box, self)
 	CombatLog.line("结算：伤害 %s  击退 %s" % [str(hit_box.damage), str(hit_box.knockback)])
+	var previous := current_hit_feedback
+	var snapshot := hit_box.capture_feedback(self)
+	current_hit_feedback = snapshot
+	# 提前设保护，防同步回调重入；无敌和命中账本仍为独立机制。
+	if invincible_time > 0.0:
+		_invincible = true
+		_invincible_timer.start(invincible_time)
 	damage_received.emit(hit_box.damage, hit_box.knockback)
+	CombatImpact.emit_hit(self, snapshot)
+	hit_box.hit_resolved.emit(self, hit_box.damage, snapshot)
 	hit_box.hit_landed.emit(self, hit_box.damage)  # 通知攻击方：命中成功（攻击方据此播命中音效/特效）
-	if invincible_time <= 0.0:
-		return  # 无无敌帧：下一次命中立即生效
-	_invincible = true
-	_invincible_timer.start(invincible_time)
+	current_hit_feedback = previous
 
 func _on_invincible_timeout() -> void:
 	_invincible = false

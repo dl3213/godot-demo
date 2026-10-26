@@ -39,6 +39,9 @@ func _ready() -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed and not event.echo and event.keycode == TOGGLE_KEY:
 		visible = not visible
+		var ch := get_parent() as BasePlayerCharacter
+		if ch != null and ch.box_painter != null:
+			ch.box_painter.visible = visible  # 仅Canvas显示，不改变攻击许可/形状或命中。
 
 
 func _process(_delta: float) -> void:

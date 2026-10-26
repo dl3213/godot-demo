@@ -10,6 +10,11 @@ class InventoryProxy extends Node:
 	func equip_item_from_bag(part: String, id: String) -> void:
 		calls += 1
 		source.call("switch_equip_part", part, id)
+	func get_equipment_presets() -> Dictionary: return source.get_equipment_presets()
+	func get_equipment_preset_error(name: String) -> String: return source.get_equipment_preset_error(name)
+	func apply_equipment_preset(name: String) -> bool:
+		calls += 1
+		return source.apply_equipment_preset(name, false)
 
 var fails := 0
 func _initialize() -> void: call_deferred("run")
@@ -56,6 +61,14 @@ func run() -> void:
 			window.get_node("Categories/Tab0").pressed.emit()
 			check(window.get_node("BagGrid").get_child_count() == 48,"48 static cells")
 			if tab == 2: check(window.get("_items").is_empty(),"no fabricated pets")
+			if tab == 0:
+				check(window.get("_items").is_empty(), "equipment category excludes weapons")
+				for weapon_tab in 5:
+					window.get_node("WeaponTabs/Tab%d" % weapon_tab).pressed.emit()
+					var wanted: String = window.call("_weapon_categories")[weapon_tab][1]
+					for item: Dictionary in window.get("_items"):
+						check(str(item.equ_path).contains("weapon/" + wanted + "/"), "weapon category filters source EQU")
+				check(window.get_node("BagGrid").position.y >= window.get_node("WeaponTabs").get_rect().end.y,"weapon row does not overlap bag")
 			if tab == 1:
 				var items: Array = window.get("_items")
 				check(not items.is_empty(), "fashion library available")
@@ -82,6 +95,7 @@ func run() -> void:
 		window.call("setup", proxy)
 		for tab in [0, 1]:
 			window.get_node("Tabs/Tab%d" % tab).pressed.emit()
+			if tab == 0: window.get_node("WeaponTabs/Tab0").pressed.emit()
 			var item: Dictionary = window.get("_items")[0].duplicate()
 			var part: String = item.part
 			var config: Dictionary = player.get("_equipment_config")
@@ -92,6 +106,43 @@ func run() -> void:
 			player.call("switch_equip_part", part, old_id)
 			window.call("refresh")
 		check(proxy.calls == 2,"right-click routed once per item")
+		var old_config: Dictionary = player.get("_equipment_config").duplicate(true)
+		var old_weapon: Dictionary = old_config.get("weapon", {}).duplicate(true)
+		window.get_node("Categories/Tab2").pressed.emit()
+		var presets: Dictionary = player.get_equipment_presets()
+		check(window.get("_preset_names") == presets.keys(), "preset names come from current role JSON")
+		check(window.get_node("Presets").visible and not window.get_node("BagGrid").visible, "preset list replaces item grid")
+		check(not presets.is_empty(), "role provides preset options")
+		var usable := -1
+		for i in presets.size():
+			var name: String = presets.keys()[i]
+			if player.get_equipment_preset_error(name).is_empty():
+				if usable < 0: usable = i
+			else:
+				var unchanged: Dictionary = player.get("_equipment_config").duplicate(true)
+				window.get_node("Presets/List").select(i)
+				window.call("_select_preset", i)
+				check(window.get_node("Presets/Apply").disabled, "missing preset asset disables apply")
+				check(not player.apply_equipment_preset(name, false) and player.get("_equipment_config") == unchanged, "missing preset asset cannot leave partial invisible outfit")
+		check(usable >= 0, "at least one complete preset available")
+		if usable < 0: usable = 0
+		window.get_node("Presets/List").select(usable)
+		window.call("_select_preset", usable)
+		window.get_node("Presets/Apply").pressed.emit()
+		if DisplayServer.get_name() != "headless":
+			await RenderingServer.frame_post_draw
+			root.get_texture().get_image().save_png("res://.tmp/inventory/%s_presets.png" % char)
+		check(proxy.calls == 3, "preset button routes once")
+		check(player.get("_equipment_config").get("weapon", {}) == old_weapon, "fashion preset preserves chosen weapon")
+		var preset: Dictionary = presets.values()[usable]
+		for part: String in ["skin", "hair", "cap", "face", "neck", "coat", "belt", "pants", "shoes"]:
+			check(str(player.get("_equipment_config").get(part, {}).get("id", "")) == str(preset.get(part, "")), "full preset applies or clears " + part)
+		check(not player.apply_equipment_preset("__missing_preset__", false), "unknown preset rejected")
+		player.set("_equipment_config",old_config)
+		player.get("_equip_layer_coords").clear()
+		player.get("_equip_layer_textures").clear()
+		player.call("_rebuild_equip_nodes")
+		player.call("_load_equipment_data")
 		check(ConfigStore.read_text(json_path).sha256_text() == before,"smoke does not write role equipment")
 		window.call("setup", player)
 		proxy.queue_free()

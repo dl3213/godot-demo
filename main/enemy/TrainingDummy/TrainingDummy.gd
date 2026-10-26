@@ -43,8 +43,9 @@ func _on_hurtbox_damage_received(damage: float, _knockback: Vector2) -> void:
 	take_damage(damage)
 
 func take_damage(_amount: float, _source = null) -> void:
-	apply_hitstop(HITSTOP_VICTIM_MS)
-	_play_hit_sfx()
+	var incoming: Dictionary = hurt_box.current_hit_feedback
+	apply_hitstop(HitFeedback.stop_ms(incoming, true, HITSTOP_VICTIM_MS))
+	if not bool(incoming.get("native", false)): _play_hit_sfx()
 	_flash_hurt()
 	animated_sprite.play("damage")
 	_sync_frame()

@@ -30,6 +30,9 @@ func attack_clock(player: Node2D, role: String) -> void:
 		player.call("_change_state", player.State.Attack1)
 		var anim: StringName = sprite.animation
 		var count: int = sprite.sprite_frames.get_frame_count(anim)
+		if role == "Gunner_female":
+			# STATE8抵达拔枪末控制帧即转射击，不能将10000ms hold当普通帧等待。
+			count -= 1
 		var lengths: Array[float] = []
 		var total: float = 0.0
 		for i in count:
@@ -142,7 +145,11 @@ func jump_action(player: Node2D, role: String) -> void:
 	player.call("_advance_normal_jump", 0.5)
 	player.call("_change_state", player.State.JumpAttack)
 	player.call("_advance_normal_jump", 0.18)
-	player.call("_on_anim_finished", player.State.JumpAttack)
+	if role == "Gunner_female":
+		# 空射现在是Ready/等待/Shoot/End，推进真实阶段而不是伪造一次结束信号。
+		player.call("_advance_body_animation", 0.7)
+	else:
+		player.call("_on_anim_finished", player.State.JumpAttack)
 	check(player.get("current_state") == player.State.Jump and sprite.frame >= int(clip.jump_phases.fall), "air attack returns to current fall phase")
 	player.call("_advance_normal_jump", 2.0)
 	check(not player.get("is_jumping"), "air attack still lands")

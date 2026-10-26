@@ -542,12 +542,23 @@ func attack_frames_rects(a: String) -> Array:
 
 
 ## 武器条目 id → 该条目 `.equ` 声明的武器动画模型目录（攻击盒 JSON 的 `weapon_item`）
-func dirs_for_weapon_item(item_id: String) -> PackedStringArray:
+func dirs_for_weapon_item(item_id: String, animation: String = "") -> PackedStringArray:
 	var out := PackedStringArray()
 	if item_id.is_empty():
 		return out
 	_ensure_atk()
 	var wi: Variant = _atk_data.get("weapon_item")
+	var normal: Dictionary = _atk_data.get("normal_collision", {})
+	if animation in normal.get("aliases", []):
+		for model: Variant in normal.get("weapon_item", {}).get(item_id, []):
+			out.append(str(model))
+		return out
+	# 基础技能按EQU真实职业块选择模型；缺绑定时不套男角色目录。
+	var basic: Dictionary = _atk_data.get("basic_collision", {})
+	if animation in basic.get("aliases", []):
+		for model: Variant in basic.get("weapon_item", {}).get(item_id, []):
+			out.append(str(model))
+		return out
 	if not (wi is Dictionary):
 		return out
 	var dirs: Variant = (wi as Dictionary).get(item_id)
@@ -580,7 +591,22 @@ func set_weapon_dirs(dirs: PackedStringArray) -> void:
 func apply_attack_state(active: bool, fallback: Rect2 = Rect2()) -> void:
 	attack_active = active
 	attack_fallback = fallback
-	sync_shapes()
+	_push_groups()  # 技能许可在身体换帧回调后更新，立即刷新，避免显示滞后一帧。
+
+
+## 运行期画实际启用的矩形形状，逐盒保留间隙；编辑器仍可查看原始ANI数据。
+func active_attack_rects() -> Array[Rect2]:
+	var result: Array[Rect2] = []
+	var area := area_of("attack")
+	var canvas := get_node_or_null("AttackBoxes") as Node2D
+	if area == null or canvas == null:
+		return result
+	for node: Node in area.get_children():
+		if node is CollisionShape2D and not node.disabled and node.shape is RectangleShape2D:
+			var size: Vector2 = node.shape.size
+			var transform: Transform2D = canvas.global_transform.affine_inverse() * node.global_transform
+			result.append(transform * Rect2(-size * 0.5, size))
+	return result
 
 
 ## 把本帧的盒写进各组判定区的形状（本类是这些形状的**唯一写入者**）。
@@ -720,44 +746,25 @@ func _push_groups() -> void:
 	# ① 身体攻击盒 ∪ 武器盒 → AttackBoxes（画出的并集框与判定形状一致）
 	var atk_items: Array = []
 	if enabled and show_attack_boxes:
-		var raw := attack_boxes_raw(a, f)
-		raw.append_array(weapon_boxes_raw(a, f))
-		if compare_all_semantics:
-			# 考古对照：把**旧的 C1..C5**（= mode 1..5）五种读法各画 1 个并集框
-			var parts: Array[String] = []
-			for i in range(SEMANTIC_COLORS.size()):
-				var mode := i + 1
-				var u := _union(placed_boxes(raw, mode, facing, delta))
-				if u.size.x <= 0.0 or u.size.y <= 0.0:
-					continue
-				var col: Color = SEMANTIC_COLORS[i]
-				atk_items.append(_item(u, Color(col.r, col.g, col.b, 0.08), col))
-				parts.append("%s %.0fx%.0f@(%.0f,%.0f)" % [SEMANTIC_NAMES[i], u.size.x, u.size.y,
-					u.position.x, u.position.y])
+		if not Engine.is_editor_hint() and live:
+			# 与普攻共用实际HitArea；不显示未启用的抓取探测/预览盒。
+			for rect: Rect2 in active_attack_rects():
+				atk_items.append(_item(rect, Color(AUTHORITATIVE_COLOR, 0.22), AUTHORITATIVE_COLOR))
 				n_atk += 1
-			if raw.is_empty():
-				_diag("%s f%d 身体攻击盒无数据（对照模式无可画）" % [a, f])
-			elif not parts.is_empty():
-				_diag("%s f%d 旧候选: %s" % [a, f, " | ".join(parts)])
 		else:
-			var u2 := _union(placed_boxes(raw, attack_box_semantics, facing, delta))
-			var c2: Color = AUTHORITATIVE_COLOR if attack_box_semantics == 0 \
-				else SEMANTIC_COLORS[clampi(attack_box_semantics - 1, 0, SEMANTIC_COLORS.size() - 1)]
-			if u2.size.x > 0.0 and u2.size.y > 0.0:
-				atk_items.append(_item(u2, Color(c2.r, c2.g, c2.b, 0.22), c2))
-				n_atk += 1
+			_source_attack_items(a, f, facing, delta, atk_items)
+	n_atk = atk_items.size()
 	_push_group("attack", atk_items)
 
-	# ② 武器盒 → WeaponBoxes（逐盒，橙）
+	# ② 武器盒 → WeaponBoxes（逐盒，橙）；运行期只画生效帧。
 	var wpn_items: Array = []
-	if enabled and show_weapon_boxes:
+	if enabled and show_weapon_boxes and (Engine.is_editor_hint() or not live or attack_active):
 		for r: Rect2 in placed_boxes(weapon_boxes_raw(a, f), attack_box_semantics, facing, delta):
-			wpn_items.append(_item(r, Color(weapon_color.r, weapon_color.g, weapon_color.b, 0.18),
-				weapon_color))
+			wpn_items.append(_item(r, Color(weapon_color.r, weapon_color.g, weapon_color.b, 0.18), weapon_color))
 			n_wpn += 1
 	_push_group("weapon", wpn_items)
 
-	# ③ 受击盒 → DamageBoxes（逐盒，红；多盒逐个加深填充）
+	# ③ 受击盒 → DamageBoxes（逐盒，红）。
 	var dmg_items: Array = []
 	if enabled and show_damage_boxes:
 		var i := 0
@@ -769,9 +776,23 @@ func _push_groups() -> void:
 			n_dmg += 1
 	_push_group("damage", dmg_items)
 
-	_diag("推送 %s f%d 受击 %d / 攻击 %d / 武器 %d（dirs=%s）" % [
-		a, f, n_dmg, n_atk, n_wpn,
-		", ".join(weapon_dir_list()) if not weapon_dir_list().is_empty() else "无"])
+	_diag("推送 %s f%d 受击 %d / 攻击 %d / 武器 %d（dirs=%s）" % [a, f, n_dmg, n_atk, n_wpn, ", ".join(weapon_dir_list())])
+
+
+func _source_attack_items(a: String, f: int, facing: float, delta: Vector2, items: Array) -> void:
+	var raw := attack_boxes_raw(a, f)
+	raw.append_array(weapon_boxes_raw(a, f))
+	if compare_all_semantics:
+		for i in range(SEMANTIC_COLORS.size()):
+			var rect := _union(placed_boxes(raw, i + 1, facing, delta))
+			if rect.size.x > 0.0 and rect.size.y > 0.0:
+				var color: Color = SEMANTIC_COLORS[i]
+				items.append(_item(rect, Color(color, 0.08), color))
+	else:
+		var rect := _union(placed_boxes(raw, attack_box_semantics, facing, delta))
+		var color: Color = AUTHORITATIVE_COLOR if attack_box_semantics == 0 else SEMANTIC_COLORS[clampi(attack_box_semantics - 1, 0, SEMANTIC_COLORS.size() - 1)]
+		if rect.size.x > 0.0 and rect.size.y > 0.0:
+			items.append(_item(rect, Color(color, 0.22), color))
 
 
 ## 一条绘制项（BoxGroup 的 items 元素）

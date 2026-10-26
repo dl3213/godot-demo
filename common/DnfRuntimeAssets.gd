@@ -604,10 +604,7 @@ static func _opaque_pixels(im: Image) -> int:
 ## 任意 IMG 逻辑路径 → 解码帧表（与 `img_frames` 同构；按「候选包列表|路径」缓存，整张只解一次）。
 ## 查找顺序：① 规范包（`npk_name_for_img` 推出）② config `img_packs` 追加包（逐个试，第一个有该 IMG 的胜出）。
 ## use_cache=false：不写缓存（大 IMG / 用完即弃场景，如装备层——避免几十层 242 帧常驻内存）。
-static func img_frames_by_path(img_path: String, char_dir: String = "", use_cache: bool = true) -> Array:
-	var name := img_path.replace("\\", "/")
-	while name.begins_with("/"):
-		name = name.substr(1)
+static func _img_candidates(img_path: String, char_dir: String) -> Array:
 	var candidates: Array = []
 	var canonical := img_npk_path(img_path, char_dir)
 	if not canonical.is_empty():
@@ -616,6 +613,25 @@ static func img_frames_by_path(img_path: String, char_dir: String = "", use_cach
 		var pp := _extra_pack_path(p, char_dir)
 		if not pp.is_empty() and not candidates.has(pp):
 			candidates.append(pp)
+	return candidates
+
+
+## 只查当前启用包的目录，不解码贴图，也不自动启用归档备用包。
+static func has_img(img_path: String, char_dir: String) -> bool:
+	if img_path.is_empty(): return false
+	var name := img_path.replace("\\", "/").trim_prefix("/")
+	for path: String in _img_candidates(img_path, char_dir):
+		var reader := npk(path)
+		if reader != null and (reader.has(name) or not reader.find_by_suffix("/" + name.get_file()).is_empty()):
+			return true
+	return false
+
+
+static func img_frames_by_path(img_path: String, char_dir: String = "", use_cache: bool = true) -> Array:
+	var name := img_path.replace("\\", "/")
+	while name.begins_with("/"):
+		name = name.substr(1)
+	var candidates := _img_candidates(img_path, char_dir)
 	if candidates.is_empty():
 		return []
 	var fkey := "imgf|%s|%s" % [str(candidates), name]

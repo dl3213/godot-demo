@@ -3,6 +3,76 @@ class_name Gunner_female extends BasePlayerCharacter
 
 ## 来源标记：本角色出自哪条素材链（DNF 原版 = "dnf"；MUGEN 侧角色为 "mugen"）
 @export var from: String = "dnf"
+const BasicSkills := preload("res://main/player/FemaleBasicSkills.gd")
+var _basic_skills: BasicSkills
+const NormalAttack := preload("res://main/player/Gunner_female/GunnerNormalAttack.gd")
+var _normal_attack: NormalAttack
+const AirAttack := preload("res://main/player/Gunner_female/GunnerAirAttack.gd")
+var _air_attack: AirAttack
+
+func _advance_body_animation(delta: float) -> void:
+	if _air_attack != null and _air_attack.active:
+		_air_attack.advance(delta)
+	elif current_state == State.DashAttack and _body_can_advance():
+		var left: float = delta
+		while left > 0.000000001 and current_state == State.DashAttack and animated_sprite.is_playing():
+			var remaining: float = _body_clock.frame_seconds(animated_sprite,animated_sprite.frame) * (1.0-animated_sprite.frame_progress)
+			var step: float = minf(left,maxf(0.000000001,remaining))
+			# 原滑铲身体/攻击盒；位移先沿项目原Dash速度适配，不伪称原滑铲摩擦曲线。
+			var speed: float = absf(DnfSpeed.movement_velocity(Vector2.RIGHT,get_speed_raw("move speed"),true).x)
+			playable.move_native_horizontal(_facing_sign(),speed*step)
+			_body_clock.advance(animated_sprite,step,_body_can_advance)
+			left -= step
+		if left > 0.000000001: super._advance_body_animation(left)
+	elif _normal_attack != null and _normal_attack.active:
+		_normal_attack.advance(delta)
+	else:
+		super._advance_body_animation(delta)
+
+func _play_animation(state: State) -> void:
+	if _normal_attack != null and _normal_attack.active and state in _get_attack_states():
+		_normal_attack.play()
+		return
+	super._play_animation(state)
+
+func _animation_speed_scale(state: State, animation: String = "") -> float:
+	if _normal_attack != null and _normal_attack.active and state in _get_attack_states():
+		var rates: Dictionary = _normal_attack.rates()
+		if _normal_attack.phase in [0, 2]:
+			return float(rates.draw) / 1000.0
+		if _normal_attack.phase == 4:
+			return float(rates.reload) / 1000.0
+		return 1.0
+	return super._animation_speed_scale(state, animation)
+
+func _native_skill_active() -> bool:
+	return _basic_skills != null and _basic_skills.active
+
+func _process_native_skill(delta: float) -> bool:
+	return _basic_skills.process(delta) if _basic_skills != null else false
+
+func _try_cast_skill(skill: SkillData) -> void:
+	if _basic_skills != null and _basic_skills.begin(skill):
+		return
+	super._try_cast_skill(skill)
+
+func release_skill_key(skill_key: String) -> bool:
+	if _basic_skills != null:
+		_basic_skills.release(skill_key)
+	return super.release_skill_key(skill_key)
+
+func _on_anim_finished(state: State) -> void:
+	if _air_attack != null and _air_attack.active and _air_attack.animation_finished(): return
+	if _normal_attack != null and _normal_attack.active and state in _get_attack_states():
+		return
+	if _basic_skills != null and _basic_skills.animation_finished():
+		return
+	super._on_anim_finished(state)
+
+func _on_animated_frame_changed() -> void:
+	super._on_animated_frame_changed()
+	if _basic_skills != null:
+		_basic_skills.frame_changed()
 
 ## 头顶名字显示（场景静态 NameTag Label）：文本 = 当前转职名，**从角色 JSON 读取**
 ## （`chr_attributes.growtype_names`）。转职切换（Tab → set_growtype）时同步刷新。
@@ -22,28 +92,20 @@ func _refresh_name_tag() -> void:
 
 ## 转职切换：基类重建指令表后，刷新头顶名字为新职业名
 func set_growtype(idx: int) -> void:
+	if _basic_skills != null:
+		_basic_skills.finish()
 	super.set_growtype(idx)
 	_refresh_name_tag()
 
 # 显式 preload（不依赖 class_name 缓存，headless/新文件环境均可用）
-const BulletScript := preload("res://main/combat/Bullet.gd")
+const BulletScript := preload("res://main/player/Gunner_female/GunnerProjectile.gd")
+const ShotVisual := preload("res://main/player/Gunner_female/GunnerShotVisual.gd")
 const ShellScript := preload("res://main/combat/ShellCasing.gd")
 
-## 总击数 = n + 1（n = a1s 连射次数，见 _attack_states_of_hit；一轮射击 = n 次 a1s + 1 次 a2s）
+## 原生枪械表决定总击数；无枪械被动加成。
 
 func _get_max_combo() -> int:
-	match _get_weapon_type():
-		"revolver":
-			return 6  # n=5
-		"automatic":
-			return 9  # n=8
-		"hcannon":
-			return 3  # n=2
-		"bowgun":
-			return 11  # n=10
-		"musket":
-			return 11  # n=10
-	return 2  # 默认
+	return _normal_attack.max_hits() if _normal_attack != null else 2
 
 ## 连招结构（击模型）：
 ##   击 1   = [Attack1 起手, attack1shootdown]（起手 + 射击）
@@ -58,84 +120,39 @@ func _attack_states_of_hit(hit: int, max_hits: int) -> Array:
 	return [State.attack1shootdown]  # 中间纯射击（连续连射）
 
 
-## 女枪攻击状态全集（起手+射击 4 状态；状态名即动画名）
+## 保留公共普攻/取消/HUD的四个状态；实际上/下射击和收枪动画由STATE8控制器选择。
 func _get_attack_states() -> Array:
-	return [State.Attack1, State.attack1shootdown, State.Attack2, State.attack2shootdown]
+	return [State.Attack1, State.attack1shootdown, State.Attack2, State.attack2shootdown, State.DashAttack]
 
 
-## 仅射击段为动作状态（进入时播放枪声）；起手姿态无声
-func _is_attack_action_state(state: State) -> bool:
-	return state in [State.attack1shootdown, State.attack2shootdown]
+func _is_attack_action_state(_state: State) -> bool:
+	# STATE8在pre_wait到期时派发枪声，不能进射击姿态就抢先发声。
+	return false
 
 
-## 预输入式连击（段播完切段 + 等待窗口）
+func _cancel_normal_attack() -> void:
+	_sfx_seq += 1  # 旧射击排队的上膛/转轮不再混进新技能。
+	_shell_count = 0
+	if _normal_attack != null:
+		_normal_attack.stop(true)
+	super._cancel_normal_attack()
+
+func _queue_attack_combo() -> void:
+	if current_state == State.DashAttack: return
+	if _normal_attack != null and _normal_attack.active:
+		_normal_attack.queue()
+		return
+	super._queue_attack_combo()
+
+
+## 公共输入仍允许排入下一枪；实际接段边界由STATE8管理。
 func _use_buffered_combo() -> bool:
 	return true
 
 
-## 连击等待窗口放宽到 1.0s（慢速连按 X 也能接上下一击，避免一轮断连）
-func _combo_hold_window() -> float:
-	return 1.0
-
-## 普攻射击音效：按 audio.xml 组结构分派。
-## A 组（G_WREVOLVERA/G_9MILLIA/G_BOWGUNA/G_HDCANNONA/G_MUSKETA）= 普通射击音（2 变体随机）；
-## B 组（*_B）= 收尾单音（末击 A2/a2s 使用）。
-## 完整序列（见 _play_attack_swing_sfx 覆盖）：0s 枪声 + 0.1s 上膛 + 左轮 0.2s 转轮
-func _get_attack_swing_sfx_paths() -> Array[String]:
-	var base := "res://main/player/Gunner_female/sound/weapon/"
-	# 收尾（B 组）：末击起手/射击用单音；普通击用 A 组双变体
-	var is_final := current_state in [State.Attack2, State.attack2shootdown]
-	match _get_weapon_type():
-		"automatic":
-			if is_final:
-				return [base + "9millib.ogg"]
-			return [base + "9millia_01.ogg", base + "9millia_02.ogg"]
-		"bowgun":
-			if is_final:
-				return [base + "bowgunb.ogg"]
-			return [base + "bowguna_01.ogg", base + "bowguna_02.ogg"]
-		"hcannon":
-			if is_final:
-				return [base + "hdcannonb.ogg"]
-			return [base + "hdcannona_01.ogg", base + "hdcannona_02.ogg"]
-		"musket":
-			if is_final:
-				return [base + "musketb.ogg"]
-			return [base + "musketa_01.ogg", base + "musketa_02.ogg"]
-		# revolver / 默认 → 女枪左轮组
-		_:
-			if is_final:
-				return [base + "wrevolverb.ogg"]
-			return [base + "wrevolvera_01.ogg", base + "wrevolvera_02.ogg"]
-
-## audio.xml 攻击音效序列：枪声（基类 super 播放 A/B 组 + 喊声）后，
-## 0.1s 上膛（GUN_RELOAD / BOWGUN_RELOAD）、左轮 0.2s 转轮（PISTON_ROTATE）。
-## 弹壳落地声由 ShellCasing 物理落地时播放（gun_cart_drop，比固定 0.7s 更准）。
-func _play_attack_swing_sfx() -> void:
-	super()  # 0s 枪声（A/B 组）+ 喊声叠加
-	_sfx_seq += 1
-	var seq := _sfx_seq
-	var base := "res://main/player/Gunner_female/sound/weapon/"
-	# 0.1s 上膛声（手弩用 BOWGUN_RELOAD）
-	var wtype := _get_weapon_type()
-	_play_delayed_sfx(seq, 0.1,
-		base + ("bowgun_reload.ogg" if wtype == "bowgun" else "gun_reload.ogg"))
-	# 左轮 0.2s 转轮声（PISTON_ROTATE）
-	if wtype == "revolver":
-		_play_delayed_sfx(seq, 0.2, base + "piston_rotate.ogg")
-
-## 攻击音效序列自增号：新攻击打断旧序列的延迟音效，避免连射时堆叠
+## 延迟声音由STATE8控制器按原audio.xml整组排队；取消使整轮失效。
 var _sfx_seq: int = 0
 
-
-## 延迟播放攻击序列音效（fire-and-forget 协程）；seq 过期（被新攻击打断）或节点失效则丢弃
-func _play_delayed_sfx(seq: int, delay: float, path: String) -> void:
-	if not is_inside_tree():
-		return
-	await get_tree().create_timer(delay).timeout
-	if not is_instance_valid(self) or seq != _sfx_seq:
-		return
-	_play_action_sfx(path)
 
 ## 普攻命中音效（通用枪械命中，随机）
 func _get_attack_hit_sfx_paths() -> Array[String]:
@@ -154,32 +171,9 @@ func _get_skill_key(slot: int) -> String:
 func _get_growtype_names() -> Array:
 	return get_native_skill_catalog().get("professions", ["神枪手", "漫游枪手", "枪炮师", "机械师", "弹药专家"])
 
-## 攻击喊声：仅最后一发（末击 a2s，所有武器）播 fg_finalshot 收尾喊声（随机之一）；
-## 起手/射击段的普攻喊声暂禁用（恢复时参考注释里的三分逻辑：
-## 起手 fg_shot/fg_fshot/fg_spgun_01/fg_mvshot_01、射击段 fg_fire/fg_hshot_01/fg_nshot/fg_shot）
-func _get_attack_voice_paths() -> Array[String]:
-	if current_state != State.attack2shootdown:
-		return []
-	var base := "res://main/player/Gunner_female/sound/char/"
-	return [base + "fg_finalshot_01.ogg", base + "fg_finalshot_02.ogg"]
-
-
 # ============================================================================
 # 子弹系统：不同武器发射不同子弹（素材来自 bullet atlas，manifest v3）
 # ============================================================================
-
-## 各武器子弹参数：anim=素材名（bullet_atlas.json 的 anims 键）、speed=飞行速度 px/s、
-## range=射程 px、scale=视觉缩放（1.0 = 解包原始尺寸）、radius=圆形判定半径 px、
-## spread=散步角度（度，每发随机偏转 ±spread；PVF 无此数据，按 DNF 武器特性：
-## 左轮/步枪精准、自动手枪中等、手弩较快、手炮散射大）
-## 手炮无独立子弹贴图（downbullethandcannon.ani 无 IMG），用枪口火焰 handcannon001 作炮弹视觉
-const BULLET_CFG := {
-	"revolver":  {"anim": "pistol",        "speed": 700.0, "range": 900.0,  "scale": 1.0, "radius": 12.0, "spread": 1.0},
-	"automatic": {"anim": "1_tan_normal",  "speed": 760.0, "range": 850.0,  "scale": 1.0, "radius": 12.0, "spread": 2.0},
-	"bowgun":    {"anim": "bowgun",        "speed": 950.0, "range": 950.0,  "scale": 1.0, "radius": 13.0, "spread": 2.5},
-	"hcannon":   {"anim": "handcannon001", "speed": 380.0, "range": 700.0,  "scale": 1.0, "radius": 24.0, "spread": 5.0},
-	"musket":    {"anim": "musket",        "speed": 820.0, "range": 1000.0, "scale": 1.0, "radius": 12.0, "spread": 1.0},
-}
 
 ## 枪口位置（相对角色脚底；facing 翻转时 x 取反）。
 ## y 取 -16 贴近敌人 HurtBox（24×24 中心在脚底）命中带，视觉在腰部高度
@@ -201,25 +195,30 @@ var _shell_count: int = 0
 
 func _ready() -> void:
 	_setup()
+	if not Engine.is_editor_hint():
+		_basic_skills = BasicSkills.new(self)
+		_normal_attack = NormalAttack.new(self)
+		_air_attack = AirAttack.new(self)
+		# 所有原生普通弹/炮焰在NormalAttack初始化预热；弹壳另存缓存。
+		_shell_frames_cache = _bullet_frames("automaticshell")
 	_refresh_name_tag()
 
 
-## 左轮首尾音播放（事件驱动 → AudioManager.sfx 多声部，与枪声/序列音叠加）。
-## EventBus 运行时解析（--script/headless 编译期 autoload 名不可见）
-func _play_paning(path: String) -> void:
-	var bus := get_tree().root.get_node_or_null("EventBus")
-	var stream := _runtime_sfx_stream(path)
-	if bus and stream != null:
-		bus.emit_signal("sfx_play_stream", stream, -2.0, 0.0)
-
-
-## 近战判定关闭：女枪普攻伤害全部由子弹承担
-func _attack_hitbox_enabled(_anim_name: String) -> bool:
-	return false
+## 只启用已核对的基础近战盒；普攻/浮空弹交投射物，抓取预览不造伤害。
+func _attack_hitbox_enabled(anim_name: String) -> bool:
+	return bool(_anim_clips_data.get(anim_name, {}).get("native_basic_collision", {}).get("enabled", false)) or (current_state == State.DashAttack and anim_name == "DashAttack")
 
 
 func _process(delta: float) -> void:
+	if _normal_attack != null and not _normal_attack.active:
+		_normal_attack.advance_audio(delta)
 	super(delta)
+	if _air_attack != null:
+		if not is_jumping and _air_attack.active:
+			_air_attack.stop()
+			if current_state == State.JumpAttack: _change_state(State.Stay)
+		elif _air_attack.active and Engine.get_process_frames() > _air_attack.started_frame and Input.is_action_just_pressed("attack"):
+			_air_attack.queue()
 	if DEBUG_BULLET_LINE and not Engine.is_editor_hint():
 		queue_redraw()
 
@@ -229,32 +228,67 @@ func _process(delta: float) -> void:
 ## 但每次 _change_state 都会进入射击状态。
 ## 抛壳规则：左轮攒壳（a1s 攒、末击 a2s 全抛）；自动手枪/步枪每射抛 1；手弩/手炮无壳
 func _change_state(new_state: State) -> void:
-	if new_state == State.Attack1:
-		_shell_count = 0  # 新一轮起手：弹巢清零（防连招中断残留导致第一发不播 paning_01）
+	if _air_attack != null and new_state != State.JumpAttack: _air_attack.stop()
+	if _basic_skills != null and new_state in [State.Damage1, State.Dead, State.Down]:
+		_basic_skills.finish(false)
+	if _normal_attack != null:
+		if new_state == State.Attack1:
+			_normal_attack.begin()
+			if not _normal_attack.active:
+				combo_step = 0
+				_attack_hit = 0
+				super._change_state(State.Stay)
+				return
+		elif new_state not in _get_attack_states():
+			_normal_attack.stop(new_state in [State.Damage1, State.Dead, State.Down])
 	super(new_state)
-	if Engine.is_editor_hint():
-		return
-	if new_state in [State.attack1shootdown, State.attack2shootdown]:
-		if show_bullets:
-			_spawn_bullet()
-		var wtype := _get_weapon_type()
-		if wtype == "revolver":
-			var wbase := "res://main/player/Gunner_female/sound/weapon/"
-			if new_state == State.attack2shootdown:
-				# 最后一发：paning_02 收尾音（独立播放器）
-				_play_paning(wbase + "paning_02.ogg")
-				if show_shells:
-					_eject_shells(_shell_count)  # 末击抛出之前所有弹壳
-				_shell_count = 0
-			else:
-				# 第一发（弹巢空）时播 paning_01 起手音（独立播放器）
-				if _shell_count == 0:
-					_play_paning(wbase + "paning_01.ogg")
-				_shell_count += 1  # 前段射击攒壳（弹巢）
-		elif wtype in ["automatic", "musket"]:
+	if new_state == State.JumpAttack and _air_attack != null:
+		if not _air_attack.begin(): _change_state(State.Jump if is_jumping else State.Stay)
+
+func _start_jump() -> void:
+	var was_jumping: bool = is_jumping
+	super._start_jump()
+	if not was_jumping and is_jumping and _air_attack != null: _air_attack.reset_jump()
+
+func _advance_normal_jump(delta: float) -> void:
+	super._advance_normal_jump(delta)
+	if not is_jumping and _air_attack != null and current_state == State.JumpAttack:
+		_air_attack.stop()
+		_change_state(State.Stay)
+
+func _try_start_dash_attack() -> bool:
+	combo_step = 0
+	_attack_hit = 0
+	_change_state(State.DashAttack)
+	return true
+
+func switch_equip_part(part: String, item_id: String) -> void:
+	super.switch_equip_part(part, item_id)
+	if part == "weapon" and _normal_attack != null: _normal_attack.pending_audio.clear()
+	if part == "weapon" and _air_attack != null:
+		_air_attack.stop()
+		# 同一次腾空换枪也不刷新空射额度。
+		if current_state == State.JumpAttack: _change_state(State.Jump if is_jumping else State.Stay)
+	if part == "weapon" and _normal_attack != null and _normal_attack.active:
+		_normal_attack.stop(true)
+		combo_step = 0
+		_attack_hit = 0
+		_change_state(State.Stay)
+
+## 子弹/弹壳现有表现保留；仅将实际生成点移到原程序射击等待结束。
+func _fire_normal_shot(final: bool) -> void:
+	if show_bullets:
+		_spawn_bullet(final)
+	var wtype := _get_weapon_type()
+	if wtype == "revolver":
+		if final:
 			if show_shells:
-				_eject_shells(1)  # 每次射击抛 1 个
-		# bowgun/hcannon：无弹壳
+				_eject_shells(_shell_count)
+			_shell_count = 0
+		else:
+			_shell_count += 1
+	elif wtype in ["automatic", "musket"] and show_shells:
+		_eject_shells(1)
 
 
 ## 抛壳窗相对武器层中心的偏移（贴图局部坐标；抛壳窗在枪身中后部上方）
@@ -274,7 +308,8 @@ func _eject_shells(count: int) -> void:
 	var origin := _eject_origin(facing_sign)
 	var wtype := _get_weapon_type()
 	# 弹壳落地声（audio.xml GUN_CARTRIDGE_DROP）；左轮打完一轮弹巢全抛
-	var land_sfx := "res://main/player/Gunner_female/sound/weapon/gun_cart_drop.ogg"
+	# 原枪声GROUP自带抛壳/落地声；不再同时叠加工程弹壳的第二次落地声。
+	var land_sfx := ""
 	var stagger := 0.0
 	if wtype == "revolver":
 		# 左轮末击：弹巢 5 壳依次抛出（间隔 0.09s）→ 依次落地 → "叮叮叮"弹链串音
@@ -312,49 +347,55 @@ func _eject_origin(facing_sign: float) -> Vector2:
 	return global_position + Vector2(MUZZLE_OFFSET.x * facing_sign, MUZZLE_OFFSET.y)
 
 
-## 从枪口发射当前武器子弹（带散步：PVF 无散布数据（客户端硬编码），
-## 按 DNF 武器特性设定——枪类准、手炮散步大）
-## 当前武器的子弹配置。**单一事实源（2026-10-02）**：`BULLET_CFG` 是唯一来源；
-## 未知武器**不冒充左轮**，报出 warning 并返回空（调用方跳过本次开火）。
-func _bullet_cfg() -> Dictionary:
-	var wt := _get_weapon_type()
-	if BULLET_CFG.has(wt):
-		return BULLET_CFG[wt]
-	push_warning("Gunner_female：未知武器类型 '%s'（不在 BULLET_CFG）→ 本次不开火" % wt)
-	return {}
+## 原生PTL/OBJ/ANI及枪口位置；二维碰撞带与视觉Z投影分开。
+func _native_shot_point(value: Array, final_offset: Array, final: bool) -> Vector2:
+	var facing: float = 1.0 if not animated_sprite.flip_h else -1.0
+	var x: float = float(value[0]) + (float(final_offset[0]) if final else 0.0)
+	var z: float = float(value[2]) + (float(final_offset[1]) if final else 0.0)
+	return Vector2(global_position.x + x * facing, _feet_y() + float(value[1]) - z)
 
-
-func _spawn_bullet() -> void:
-	var facing_sign: float = 1.0 if not animated_sprite.flip_h else -1.0
-	var cfg := _bullet_cfg()
+func _spawn_bullet(final: bool = false, airborne: bool = false) -> void:
+	var weapon: String = _get_weapon_type()
+	var aim: String = "jump" if airborne else ("down" if str(animated_sprite.animation).ends_with("down") else "up")
+	var cfg: Dictionary = _normal_attack.config.projectiles.get(weapon, {}).get(aim, {})
 	if cfg.is_empty():
-		return   # 未知武器：报过 warning 了，不冒充左轮参数
-	var frames := _bullet_frames(cfg["anim"])
-	if frames == null:
-		log.error("子弹发射失败：{} 帧加载失败（检查 bullet atlas 是否打包）", cfg["anim"])
+		push_warning("女枪缺少原生普通弹配置 " + weapon + "/" + aim)
 		return
-	# 散步：方向在 facing 基础上随机偏转 ±spread 度（每发独立）
-	var spread_deg: float = float(cfg.get("spread", 0.0))
-	var dir := Vector2(facing_sign, 0.0).rotated(deg_to_rad(randf_range(-spread_deg, spread_deg)))
+	var assets: Dictionary = _normal_attack.projectile_assets[weapon + "/" + aim]
+	var facing: float = 1.0 if not animated_sprite.flip_h else -1.0
+	var origin: Vector2 = _native_shot_point(cfg.projectile_origin, cfg.final_muzzle_offset, final)
+	if airborne: origin.y -= jump_z
+	# 碰撞根沿项目已有地面带，不将视觉枪口高度当地图深度。
+	var collision_origin := Vector2(origin.x, global_position.y + MUZZLE_OFFSET.y - (jump_z if airborne else 0.0))
 	var bullet = BulletScript.new()
 	bullet.name = "Bullet"
-	bullet.damage = stats.attack  # 力量（PVF [physical attack]=力量）同步到子弹（HitBox 伤害用）
-	bullet.setup(
-		self, dir,
-		cfg["speed"], cfg["range"], cfg["scale"], cfg["radius"],
-		frames, cfg["anim"], _bullet_boxes(cfg["anim"])
-	)
-	bullet.global_position = global_position + Vector2(MUZZLE_OFFSET.x * facing_sign, MUZZLE_OFFSET.y)
-	if not bullet.hit_landed.is_connected(_on_bullet_hit):
-		bullet.hit_landed.connect(_on_bullet_hit)
+	bullet.damage = stats.attack
+	bullet.setup_native(self, facing, cfg, assets.bullet, origin-collision_origin,
+		float(cfg.projectile_origin[2]) + (float(cfg.final_muzzle_offset[1]) if final else 0.0) + (jump_z if airborne else 0.0), airborne)
+	bullet.hit_resolved.connect(_on_bullet_resolved)
 	get_parent().add_child(bullet)
-	log.info("子弹发射: anim={} weapon={} speed={} range={} pos={}",
-		cfg["anim"], _get_weapon_type(), cfg["speed"], cfg["range"], bullet.global_position)
+	bullet.global_position = collision_origin
+	var flash := ShotVisual.new()
+	flash.name = "GunMuzzleFlash"
+	flash.prepared = assets.flash
+	flash.facing = facing
+	get_parent().add_child(flash)
+	flash.global_position = _native_shot_point(cfg.muzzle, cfg.final_muzzle_offset, final)
+	if airborne: flash.global_position.y -= jump_z
 
 
-## 子弹命中：播放武器命中音效（视觉命中特效后续可加）
+## 子弹命中音效；原视觉由HurtBox同次反馈快照交CombatImpact派发。
+func _on_bullet_resolved(target: Node, amount: float, feedback: Dictionary) -> void:
+	if bool(feedback.get("native", false)):
+		var id: String = str(feedback.get("hit_audio", ""))
+		if not id.is_empty(): _emit_skill_audio_id(id)
+		return
+	_on_bullet_hit(target, amount)
+
 func _on_bullet_hit(_target: Node, _dmg: float) -> void:
-	_play_attack_hit_sfx()
+	# 已发子弹可在滑铲期间命中；不能误用当前身体的滑铲命中声。
+	var paths: Array[String] = _get_attack_hit_sfx_paths()
+	if not paths.is_empty(): _play_action_sfx(paths[randi()%paths.size()])
 
 
 ## 懒加载子弹 SpriteFrames（缓存）。单一事实源（2026-10-03）：只走 NPK 直读，无 baked 回落。
@@ -399,23 +440,6 @@ func _bullet_frames_runtime(anim: String) -> SpriteFrames:
 	return sf
 
 
-var _bullet_boxes_cache: Dictionary = {}
-
-
-## 子弹攻击判定盒（manifest boxes 字段，.ani ATTACK_BOX 提取）：素材名 → 每帧盒列表。
-## 无盒数据返回空数组（Bullet fallback 圆形判定）
-func _bullet_boxes(anim: String) -> Array:
-	if _bullet_boxes_cache.has(anim):
-		return _bullet_boxes_cache[anim]
-	# 盒数据是**元数据**（非素材），随 2026-10-03 素材移出而改为项目内独立 JSON（内容 = 原 manifest 的 boxes 字段）
-	var boxes: Array = []
-	var data: Dictionary = ConfigStore.read_dict("res://main/player/Gunner_female/bullet_boxes.json")
-	if data.get(anim) is Array:
-		boxes = data.get(anim)
-	_bullet_boxes_cache[anim] = boxes
-	return boxes
-
-
 # ============================================================================
 # 调试可视化
 # ============================================================================
@@ -426,25 +450,13 @@ func _draw() -> void:
 		return
 	if not DEBUG_BULLET_LINE:
 		return
-	# 枪口水平检测线：从枪口到射程末端，显示子弹飞行路径高度 + 散布扇形
-	var facing: float = 1.0 if not animated_sprite.flip_h else -1.0
-	var cfg := _bullet_cfg()
+	if _normal_attack == null:
+		return
+	var cfg: Dictionary = _normal_attack.config.projectiles.get(_get_weapon_type(), {}).get("up", {})
 	if cfg.is_empty():
 		return
-	var muzzle := Vector2(MUZZLE_OFFSET.x * facing, MUZZLE_OFFSET.y)
-	var end := Vector2(muzzle.x + float(cfg["range"]) * facing, muzzle.y)
-	draw_line(muzzle, end, Color(1, 1, 0, 0.6), 1.0)
-	# 散布扇形（±spread 度，射程末端偏移）
-	var spread_deg: float = float(cfg.get("spread", 0.0))
-	if spread_deg > 0.0:
-		var center := Vector2(facing, 0.0)
-		var edge_a := center.rotated(deg_to_rad(-spread_deg)) * float(cfg["range"])
-		var edge_b := center.rotated(deg_to_rad(spread_deg)) * float(cfg["range"])
-		draw_line(muzzle, muzzle + edge_a, Color(1, 0.6, 0, 0.5), 1.0)
-		draw_line(muzzle, muzzle + edge_b, Color(1, 0.6, 0, 0.5), 1.0)
-	draw_circle(muzzle, 4.0, Color(1, 1, 0, 0.9))
-	draw_string(
-		ThemeDB.fallback_font, muzzle + Vector2(0, -14),
-		"muzzle y=%d range=%d" % [int(muzzle.y), int(cfg["range"])],
-		HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color(1, 1, 0, 0.9)
-	)
+	var facing: float = 1.0 if not animated_sprite.flip_h else -1.0
+	var origin := Vector2(float(cfg.projectile_origin[0])*facing, MUZZLE_OFFSET.y)
+	var distance: float = float(cfg.x_speed) * float(cfg.life_ms) * 0.001
+	draw_line(origin, origin + Vector2(distance*facing,0), Color(1,1,0,0.6),1.0)
+	draw_circle(origin,4.0,Color(1,1,0,0.9))

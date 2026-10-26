@@ -39,14 +39,16 @@ func _on_animated_frame_changed() -> void:
 		_basic_skills.frame_changed()
 
 func _change_state(state: State) -> void:
-	if _basic_skills != null and state in [State.Damage1, State.Dead]:
+	if _basic_skills != null and state != State.SkillActive and _basic_skills.active:
 		_basic_skills.finish(false)
 	super._change_state(state)
 
-func _on_attack_landed(target: Node, damage: float) -> void:
-	super._on_attack_landed(target, damage)
-	if _basic_skills != null:
-		_basic_skills.confirm_grab(target)
+func _on_attack_contact(target: Node) -> void:
+	if _basic_skills != null: _basic_skills.request_grab(target)
+
+
+func _normal_attack_uses_segment_ledger(anim_name: String) -> bool:
+	return current_state in _get_attack_states() and anim_name in ["Attack1", "Attack2", "Attack3"]
 
 func _on_damage_received(damage: float, knockback: Vector2) -> void:
 	if _basic_skills != null:
@@ -99,6 +101,10 @@ const WEAPONCOMBO_GROUPS := {
 ## 其余技能保持原样（恒等）。段名是 `animation` 数组的 16 条，但按前缀分组（blunt4 位序错乱）。
 func _filter_skill_animation_names(skill: SkillData) -> Array:
 	var all: Array = skill.animation_names.duplicate() if skill else []
+	# 第二次上挑仅剑魂佩戴短剑；只裁掉后段，首段仍走原有通用入口。
+	if skill and skill.skill_id == "skill/swordman/upperslash.skl":
+		if growtype_index != 1 or _get_weapon_type() != "ssword":
+			all.erase("upperslashafter")
 	if skill and skill.skill_id.contains("weaponcombo"):
 		var wt := _get_weapon_type()
 		# 单一事实源（2026-10-02）：WEAPONCOMBO_GROUPS 是唯一映射；未知武器**不猜分组**，报出后不筛选

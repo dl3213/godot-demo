@@ -106,6 +106,11 @@ func journey(cid: String) -> void:
 	check(current_scene != town and current_scene.scene_file_path == Room.resource_path,cid+" physical gate enters training")
 	if current_scene == town: return
 	var room: Node2D = current_scene
+	# 哥布林的真实抓取另有专项；本门禁检查原沙包/走带/菜单时固定其他目标。
+	for i in 3:
+		var goblin: Goblin = room.get_node("Actors/Goblin%d" % (i+1))
+		goblin.ai_state_machine.set_process(false)
+		goblin.hit_box.get_node("CollisionShape2D").disabled = true
 	player = room.get("_player_instance")
 	check(player.scene_file_path == PlayerFactory.get_class_paths(cid).scene,cid+" training character")
 	var cfg: Dictionary = ConfigStore.read_dict("res://config/training_room.json")
@@ -201,8 +206,9 @@ func outgoing_hit(player: Node2D,target: Node2D,cid: String) -> void:
 	target.get_node("HurtBox").damage_received.connect(func(_d: float,_k: Vector2): hits += 1)
 	if cid == "f_gunner":
 		# 女枪起手不启用近战盒；使用真实射击状态产生的子弹，默认同走带目标不搬位。
-		check(player.call("_runtime_sfx_stream","paning_01.ogg") != null and player.call("_runtime_sfx_stream","paning_02.ogg") != null,"revolver start/end sounds use project NPK")
-		player._change_state(player.State.attack1shootdown)
+		check(player.get("_normal_attack").config.defaults.revolver.string[3] == "G_WREVOLVERA","revolver uses original gun audio group")
+		player._change_state(player.State.Attack1)
+		player._advance_body_animation(0.4)
 		await settle(0.35)
 		check(hits > 0,cid+" real bullet hits default target on same ground line")
 		await settle(0.9)

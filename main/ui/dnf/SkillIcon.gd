@@ -1,4 +1,5 @@
 extends Button
+const Explanation := preload("res://main/ui/dnf/ExplanationTooltip.gd")
 ## 技能目录静态格子；仅已接入且属于当前职业的主动技能可拖拽。
 var player: Node = null
 var skill_key: String = ""
@@ -15,7 +16,7 @@ func configure(owner_player: Node, key: String, texture: Texture2D, enabled: boo
 		_disabled_material = $Icon.material
 	$Icon.material = null if enabled or disabled_texture != null else _disabled_material
 	$State.text = "可用" if enabled else "未接入"
-	tooltip_text = title + ("\n拖入底部快捷栏" if enabled else "\n未接入，暂不可使用")
+	Explanation.bind_skill(self,player,key)
 
 func _get_drag_data(_at_position: Vector2) -> Variant:
 	if not available or not is_instance_valid(player) or not player.is_skill_available(skill_key):

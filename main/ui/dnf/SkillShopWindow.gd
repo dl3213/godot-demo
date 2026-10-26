@@ -1,6 +1,7 @@
 extends Control
 ## 职业技能目录：不设等级/SP门槛，接入状态与玩家施放/快捷栏共用。
 const SkillIconScene := preload("res://main/ui/dnf/SkillIcon.tscn")
+const ExplanationData := preload("res://main/ui/dnf/ExplanationData.gd")
 var _player: Node = null
 var _active_skills: Array[Dictionary] = []
 var _skill_buttons: Array[Button] = []
@@ -234,18 +235,10 @@ func _refresh_native_tree(catalog: Dictionary, skills: Dictionary) -> void:
 
 func _describe_skill(key: String) -> void:
 	var entry: Dictionary = _player._get_skills_json().get(key, {})
-	var enabled: bool = _player.is_skill_available(key)
-	var kind: String = "主动" if entry.get("type", "") == "[active]" else "被动"
-	var description: String = str(entry.get("explain", ""))
-	if description.is_empty():
-		description = str(entry.get("basic_explain", ""))
 	$DetailIcon.texture = DnfRuntimeAssets.img_frame_texture(str(entry.get("icon_img", "")), int(entry.get("icon_index", -1)), _player.get_script().resource_path.get_base_dir().get_file())
-	var mp_value: Variant = entry.get("mp_cost")
-	var cooldown_value: Variant = entry.get("cooldown")
-	var mp_text: String = str(int(mp_value)) if mp_value is float or mp_value is int else "—"
-	var cooldown_text: String = str(float(cooldown_value)) + "秒" if cooldown_value is float or cooldown_value is int else "—"
-	_details.text = "%s\n%s · %s\n\nMP消耗：%s\n冷却：%s\n无等级限制\n\n%s" % [entry.get("name", ""), kind,
-		"可用，拖入快捷栏" if enabled else "未接入", mp_text,cooldown_text,description]
+	var explanation := ExplanationData.skill(_player,key)
+	_details.bbcode_enabled = true
+	_details.text = str(explanation.get("title", ""))+"\n\n"+str(explanation.get("body", ""))
 
 func _fit_viewport() -> void:
 	var viewport: Vector2 = get_viewport_rect().size

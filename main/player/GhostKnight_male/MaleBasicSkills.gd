@@ -1,6 +1,8 @@
 extends RefCounted
-## 基础主动技能的表现控制。动作/声音/轨道来自86；不在这里创建或猜测攻击盒。
+## 86基础技能控制：原身体/武器盒与独立OBJ/ANI判定分开，工程控制映射见来源清单。
 const Renderer := preload("res://main/player/NativeSkillEffects.gd")
+const HitObject := preload("res://main/player/GhostKnight_male/MaleSkillObject.gd")
+const COLLISION_PATH := "res://main/player/GhostKnight_male/native_basic_object_collisions.json"
 const PREFIX: String = "skill/swordman/"
 var player: BasePlayerCharacter
 var active: bool = false
@@ -25,9 +27,20 @@ var _hop_distance: float = 0.0
 var _release_ms: float = -1.0
 var _texture_cache: Dictionary = {}
 var _horizontal_time: float = 0.0
+var _collision_data: Dictionary = {}
+var _grab_pending: Node = null
+var _grab_packet: HitBox
+var _cast_revision: int = 0
+var _grab_confirmed_real: bool = false
+var _grab_moved: Node2D
+var _grab_ground_y := 0.0
+var _grab_actor_physics := false
+var _grab_ai_process := false
 
 func _init(owner_player: BasePlayerCharacter) -> void:
 	player = owner_player
+	player.tree_exiting.connect(_release_grab)
+	_collision_data = ConfigStore.read_dict_optional(COLLISION_PATH)
 	_prepare_impact_resources()
 
 func _prepare_impact_resources() -> void:
@@ -35,6 +48,12 @@ func _prepare_impact_resources() -> void:
 	var timeline: Dictionary = player._native_skill_timeline("res://main/player/GhostKnight_male/native_skill_effects.json")
 	var definitions: Array = []
 	var sounds: Dictionary = {}
+	for skill_key: String in timeline.get("skills", {}):
+		if str(timeline.skills[skill_key].get("basic_runtime", {}).get("handler", "")) in ["buff", "khazan"]:
+			player._buff_cast_indicator.prepare_icon(skill_key)
+	_collect_tracks(_collision_data.get("objects",{}),definitions)
+	for obj: Dictionary in _collision_data.get("objects",{}).values():
+		_collect_tracks(obj.get("variants",{}),definitions)
 	for slug: String in ["normalwave", "hopsmash", "khazan", "vaneslash", "tripleslash", "moonlightslash", "upperslash", "gorecross"]:
 		var skill: Dictionary = timeline.get("skills", {}).get(PREFIX + slug + ".skl", {})
 		_collect_tracks(skill, definitions)
@@ -88,7 +107,7 @@ func _collect_audio_events(value: Variant, result: Dictionary) -> void:
 			_collect_audio_events(child, result)
 
 func supports(skill_key: String) -> bool:
-	return bool(player._get_skills_json().get(skill_key, {}).get("native_basic_presentation", false))
+	return skill_key == PREFIX+"gorecross.skl" or bool(player._get_skills_json().get(skill_key, {}).get("native_basic_presentation", false))
 
 func begin(skill: SkillData) -> bool:
 	if skill == null or not supports(skill.skill_id):
@@ -137,6 +156,9 @@ func begin(skill: SkillData) -> bool:
 	queued = false
 	released = false
 	_grab_target = null
+	_grab_pending = null
+	_cast_revision += 1
+	_grab_confirmed_real = false
 	peak_z = player.jump_z
 	_hop_charge = 0.0
 	_hop_distance = 0.0
@@ -157,6 +179,8 @@ func begin(skill: SkillData) -> bool:
 	player.velocity = Vector2.ZERO
 	player._change_state(player.State.SkillActive)
 	_play_stage(false)
+	if handler in ["buff", "khazan"]:
+		player._buff_cast_indicator.begin(key)
 	player.skill_used.emit(key)
 	return true
 
@@ -169,24 +193,44 @@ func release(skill_key: String) -> void:
 func _is_chain() -> bool:
 	return str(runtime.get("handler", "")) in ["chain", "dash_chain", "air_chain"]
 
+func _profession_allowed(professions: Array) -> bool:
+	for profession: Variant in professions:
+		if int(profession) == player.growtype_index: return true
+	return false
+
 func process(delta: float) -> bool:
 	# 独立对象离开施法动作后继续播放；切场景随宿主销毁。
+	var grab_done := false
 	for i in range(_objects.size() - 1, -1, -1):
 		var object: Dictionary = _objects[i]
+		var collision: HitObject = object.get("collision")
+		if is_instance_valid(collision):
+			collision.advance(delta)
+			if str(object.get("tag","")) == "vane" and is_instance_valid(_grab_target):
+				if collision.age_ms >= collision.attack_start_ms+float(collision.source.control.rotation_ms) and not object.get("smash_sent",false):
+					object.smash_sent = true
+					_hit_grab_target("smash")
+				grab_done = collision.finished
 		object.remaining -= delta * 1000.0
 		if not is_instance_valid(object.node) or float(object.remaining) <= 0.0:
 			if is_instance_valid(object.node):
 				object.node.queue_free()
 			_objects.remove_at(i)
+	if grab_done and active and str(runtime.get("handler","")) == "grab": finish()
+	if active and _grab_confirmed_real:
+		if not is_instance_valid(_grab_target):
+			finish()
+		elif _grab_target is HurtBox and _grab_target.owner_stats != null and _grab_target.owner_stats.hp <= 0.0:
+			finish()
 	if not active:
 		# X第一击仍为原始前冲/跳攻，追加X才进入连突刺/空中连斩。
 		if Input.is_action_just_pressed("attack") and player.current_state == player.State.Dash:
 			begin(player._build_skill_data(PREFIX + "dashattackmultihit.skl"))
 		elif Input.is_action_just_pressed("attack") and player.is_jumping and not player.is_backstepping:
 			begin(player._build_skill_data(PREFIX + "jumpattackmulti.skl"))
-		elif Input.is_action_just_pressed("skill_z") and player.is_jumping and not player.is_backstepping:
+		elif player.is_skill_command_enabled() and Input.is_action_just_pressed("skill_z") and player.is_jumping and not player.is_backstepping:
 			begin(player._build_skill_data(PREFIX + "ashenfork.skl"))
-		elif Input.is_action_just_pressed("jump") and player.current_state == player.State.Down:
+		elif player.is_skill_command_enabled() and Input.is_action_just_pressed("jump") and player.current_state == player.State.Down:
 			begin(player._build_skill_data(PREFIX + "quickstanding.skl"))
 		return active
 	if player._hitstop_scale() <= 0.0:
@@ -199,7 +243,15 @@ func process(delta: float) -> bool:
 		_input_frame = Engine.get_process_frames()
 		queued = true
 	if handler == "chain":
+		if bool(runtime.get("direction_control", false)):
+			var direction := Input.get_axis("left", "right")
+			if not is_zero_approx(direction) and player.animated_sprite.flip_h != (direction < 0.0):
+				player.animated_sprite.flip_h = direction < 0.0
+				player._on_animated_frame_changed()  # 装备、刀光和本帧判定同步转向，不重启动作或位移时钟。
 		_advance_chain(delta)
+		return true
+	if handler == "cross" and not _profession_allowed(runtime.get("third_professions",[3])) and player.animated_sprite.frame > int(runtime.get("base_end_frame",10)):
+		finish()
 		return true
 	if handler in ["guard", "crouch"]:
 		var min_ms: float = float(runtime.source.static_data[0]) if handler == "crouch" else 0.0
@@ -209,8 +261,10 @@ func process(delta: float) -> bool:
 		return true
 	if handler in ["buff", "khazan"] and stage == 0:
 		var cast_ms: float = float(runtime.source.casting_ms) / maxf(player.get_speed_rate("cast speed"), 0.001)
+		player._buff_cast_indicator.update_cast(elapsed_ms, cast_ms)
 		player._advance_body_animation(delta)
 		if elapsed_ms >= cast_ms:
+			player._buff_cast_indicator.complete()
 			stage = 1
 			_play_stage()
 		return true
@@ -236,13 +290,16 @@ func process(delta: float) -> bool:
 		return true
 	if handler in ["falling", "air_chain"]:
 		peak_z = maxf(peak_z, player.jump_z)
+		var old_z: float = player.jump_z
 		player._advance_normal_jump(delta)
+		if handler == "falling":
+			player.playable.move_native_horizontal(player._facing_sign(), maxf(0.0,old_z-player.jump_z) * float(runtime.get("falling_horizontal_ratio",1.0)))
 		player.animated_sprite.position.y = -player.jump_z
 		if is_instance_valid(player.visual_root):
 			player.visual_root.position.y = -player.jump_z
 		if not player.is_jumping:
 			if handler == "falling" and peak_z >= float(runtime.source.static_data[0]):
-				_spawn_tracks(definition.get("contact_animations", {}).get("landing", []))
+				_spawn_collision_object("ashenfork",definition.get("contact_animations", {}).get("landing", []))
 			finish()
 			return true
 		if active and handler == "air_chain" and player._has_move_input():
@@ -277,7 +334,13 @@ func _play_stage(restart: bool = true) -> void:
 		var data: Array = runtime.source.static_data
 		player._set_anim_speed(player.get_speed_rate("attack speed") * lerpf(float(data[6]), float(data[7]), _hop_charge) / 100.0)
 	# 接段保留上一刀尚未消散的轨道，不在新刀开始时硬切掉尾迹。
-	player._play_skill_effect(player._get_skill_effect_cfg(key), stage if str(runtime.handler) == "chain" else 0)
+	if str(runtime.handler) == "cross" and not _profession_allowed(runtime.get("third_professions",[3])):
+		var first_two: Array = []
+		for track: Dictionary in definition.get("animations",{}).get("gorecross",[]):
+			if str(track.ani).get_file() in ["slash1.ani","slash2.ani"]: first_two.append(track)
+		player._native_effect_player.play_tracks(player,first_two)
+	else:
+		player._play_skill_effect(player._get_skill_effect_cfg(key), stage if str(runtime.handler) == "chain" else 0)
 	frame_changed()
 	if str(runtime.handler) == "khazan" and stage == 1:
 		_spawn_khazan()
@@ -293,7 +356,19 @@ func frame_changed() -> void:
 		_update_hop_visual()
 		if frame >= 4 and not _events.has("hop_impact"):
 			_events.hop_impact = true
-			_spawn_tracks(definition.get("contact_animations", {}).get("landing", []))
+			CombatCamera.request(player,"hopsmash_landing")
+			if _profession_allowed(runtime.get("impact_professions",[3])):
+				_spawn_collision_object("hopsmash",definition.get("contact_animations", {}).get("landing", []))
+	if str(runtime.handler) == "cross":
+		if not _profession_allowed(runtime.get("third_professions",[3])) and frame > int(runtime.get("base_end_frame",10)):
+			finish()
+			return
+		if frame == 7 and not _events.has("cross_wave"):
+			_events.cross_wave = true
+			_spawn_cross_wave()
+		if frame == 14 and _profession_allowed(runtime.get("third_professions",[3])) and not _events.has("cross_third"):
+			_events.cross_third = true
+			_spawn_collision_object("gorecross",[],Vector2.INF,"gore_third")
 	for event: Dictionary in runtime.get("frame_audio", {}).get(animation, []):
 		var token: String = "%s:%s:%s" % [animation, event.frame, event.id]
 		if int(event.frame) == frame and not _events.has(token):
@@ -314,7 +389,7 @@ func frame_changed() -> void:
 			var duration: float = _track_duration(track)
 			track.travel = [float(runtime.source.static_data[0]) * duration / 1000.0, 0.0]
 			track.lifetime_ms = duration
-		_spawn_tracks(list)
+		_spawn_collision_object("wave",list)
 
 func _try_chain_transition() -> bool:
 	var frames: Array = runtime.get("chain_frames", [])
@@ -323,6 +398,31 @@ func _try_chain_transition() -> bool:
 	stage += 1
 	_play_stage()
 	return true
+
+func _spawn_cross_wave() -> void:
+	var tracks: Array = []
+	var detached_paths: Array[String] = []
+	var release_ms := 0.0
+	for i in 7: release_ms += float(player._anim_clips_data.gorecross.delay[i])
+	for source: Dictionary in definition.animations.gorecross:
+		if str(source.ani).get_file() not in ["slash1.ani","slash2.ani"]: continue
+		detached_paths.append(str(source.ani))
+		var track: Dictionary = source.duplicate(true)
+		var remaining: float = release_ms
+		var tail: Array = []
+		for frame: Dictionary in track.frames:
+			if remaining >= float(frame.delay):
+				remaining -= float(frame.delay)
+				continue
+			frame.delay = float(frame.delay) - remaining
+			remaining = 0.0
+			tail.append(frame)
+		track.frames = tail
+		track.start_ms = 0.0
+		tracks.append(track)
+	player._native_effect_player.remove_animation_tracks(detached_paths)
+	# 单个新版十字飞行对象；视觉与原对象判定使用同一个出生点、朝向和150px/s时钟。
+	_spawn_collision_object("gorecross",tracks,Vector2.INF,"cross_wave")
 
 func _advance_chain(delta: float) -> void:
 	_try_chain_transition()
@@ -378,11 +478,10 @@ func animation_finished() -> bool:
 	if handler in ["guard", "crouch", "falling"] or handler in ["buff", "khazan"] and stage == 0:
 		return true
 	if handler == "grab" and stage == 0:
-		if bool(runtime.get("presentation_followup", false)):
-			# 用户当前只测表现，显式允许空挥播完整后段；不伪造命中或抓取目标。
-			_start_grab_followup()
-		else:
-			finish()
+		if is_instance_valid(_grab_pending):
+			confirm_grab(_grab_pending)
+			if stage == 1: return true
+		finish()
 	elif _is_chain() and stage + 1 < player._skill_anim_total:
 		if queued:
 			stage += 1
@@ -393,52 +492,84 @@ func animation_finished() -> bool:
 	elif handler == "hop" and stage == 0:
 		stage = 1
 		_play_stage()
+	elif handler == "grab" and stage == 1 and is_instance_valid(_grab_target) and _grab_target is HurtBox:
+		return true
 	else:
 		finish()
 	return true
 
 func confirm_grab(target: Node) -> void:
-	if not active or str(runtime.handler) != "grab" or stage != 0 or not is_instance_valid(target):
+	if not active or str(runtime.handler) != "grab" or stage != 0 or not is_instance_valid(target) or not target is HurtBox or not target.is_inside_tree():
 		return
+	if target.owner_stats != null and target.owner_stats.hp <= 0.0: return
 	_grab_target = target
+	_grab_confirmed_real = target is HurtBox
+	_grab_pending = null
 	_start_grab_followup()
+	_hit_grab_target("upper")
+
+func request_grab(target: Node) -> void:
+	if not active or str(runtime.get("handler","")) != "grab" or stage != 0 or is_instance_valid(_grab_pending): return
+	_grab_pending = target
+	_commit_grab.call_deferred(target,_cast_revision)
+
+func _commit_grab(target: Node, revision: int) -> void:
+	if revision == _cast_revision and is_instance_valid(player) and player.is_inside_tree() and is_instance_valid(target) and target.is_inside_tree(): confirm_grab(target)
 
 func _start_grab_followup() -> void:
 	if not active or str(runtime.handler) != "grab" or stage != 0:
 		return
 	stage = 1
 	_play_stage()
-	var tracks: Array = definition.get("objects", {}).get("vane", []).duplicate(true)
-	var body_ms: float = 0.0
-	var sprite: AnimatedSprite2D = player.animated_sprite
-	for frame in sprite.sprite_frames.get_frame_count(sprite.animation):
-		body_ms += player._body_clock.frame_seconds(sprite, frame) * 1000.0
-	# 原ANI的重复10000ms帧等待抓取控制事件；空挥预览没有该事件，不能改成等身体收势。
-	# 仅预览副本跳过控制帧，前后原素材帧仍完整播放；确认抓取路径保留等待身体的旧约定。
-	for track: Dictionary in tracks:
-		var time: float = 0.0
-		var preview_frames: Array = []
-		for frame: Dictionary in track.get("frames", []):
-			if float(frame.delay) >= 3000.0:
-				if bool(runtime.get("presentation_followup", false)) and not is_instance_valid(_grab_target):
-					continue
-				frame.delay = maxf(1.0, body_ms - time)
-			preview_frames.append(frame)
-			time += float(frame.delay)
-		track.frames = preview_frames
-	_spawn_tracks(tracks, "vane")
+	# 原程序按施法者朝向的固定XYZ生成，不使用碰到的目标X拼玩家Y。
+	var origin: Array = _collision_data.objects.vane.origin_xyz
+	var point := player.global_position + Vector2((float(origin[0]) - player._fx_dnf_k.x) * player._facing_sign(), float(origin[1]) - float(origin[2]) - player._fx_dnf_k.y)
+	_hold_grab_at(point)
+	_spawn_collision_object("vane",[],point,"vane")
+
+func _hold_grab_at(point: Vector2) -> void:
+	var actor := _grab_target.get_parent() as BaseEnemy
+	if actor != null and actor.is_in_group("training_targets"): return # 静态沙包保持场景摆位。
+	_grab_moved = actor if actor != null else _grab_target as Node2D
+	_grab_ground_y = _grab_moved.global_position.y
+	if actor != null:
+		_grab_actor_physics = actor.is_physics_processing()
+		actor.set_physics_process(false)
+		_grab_ai_process = actor.ai_state_machine.is_processing() if actor.ai_state_machine != null else false
+		if actor.ai_state_machine != null: actor.ai_state_machine.set_process(false)
+	var anchor: Vector2 = (_grab_target as Node2D).global_position
+	var shape := _grab_target.get_node_or_null("CollisionShape2D") as CollisionShape2D
+	if shape != null: anchor = shape.global_position
+	_grab_moved.global_position += point - anchor
+
+func _release_grab() -> void:
+	if is_instance_valid(_grab_moved):
+		_grab_moved.global_position.y = _grab_ground_y
+		if _grab_moved is BaseEnemy:
+			_grab_moved.set_physics_process(_grab_actor_physics)
+			if is_instance_valid(_grab_moved.ai_state_machine): _grab_moved.ai_state_machine.set_process(_grab_ai_process)
+	_grab_moved = null
 
 func finish(change_state: bool = true) -> void:
 	if not active:
 		return
+	if stage == 0 and str(runtime.get("handler", "")) in ["buff", "khazan"]: player._buff_cast_indicator.cancel()
 	if str(runtime.get("handler", "")) == "hop":
 		player.jump_z = 0.0
 		player.animated_sprite.position.y = 0.0
 		if is_instance_valid(player.visual_root):
 			player.visual_root.position.y = 0.0
 	active = false
+	_cast_revision += 1
 	key = ""
+	_release_grab()
 	_grab_target = null
+	_grab_pending = null
+	for object: Dictionary in _objects:
+		if str(object.get("tag","")) == "vane" and is_instance_valid(object.get("collision")):
+			object.collision.stop()
+	_grab_confirmed_real = false
+	if is_instance_valid(_grab_packet): _grab_packet.set_attack_segment(false,"")
 	player.skill_playing = false
 	player.current_skill_data = null
 	player._skill_anim_queue.clear()
@@ -545,3 +676,55 @@ func _spawn_tracks(definitions: Array, tag: String = "") -> void:
 	renderer.set("follow_owner_clock", false)
 	renderer.call("play_tracks", player, tracks)
 	_objects.append({"node": renderer, "remaining": life, "tag": tag})
+
+func _spawn_collision_object(kind: String, visual_tracks: Array, point: Vector2 = Vector2.INF, tag: String = "") -> void:
+	var data: Dictionary = _collision_data.get("objects",{}).get(kind,{}).duplicate(true)
+	if data.is_empty(): return
+	if not data.get("professions",[]).is_empty() and not _profession_allowed(data.professions): return
+	if kind == "wave" and player.growtype_index != 4:
+		data.merge(data.get("variants",{}).get("0",{}),true)
+	if point == Vector2.INF: point = player.global_position
+	var renderer := Renderer.new()
+	player._effect_root.add_child(renderer)
+	var collision := HitObject.new()
+	renderer.add_child(collision)
+	collision.setup(player,data,point,player._facing_sign())
+	var tracks: Array = visual_tracks.duplicate(true)
+	# 十字沿用身体时间轴的新版刀光，不再叠加低位旧版对象贴图；原生判定仍独立推进。
+	if tracks.is_empty() and bool(data.get("render_source_animation", true)):
+		tracks = [{"ani":data.ani,"frames":collision.frames.duplicate(true),"start_ms":0,"layer":10000}]
+	for track: Dictionary in tracks:
+		track.detached = true
+		track.group = "basic_object"
+		track.erase("travel")
+		track.motion = data.get("motion",{})
+		var offset: Array = track.get("offset",[0,0])
+		track.offset = [float(offset[0])+(point.x-player.global_position.x)*player._facing_sign(),float(offset[1])+point.y-player.global_position.y]
+		if kind == "vane":
+			var root_offset: Vector2 = player._effect_root.global_position - player.global_position
+			track.offset[0] += player._fx_dnf_k.x - root_offset.x * player._facing_sign()
+			track.offset[1] += player._fx_dnf_k.y - root_offset.y
+	renderer.use_texture_cache(_texture_cache)
+	renderer.follow_owner_clock = false
+	renderer.play_tracks(player,tracks)
+	renderer.set_process(false)
+	collision.renderer = renderer
+	_objects.append({"node":renderer,"collision":collision,"remaining":collision.life_ms,"tag":tag})
+
+func _hit_grab_target(phase: String) -> void:
+	if not _grab_target is HurtBox or not is_instance_valid(_grab_target) or not _grab_target.is_inside_tree(): return
+	if not is_instance_valid(_grab_packet):
+		_grab_packet = HitBox.new()
+		_grab_packet.segment_ledger = true
+		_grab_packet.collision_layer = CombatLayers.PLAYER_ATTACK
+		_grab_packet.collision_mask = CombatLayers.ENEMY_HURT
+		_grab_packet.hit_resolved.connect(_grab_packet_landed)
+		player.add_child(_grab_packet)
+	_grab_packet.damage = player.stats.attack if player.stats else 10.0
+	_grab_packet.feedback_snapshot = HitFeedback.for_player(player, "", "character/swordman/attackinfo/vaneslash"+("upper" if phase == "upper" else "smash")+".atk", true)
+	_grab_packet.set_attack_segment(true,"%d:%s" % [_cast_revision,phase])
+	_grab_target.receive_hit(_grab_packet)
+
+func _grab_packet_landed(target: Node, amount: float, feedback: Dictionary) -> void:
+	if is_instance_valid(player) and is_instance_valid(_grab_packet):
+		player._on_attack_landed(target, amount, feedback)

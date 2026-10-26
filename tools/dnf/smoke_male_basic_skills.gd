@@ -134,7 +134,7 @@ func check_upper_cancel(fps: int) -> void:
 	player._skill_input.clear()
 	Input.action_press("skill_z")
 	player.call("_process", 1.0/float(fps))
-	check(player.current_state == player.State.SkillActive and player.current_skill_data.skill_id == upper, "real Z input cancels normal attack through the shared skill entry")
+	check(player.current_state == player.State.Attack1 and player.current_skill_data == null, "locked Z cannot hand cast or cancel normal attack")
 	Input.action_release("skill_z")
 	await process_frame
 	reset()
@@ -204,7 +204,7 @@ func check_more_normal_cancels(fps: int) -> void:
 	Input.action_press("down")
 	Input.action_press("jump")
 	player.call("_process", 1.0 / float(fps))
-	check(player.current_state == player.State.Backstep and player.is_backstepping, "real down+C cancels normal attack")
+	check(player.current_state == player.State.Attack1 and not player.is_backstepping, "locked down+C cannot hand cast or cancel normal attack")
 	Input.action_release("down")
 	Input.action_release("jump")
 	await process_frame
@@ -346,7 +346,13 @@ func run() -> void:
 		advance(0.4,fps)
 		check(audio_count("GORECROSS_ATK3") == 2 and not heard_audio("SWD_BAL_END"), "cross second slash uses the same sound without the old replacement")
 		advance(1.2,fps)
-		check(audio_count("GORECROSS_ATK3") == 3, "cross three cuts play the same sound exactly three times")
+		check(audio_count("GORECROSS_ATK3") == 2, "base cross has two cuts; third belongs to Berserker")
+		reset()
+		player.set_growtype(3)
+		cast("gorecross")
+		advance(2.0,fps)
+		check(audio_count("GORECROSS_ATK3") == 3,"Berserker retains the third cut and its sound")
+		player.set_growtype(0)
 		reset()
 		cast("hardattack")
 		check(basic.get("active"), "ghost slash starts")
@@ -480,34 +486,17 @@ func run() -> void:
 			visible = visible or track.sprite.visible
 		check(visible, "vane first segment displays native effect after its source blank frame")
 		advance(0.6,fps)
-		check(basic.get("active") and basic.get("stage") == 1 and basic.get("_grab_target") == null, "vane empty cast advances presentation without a fake target")
-		check(str(player.animated_sprite.animation) == "basic_vaneslash", "vane followup body is played")
-		check(renderer.get("tracks").size() == 1 and str(renderer.get("tracks")[0].definition.ani).ends_with("/vaneslash/smash.ani"), "vane followup has native smash layer")
-		var vane_count: int = 0
+		check(not basic.get("active") and basic.get("_grab_target") == null, "vane miss ends without followup")
+		var vane_count := 0
 		for object: Dictionary in basic.get("_objects"):
-			if str(object.get("tag", "")) == "vane":
-				vane_count += 1
-				check(float(object.remaining) < 3000.0, "preview ring does not hold a placeholder for ten seconds")
-				var tracks: Array = object.node.get("tracks")
-				check(tracks.size() == 1 and str(tracks[0].definition.ani).ends_with("/vaneslash.ani"), "normal no-grab alternative is not mixed with the main ring")
-				var ring: Node2D = object.node
-				for frame: Dictionary in tracks[0].definition.frames:
-					check(float(frame.delay) <= 70.0, "empty-cast ring has no artificial wait for body recovery")
-				ring.call("update_at",890.0)
-				check(tracks[0].index == 12, "vane ring reaches the last expansion frame")
-				ring.call("update_at",920.0)
-				check(tracks[0].index == 13 and tracks[0].sprite.visible, "vane ring continues straight into disappearance without a static control frame")
-				var original: Array = basic.get("definition").objects.vane[0].frames
-				check(original.size() == 20 and float(original[13].delay) == 10000.0, "vane preview does not rewrite source hold data")
-		check(vane_count == 1, "vane followup creates one native ring")
-		advance(3.0,fps)
-		check(not basic.get("active"), "complete vane presentation ends")
+			if str(object.get("tag", "")) == "vane": vane_count += 1
+		check(vane_count == 0, "vane miss never creates a ring")
 		reset()
 		cast("vaneslash")
 		basic.call("confirm_grab",holder)
-		check(str(player.animated_sprite.animation) == "basic_vaneslash", "confirmed contact reaches throw body")
-		advance(3.0,fps)
-		check(not basic.get("active"), "wave wheel followup finishes")
+		check(basic.get("stage") == 0 and str(player.animated_sprite.animation) == "basic_vaneslashtry", "generic Node cannot fake confirmed contact")
+		advance(0.6,fps)
+		check(not basic.get("active"), "rejected fake contact does not leave caster stuck")
 		reset()
 		cast("hardattack")
 		player.call("_change_state",player.State.Damage1)

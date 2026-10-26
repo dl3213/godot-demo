@@ -28,14 +28,15 @@ func add_state(type: StateType, state: AIState) -> void:
 	_states[type] = state
 
 
-func switch_state(new_type: StateType) -> void:
+func switch_state(new_type: StateType, restart: bool = false) -> void:
+	if _current_state != null and _current_type == StateType.DEATH: return
 	if not _states.has(new_type):
 		push_error("AIStateMachine: 状态未注册: ", StateType.keys()[new_type])
 		return
 
 	# ⚠️ 必须带 _current_state != null 判断：_current_type 初值即 IDLE，
 	# 首次 switch_state(IDLE) 若直接 return，_current_state 永远为 null → 所有状态不 update（AI 完全不动）
-	if new_type == _current_type and _current_state != null:
+	if new_type == _current_type and _current_state != null and not restart:
 		return
 
 	if _current_state:
@@ -47,6 +48,10 @@ func switch_state(new_type: StateType) -> void:
 
 
 func _process(delta: float) -> void:
+	if _host is BaseEnemy and _host._hitstop_scale() == 0.0:
+		_host.velocity = Vector2.ZERO
+		return
+	if _host.has_method("advance_ai_clock"): _host.advance_ai_clock(delta)
 	if _current_state:
 		_current_state.update(_host, delta)
 

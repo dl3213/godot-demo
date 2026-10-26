@@ -1,6 +1,8 @@
 class_name HitBox extends Area2D
 
 signal hit_landed(target: Node, damage: float)
+signal hit_resolved(target: Node, damage: float, feedback: Dictionary)
+signal contact_detected(target: Node)
 
 @export var damage: float = 10.0
 @export var knockback: Vector2 = Vector2(50, -20)
@@ -10,6 +12,82 @@ signal hit_landed(target: Node, damage: float)
 # └───────────────────┴──────────────────┴──────────────────┘
 
 var _already_hit: Array[Node] = []
+## 仅经原生基础盒接入的近战段开启；旧敌人/子弹保持原行为。
+var segment_ledger: bool = false
+var contact_only: bool = false
+var guard_current_shapes: bool = false
+var _segment_active: bool = false
+var _segment_key: String = ""
+var _segment_targets: Dictionary = {}
+## 身体用实时provider；独立弹/对象用生成时快照，避免换装后串上下文。
+var feedback_provider: Callable
+var feedback_snapshot: Dictionary = {}
+var last_hit_feedback: Dictionary = {}
+
+func capture_feedback(target: HurtBox) -> Dictionary:
+	var value: Dictionary = feedback_provider.call() if feedback_provider.is_valid() else feedback_snapshot
+	last_hit_feedback = value.duplicate(true)
+	last_hit_feedback["point"] = HitFeedback.impact_point(self, target)
+	return last_hit_feedback
+
+
+func set_attack_segment(active: bool, key: String) -> void:
+	_segment_active = active
+	if active and key != _segment_key:
+		_segment_key = key
+		_segment_targets.clear()
+
+
+func accept_segment_hit(target: Node) -> bool:
+	if is_queued_for_deletion() or target.is_queued_for_deletion(): return false
+	if guard_current_shapes and not _intersects_target(target):
+		return false
+	if not segment_ledger:
+		return true
+	if not _segment_active or _segment_targets.has(target.get_instance_id()):
+		return false
+	_segment_targets[target.get_instance_id()] = true
+	return true
+
+
+func _intersects_target(target: Node) -> bool:
+	# area_entered/overlap缓存可能来自上一物理帧；先核当前形状，避免换段/取消后误击。
+	for attack: Node in get_children():
+		if not attack is CollisionShape2D or attack.disabled or attack.shape == null:
+			continue
+		for hurt: Node in target.get_children():
+			if hurt is CollisionShape2D and not hurt.disabled and hurt.shape != null:
+				if attack.shape.collide(attack.global_transform, hurt.shape, hurt.global_transform):
+					return true
+	return false
+
+
+func _physics_process(_delta: float) -> void:
+	sample_attack_segment()
+
+
+func sample_attack_segment() -> void:
+	if not segment_ledger or not _segment_active:
+		return
+	# 原始短帧可能在两次物理同步间结束；换帧立即查询当前原盒，持续帧再由物理时钟查询。
+	# 不延长盒寿命、不把缺帧补成大盒，也不依赖延迟一帧的Area overlap缓存。
+	var space := get_world_2d().direct_space_state
+	for child: Node in get_children():
+		if not child is CollisionShape2D or child.disabled or child.shape == null:
+			continue
+		var query := PhysicsShapeQueryParameters2D.new()
+		query.shape = child.shape
+		query.transform = child.global_transform
+		query.collision_mask = collision_mask
+		query.collide_with_areas = true
+		query.collide_with_bodies = false
+		for result: Dictionary in space.intersect_shape(query,128):
+			var area: Node = result.collider
+			if area is HurtBox and (area.collision_mask & collision_layer) != 0:
+				var key_before := _segment_key
+				area.receive_hit(self)
+				if _segment_key != key_before or not _segment_active:
+					return # 接触可能触发技能换段；不把旧查询结果喂给新段。
 
 
 func _ready() -> void:
@@ -17,6 +95,8 @@ func _ready() -> void:
 
 
 func _on_body_entered(body: Node) -> void:
+	if segment_ledger:
+		return  # 本路径由HurtBox统一结算，避免body与area双发。
 	CombatLog.hit(self, body, "[本段已命中过，忽略]" if body in _already_hit else "")
 	if body in _already_hit:
 		return
@@ -41,6 +121,7 @@ func _on_body_entered(body: Node) -> void:
 	if target_node and target_node.has_method(&"take_damage"):
 		target_node.take_damage(final_dmg, attacker_node)
 
+	hit_resolved.emit(hurtbox, final_dmg, {}) # 未映射旧物理体路径，明确保留旧反馈。
 	hit_landed.emit(hurtbox, final_dmg)
 
 

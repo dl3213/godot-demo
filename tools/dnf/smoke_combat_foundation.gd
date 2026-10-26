@@ -237,6 +237,8 @@ func _outgoing_hit(player: Node2D, char: String) -> void:
 	print("OUTGOING PASS ", char)
 
 func _frame_audio(player: Node, char: String) -> void:
+	var old_grow: int = player.growtype_index
+	if char == "GhostKnight_male": player.set_growtype(3) # 第14帧第三刀仅属于狂战。
 	var slug: String = {"GhostKnight_male": "gorecross", "GhostKnight_female": "guard", "Gunner_female": "fastknee"}[char]
 	var frame: int = {"GhostKnight_male": 14, "GhostKnight_female": 1, "Gunner_female": 0}[char]
 	var key := "skill/%s/%s.skl" % [{"GhostKnight_male": "swordman", "GhostKnight_female": "atswordman", "Gunner_female": "atgunner"}[char], slug]
@@ -262,4 +264,5 @@ func _frame_audio(player: Node, char: String) -> void:
 	player.animated_sprite.frame = frame
 	player._on_animated_frame_changed()
 	_check(audio_events.size() == 2, char + " 打断后不补播技能音")
+	if char == "GhostKnight_male": player.set_growtype(old_grow)
 	print("FRAME AUDIO PASS ", char)

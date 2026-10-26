@@ -143,7 +143,7 @@ func run() -> void:
 		for key: String in skills:
 			if player.is_skill_implemented(key):
 				implemented.append(key)
-		check(implemented.size() == {"GhostKnight_male":23,"GhostKnight_female":6,"Gunner_female":10}[role], role + " actual connected skill count")
+		check(implemented.size() == {"GhostKnight_male":23,"GhostKnight_female":18,"Gunner_female":23}[role], role + " actual connected skill count")
 		for job in player._get_growtype_names().size():
 			player.set_growtype(job)
 			window.open()

@@ -31,17 +31,19 @@ const HITSTOP_VICTIM_MS: float = 100.0
 const HITSTOP_ATTACKER_MS: float = 60.0
 var _hitstop_until_ms: int = 0
 var _hitstop_timer: Timer = null
+var _dead := false
 
 
 func _ready() -> void:
+	HitFeedback.data() # 初始化缓存；首次命中不做配置IO。
 	add_to_group("enemy")
 	# 碰撞层唯一来源 = CombatLayers（场景文件不再写裸数字）
 	CombatLayers.apply(self, "enemy")
 
 	if hurt_box:
 		hurt_box.damage_received.connect(_on_hurtbox_damage_received)
-	if hit_box and not hit_box.hit_landed.is_connected(_on_hit_landed):
-		hit_box.hit_landed.connect(_on_hit_landed)  # 敌人作攻方：命中目标时冻结自身
+	if hit_box and not hit_box.hit_resolved.is_connected(_on_hit_landed):
+		hit_box.hit_resolved.connect(_on_hit_landed)
 
 	# 代码构建受击音效播放器（不依赖具体敌人 tscn 是否有音频节点）
 	_hit_sfx = AudioStreamPlayer.new()
@@ -53,14 +55,8 @@ func _ready() -> void:
 func _on_hurtbox_damage_received(damage: float, _knockback: Vector2) -> void:
 	if stats and stats.hp <= 0:
 		return
-	apply_hitstop(HITSTOP_VICTIM_MS)  # 受方 hit stop
-	_play_hit_sfx()
 	# 伤害直接用原值（2026-09-23 起去掉 armor 减免公式，待后续重定公式）
-	take_damage(damage, null)
-	# 命中反馈：受击闪白（击退/击飞已按需求移除）
-	_flash_hurt()
-	if ai_state_machine:
-		ai_state_machine.switch_state(AIStateMachine.StateType.DAMAGE)
+	take_damage(damage, HitFeedback.source_actor(hurt_box.current_hit_feedback))
 
 
 ## 受击闪白（modulate tween；时长取 stats.hit_stun_duration 的一半，成对回到白色）
@@ -87,13 +83,12 @@ func _play_hit_sfx() -> void:
 				_hit_sfx_cache.append(st)
 	if _hit_sfx_cache.is_empty():
 		return
-	_hit_sfx.stream = _hit_sfx_cache[randi() % _hit_sfx_cache.size()]
-	_hit_sfx.play()
+	get_tree().root.get_node("EventBus").sfx_play_stream.emit(_hit_sfx_cache[randi() % _hit_sfx_cache.size()], -8.0, 0.0)
 
 
 ## 敌人作攻方命中目标（己方 HitBox.hit_landed 回发）：冻结自身（攻方 hit stop）
-func _on_hit_landed(_target: Node, _damage: float) -> void:
-	apply_hitstop(HITSTOP_ATTACKER_MS)
+func _on_hit_landed(_target: Node, _damage: float, feedback: Dictionary = {}) -> void:
+	apply_hitstop(HitFeedback.stop_ms(feedback, false, HITSTOP_ATTACKER_MS))
 
 
 # ============================================================================
@@ -136,8 +131,11 @@ func _refresh_anim_speed() -> void:
 
 
 func take_damage(amount: float, source = null) -> void:
-	if not stats or stats.hp <= 0:
+	if not stats or stats.hp <= 0 or amount <= 0.0 or _dead:
 		return
+	var incoming: Dictionary = hurt_box.current_hit_feedback if is_instance_valid(hurt_box) else {}
+	apply_hitstop(HitFeedback.stop_ms(incoming, true, HITSTOP_VICTIM_MS))
+	if not bool(incoming.get("native", false)): _play_hit_sfx()
 
 	var old_hp := stats.hp
 	stats.hp = max(0.0, stats.hp - amount)
@@ -148,7 +146,20 @@ func take_damage(amount: float, source = null) -> void:
 
 	if stats.hp <= 0:
 		die()
+	else:
+		_flash_hurt()
+		if ai_state_machine and ai_state_machine.has_state(AIStateMachine.StateType.DAMAGE):
+			ai_state_machine.switch_state(AIStateMachine.StateType.DAMAGE, true)
 
 
 func die() -> void:
+	if _dead: return
+	_dead = true
+	velocity = Vector2.ZERO
+	if hit_box:
+		hit_box.set_attack_segment(false, "")
+		for child: Node in hit_box.get_children():
+			if child is CollisionShape2D: child.set_deferred("disabled", true)
+	if ai_state_machine and ai_state_machine.has_state(AIStateMachine.StateType.DEATH):
+		ai_state_machine.switch_state(AIStateMachine.StateType.DEATH)
 	died.emit()

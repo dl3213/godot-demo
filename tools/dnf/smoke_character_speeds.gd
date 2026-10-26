@@ -59,11 +59,12 @@ func check_melee_combo(player: Node2D, role: String) -> void:
 	player.call("_queue_attack_combo")
 	check(player.get("current_state") == player.State.Attack1 and player.get("combo_step") == 2, role + " rapid input queues one hit without skipping windup")
 	var active: Array = player.get("_attack_frames_data")[String(animator.animation)]
-	animator.set_frame_and_progress(int(active[1]), 0.9)
+	var boundary: int = int(player.get("_normal_presentation").next_after_frame) if role == "GhostKnight_female" else int(active[1])
+	animator.set_frame_and_progress(boundary, 0.9)
 	player.call("_try_advance_attack_combo")
 	check(player.get("current_state") == player.State.Attack1, role + " queued combo keeps full active frames")
-	animator.set_frame_and_progress(int(active[1]) + 1, 0.0)
 	player.set("_hitstop_until_ms", Time.get_ticks_msec() + 10000)
+	animator.set_frame_and_progress(boundary + 1, 0.0)
 	player.call("_try_advance_attack_combo")
 	check(player.get("current_state") == player.State.Attack1, role + " queued combo cannot cancel hit stop")
 	player.set("_hitstop_until_ms", 0)
@@ -170,7 +171,8 @@ func run() -> void:
 			await process_frame
 			observed += clock.get_process_delta_time()
 		var frame_seconds: float = clock.sprite_frames.get_frame_duration(animation, longest) / clock.sprite_frames.get_animation_speed(animation)
-		var expected_progress: float = observed * float(player.call("get_speed_rate", "attack speed")) / frame_seconds
+		# 女鬼首段1.8与女枪draw1.1分别有源控制，不能再用裸攻速替代当前动作实际速率。
+		var expected_progress: float = observed * clock.speed_scale / frame_seconds
 		check(clock.frame == longest and absf(clock.frame_progress - progress_start - expected_progress) < 0.001, "actual per-frame residence follows native attack rate " + role)
 		clock.queue_free()
 		player.call("_change_state", player.State.Stay)

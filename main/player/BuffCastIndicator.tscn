@@ -1,0 +1,33 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://main/player/BuffCastIndicator.gd" id="1"]
+
+[node name="BuffCastIndicator" type="Node2D"]
+visible = false
+z_index = 4096
+texture_filter = 1
+script = ExtResource("1")
+
+[node name="Under" type="Sprite2D" parent="."]
+position = Vector2(-26, -1)
+centered = false
+
+[node name="Decoration" type="Sprite2D" parent="."]
+position = Vector2(-29, -3)
+centered = false
+
+[node name="Bar" type="TextureProgressBar" parent="."]
+offset_left = -25.0
+offset_right = 25.0
+offset_bottom = 2.0
+mouse_filter = 2
+max_value = 50.0
+step = 1.0
+
+[node name="Cap" type="Sprite2D" parent="."]
+position = Vector2(-25, 0)
+centered = false
+
+[node name="Icon" type="Sprite2D" parent="."]
+visible = false
+position = Vector2(0, -26)

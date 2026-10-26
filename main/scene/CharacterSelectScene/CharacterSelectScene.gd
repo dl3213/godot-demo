@@ -49,10 +49,15 @@ func _ready() -> void:
 	_build_icon_buttons()
 	_setup_start_button()
 	_setup_corner_back_btn()
-	# 默认选中第一个可用角色
+	# 恢复上次实际使用的角色；没有有效记录才选第一个可用角色。
 	for d in _characters:
 		if d.get("available", false):
 			_select_character(d.id)
+			break
+	for d in _characters:
+		if d.get("available", false) and d.id == Global.current_character_id:
+			_select_character(d.id)
+			_icon_buttons[d.id].set_pressed_no_signal(true)
 			break
 	call_deferred("_start_bgm")
 

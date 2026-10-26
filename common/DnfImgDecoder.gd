@@ -16,6 +16,7 @@ extends RefCounted
 ##    2026-10-02 用男鬼 7 个已落地技能对拍旧烘焙 atlas 逐像素反推，6/7 完全一致（0 像素差）。
 
 const MAGIC := "Neople Img File"
+const LEGACY_MAGIC := "Neople Image File"
 
 const T_PALETTED := 0x08
 const T_ARGB_1555 := 0x0e
@@ -45,6 +46,8 @@ const MODE_DEFLATE := 1
 ##   ⚠️ 0x0E 若 bit15 恒为 1，按标准 1bit alpha 解会整帧不透明（一个大黑框）——这是第一版切过来时"看起来不一样"的原因。
 ## 只解指定帧及其向前LINK，供数百张立绘共用的大IMG使用；像素/alpha与decode一致。
 static func decode_frame(data: PackedByteArray, frame_index: int) -> Dictionary:
+	if data.size() >= 32 and data.slice(0,17).get_string_from_ascii() == LEGACY_MAGIC:
+		data = _index_legacy(data)
 	if data.size() < 32 or data.slice(0, 15).get_string_from_utf8() != MAGIC:
 		return {}
 	if frame_index < 0 or frame_index >= data.decode_u32(28):
@@ -91,6 +94,12 @@ static func decode_frame(data: PackedByteArray, frame_index: int) -> Dictionary:
 
 
 static func decode(data: PackedByteArray) -> Dictionary:
+	if data.size() >= 32 and data.slice(0,17).get_string_from_ascii() == LEGACY_MAGIC:
+		var normalized := _index_legacy(data)
+		if normalized.is_empty(): return {"version":1,"frames":[],"error":"无效IMG v1帧数据"}
+		var decoded := decode(normalized)
+		decoded.version = 1
+		return decoded
 	if data.size() < 32 or data.slice(0, 15).get_string_from_utf8() != MAGIC:
 		return {"version": 0, "frames": [], "error": "非 IMG 或数据过短"}
 	var version := data.decode_u32(24)
@@ -160,6 +169,39 @@ static func decode(data: PackedByteArray) -> Dictionary:
 				fr["canvas_h"] = src["canvas_h"]
 				fr["luminance_alpha"] = src.get("luminance_alpha", false)
 	return {"version": version, "frames": frames, "error": ""}
+
+## IMG v1每帧元数据后紧跟像素；转成等价的内存索引再复用既有解码，不写PNG。
+static func _index_legacy(data: PackedByteArray) -> PackedByteArray:
+	if data.size() < 32 or data.decode_u32(24) != 1: return PackedByteArray()
+	var count := data.decode_u32(28)
+	var index := PackedByteArray()
+	var payload := PackedByteArray()
+	var pos := 32
+	for i in count:
+		if pos+8 > data.size(): return PackedByteArray()
+		var type := data.decode_u32(pos)
+		if type == T_LINK:
+			if data.decode_u32(pos+4) >= i: return PackedByteArray()
+			index.append_array(data.slice(pos,pos+8))
+			pos += 8
+			continue
+		if type not in [T_ARGB_1555,T_ARGB_4444,T_ARGB_8888] or pos+36 > data.size(): return PackedByteArray()
+		var length := data.decode_u32(pos+16)
+		if pos+36+length > data.size(): return PackedByteArray()
+		index.append_array(data.slice(pos,pos+36))
+		payload.append_array(data.slice(pos+36,pos+36+length))
+		pos += 36+length
+	if pos != data.size(): return PackedByteArray()
+	var result := PackedByteArray()
+	result.resize(32)
+	var magic := MAGIC.to_ascii_buffer()
+	for i in magic.size(): result[i] = magic[i]
+	result.encode_u64(16,index.size())
+	result.encode_u32(24,2)
+	result.encode_u32(28,count)
+	result.append_array(index)
+	result.append_array(payload)
+	return result
 
 
 ## 该帧源 alpha 是否有意义（存在非满 alpha 像素）。逐帧判定，见 decode() 注释。

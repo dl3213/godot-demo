@@ -63,6 +63,7 @@ func ensure_bound(player: Node) -> void:
 
 ## 场景切换前/玩家出树时立即解绑，避免旧 HUD 留到下一帧或暂停期间。
 func clear_player() -> void:
+	$ExplanationTooltip.dismiss()
 	$NpcDialogue.clear_player()
 	_disconnect_player()
 	_player = null

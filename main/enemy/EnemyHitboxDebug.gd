@@ -55,6 +55,8 @@ func _draw_area(node_name: String, color: Color) -> void:
 		var cs := child as CollisionShape2D
 		if cs == null or cs.shape == null:
 			continue
+		if not Engine.is_editor_hint() and cs.disabled:
+			continue
 		var center: Vector2 = area.position + cs.position
 		var outline := Color(color.r, color.g, color.b, 1.0)
 		var sh: Shape2D = cs.shape

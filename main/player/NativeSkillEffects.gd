@@ -91,7 +91,7 @@ func play_tracks(owner_player: Node2D, definitions: Array, append: bool = false,
 			sound_time += maxf(1.0, float(frame.get("delay", 0.0)))
 		if timed.has("motion_start_ms"):
 			timed.motion_start_ms = float(timed.motion_start_ms) + elapsed_ms
-		tracks.append({"definition": timed, "sprite": sprite, "index": -1, "anchor": Vector2(player.get("_fx_dnf_k"))})
+		tracks.append({"definition": timed, "sprite": sprite, "index": -1, "anchor": Vector2.ZERO if bool(definition.get("object_space",false)) else Vector2(player.get("_fx_dnf_k"))})
 	var rear_sprites: Array[Node] = _rear_root.get_children()
 	rear_sprites.sort_custom(func(a: Node, b: Node) -> bool: return int(a.get_meta("native_layer")) < int(b.get_meta("native_layer")))
 	for i in rear_sprites.size():
@@ -108,6 +108,15 @@ func stop() -> void:
 	tracks.clear()
 	_audio.clear()
 	_origins.clear()
+
+func remove_animation_tracks(paths: Array[String]) -> void:
+	# 独立飞行对象接管尾迹时，只移走对应层；其他轨道和声音时钟保持连续。
+	for i in range(tracks.size()-1,-1,-1):
+		if str(tracks[i].definition.get("ani", "")) in paths:
+			var sprite: Sprite2D = tracks[i].sprite
+			sprite.get_parent().remove_child(sprite)
+			sprite.queue_free()
+			tracks.remove_at(i)
 
 func _exit_tree() -> void:
 	if is_instance_valid(_rear_root):
@@ -188,12 +197,22 @@ func update_at(time_ms: float) -> void:
 		var center: Vector2 = (Vector2(float(xy[0]), float(xy[1])) + Vector2(data.crop) + texture.get_size() * 0.5 - k) * rate
 		var offset_data: Array = definition.get("offset", [0, 0])
 		center += Vector2(float(offset_data[0]), float(offset_data[1]))
-		var flip_h: bool = animator.flip_h
+		if str(definition.get("attachment", "")) == "buff_head":
+			center += player.buff_head_effect_offset()
+		var flip_h: bool = bool(definition.get("flip_h_override", animator.flip_h))
 		if bool(definition.get("detached", false)):
 			flip_h = bool(track.flip_h)
 			var travel: Array = definition.get("travel", [0, 0])
 			var travel_age: float = time_ms - float(definition.get("motion_start_ms", definition.start_ms))
 			center += Vector2(float(travel[0]), float(travel[1])) * clampf(travel_age / maxf(lifetime, 1.0), 0.0, 1.0)
+			var motion: Dictionary = definition.get("motion", {})
+			if not motion.is_empty():
+				var seconds: float = maxf(0.0, travel_age / 1000.0)
+				var velocity: Array = motion.get("velocity", [0.0, 0.0])
+				var acceleration: Array = motion.get("acceleration", [0.0, 0.0])
+				var x_time: float = minf(seconds, float(motion.get("stop_x_ms", INF)) / 1000.0)
+				center += Vector2(float(velocity[0]) * x_time + 0.5 * float(acceleration[0]) * x_time * x_time,
+					float(velocity[1]) * seconds + 0.5 * float(acceleration[1]) * seconds * seconds)
 		var flip: int = int(frame.get("flip", 0))
 		sprite.texture = texture
 		sprite.flip_h = (flip_h != (rate.x < 0.0)) != (flip in [1, 3])
