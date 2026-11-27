@@ -5,7 +5,7 @@ const TownArrival := preload("res://common/TownArrival.gd")
 
 ## 阿法利亚营地：PVF 三区内容离线解包、同一 builder 烘焙进 tscn。
 ## 出口/行走带/落点只读 config；图集帧/动画/摆放只读素材 manifest。
-const CONFIG_PATH := "res://config/elvengard_areas.json"
+const CONFIG_PATH := "res://main/scene/Elvengard/elvengard_areas.json"
 const MANIFEST_PATH := "res://main/scene/Elvengard/assets/pvf/manifest.json"
 const ASSETS := "res://main/scene/Elvengard/assets/pvf/"
 const TOWN_ID := 1
@@ -18,7 +18,7 @@ const AREA_SCENES := {
 	1: "res://main/scene/SeriasRoom/SharedSeriasRoom.tscn",
 	2: "res://main/scene/Elvengard/Elvengard_area2.tscn",
 }
-const DUNGEON_CONFIG_PATH := "res://config/dungeons.json"
+const DUNGEON_CONFIG_PATH := "res://main/scene/Elvengard/dungeons.json"
 const DUNGEON_SELECT_SCENE := preload("res://main/ui/dnf/DungeonSelectWindow.tscn")
 const TOWN_MAP_SCENE := preload("res://main/ui/TownMap.tscn")
 

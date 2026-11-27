@@ -6,12 +6,12 @@ const TownArrival := preload("res://common/TownArrival.gd")
 ## 所有城镇共用的赛利亚房间；town_id/area_id参数决定原生走带和返回目标。
 ## 出口/行走带/落点只读 config；图集帧/动画/摆放只读素材 manifest。
 const CONFIG_PATHS := {
-	1:"res://config/elvengard_areas.json", 2:"res://config/hendonmyre_areas.json",
-	3:"res://config/westcoast_areas.json", 4:"res://config/alfhlyra_areas.json",
-	5:"res://config/stormpass_areas.json", 6:"res://config/ghent_areas.json",
-	9:"res://config/lufthafen_areas.json",
-	11:"res://config/shonan_areas.json",
-	14:"res://config/slough_areas.json",
+	1:"res://main/scene/Elvengard/elvengard_areas.json", 2:"res://main/scene/HendonMyre/hendonmyre_areas.json",
+	3:"res://main/scene/WestCoast/westcoast_areas.json", 4:"res://main/scene/Alfhlyra/alfhlyra_areas.json",
+	5:"res://main/scene/StormPass/stormpass_areas.json", 6:"res://main/scene/Ghent/ghent_areas.json",
+	9:"res://main/scene/LuftHafen/lufthafen_areas.json",
+	11:"res://main/scene/Shonan/shonan_areas.json",
+	14:"res://main/scene/Slough/slough_areas.json",
 }
 const TOWN_PACKAGES := {1:"Elvengard",2:"HendonMyre",3:"WestCoast",4:"Alfhlyra",5:"StormPass",6:"Ghent",9:"LuftHafen",11:"Shonan",14:"Slough"}
 const MANIFEST_PATH := "res://main/scene/SeriasRoom/assets/shared/manifest.json"
@@ -530,7 +530,7 @@ func _on_exit_entered(body: Node, row: Dictionary) -> void:
 		return
 	match exit_action(row):
 		"guild":
-			var cfg := ConfigStore.read_dict("res://config/guildagit_areas.json")
+			var cfg := ConfigStore.read_dict("res://main/scene/GuildAgit/guildagit_areas.json")
 			var land: Array = _area.get("spawn") if _area.get("spawn") is Array else [499,250]
 			Global.set_meta("guild_return_context",{"town":town_id,"area":area_id,"path":scene_file_path,"land":land,"initial_room":initial_room})
 			_transition_to(str(cfg["area_scenes"]["1"]),"guildagit_area1",{"land":cfg["entry_land"],"to":{"town":8,"area":1}})

@@ -27,10 +27,10 @@ func _on_area_entered(area: Area2D) -> void:
 		receive_hit(hit_box)
 
 
-func receive_hit(hit_box: HitBox) -> void:
+func receive_hit(hit_box: HitBox, ignore_guard: bool = false) -> void:
 	if _invincible:
 		return
-	if not hit_box.accept_segment_hit(self):
+	if not hit_box.accept_segment_hit(self, ignore_guard):
 		return
 	if hit_box.contact_only:
 		hit_box.contact_detected.emit(self)

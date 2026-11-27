@@ -5,7 +5,7 @@ const TownArrival := preload("res://common/TownArrival.gd")
 
 ## 阿法利亚营地：PVF 六区内容离线解包、同一 builder 烘焙进 tscn。
 ## 出口/行走带/落点只读 config；图集帧/动画/摆放只读素材 manifest。
-const CONFIG_PATH := "res://config/alfhlyra_areas.json"
+const CONFIG_PATH := "res://main/scene/Alfhlyra/alfhlyra_areas.json"
 const MANIFEST_PATH := "res://main/scene/Alfhlyra/assets/manifest.json"
 const ASSETS := "res://main/scene/Alfhlyra/assets/"
 const TOWN_ID := 4

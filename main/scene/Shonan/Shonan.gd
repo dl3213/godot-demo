@@ -5,7 +5,7 @@ const TownArrival := preload("res://common/TownArrival.gd")
 
 ## 素喃：PVF 四区内容离线解包、同一 builder 烘焙进 tscn。
 ## 出口/行走带/落点只读 config；图集帧/动画/摆放只读素材 manifest。
-const CONFIG_PATH := "res://config/shonan_areas.json"
+const CONFIG_PATH := "res://main/scene/Shonan/shonan_areas.json"
 const MANIFEST_PATH := "res://main/scene/Shonan/assets/manifest.json"
 const ASSETS := "res://main/scene/Shonan/assets/"
 const TOWN_ID := 11

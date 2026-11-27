@@ -1,7 +1,7 @@
 const fs = require('fs');
 const SK = 'main/player/GhostKnight_male/GhostKnight_male_skills.json';
 const raw = fs.readFileSync(SK, 'utf8');
-const v3 = JSON.parse(fs.readFileSync('.sisyphus/notepads/weaponcombo/weaponcombo_effect_v3.json', 'utf8'));
+const v3 = JSON.parse(fs.readFileSync('main/player/GhostKnight_male/weaponcombo/weaponcombo_effect_v3.json', 'utf8'));
 
 const key = '"skill/swordman/weaponcombo.skl"';
 const ki = raw.indexOf(key);

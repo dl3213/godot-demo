@@ -41,5 +41,5 @@ for files in KATANA:
     seg.append(e)
     print('seg: anims=%s offsets=%s picks=%s' % (e['anims'], e['offsets'], [len(p) for p in e['frame_picks']]))
 
-json.dump(seg, open('.sisyphus/notepads/weaponcombo/weaponcombo_katana_effects.json','w',encoding='utf-8'), ensure_ascii=False, indent='\t')
-print('[saved] .sisyphus/notepads/weaponcombo/weaponcombo_katana_effects.json')
+json.dump(seg, open('main/player/GhostKnight_male/weaponcombo/weaponcombo_katana_effects.json','w',encoding='utf-8'), ensure_ascii=False, indent='\t')
+print('[saved] main/player/GhostKnight_male/weaponcombo/weaponcombo_katana_effects.json')

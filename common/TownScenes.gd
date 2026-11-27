@@ -1,6 +1,7 @@
 extends RefCounted
 ## 城镇场景构造：原生房间区统一实例化唯一SharedSeriasRoom，城镇上下文独立传入。
 const ROOM_PATH := "res://main/scene/SeriasRoom/SharedSeriasRoom.tscn"
+const TownAreaConfigs := preload("res://common/TownAreaConfigs.gd")
 static var _configs: Dictionary = {}
 static var _packages: Dictionary = {}
 
@@ -8,11 +9,7 @@ static var _packages: Dictionary = {}
 static func _load_configs() -> void:
 	if not _configs.is_empty():
 		return
-	for file: String in DirAccess.get_files_at("res://config"):
-		if not file.ends_with("_areas.json"):
-			continue
-		var key := file.trim_suffix("_areas.json")
-		_configs[key] = ConfigStore.read_dict("res://config/"+file)
+	_configs = TownAreaConfigs.load_all()
 	for directory: String in DirAccess.get_directories_at("res://main/scene"):
 		_packages[directory.to_lower()] = directory
 

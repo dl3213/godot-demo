@@ -11,7 +11,7 @@ const TownArrival := preload("res://common/TownArrival.gd")
 @export var area_id: int = 0
 
 ## ── T0-6：行走带/相机/出生点 config（areas[area_id] 是行走带/出口/出生点唯一事实源）──
-const AREAS_CONFIG_PATH := "res://config/stormpass_areas.json"
+const AREAS_CONFIG_PATH := "res://main/scene/StormPass/stormpass_areas.json"
 ## 默认取景边界仅作config缺项兼容；实际每区view_y/camera_x独立维护。
 const VIEW_TOP := 120
 const VIEW_BOTTOM := 1155
@@ -67,7 +67,7 @@ const CUTSCENE_PNG := "res://main/scene/StormPass/assets/cutscene/cutscene_png/c
 const TITLE_PNG := "res://main/scene/StormPass/assets/cutscene/title_png/title_f000.png"
 const TOWN_STORMPASS := 5
 const HENDON_AREA8_SCENE := "res://main/scene/HendonMyre/HendonMyre_area8.tscn"
-const HENDON_AREAS_CONFIG_PATH := "res://config/hendonmyre_areas.json"
+const HENDON_AREAS_CONFIG_PATH := "res://main/scene/HendonMyre/hendonmyre_areas.json"
 const AREA_SCENES: Dictionary = {
 	0: "res://main/scene/StormPass/StormPass.tscn",
 	1: "res://main/scene/SeriasRoom/SharedSeriasRoom.tscn",
@@ -880,7 +880,7 @@ func _play_entering_title() -> void:
 
 
 ## ── T0-9：出口框架（config movable → 运行期 Area2D + exit_action 分发；HendonMyre 逐款范式）──
-## 数据唯一事实源 = config/stormpass_areas.json areas[area_id].movable（PVF [town movable area]
+## 数据唯一事实源 = main/scene/StormPass/stormpass_areas.json areas[area_id].movable（PVF [town movable area]
 ##   六列原值零篡改）；只建本区行。矩形与 config 逐项等值 = smoke 铁律。
 ## 分发（exit_action 静态纯函数）：
 ##   "skip"        → to.town==-1（副本门带；area0 无此行，area2/3 行归 T1-2/D2 副本门占位消费）

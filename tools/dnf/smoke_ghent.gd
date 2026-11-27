@@ -69,7 +69,7 @@ func run() -> void:
 	manager = root.get_node("SceneManager")
 	global = root.get_node("Global")
 	global.remove_meta("ghent_title_seen")
-	cfg = ConfigStore.read_dict("res://config/ghent_areas.json")
+	cfg = ConfigStore.read_dict("res://main/scene/Ghent/ghent_areas.json")
 	var audio := root.get_node("AudioManager")
 	for aid in 6:
 		var scene := await enter(aid)

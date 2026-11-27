@@ -16,7 +16,7 @@ func _ready() -> void:
 		set_process(false)
 		return
 	centered = false
-	var data: Dictionary = ConfigStore.read_dict("res://config/training_room.json")
+	var data: Dictionary = ConfigStore.read_dict("res://main/scene/HendonMyre/training_room.json")
 	if tile_index >= 0:
 		var tile: Dictionary = data.tiles[tile_index]
 		# 同名560/600px源并存，必须按清单指定包读取，不能被规范包优先规则抢回旧版。

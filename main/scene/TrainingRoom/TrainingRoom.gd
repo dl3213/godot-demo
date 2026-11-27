@@ -1,6 +1,6 @@
 extends Node2D
 ## 86修炼道场：静态可编辑沙包；Esc仅返回来源城镇/结束游戏。
-const DATA_PATH := "res://config/training_room.json"
+const DATA_PATH := "res://main/scene/HendonMyre/training_room.json"
 const TownArrival := preload("res://common/TownArrival.gd")
 var _data: Dictionary = {}
 var _walks: Array[Rect2] = []
@@ -133,7 +133,7 @@ func _return_deferred() -> void:
 	var town: Node2D = load(return_scene_path).instantiate()
 	# 直接预览也从同一入口返回；按实际门形状和走带求解，不回固定出生点。
 	if return_position == Vector2(-1,-1):
-		var cfg: Dictionary = ConfigStore.read_dict("res://config/hendonmyre_areas.json")
+		var cfg: Dictionary = ConfigStore.read_dict("res://main/scene/HendonMyre/hendonmyre_areas.json")
 		var area: Dictionary = cfg.areas[0]
 		var gate: Area2D = town.get_node("DungeonGateArea")
 		var shape: CollisionShape2D = gate.get_child(0)

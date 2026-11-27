@@ -1,7 +1,7 @@
 extends Node2D
 ## 洛兰副本（PVF dungeon/act1/lorien.dgn + map/lorien/*.map 复刻）
 ## 迷宫: 2×3 格网（greed 门位掩码），多路径非直线；start 区随机出生，boss 区随机一格为真 boss
-## 房间数据: config/dungeon_lorien.json（16 房布局池 + maze 网格，由 .tmp/extract_lorien_json.py 生成）
+## 房间数据: main/scene/Lorien/dungeon_lorien.json（16 房布局池 + maze 网格，由 .tmp/extract_lorien_json.py 生成）
 ## 门: 传送=门口组件门扇 Trigger body_entered（走到拱门里才触发，落位=get_landing_point 门口朝向前区域/框外防弹回）；
 ##     无组件/门扇框不可达的门 → 无传送（不建任何隐形触发区）；
 ##     DOOR_TELEPORT_OVERRIDE 自定义拓扑（Room_0_0 左拱↔Room_1_0 右拱互通，greed 掩码之外）；
@@ -9,7 +9,7 @@ extends Node2D
 ## 房间状态: 清空标记保留（回访不刷怪）；真 boss 格清空 → 通关
 ## 玩家受击链在副本侧运行时补全（"player" 组 + 碰撞形状 + HurtBox，不改角色 tscn/基类）
 
-const DUNGEON_JSON := "res://config/dungeon_lorien.json"
+const DUNGEON_JSON := "res://main/scene/Lorien/dungeon_lorien.json"
 ## 副本 BGM（audio.xml MUSIC 映射，客户端散文件）：普通房=M_FOREST_01_NEW（16 房 [sound] 段）、boss 房=M_FOREST_02（b1/b2/b3）；单曲列表经 start_playlist 轮播=循环
 const BGM_LIST: Array[String] = ["res://main/scene/Lorien/assets/bgm/forest01_new.ogg"]
 const BGM_BOSS_LIST: Array[String] = ["res://main/scene/Lorien/assets/bgm/forest02.ogg"]
@@ -561,7 +561,7 @@ func _on_cleared() -> void:
 func _return_town() -> void:
 	_clear_panel.visible = false
 	# 回原生洛兰入口区，落点取艾尔文配置，避开副本选择门。
-	var cfg := ConfigStore.read_dict("res://config/elvengard_areas.json")
+	var cfg := ConfigStore.read_dict("res://main/scene/Elvengard/elvengard_areas.json")
 	var spawn: Array = cfg["return_spawns"]["lorien"]
 	var packed := load(ELVENGARD_SCENE) as PackedScene
 	if packed == null:

@@ -38,8 +38,14 @@ func set_attack_segment(active: bool, key: String) -> void:
 		_segment_targets.clear()
 
 
-func accept_segment_hit(target: Node) -> bool:
+func accept_segment_hit(target: Node, ignore_guard: bool = false) -> bool:
 	if is_queued_for_deletion() or target.is_queued_for_deletion(): return false
+	if ignore_guard:
+		# 技能主动结算（如暴风式剑阵把目标举在身前，斩击帧本身没有盒）：跳过形状/段账本门槛，
+		# 但把目标记进本段账本，避免同一段里再被真实重叠重复吃一次。
+		if segment_ledger:
+			_segment_targets[target.get_instance_id()] = true
+		return true
 	if guard_current_shapes and not _intersects_target(target):
 		return false
 	if not segment_ledger:

@@ -49,7 +49,7 @@ func run() -> void:
 	global = root.get_node("Global")
 	global.set("current_character_id","swordman")
 	global.remove_meta("lufthafen_title_seen")
-	cfg = ConfigStore.read_dict("res://config/lufthafen_areas.json")
+	cfg = ConfigStore.read_dict("res://main/scene/LuftHafen/lufthafen_areas.json")
 	var audio := root.get_node("AudioManager")
 	check(cfg["dungeon_gates"]["15"] == "海上列车","native worldmap region 15")
 	for aid in 4:

@@ -13,7 +13,7 @@ def run(argv, api):
     p.add_argument('--write', action='store_true')
     args = p.parse_args(argv)
     client = Path(args.client_root).resolve()
-    if client != Path('C:/Workspace/game/86幻境/86幻境客户端').resolve():
+    if client != Path('C:/Workspace/game/神迹新生/客户端20260316/DNF').resolve():
         raise ValueError('仅允许86源')
     if hashlib.sha256((client/'DNF.exe').read_bytes()).hexdigest() != 'babc6f4dd16b43f2b7f5af6d625383e2a9df5c2a0f98a5c0b4e8655193aebe15':
         raise ValueError('原程序已变化，须重新核对命中选材和镜头代码证据')

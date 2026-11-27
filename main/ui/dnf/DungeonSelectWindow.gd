@@ -5,7 +5,7 @@
 #               选中卡显示等级范围, 右下 N 标签跟随, Space/点击进入副本
 # 布局来源: PVF worldmap/ui/common/common.ui（横幅/键条/按钮排 y=541）
 #           worldmap/ui/lorien.ui（balloon 坐标 800×600 UI 空间, X 拉伸至窗口宽）
-# 数据源: config/dungeons.json（worldmap.bg / dungeons[].pos|name|min_level|max_level）
+# 数据源: main/scene/Elvengard/dungeons.json（worldmap.bg / dungeons[].pos|name|min_level|max_level）
 # 暂停: open_with 挂起场景树（窗口 process_mode=WHEN_PAUSED），close/进本恢复
 # 素材溯源: assets/worldmap_select/素材来源.md（sprite_worldmap NPK selectdungeon02.img
 #           f1 卡框/f76 键条/f77 圆点/f80 横幅/f79 上下边框）

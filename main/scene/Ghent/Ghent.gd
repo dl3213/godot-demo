@@ -5,7 +5,7 @@ const TownArrival := preload("res://common/TownArrival.gd")
 
 ## 根特：PVF 六区内容离线解包、同一 builder 烘焙进 tscn。
 ## 出口/行走带/落点只读 config；图集帧/动画/摆放只读素材 manifest。
-const CONFIG_PATH := "res://config/ghent_areas.json"
+const CONFIG_PATH := "res://main/scene/Ghent/ghent_areas.json"
 const MANIFEST_PATH := "res://main/scene/Ghent/assets/manifest.json"
 const ASSETS := "res://main/scene/Ghent/assets/"
 const TOWN_ID := 6

@@ -8,7 +8,7 @@
 extends Control
 
 
-const CHAR_CONFIG_PATH := "res://config/selectable_characters.json"
+const CHAR_CONFIG_PATH := "res://main/scene/CharacterSelectScene/selectable_characters.json"
 
 # 游戏开始按钮四态贴图路径（118x47, selectcharacter 帧 64-67）
 const BTN_START_NORMAL := "res://main/scene/CharacterSelectScene/assets/btn_start_normal.png"

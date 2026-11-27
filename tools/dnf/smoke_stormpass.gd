@@ -50,7 +50,7 @@ func step_into(scene: Node2D, row: Dictionary) -> void:
 func run() -> void:
 	root.size=Vector2i(1119,600)
 	manager=root.get_node("SceneManager");global=root.get_node("Global")
-	var cfg := ConfigStore.read_dict("res://config/stormpass_areas.json")
+	var cfg := ConfigStore.read_dict("res://main/scene/StormPass/stormpass_areas.json")
 	var manifest := ConfigStore.read_dict("res://main/scene/StormPass/assets/manifest.json")
 	for aid in 4:
 		var scene := await enter(aid)
@@ -123,7 +123,7 @@ func run() -> void:
 	var scene := await enter(0)
 	await step_into(scene,cfg["areas"][0]["movable"][0])
 	check(current_scene.scene_file_path.contains("HendonMyre_area8"),"native cross-town return")
-	var hc := ConfigStore.read_dict("res://config/hendonmyre_areas.json")
+	var hc := ConfigStore.read_dict("res://main/scene/HendonMyre/hendonmyre_areas.json")
 	for row: Dictionary in hc["areas"][8]["movable"]:
 		if int(row["to"]["town"])==5:
 			await step_into(current_scene,row)

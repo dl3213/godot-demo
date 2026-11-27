@@ -8,7 +8,7 @@ map specification list / seal door info.
 Usage: python extract_dungeon_skeleton.py <pvfDgnPath> <outJson> <id>
   pvfDgnPath : PVF-internal path, e.g. dungeon/act1/lorieninside.dgn
   outJson    : output config json path
-  id         : dungeon id (aligns config/dungeons.json entry)
+  id         : dungeon id (aligns main/scene/Elvengard/dungeons.json entry)
 
 greed mask (value = ord(ch) - ord('A'), bit0=right bit1=up bit2=left bit3=down):
   A=none B=right C=up D=right+up E=left F=left+right G=left+up H=left+up+right

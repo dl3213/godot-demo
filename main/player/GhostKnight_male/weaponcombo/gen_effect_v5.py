@@ -48,7 +48,7 @@ for w, segs in SEG_FILES.items():
             e['delays'].append(0)
             e['frame_delays'].append(fds)
         out[w].append(e)
-json.dump(out, open('.sisyphus/notepads/weaponcombo/weaponcombo_effect_v5.json', 'w', encoding='utf-8'), ensure_ascii=False, indent='\t')
+json.dump(out, open('main/player/GhostKnight_male/weaponcombo/weaponcombo_effect_v5.json', 'w', encoding='utf-8'), ensure_ascii=False, indent='\t')
 for w, segs in out.items():
     print('===', w)
     for i, s in enumerate(segs):

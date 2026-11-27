@@ -9,7 +9,7 @@ size = Vector2(95, 19)
 
 [node name="TimeGate" type="Node2D" unique_id=46811919]
 script = ExtResource("1_town")
-config_path = "res://config/timegate_areas.json"
+config_path = "res://main/scene/TimeGate/timegate_areas.json"
 metadata/baked = true
 
 [node name="far" type="Parallax2D" parent="." unique_id=211580053]

@@ -20,7 +20,7 @@ extends SceneTree
 ## ⚠️ 改 builder（TILE_Y/填充/摆件/data）后须重跑本工具，否则 tscn 与运行期 builder 脱节。
 
 const HM_GD := "res://main/scene/HendonMyre/HendonMyre.gd"
-const CFG := "res://config/hendonmyre_areas.json"
+const CFG := "res://main/scene/HendonMyre/hendonmyre_areas.json"
 const AREA_ORDER := [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
 ## 运行期内容挂载组（骨架组，bake 前清空其子节点 → 幂等：重跑不会叠图）。
 const CONTENT_GROUPS := ["far", "middle", "near", "distantback", "middleback", "tile",

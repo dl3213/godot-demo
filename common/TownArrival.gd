@@ -4,17 +4,14 @@ extends RefCounted
 
 const MARGIN := 10.0
 const EPS := 0.1
+const TownAreaConfigs := preload("res://common/TownAreaConfigs.gd")
 static var _configs: Dictionary = {}
 
 static func describe(scene: Node) -> Dictionary:
 	if scene == null or not scene.scene_file_path.begins_with("res://main/scene/"):
 		return {}
 	if _configs.is_empty():
-		var files := DirAccess.get_files_at("res://config")
-		files.sort()
-		for file: String in files:
-			if file.ends_with("_areas.json"):
-				_configs[file.trim_suffix("_areas.json")] = ConfigStore.read_dict("res://config/" + file)
+		_configs = TownAreaConfigs.load_all()
 	var package := scene.scene_file_path.get_base_dir().get_file().to_lower()
 	var town: Variant = scene.get("town_id")
 	var area: Variant = scene.get("area_id")

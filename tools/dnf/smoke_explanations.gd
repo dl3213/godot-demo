@@ -19,29 +19,41 @@ func capture(name: String) -> void:
 	if DisplayServer.get_name() == "headless": return
 	await RenderingServer.frame_post_draw
 	root.get_texture().get_image().save_png("res://.tmp/tooltips/"+name+".png")
-func command_lock(player: BasePlayerCharacter, role: String) -> void:
-	check(not player.is_skill_command_enabled(),"commands locked globally "+role)
+func command_enabled(player: BasePlayerCharacter, role: String) -> void:
+	check(player.is_skill_command_enabled(),"commands enabled globally "+role)
 	var before_mp := player.stats.mp
 	for key: String in player._get_skills_json():
-		check(not player.is_skill_command_enabled(key),"every skill command locked")
+		check(player.is_skill_command_enabled(key),"every skill command enabled")
 		var info := Data.skill(player,key)
 		check(not info.body.contains("<null>") and not info.body.contains("<int>") and not info.body.contains("<float"),"all descriptions are safe to render "+key)
 	player._change_state(player.State.Stay)
-	Input.action_press("skill_z")
-	player._handle_input()
-	check(player.current_state == player.State.Stay and player.current_skill_data == null,"default Z no longer casts")
-	Input.action_release("skill_z")
-	await frames()
-	for ending: String in ["Z","X","Space"]:
-		check(not player._try_cast_by_command(ending),"command dispatcher rejects "+ending)
+	player.skill_playing = false
+	player.current_skill_data = null
+	player._skill_roster_loaded = false
+	player._build_skill_command_table()
+	check(not player._try_cast_by_command("Q"),"command dispatcher ignores unmapped ending key")
+	var z_key := str(player._skill_command_table.get("Z",""))
+	if z_key.is_empty():
+		check(not player._try_cast_by_command("Z"),"role has no pure-Z command "+role)
+	else:
+		Input.action_press("skill_z")
+		player._handle_input()
+		check(player.current_skill_data != null and str(player.current_skill_data.skill_id) == z_key,"default Z hand casts "+z_key)
+		Input.action_release("skill_z")
+		await frames()
+		player.skill_playing = false
+		player.current_skill_data = null
+		player._change_state(player.State.Stay)
+		await frames()
 	Input.action_press("down")
 	Input.action_press("jump")
 	player._handle_input()
-	check(player.is_jumping and not player.is_backstepping,"C still jumps, down+C cannot hand cast backstep")
+	check(player.is_backstepping,"down+C hand casts backstep "+role)
 	Input.action_release("down")
 	Input.action_release("jump")
 	player.is_jumping = false
 	player.jump_z = 0.0
+	player.is_backstepping = false
 	player._change_state(player.State.Stay)
 	await frames()
 	Input.action_press("attack")
@@ -55,7 +67,7 @@ func command_lock(player: BasePlayerCharacter, role: String) -> void:
 	check(player.assign_hotbar_skill("skill_q",backstep),"shared active skill can still bind "+role)
 	bar.trigger_slot("skill_q")
 	check(player.is_backstepping,"hotbar cast remains enabled "+role)
-	check(player.stats.mp <= before_mp,"manual lock does not grant extra resources")
+	check(player.stats.mp <= before_mp,"hand cast does not grant extra resources")
 func run() -> void:
 	root.size = Vector2i(1119,600)
 	hud = root.get_node("GameHUD")
@@ -111,7 +123,7 @@ func run() -> void:
 		check(info.title.contains("Lv1"),"explicit reference level")
 		check(not info.body.contains("<int>") and not info.body.contains("<float"),"no unexpanded placeholders")
 		check(info.body.contains("操作指令") and info.body.contains("冷却时间"),"skill source command and cooldown")
-		check(info.body.contains("已锁定"),"description marks native command locked")
+		check(not info.body.contains("已锁定"),"description no longer marks native command locked")
 		if role == "GhostKnight_male":
 			check(info.body.contains("90%") and info.body.contains("149% + 35"),"dungeon first level row chosen, not PvP table")
 		var button: Button = load("res://main/ui/dnf/SkillIcon.tscn").instantiate()
@@ -155,7 +167,7 @@ func run() -> void:
 		check(not tooltip.panel.visible,"hidden source dismisses explanation")
 		button.queue_free()
 		check(player.stats.hp == hp and player.stats.mp == mp,"description never consumes resources")
-		await command_lock(player,role)
+		await command_enabled(player,role)
 		hud.clear_player()
 		player.queue_free()
 		await frames()

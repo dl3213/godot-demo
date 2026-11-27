@@ -1,26 +1,21 @@
-extends RefCounted
+extends "res://main/player/SkillControllerBase.gd"
 ## 86基础技能控制：原身体/武器盒与独立OBJ/ANI判定分开，工程控制映射见来源清单。
+## 公共骨架（校验/扣费/进入 SkillActive/收招）由 SkillControllerBase 提供。
 const Renderer := preload("res://main/player/NativeSkillEffects.gd")
 const HitObject := preload("res://main/player/GhostKnight_male/MaleSkillObject.gd")
+const Grab := preload("res://main/player/SkillGrab.gd")
 const COLLISION_PATH := "res://main/player/GhostKnight_male/native_basic_object_collisions.json"
 const PREFIX: String = "skill/swordman/"
-var player: BasePlayerCharacter
-var active: bool = false
-var key: String = ""
 var definition: Dictionary = {}
 var runtime: Dictionary = {}
-var stage: int = 0
-var elapsed_ms: float = 0.0
 var stage_ms: float = 0.0
 var waiting: bool = false
-var queued: bool = false
 var released: bool = false
 var wait_ms: float = 0.0
 var hold_action: String = ""
 var peak_z: float = 0.0
 var _events: Dictionary = {}
 var _objects: Array[Dictionary] = []
-var _grab_target: Node = null
 var _input_frame: int = -1
 var _hop_charge: float = 0.0
 var _hop_distance: float = 0.0
@@ -28,18 +23,14 @@ var _release_ms: float = -1.0
 var _texture_cache: Dictionary = {}
 var _horizontal_time: float = 0.0
 var _collision_data: Dictionary = {}
-var _grab_pending: Node = null
+var _grab: Grab
 var _grab_packet: HitBox
 var _cast_revision: int = 0
-var _grab_confirmed_real: bool = false
-var _grab_moved: Node2D
-var _grab_ground_y := 0.0
-var _grab_actor_physics := false
-var _grab_ai_process := false
 
 func _init(owner_player: BasePlayerCharacter) -> void:
-	player = owner_player
-	player.tree_exiting.connect(_release_grab)
+	super._init(owner_player)
+	_grab = Grab.new(owner_player)
+	player.tree_exiting.connect(_grab.release)
 	_collision_data = ConfigStore.read_dict_optional(COLLISION_PATH)
 	_prepare_impact_resources()
 
@@ -133,37 +124,26 @@ func begin(skill: SkillData) -> bool:
 			return true
 	elif state not in [player.State.Stay, player.State.Move] and not cancel_attack:
 		return true
-	if not player.is_skill_available(skill.skill_id) or not player._skill_has_body_anim(skill):
-		return true
-	var manager: Node = player._skill_manager()
-	if player.stats.mp < skill.mp_cost or (manager != null and manager.is_on_cooldown(skill.skill_id)):
+	if not _resource_error(skill).is_empty():
 		return true
 	if cancel_attack:
 		player._cancel_normal_attack()
-	var old_mp: float = player.stats.mp
-	player.stats.mp -= skill.mp_cost
-	player.mp_changed.emit(old_mp, player.stats.mp, player.stats.mp_max)
-	if manager != null:
-		manager.start_cooldown(skill.skill_id, skill.cooldown)
-	key = skill.skill_id
+	if not _check_and_pay(skill):
+		return true
 	definition = data
 	runtime = behavior
-	active = true
-	stage = 0
-	elapsed_ms = 0.0
 	stage_ms = 0.0
 	waiting = false
-	queued = false
 	released = false
-	_grab_target = null
-	_grab_pending = null
+	_grab.reset()
 	_cast_revision += 1
-	_grab_confirmed_real = false
 	peak_z = player.jump_z
 	_hop_charge = 0.0
 	_hop_distance = 0.0
 	_input_frame = Engine.get_process_frames()
 	_events.clear()
+	player.velocity = Vector2.ZERO
+	_enter_skill_active(skill)
 	hold_action = ""
 	for action: String in player.get_hotbar():
 		if player.get_hotbar()[action] == key and Input.is_action_pressed(action):
@@ -171,13 +151,6 @@ func begin(skill: SkillData) -> bool:
 	if hold_action.is_empty():
 		hold_action = "jump" if handler == "crouch" else "attack" if handler == "guard" else "skill_z"
 	_release_ms = -1.0 if Input.is_action_pressed(hold_action) else 0.0
-	player.current_skill_data = skill
-	player._skill_anim_queue.assign(skill.animation_names)
-	player._skill_anim_total = skill.animation_names.size()
-	player._skill_combo_step = 0
-	player.skill_playing = true
-	player.velocity = Vector2.ZERO
-	player._change_state(player.State.SkillActive)
 	_play_stage(false)
 	if handler in ["buff", "khazan"]:
 		player._buff_cast_indicator.begin(key)
@@ -206,7 +179,7 @@ func process(delta: float) -> bool:
 		var collision: HitObject = object.get("collision")
 		if is_instance_valid(collision):
 			collision.advance(delta)
-			if str(object.get("tag","")) == "vane" and is_instance_valid(_grab_target):
+			if str(object.get("tag","")) == "vane" and _grab.is_holding():
 				if collision.age_ms >= collision.attack_start_ms+float(collision.source.control.rotation_ms) and not object.get("smash_sent",false):
 					object.smash_sent = true
 					_hit_grab_target("smash")
@@ -217,11 +190,8 @@ func process(delta: float) -> bool:
 				object.node.queue_free()
 			_objects.remove_at(i)
 	if grab_done and active and str(runtime.get("handler","")) == "grab": finish()
-	if active and _grab_confirmed_real:
-		if not is_instance_valid(_grab_target):
-			finish()
-		elif _grab_target is HurtBox and _grab_target.owner_stats != null and _grab_target.owner_stats.hp <= 0.0:
-			finish()
+	if active and _grab.is_holding() and _grab.target_dead():
+		finish()
 	if not active:
 		# X第一击仍为原始前冲/跳攻，追加X才进入连突刺/空中连斩。
 		if Input.is_action_just_pressed("attack") and player.current_state == player.State.Dash:
@@ -478,8 +448,8 @@ func animation_finished() -> bool:
 	if handler in ["guard", "crouch", "falling"] or handler in ["buff", "khazan"] and stage == 0:
 		return true
 	if handler == "grab" and stage == 0:
-		if is_instance_valid(_grab_pending):
-			confirm_grab(_grab_pending)
+		if is_instance_valid(_grab.pending):
+			confirm_grab(_grab.pending)
 			if stage == 1: return true
 		finish()
 	elif _is_chain() and stage + 1 < player._skill_anim_total:
@@ -492,29 +462,22 @@ func animation_finished() -> bool:
 	elif handler == "hop" and stage == 0:
 		stage = 1
 		_play_stage()
-	elif handler == "grab" and stage == 1 and is_instance_valid(_grab_target) and _grab_target is HurtBox:
+	elif handler == "grab" and stage == 1 and _grab.is_holding():
 		return true
 	else:
 		finish()
 	return true
 
 func confirm_grab(target: Node) -> void:
-	if not active or str(runtime.handler) != "grab" or stage != 0 or not is_instance_valid(target) or not target is HurtBox or not target.is_inside_tree():
+	if not active or str(runtime.handler) != "grab" or stage != 0 or not _grab.confirm(target):
 		return
-	if target.owner_stats != null and target.owner_stats.hp <= 0.0: return
-	_grab_target = target
-	_grab_confirmed_real = target is HurtBox
-	_grab_pending = null
 	_start_grab_followup()
 	_hit_grab_target("upper")
 
 func request_grab(target: Node) -> void:
-	if not active or str(runtime.get("handler","")) != "grab" or stage != 0 or is_instance_valid(_grab_pending): return
-	_grab_pending = target
-	_commit_grab.call_deferred(target,_cast_revision)
-
-func _commit_grab(target: Node, revision: int) -> void:
-	if revision == _cast_revision and is_instance_valid(player) and player.is_inside_tree() and is_instance_valid(target) and target.is_inside_tree(): confirm_grab(target)
+	if not active or str(runtime.get("handler","")) != "grab" or stage != 0 or is_instance_valid(_grab.pending):
+		return
+	_grab.request(target, _cast_revision)
 
 func _start_grab_followup() -> void:
 	if not active or str(runtime.handler) != "grab" or stage != 0:
@@ -524,31 +487,8 @@ func _start_grab_followup() -> void:
 	# 原程序按施法者朝向的固定XYZ生成，不使用碰到的目标X拼玩家Y。
 	var origin: Array = _collision_data.objects.vane.origin_xyz
 	var point := player.global_position + Vector2((float(origin[0]) - player._fx_dnf_k.x) * player._facing_sign(), float(origin[1]) - float(origin[2]) - player._fx_dnf_k.y)
-	_hold_grab_at(point)
+	_grab.hold_at(point)
 	_spawn_collision_object("vane",[],point,"vane")
-
-func _hold_grab_at(point: Vector2) -> void:
-	var actor := _grab_target.get_parent() as BaseEnemy
-	if actor != null and actor.is_in_group("training_targets"): return # 静态沙包保持场景摆位。
-	_grab_moved = actor if actor != null else _grab_target as Node2D
-	_grab_ground_y = _grab_moved.global_position.y
-	if actor != null:
-		_grab_actor_physics = actor.is_physics_processing()
-		actor.set_physics_process(false)
-		_grab_ai_process = actor.ai_state_machine.is_processing() if actor.ai_state_machine != null else false
-		if actor.ai_state_machine != null: actor.ai_state_machine.set_process(false)
-	var anchor: Vector2 = (_grab_target as Node2D).global_position
-	var shape := _grab_target.get_node_or_null("CollisionShape2D") as CollisionShape2D
-	if shape != null: anchor = shape.global_position
-	_grab_moved.global_position += point - anchor
-
-func _release_grab() -> void:
-	if is_instance_valid(_grab_moved):
-		_grab_moved.global_position.y = _grab_ground_y
-		if _grab_moved is BaseEnemy:
-			_grab_moved.set_physics_process(_grab_actor_physics)
-			if is_instance_valid(_grab_moved.ai_state_machine): _grab_moved.ai_state_machine.set_process(_grab_ai_process)
-	_grab_moved = null
 
 func finish(change_state: bool = true) -> void:
 	if not active:
@@ -559,22 +499,13 @@ func finish(change_state: bool = true) -> void:
 		player.animated_sprite.position.y = 0.0
 		if is_instance_valid(player.visual_root):
 			player.visual_root.position.y = 0.0
-	active = false
 	_cast_revision += 1
-	key = ""
-	_release_grab()
-	_grab_target = null
-	_grab_pending = null
+	_grab.release()
 	for object: Dictionary in _objects:
 		if str(object.get("tag","")) == "vane" and is_instance_valid(object.get("collision")):
 			object.collision.stop()
-	_grab_confirmed_real = false
 	if is_instance_valid(_grab_packet): _grab_packet.set_attack_segment(false,"")
-	player.skill_playing = false
-	player.current_skill_data = null
-	player._skill_anim_queue.clear()
-	if change_state:
-		player._change_state(player.State.Jump if player.is_jumping else player.State.Move if player._has_move_input() else player.State.Stay)
+	super.finish(change_state)
 
 func _update_hop_visual() -> void:
 	if stage != 1:
@@ -712,7 +643,8 @@ func _spawn_collision_object(kind: String, visual_tracks: Array, point: Vector2 
 	_objects.append({"node":renderer,"collision":collision,"remaining":collision.life_ms,"tag":tag})
 
 func _hit_grab_target(phase: String) -> void:
-	if not _grab_target is HurtBox or not is_instance_valid(_grab_target) or not _grab_target.is_inside_tree(): return
+	var target: Node = _grab.target
+	if not target is HurtBox or not is_instance_valid(target) or not target.is_inside_tree(): return
 	if not is_instance_valid(_grab_packet):
 		_grab_packet = HitBox.new()
 		_grab_packet.segment_ledger = true
@@ -723,7 +655,7 @@ func _hit_grab_target(phase: String) -> void:
 	_grab_packet.damage = player.stats.attack if player.stats else 10.0
 	_grab_packet.feedback_snapshot = HitFeedback.for_player(player, "", "character/swordman/attackinfo/vaneslash"+("upper" if phase == "upper" else "smash")+".atk", true)
 	_grab_packet.set_attack_segment(true,"%d:%s" % [_cast_revision,phase])
-	_grab_target.receive_hit(_grab_packet)
+	target.receive_hit(_grab_packet)
 
 func _grab_packet_landed(target: Node, amount: float, feedback: Dictionary) -> void:
 	if is_instance_valid(player) and is_instance_valid(_grab_packet):

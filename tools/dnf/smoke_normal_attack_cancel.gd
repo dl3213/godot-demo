@@ -124,20 +124,29 @@ func check_bar(allowed: String, denied: String) -> void:
 	blocked.refresh_cast_state()
 	check(not slot.cast_enabled and not blocked.cast_enabled, "air normal attack does not advertise grounded cancels")
 
-func check_inputs(allowed: String, has_backstep: bool) -> void:
+func check_inputs(allowed: String) -> void:
 	reset()
 	await process_frame
 	start_attack(1)
+	player._skill_roster_loaded = false
+	player._build_skill_command_table()
+	var z_key := str(player._skill_command_table.get("Z",""))
+	var z_cancels: bool = not z_key.is_empty() and player._can_cancel_normal_attack(z_key)
 	Input.action_press("skill_z")
 	player.call("_process", 1.0 / 60.0)
-	check(player.current_state in player._get_attack_states() and player.current_skill_data == null, "locked default Z cannot cancel normal attack")
+	if z_cancels:
+		check(player.current_skill_data != null and str(player.current_skill_data.skill_id) == z_key, "hand cast Z cancels normal attack with " + z_key)
+	else:
+		check(player.current_state in player._get_attack_states() and player.current_skill_data == null, "Z without cancel permission leaves the normal attack")
+	Input.action_release("skill_z")
 	reset()
 	await process_frame
 	start_attack(1)
+	var backstep_cancels: bool = player._can_cancel_normal_attack(player._backstep_skill_key())
 	Input.action_press("down")
 	Input.action_press("jump")
 	player.call("_process", 1.0 / 60.0)
-	check(player.current_state in player._get_attack_states() and not player.is_backstepping, "locked down+C cannot cancel normal attack")
+	check(player.is_backstepping == backstep_cancels, "down+C follows the backstep cancel permission")
 	reset()
 	await process_frame
 	start_attack(1)
@@ -189,7 +198,7 @@ func run() -> void:
 				player.call("_change_state", state)
 				player.try_cast_skill_key(allowed)
 				check(player.current_state == state, "normal cancel never opens protected state " + str(state))
-			await check_inputs(allowed, job == "atgunner")
+			await check_inputs(allowed)
 		await check_bar(allowed, denied)
 		check(ConfigStore.read_text(path).sha256_text() == before, "test does not persist player data")
 		hud.clear_player()

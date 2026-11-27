@@ -30,7 +30,7 @@ func run() -> void:
 	scene_manager = root.get_node("SceneManager")
 	global = root.get_node("Global")
 	global.set_meta("alfhlyra_title_seen", true)
-	cfg = ConfigStore.read_dict("res://config/alfhlyra_areas.json")
+	cfg = ConfigStore.read_dict("res://main/scene/Alfhlyra/alfhlyra_areas.json")
 	manifest = ConfigStore.read_dict("res://main/scene/Alfhlyra/assets/manifest.json")
 	var runtime_script: Script
 	for aid in 6:

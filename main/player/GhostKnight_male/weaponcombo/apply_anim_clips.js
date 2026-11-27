@@ -1,6 +1,6 @@
 const fs = require('fs');
 const CHAR = 'main/player/GhostKnight_male/GhostKnight_male.json';
-const SRC = '.sisyphus/notepads/weaponcombo/weaponcombo_anim_clips.json';
+const SRC = 'main/player/GhostKnight_male/weaponcombo/weaponcombo_anim_clips.json';
 
 const raw = fs.readFileSync(CHAR, 'utf8');
 const entries = JSON.parse(fs.readFileSync(SRC, 'utf8'));

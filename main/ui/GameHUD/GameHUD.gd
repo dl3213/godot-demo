@@ -10,6 +10,9 @@ var _player: Node = null
 ## 快捷栏映射（action 名如 "skill_q" → skill key），随玩家绑定刷新
 var _hotbar: Dictionary = {}
 var _pressed_skills: Dictionary = {}
+var _buff_bar: Control = null
+
+const BuffBarScene := preload("res://main/ui/GameHUD/BuffBar.gd")
 
 @onready var _hp_label: Label = $HPGroup/Socket/Value
 @onready var _mp_label: Label = $MPGroup/Socket/Value
@@ -52,7 +55,18 @@ func bind_player(player: Node) -> void:
 	show()
 	$NpcDialogue.bind_player(_player)
 	_skill_bar.set_process_unhandled_input(true)
+	_bind_buff_bar()
 	_refresh_values()
+
+
+## 增益图标条：首次绑定时创建，换角/重绑只重新 setup（不重复建节点）。
+func _bind_buff_bar() -> void:
+	if _buff_bar == null or not is_instance_valid(_buff_bar):
+		_buff_bar = BuffBarScene.new()
+		add_child(_buff_bar)
+		_buff_bar.position = Vector2(150, 18)
+	_buff_bar.call("setup", _player)
+	_buff_bar.show()
 
 
 ## 场景入口（唯一）：绑定玩家。收口为 autoload 后本节点即常驻 HUD，不再需要"取/建单例"分支。
@@ -66,6 +80,9 @@ func clear_player() -> void:
 	$ExplanationTooltip.dismiss()
 	$NpcDialogue.clear_player()
 	_disconnect_player()
+	if _buff_bar != null and is_instance_valid(_buff_bar):
+		_buff_bar.call("clear")
+		_buff_bar.hide()
 	_player = null
 	hide()
 	_skill_bar.set_process_unhandled_input(false)

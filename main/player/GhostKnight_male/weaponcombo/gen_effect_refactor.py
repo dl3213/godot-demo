@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """weaponcombo 特效重构：旧扁平 57 条 -> 按武器分组的 segment_effects_by_weapon
 采用 §8.13 方案(a)：按武器分组，结构与 skill 自洽、无索引映射表。
-输出: .sisyphus/notepads/weaponcombo/weaponcombo_effect_refactor.json
+输出: main/player/GhostKnight_male/weaponcombo/weaponcombo_effect_refactor.json
 """
 import json
 
@@ -46,6 +46,6 @@ for w, segs in WEAPONS.items():
     out[w] = [seg_entry(SEG[s]) for s in segs]
     print('%-10s segs=%d  %s' % (w, len(segs), [s for s in segs]))
 
-json.dump(out, open('.sisyphus/notepads/weaponcombo/weaponcombo_effect_refactor.json', 'w', encoding='utf-8'),
+json.dump(out, open('main/player/GhostKnight_male/weaponcombo/weaponcombo_effect_refactor.json', 'w', encoding='utf-8'),
           ensure_ascii=False, indent='\t')
-print('\n[saved] .sisyphus/notepads/weaponcombo/weaponcombo_effect_refactor.json')
+print('\n[saved] main/player/GhostKnight_male/weaponcombo/weaponcombo_effect_refactor.json')

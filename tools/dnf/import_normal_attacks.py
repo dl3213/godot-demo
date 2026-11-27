@@ -14,7 +14,7 @@ def run(argv, api):
     parser.add_argument('--write', action='store_true')
     args = parser.parse_args(argv)
     client = Path(args.client_root).resolve()
-    if client != Path('C:/Workspace/game/86幻境/86幻境客户端').resolve():
+    if client != Path('C:/Workspace/game/神迹新生/客户端20260316/DNF').resolve():
         raise ValueError('仅允许当前86源')
     root = Path(api['PROJ_ROOT'])
     imp = api['ImportChrAttributesTool']

@@ -108,12 +108,12 @@ func verify_motion(player: Node2D, role: String) -> void:
 	for i in 90:
 		player.call("_process", 1.0 / 60.0)
 	check(absf(player.position.x - point.x) < 0.002 and not player.get("is_backstepping"), "damage cancels backstep without later compensation")
-	# 用户锁定所有手搓指令；↓+C仅保普通C跳，快捷栏后跳继续使用原控制器。
+	# 手搓已开启：↓+C 走同一原控制器，与快捷栏后跳共用物理。
 	reset(player)
 	Input.action_press("down")
 	Input.action_press("jump")
 	player.call("_handle_input")
-	check(player.get("current_state") == player.State.Jump and not player.get("is_backstepping"), "locked down+C falls through to ordinary jump")
+	check(player.get("current_state") == player.State.Backstep and player.get("is_backstepping"), "down+C hand casts native backstep")
 	Input.action_release("down")
 	Input.action_release("jump")
 	reset(player)

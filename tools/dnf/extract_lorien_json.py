@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""解析 map/lorien 16 个房间 .map → config/dungeon_lorien.json
+"""解析 map/lorien 16 个房间 .map → main/scene/Lorien/dungeon_lorien.json
 提取: [animation](装饰+层级+坐标) / [monster](id+坐标+boss标记) / [pathgate pos](左右门)
 房宽 = max(gate_r.x, 装饰x, 怪物x, passive x) + 50
 池分组: s*=start, 数字=normal, b*/bn*=boss
@@ -7,7 +7,7 @@
 import io, os, re, json
 
 SRC = r"C:\Workspace\4dev\godot\godot-demo\.tmp\pvf_town\dungeon_lorien"
-DST = r"C:\Workspace\4dev\godot\godot-demo\config\dungeon_lorien.json"
+DST = r"C:\Workspace\4dev\godot\godot-demo\main\scene\Lorien\dungeon_lorien.json"
 
 # 与 Lorien.gd 的 ANI_DEFS 一致（ani名小写 → [贴图, offx, offy]）
 ANI_DEFS = {

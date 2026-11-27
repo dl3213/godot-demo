@@ -68,7 +68,7 @@ func run() -> void:
 	manager = root.get_node("SceneManager")
 	global = root.get_node("Global")
 	global.set("current_character_id","swordman")
-	cfg = ConfigStore.read_dict("res://config/shonan_areas.json")
+	cfg = ConfigStore.read_dict("res://main/scene/Shonan/shonan_areas.json")
 	var audio := root.get_node("AudioManager")
 	check(cfg["dungeon_gates"]["16"] == "武斗大会","region16 is native tournament worldmap")
 	check(cfg["areas"][0]["walk_rects"].size() == 8,"quest IDs are not movable rectangles")

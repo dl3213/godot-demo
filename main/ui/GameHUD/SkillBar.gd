@@ -1,6 +1,7 @@
 class_name SkillBar extends Control
-## 技能快捷栏：12 槽对应键盘 Q W E R T Y（上排）/ A S D F G H（下排）。
-## 静态槽支持拖放；输入经GameHUD转发玩家，职业/接入合法性由玩家统一判断。
+## 技能快捷栏：12 槽对应键盘 Q W E R T V（上排）/ A S D F G 左Shift（下排）。
+## 2026-11-21 用户改绑：原 Y→V、原 H→左Shift；InputMap 动作名仍为 skill_y / skill_h（改名会
+## 使已保存的 hotbar 映射失效）。静态槽支持拖放；输入经GameHUD转发玩家，职业/接入合法性由玩家统一判断。
 
 ## 槽位按键触发时发出（action = 输入动作名如 "skill_q"；slot = 对应槽节点）
 signal skill_triggered(action: String, slot: Control)

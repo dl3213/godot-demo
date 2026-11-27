@@ -134,7 +134,7 @@ func check_upper_cancel(fps: int) -> void:
 	player._skill_input.clear()
 	Input.action_press("skill_z")
 	player.call("_process", 1.0/float(fps))
-	check(player.current_state == player.State.Attack1 and player.current_skill_data == null, "locked Z cannot hand cast or cancel normal attack")
+	check(player.current_state == player.State.SkillActive and player.current_skill_data != null and str(player.current_skill_data.skill_id) == upper, "Z hand casts upper and cancels the normal attack")
 	Input.action_release("skill_z")
 	await process_frame
 	reset()
@@ -204,7 +204,7 @@ func check_more_normal_cancels(fps: int) -> void:
 	Input.action_press("down")
 	Input.action_press("jump")
 	player.call("_process", 1.0 / float(fps))
-	check(player.current_state == player.State.Attack1 and not player.is_backstepping, "locked down+C cannot hand cast or cancel normal attack")
+	check(player.is_backstepping, "down+C hand casts native backstep and cancels the normal attack")
 	Input.action_release("down")
 	Input.action_release("jump")
 	await process_frame

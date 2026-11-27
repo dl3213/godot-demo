@@ -95,9 +95,9 @@ const SOUND = {
   _sound_pack: "全部在 swordman_f（女鬼）SoundPacks；项目 GhostKnight_male/sound 无，GhostKnight_female 已有"
 };
 
-fs.writeFileSync('.sisyphus/notepads/weaponcombo/weaponcombo_authoritative.json',
+fs.writeFileSync('main/player/GhostKnight_male/weaponcombo/weaponcombo_authoritative.json',
   JSON.stringify({ effects: AUTHORITATIVE, sounds: SOUND }, null, '\t'), 'utf8');
-console.log('\n[saved] .sisyphus/notepads/weaponcombo/weaponcombo_authoritative.json');
+console.log('\n[saved] main/player/GhostKnight_male/weaponcombo/weaponcombo_authoritative.json');
 console.log('\n=== 音效权威 ===');
 console.log(JSON.stringify(SOUND.weapon_subtype));
 console.log('nut:', SOUND.nut_sq_PlaySound);

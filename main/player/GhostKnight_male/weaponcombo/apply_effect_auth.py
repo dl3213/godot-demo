@@ -7,7 +7,7 @@
 import json
 
 SK = "main/player/GhostKnight_male/GhostKnight_male_skills.json"
-SRC = ".sisyphus/notepads/weaponcombo/weaponcombo_effect_auth.json"
+SRC = "main/player/GhostKnight_male/weaponcombo/weaponcombo_effect_auth.json"
 
 
 def find_value_span(raw, key):

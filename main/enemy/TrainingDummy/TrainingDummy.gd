@@ -7,7 +7,7 @@ func _ready() -> void:
 	stats = BaseStats.new()
 	super._ready()
 	add_to_group("training_targets")
-	_data = ConfigStore.read_dict("res://config/training_room.json")
+	_data = ConfigStore.read_dict("res://main/scene/HendonMyre/training_room.json")
 	stats.hp = 1.0
 	stats.hp_max = 1.0
 	hurt_box.owner_stats = stats

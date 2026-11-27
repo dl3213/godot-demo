@@ -48,7 +48,7 @@ func run() -> void:
 	global = root.get_node("Global")
 	global.set_meta("elvengard_title_seen", true)
 	global.set_meta("alfhlyra_title_seen", true)
-	cfg = ConfigStore.read_dict("res://config/elvengard_areas.json")
+	cfg = ConfigStore.read_dict("res://main/scene/Elvengard/elvengard_areas.json")
 	manifest = ConfigStore.read_dict("res://main/scene/Elvengard/assets/pvf/manifest.json")
 	var audio := root.get_node("AudioManager")
 	for aid in 3:
@@ -109,7 +109,7 @@ func run() -> void:
 	await step_into(main, cfg["areas"][0]["movable"][0])
 	check(current_scene.scene_file_path.ends_with("HendonMyre_area1.tscn"), "native Hendon city destination")
 	var hendon := current_scene as Node2D
-	var hendon_cfg := ConfigStore.read_dict("res://config/hendonmyre_areas.json")
+	var hendon_cfg := ConfigStore.read_dict("res://main/scene/HendonMyre/hendonmyre_areas.json")
 	await step_into(hendon, hendon_cfg["areas"][1]["movable"][1])
 	check(current_scene.scene_file_path.ends_with("Elvengard.tscn"), "Hendon real return")
 	check(current_scene.has_meta("town_arrival") and int(current_scene.get_meta("town_arrival").portal) == 0, "Hendon return at matching left portal")
@@ -138,8 +138,8 @@ func run() -> void:
 	window.call("_select_dungeon", {"id": 2, "name": "洛兰深处"})
 	await settle()
 	check(current_scene == dungeon_gate and not paused and dungeon_gate.get("_toast_layer") != null, "unbuilt dungeon placeholder keeps town")
-	window.call("open_with", ConfigStore.read_dict("res://config/dungeons.json")["worldmaps"][0])
-	window.call("_select_dungeon", ConfigStore.read_dict("res://config/dungeons.json")["worldmaps"][0]["dungeons"][0])
+	window.call("open_with", ConfigStore.read_dict("res://main/scene/Elvengard/dungeons.json")["worldmaps"][0])
+	window.call("_select_dungeon", ConfigStore.read_dict("res://main/scene/Elvengard/dungeons.json")["worldmaps"][0]["dungeons"][0])
 	await create_timer(1.3).timeout
 	await settle()
 	check(current_scene.scene_file_path.ends_with("Lorien.tscn"), "Lorien actual selection and loading")

@@ -26,7 +26,7 @@ func enter(aid: int) -> Node2D:
 
 func run() -> void:
 	root.size=Vector2i(1119,600)
-	var config := ConfigStore.read_dict("res://config/westcoast_areas.json")
+	var config := ConfigStore.read_dict("res://main/scene/WestCoast/westcoast_areas.json")
 	var data := ConfigStore.read_dict("res://main/scene/WestCoast/assets/scene_data.json")
 	for aid in 11:
 		var scene := await enter(aid)

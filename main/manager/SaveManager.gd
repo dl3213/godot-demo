@@ -9,6 +9,7 @@ const SAVE_PATH: String = "user://savedata.tres"
 const TOWN_SAVE_PATH := "user://character_towns.json"
 const CHARACTER_SAVE_PATH := "user://current_character.json"
 const TownArrival := preload("res://common/TownArrival.gd")
+const TownAreaConfigs := preload("res://common/TownAreaConfigs.gd")
 
 var _character_towns: Dictionary = {}
 var _town_rooms: Dictionary = {}
@@ -28,7 +29,7 @@ func _ready() -> void:
 
 
 func _valid_character(cid: String) -> bool:
-	for entry: Dictionary in ConfigStore.read_dict("res://config/selectable_characters.json").get("characters", []):
+	for entry: Dictionary in ConfigStore.read_dict("res://main/scene/CharacterSelectScene/selectable_characters.json").get("characters", []):
 		if str(entry.get("id", "")) == cid and bool(entry.get("available", false)):
 			return not str(entry.get("target_scene", "")).is_empty() or not str(entry.get("scene", "")).is_empty()
 	return false
@@ -68,10 +69,7 @@ func load_character_towns(path: String = TOWN_SAVE_PATH) -> void:
 func _load_town_rooms() -> void:
 	if not _town_rooms.is_empty():
 		return
-	for file: String in DirAccess.get_files_at("res://config"):
-		if not file.ends_with("_areas.json"):
-			continue
-		var cfg := ConfigStore.read_dict("res://config/" + file)
+	for cfg: Dictionary in TownAreaConfigs.load_all().values():
 		for area: Dictionary in cfg.get("areas", []):
 			var ref := str(area.get("map_ref", "")).get_file().to_lower().trim_prefix("(r)")
 			if area.get("flag", "") == "gate" or ref.begins_with("gate"):

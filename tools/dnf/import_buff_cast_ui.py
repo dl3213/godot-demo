@@ -13,7 +13,7 @@ def run(argv, api):
     p.add_argument('--write',action='store_true')
     args=p.parse_args(argv)
     client=Path(args.client_root).resolve()
-    if client != Path('C:/Workspace/game/86幻境/86幻境客户端').resolve():raise ValueError('仅允许86源')
+    if client != Path('C:/Workspace/game/神迹新生/客户端20260316/DNF').resolve():raise ValueError('仅允许86源')
     root=Path(api['PROJ_ROOT'])
     dest=root/'assets/dnf/ui/casting/npk'
     packs=[client/'ImagePacks2/sprite_common_etc.NPK',client/'SoundPacks/sounds_effect_magic.npk',client/'ImagePacks2/sprite_interface.NPK']

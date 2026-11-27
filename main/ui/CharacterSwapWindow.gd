@@ -3,14 +3,14 @@ extends CanvasLayer
 ## 用途：在**城镇/地下城场景内**按 ` 键弹出，选择 DNF 可玩角色 → 原地替换当前玩家
 ##       （场景状态不变：不切场景、保留怪/门/相机/位置）。
 ## 与 CharacterSelectScene 的区别：CSS 是开局全屏创建角色并切场景；本窗是运行时原地换人。
-## 数据源：config/selectable_characters.json（只列可玩进游戏的 DNF 三角色 = target_scene="serias_room"；
+## 数据源：main/scene/CharacterSelectScene/selectable_characters.json（只列可玩进游戏的 DNF 三角色 = target_scene="serias_room"；
 ##       MUGEN 角色不是 BasePlayerCharacter，不能换入城镇/副本，故过滤掉）。
 ## 视觉：复用 CSS 子包素材（图标三态 + 全身立绘），风格与创建角色界面一致。
 ## 暂停：open 时挂起场景树（自身 process_mode=WHEN_PAUSED 存活），close/选中后恢复。
 
 signal character_selected(cid: String)
 
-const CHAR_CONFIG_PATH := "res://config/selectable_characters.json"
+const CHAR_CONFIG_PATH := "res://main/scene/CharacterSelectScene/selectable_characters.json"
 const ASSET_DIR := "res://main/scene/CharacterSelectScene/assets/"
 
 ## 只保留可玩 DNF 角色（target_scene 非空 = 能进游戏世界）

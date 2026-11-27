@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """里·鬼剑术 16 条 anim_clips 生成器（只读 PVF 解包 + 输出 JSON，不改项目文件）
-输出: .sisyphus/notepads/weaponcombo/weaponcombo_anim_clips.json
+输出: main/player/GhostKnight_male/weaponcombo/weaponcombo_anim_clips.json
 """
 import os, json, importlib.util
 
@@ -9,8 +9,8 @@ m = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(m)
 
 BODY = r"C:/Workspace/game/86幻境/86幻境客户端/Script_extracted/character/swordman/animation"
-DRAFT = '.sisyphus/notepads/weaponcombo/weaponcombo_boxless_draft.json'
-OUT = '.sisyphus/notepads/weaponcombo/weaponcombo_anim_clips.json'
+DRAFT = 'main/player/GhostKnight_male/weaponcombo/weaponcombo_boxless_draft.json'
+OUT = 'main/player/GhostKnight_male/weaponcombo/weaponcombo_anim_clips.json'
 
 NAMES = (['weaponcomboshort%d' % i for i in (1, 2, 3)] +
          ['weaponcomboblade%d' % i for i in (1, 2, 3, 4)] +

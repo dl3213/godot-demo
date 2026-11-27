@@ -24,7 +24,7 @@ spec.loader.exec_module(m)
 
 EFF = r"C:/Workspace/game/86幻境/86幻境客户端/Script_extracted/character/swordman/effect/animation/weaponcombo"
 ATLAS = "main/player/GhostKnight_male/effect/weaponcombo/weaponcombo_atlas.json"
-OUT = ".sisyphus/notepads/weaponcombo/weaponcombo_effect_auth.json"
+OUT = "main/player/GhostKnight_male/weaponcombo/weaponcombo_effect_auth.json"
 
 # 段 → 权威源 .ani 列表（顺序 = 层顺序）
 SEG_FILES = {

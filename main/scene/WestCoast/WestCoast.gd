@@ -1,7 +1,7 @@
 ## 西海岸（WestCoast）城镇场景 —— area_id 多区分发（T0/T1）
 ## 单一事实源：
 ##   - res://main/scene/WestCoast/assets/scene_data.json（T0-1 产物：11 区 tile/背景/摆件/NPC + atlas 帧坐标）
-##   - res://config/westcoast_areas.json（11 区出口/行走带/出生点/副本门/sound）
+##   - res://main/scene/WestCoast/westcoast_areas.json（11 区出口/行走带/出生点/副本门/sound）
 ## 素材：assets/WestCoast_atlas_0000..0006.png（pack_strips_atlas 产物）
 ## A9 铁律：读不到 = 该层无画面 + push_warning，无回落、不猜。
 extends Node2D
@@ -10,7 +10,7 @@ const TownScenes := preload("res://common/TownScenes.gd")
 const TownArrival := preload("res://common/TownArrival.gd")
 
 const SCENE_DATA_PATH := "res://main/scene/WestCoast/assets/scene_data.json"
-const AREAS_CONFIG_PATH := "res://config/westcoast_areas.json"
+const AREAS_CONFIG_PATH := "res://main/scene/WestCoast/westcoast_areas.json"
 const ATLAS_PREFIX := "res://main/scene/WestCoast/assets/WestCoast_atlas_%04d.png"
 const BGM_DIR := "res://main/scene/WestCoast/assets/bgm/"
 const HENDON_SCENE := "res://main/scene/HendonMyre/HendonMyre.tscn"
@@ -510,7 +510,7 @@ func _make_nametag(display: String, content_w: float) -> Label:
 
 ## 马琳原生[move town] 60→56，GUI点击可见人物后选择区域传送。
 func _setup_ghent_travel() -> void:
-	var cfg := ConfigStore.read_dict_optional("res://config/ghent_areas.json")
+	var cfg := ConfigStore.read_dict_optional("res://main/scene/Ghent/ghent_areas.json")
 	_ghent_travel = cfg.get("travel", {})
 	if _ghent_travel.is_empty() or area_id != int(_ghent_travel["westcoast_area"]):
 		return

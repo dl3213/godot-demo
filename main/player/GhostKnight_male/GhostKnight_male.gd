@@ -4,31 +4,84 @@ class_name GhostKnight_male extends BasePlayerCharacter
 ## 来源标记：本角色出自哪条素材链（DNF 原版 = "dnf"；MUGEN 侧角色为 "mugen"）
 @export var from: String = "dnf"
 const BasicSkills := preload("res://main/player/GhostKnight_male/MaleBasicSkills.gd")
+const SwordSoulSkills := preload("res://main/player/GhostKnight_male/SwordSoulSkills.gd")
+const BerserkerSkills := preload("res://main/player/GhostKnight_male/BerserkerSkills.gd")
+const SoulBenderSkills := preload("res://main/player/GhostKnight_male/SoulBenderSkills.gd")
+const AsuraSkills := preload("res://main/player/GhostKnight_male/AsuraSkills.gd")
+const Buffs := preload("res://main/player/SkillBuffs.gd")
 var _basic_skills: BasicSkills
+var _swordsoul: SwordSoulSkills
+var _berserker: BerserkerSkills
+var _soulbender: SoulBenderSkills
+var _asura: AsuraSkills
+var _buffs: Buffs
 
 func _ready() -> void:
 	_setup()
 	if not Engine.is_editor_hint():
+		_buffs = Buffs.new(self)
 		_basic_skills = BasicSkills.new(self)
+		_swordsoul = SwordSoulSkills.new(self)
+		_berserker = BerserkerSkills.new(self)
+		_soulbender = SoulBenderSkills.new(self)
+		_asura = AsuraSkills.new(self)
 	_refresh_name_tag()
 
 func _native_skill_active() -> bool:
-	return _basic_skills != null and _basic_skills.active
+	return (_basic_skills != null and _basic_skills.active) \
+		or (_swordsoul != null and _swordsoul.active) \
+		or (_berserker != null and _berserker.active) \
+		or (_soulbender != null and _soulbender.active) \
+		or (_asura != null and _asura.active)
 
 func _process_native_skill(delta: float) -> bool:
+	if _buffs != null:
+		_buffs.tick(delta)
+	if _swordsoul != null and _swordsoul.process(delta):
+		return true
+	if _berserker != null and _berserker.process(delta):
+		return true
+	if _soulbender != null and _soulbender.process(delta):
+		return true
+	if _asura != null and _asura.process(delta):
+		return true
 	return _basic_skills.process(delta) if _basic_skills != null else false
 
 func _try_cast_skill(skill: SkillData) -> void:
+	if _swordsoul != null and _swordsoul.begin(skill):
+		return
+	if _berserker != null and _berserker.begin(skill):
+		return
+	if _soulbender != null and _soulbender.begin(skill):
+		return
+	if _asura != null and _asura.begin(skill):
+		return
 	if _basic_skills != null and _basic_skills.begin(skill):
 		return
 	super._try_cast_skill(skill)
 
 func release_skill_key(skill_key: String) -> bool:
+	if _swordsoul != null:
+		_swordsoul.release(skill_key)
+	if _berserker != null:
+		_berserker.release(skill_key)
+	if _soulbender != null:
+		_soulbender.release(skill_key)
+	if _asura != null:
+		_asura.release(skill_key)
 	if _basic_skills != null:
 		_basic_skills.release(skill_key)
 	return super.release_skill_key(skill_key)
 
 func _on_anim_finished(state: State) -> void:
+	if _swordsoul != null and _swordsoul.animation_finished():
+		return
+	if _berserker != null and _berserker.animation_finished():
+		return
+	if _soulbender != null and _soulbender.animation_finished():
+		return
+	if _asura != null and _asura.animation_finished():
+		return
 	if _basic_skills != null and _basic_skills.animation_finished():
 		return
 	super._on_anim_finished(state)
@@ -37,10 +90,29 @@ func _on_animated_frame_changed() -> void:
 	super._on_animated_frame_changed()
 	if _basic_skills != null:
 		_basic_skills.frame_changed()
+	if _swordsoul != null:
+		_swordsoul.frame_changed()
+	if _berserker != null:
+		_berserker.frame_changed()
+	if _soulbender != null:
+		_soulbender.frame_changed()
+	if _asura != null:
+		_asura.frame_changed()
 
 func _change_state(state: State) -> void:
-	if _basic_skills != null and state != State.SkillActive and _basic_skills.active:
-		_basic_skills.finish(false)
+	if state != State.SkillActive:
+		if _basic_skills != null and _basic_skills.active:
+			_basic_skills.finish(false)
+		if _swordsoul != null and _swordsoul.active:
+			_swordsoul.finish(false)
+		if _berserker != null and _berserker.active:
+			_berserker.finish(false)
+		if _soulbender != null and _soulbender.active:
+			_soulbender.finish(false)
+		if _asura != null and _asura.active:
+			_asura.finish(false)
+	if state == State.Dead and _buffs != null:
+		_buffs.clear()
 	super._change_state(state)
 
 func _on_attack_contact(target: Node) -> void:
@@ -74,6 +146,16 @@ func _refresh_name_tag() -> void:
 func set_growtype(idx: int) -> void:
 	if _basic_skills != null:
 		_basic_skills.finish()
+	if _swordsoul != null:
+		_swordsoul.finish()
+	if _berserker != null:
+		_berserker.finish()
+	if _soulbender != null:
+		_soulbender.finish()
+	if _asura != null:
+		_asura.finish()
+	if _buffs != null:
+		_buffs.clear()
 	super.set_growtype(idx)
 	_refresh_name_tag()
 

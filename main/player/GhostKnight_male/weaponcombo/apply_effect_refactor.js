@@ -1,6 +1,6 @@
 const fs = require('fs');
 const SK = 'main/player/GhostKnight_male/GhostKnight_male_skills.json';
-const REFAC = '.sisyphus/notepads/weaponcombo/weaponcombo_effect_refactor.json';
+const REFAC = 'main/player/GhostKnight_male/weaponcombo/weaponcombo_effect_refactor.json';
 
 const raw = fs.readFileSync(SK, 'utf8');
 const refac = JSON.parse(fs.readFileSync(REFAC, 'utf8'));

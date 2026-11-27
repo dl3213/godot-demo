@@ -1,6 +1,6 @@
-[gd_scene format=3]
+[gd_scene format=3 uid="uid://b11ouxl8uanfj"]
 
-[ext_resource type="Script" path="res://main/scene/HendonMyre/HendonMyre.gd" id="1"]
+[ext_resource type="Script" uid="uid://c6kj458mpf8fh" path="res://main/scene/HendonMyre/HendonMyre.gd" id="1"]
 [sub_resource type="CanvasItemMaterial" id="CanvasItemMaterial_72f51"]
 blend_mode = 1
 
@@ -33,9 +33,6 @@ size = Vector2(21, 220)
 
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_a3bdi"]
 size = Vector2(79, 24)
-
-[sub_resource type="RectangleShape2D" id="RectangleShape2D_y1vkd"]
-size = Vector2(110, 70)
 
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_36m0f"]
 size = Vector2(40, 59)
@@ -630,10 +627,10 @@ offset_left = -49.5
 offset_top = -26.0
 offset_right = 90.5
 offset_bottom = -3.0
-theme_override_font_sizes/font_size = 14
 theme_override_colors/font_color = Color(1, 0.92, 0.6, 1)
 theme_override_colors/font_outline_color = Color(0, 0, 0, 0.9)
 theme_override_constants/outline_size = 5
+theme_override_font_sizes/font_size = 14
 text = "火罐"
 horizontal_alignment = 1
 
@@ -656,10 +653,10 @@ offset_left = -39.0
 offset_top = -26.0
 offset_right = 101.0
 offset_bottom = -3.0
-theme_override_font_sizes/font_size = 14
 theme_override_colors/font_color = Color(1, 0.92, 0.6, 1)
 theme_override_colors/font_outline_color = Color(0, 0, 0, 0.9)
 theme_override_constants/outline_size = 5
+theme_override_font_sizes/font_size = 14
 text = "风振"
 horizontal_alignment = 1
 
@@ -682,10 +679,10 @@ offset_left = -48.5
 offset_top = -26.0
 offset_right = 91.5
 offset_bottom = -3.0
-theme_override_font_sizes/font_size = 14
 theme_override_colors/font_color = Color(1, 0.92, 0.6, 1)
 theme_override_colors/font_outline_color = Color(0, 0, 0, 0.9)
 theme_override_constants/outline_size = 5
+theme_override_font_sizes/font_size = 14
 text = "凯丽·德莱迪"
 horizontal_alignment = 1
 
@@ -708,10 +705,10 @@ offset_left = -48.0
 offset_top = -26.0
 offset_right = 92.0
 offset_bottom = -3.0
-theme_override_font_sizes/font_size = 14
 theme_override_colors/font_color = Color(1, 0.92, 0.6, 1)
 theme_override_colors/font_outline_color = Color(0, 0, 0, 0.9)
 theme_override_constants/outline_size = 5
+theme_override_font_sizes/font_size = 14
 text = "诺顿·马西莫格"
 horizontal_alignment = 1
 
@@ -734,10 +731,10 @@ offset_left = -51.0
 offset_top = -26.0
 offset_right = 89.0
 offset_bottom = -3.0
-theme_override_font_sizes/font_size = 14
 theme_override_colors/font_color = Color(1, 0.92, 0.6, 1)
 theme_override_colors/font_outline_color = Color(0, 0, 0, 0.9)
 theme_override_constants/outline_size = 5
+theme_override_font_sizes/font_size = 14
 text = "福胖胖"
 horizontal_alignment = 1
 
@@ -758,10 +755,10 @@ offset_left = 11.5
 offset_top = -26.0
 offset_right = 151.5
 offset_bottom = -3.0
-theme_override_font_sizes/font_size = 14
 theme_override_colors/font_color = Color(1, 0.92, 0.6, 1)
 theme_override_colors/font_outline_color = Color(0, 0, 0, 0.9)
 theme_override_constants/outline_size = 5
+theme_override_font_sizes/font_size = 14
 text = "雕像"
 horizontal_alignment = 1
 
@@ -782,10 +779,10 @@ offset_left = 11.5
 offset_top = -26.0
 offset_right = 151.5
 offset_bottom = -3.0
-theme_override_font_sizes/font_size = 14
 theme_override_colors/font_color = Color(1, 0.92, 0.6, 1)
 theme_override_colors/font_outline_color = Color(0, 0, 0, 0.9)
 theme_override_constants/outline_size = 5
+theme_override_font_sizes/font_size = 14
 text = "雕像"
 horizontal_alignment = 1
 
@@ -806,10 +803,10 @@ offset_left = -7.5
 offset_top = -26.0
 offset_right = 132.5
 offset_bottom = -3.0
-theme_override_font_sizes/font_size = 14
 theme_override_colors/font_color = Color(1, 0.92, 0.6, 1)
 theme_override_colors/font_outline_color = Color(0, 0, 0, 0.9)
 theme_override_constants/outline_size = 5
+theme_override_font_sizes/font_size = 14
 text = "雕像"
 horizontal_alignment = 1
 
@@ -840,7 +837,7 @@ shape = SubResource("RectangleShape2D_jsjrb")
 collision_layer = 0
 
 [node name="@CollisionShape2D@4" type="CollisionShape2D" parent="ExitArea_2" unique_id=1747519239]
-position = Vector2(1446, 476)
+position = Vector2(1453, 537)
 shape = SubResource("RectangleShape2D_72f51")
 
 [node name="ExitArea_3" type="Area2D" parent="." unique_id=156980753]
@@ -863,13 +860,6 @@ collision_layer = 0
 [node name="@CollisionShape2D@7" type="CollisionShape2D" parent="ExitArea_5" unique_id=323489371]
 position = Vector2(1591.5, 182)
 shape = SubResource("RectangleShape2D_a3bdi")
-
-[node name="ExitArea_7" type="Area2D" parent="." unique_id=1906026720]
-collision_layer = 0
-
-[node name="@CollisionShape2D@8" type="CollisionShape2D" parent="ExitArea_7" unique_id=1015818052]
-position = Vector2(55, 465)
-shape = SubResource("RectangleShape2D_y1vkd")
 
 [node name="DungeonGateArea" type="Area2D" parent="." unique_id=293280545]
 collision_layer = 0

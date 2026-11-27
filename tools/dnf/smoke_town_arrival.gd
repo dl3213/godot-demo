@@ -3,6 +3,7 @@ extends SceneTree
 const TownScenes := preload("res://common/TownScenes.gd")
 ## 全城双向门纯几何校验 + 三角色实际进门落点/朝向/防回弹。
 const Arrival := preload("res://common/TownArrival.gd")
+const TownAreaConfigs := preload("res://common/TownAreaConfigs.gd")
 var fails := 0
 var configs: Dictionary = {}
 
@@ -21,10 +22,8 @@ func settle(seconds: float = 0.3) -> void:
 
 func run() -> void:
 	root.size = Vector2i(1119,600)
-	for file: String in DirAccess.get_files_at("res://config"):
-		if file.ends_with("_areas.json"):
-			var cfg := ConfigStore.read_dict("res://config/"+file)
-			configs[int(cfg["scene_town"])] = cfg
+	for cfg: Dictionary in TownAreaConfigs.load_all().values():
+		configs[int(cfg["scene_town"])] = cfg
 	for cid: String in ["swordman","f_swordman","f_gunner"]:
 		root.get_node("Global").set("current_character_id",cid)
 		var source: PackedScene = load("res://main/scene/WestCoast/WestCoast.tscn")

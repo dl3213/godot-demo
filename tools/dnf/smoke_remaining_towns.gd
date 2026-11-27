@@ -1,6 +1,7 @@
 extends SceneTree
 
 const TownScenes := preload("res://common/TownScenes.gd")
+const TownAreaConfigs := preload("res://common/TownAreaConfigs.gd")
 
 const PACKAGES := {"Slough":4,"GuildAgit":4,"TimeGate":1,"TimeGateRequiem":1}
 var fails := 0
@@ -82,7 +83,7 @@ func run() -> void:
 	var npc_counts := {"Slough":[2,3,0,5],"GuildAgit":[7,5,6,2],"TimeGate":[0],"TimeGateRequiem":[1]}
 	var links := 0
 	for package in PACKAGES:
-		var cfg := ConfigStore.read_dict("res://config/%s_areas.json" % String(package).to_lower())
+		var cfg := TownAreaConfigs.for_package(String(package))
 		for aid in int(PACKAGES[package]):
 			var scene := await enter(package,aid)
 			check(current_scene == scene,"safe spawn %s%d" % [package,aid])

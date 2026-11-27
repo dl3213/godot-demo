@@ -7,7 +7,7 @@ const ki = raw.indexOf(key);
 if (ki < 0) { console.error('skill not found'); process.exit(1); }
 if (raw.slice(ki, ki + 2000).includes('segment_effects_by_weapon')) { console.log('SKIP: already present'); process.exit(0); }
 
-const katana = JSON.parse(fs.readFileSync('.sisyphus/notepads/weaponcombo/weaponcombo_katana_effects.json', 'utf8'));
+const katana = JSON.parse(fs.readFileSync('main/player/GhostKnight_male/weaponcombo/weaponcombo_katana_effects.json', 'utf8'));
 
 const effect = {
   dir: 'assets/dnf/GhostKnight_male/effect/weaponcombo/',

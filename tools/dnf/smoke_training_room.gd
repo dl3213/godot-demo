@@ -113,7 +113,7 @@ func journey(cid: String) -> void:
 		goblin.hit_box.get_node("CollisionShape2D").disabled = true
 	player = room.get("_player_instance")
 	check(player.scene_file_path == PlayerFactory.get_class_paths(cid).scene,cid+" training character")
-	var cfg: Dictionary = ConfigStore.read_dict("res://config/training_room.json")
+	var cfg: Dictionary = ConfigStore.read_dict("res://main/scene/HendonMyre/training_room.json")
 	var audio: Node = root.get_node("AudioManager")
 	check(audio.bgm_player.stream != null and audio.bgm_player.stream.resource_path == cfg.bgm,cid+" native training BGM")
 	check(not (audio.get("_bgm_playlist") as Array).is_empty(),cid+" old town exit keeps training BGM")

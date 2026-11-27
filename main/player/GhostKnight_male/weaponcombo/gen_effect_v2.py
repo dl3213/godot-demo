@@ -1,8 +1,8 @@
 # -*- coding: utf-8 -*-
-"""v3：weaponcombo segment_effects_by_weapon，用【连续区间 [start,end]】表达每轨道帧范围
-（_load_effect_frames: =2 项走连续区间），避免 frame_picks>2 的显式序号语义冲突。
+"""修正 weaponcombo segment_effects_by_weapon：为每轨道补 frame_picks（= 源 .ani 的帧序号）
+依据：每条源 effect .ani 的 [IMAGE] 帧号（在 atlas anim 组内的相对序号）。
 """
-import os, json, importlib.util
+import os, glob, json, importlib.util
 
 spec = importlib.util.spec_from_file_location('m', 'tools/dnf/dnf_tools.py')
 m = importlib.util.module_from_spec(spec)
@@ -11,21 +11,26 @@ spec.loader.exec_module(m)
 EFF = r"C:/Workspace/game/86幻境/86幻境客户端/Script_extracted/character/swordman/effect/animation/weaponcombo"
 atlas = json.loads(open('main/player/GhostKnight_male/effect/weaponcombo/weaponcombo_atlas.json', encoding='utf-8').read())
 
-def range_of(fn):
-    sp, fr = m.ParseAniTool.parse_ani(open(os.path.join(EFF, fn), 'rb').read())
-    img = None; rels = []
-    for f in fr:
-        nm = (f.get('path') or '').replace('\\', '/').split('/')[-1]
-        if nm.endswith('.img'):
-            nm = nm[:-4]
-        if nm and nm != '?' and img is None:
-            img = nm
-        if nm and nm != '?' and nm in atlas['anims']:
-            rels.append(f['param'])
-    if not rels:
-        return img, [0, 0]
-    return img, [min(rels), max(rels)]
+def anim_group(param_img_stem):
+    a = atlas['anims'].get(param_img_stem)
+    return a
 
+def frame_picks(fn):
+    """返回该源 .ani 的帧在 atlas 所属 anim 组内的相对序号列表（去重、保序）。"""
+    sp, fr = m.ParseAniTool.parse_ani(open(os.path.join(EFF, fn), 'rb').read())
+    out = []
+    for f in fr:
+        img = (f.get('path') or '').replace('\\', '/').split('/')[-1]
+        if img.endswith('.img'):
+            img = img[:-4]
+        if img == '?' or img not in atlas['anims']:
+            continue
+        rel = f['param']  # atlas anim 组内相对序号 = param
+        if rel not in out:
+            out.append(rel)
+    return out
+
+# 16 段 -> 每条轨道的源 .ani（与 §3 对齐表 + 源目录一致）
 SEG_FILES = {
  'ssword': [['short_new_01.ani'], ['short_new_02.ani'], ['short_new_03.ani']],
  'katana': [['katananew_1_1.ani', 'katananew_1_2.ani'],
@@ -46,18 +51,24 @@ out = {}
 for w, segs in SEG_FILES.items():
     out[w] = []
     for files in segs:
-        e = {'anims': [], 'offsets': [], 'segments': []}
+        e = {'anims': [], 'offsets': [], 'frame_picks': []}
         for fn in files:
             sp, fr = m.ParseAniTool.parse_ani(open(os.path.join(EFF, fn), 'rb').read())
-            img, rng = range_of(fn)
+            img = None
+            for f in fr:
+                nm = (f.get('path') or '').replace('\\', '/').split('/')[-1]
+                if nm.endswith('.img'):
+                    nm = nm[:-4]
+                if nm and nm != '?':
+                    img = nm; break
             e['anims'].append(img)
             e['offsets'].append([fr[0]['x'], fr[0]['y']])
-            e['segments'].append(rng)
+            e['frame_picks'].append(frame_picks(fn))
         out[w].append(e)
 
-json.dump(out, open('.sisyphus/notepads/weaponcombo/weaponcombo_effect_v3.json', 'w', encoding='utf-8'),
+json.dump(out, open('main/player/GhostKnight_male/weaponcombo/weaponcombo_effect_v2.json', 'w', encoding='utf-8'),
           ensure_ascii=False, indent='\t')
 for w, segs in out.items():
     print('===', w)
     for i, s in enumerate(segs):
-        print('  seg%d %s segments=%s' % (i, s['anims'], s['segments']))
+        print('  seg%d anims=%s frame_picks=%s' % (i, s['anims'], s['frame_picks']))

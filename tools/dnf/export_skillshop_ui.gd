@@ -1,6 +1,6 @@
 extends SceneTree
 ## 86技能窗：显式使用客户端补丁包的798×486底板，不误用规范包1067×600旧底板。
-const ROOT := "C:/Workspace/game/86幻境/86幻境客户端/ImagePacks2/"
+const ROOT := "C:/Workspace/game/神迹新生/客户端20260316/DNF/ImagePacks2/"
 const OUTPUT := "res://assets/dnf/ui/skillshop86/"
 func _initialize() -> void:
 	DirAccess.make_dir_recursive_absolute(OUTPUT)

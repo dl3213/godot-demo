@@ -1,6 +1,7 @@
 extends SceneTree
 
 const TownScenes := preload("res://common/TownScenes.gd")
+const TownAreaConfigs := preload("res://common/TownAreaConfigs.gd")
 
 var fails := 0
 var cfg: Dictionary
@@ -57,7 +58,7 @@ func run() -> void:
 	global = root.get_node("Global")
 	audio = root.get_node("AudioManager")
 	global.set_meta("hendonmyre_title_seen", true)
-	cfg = ConfigStore.read_dict("res://config/hendonmyre_areas.json")
+	cfg = ConfigStore.read_dict("res://main/scene/HendonMyre/hendonmyre_areas.json")
 	for aid in 11:
 		var scene := await enter(aid)
 		check(current_scene == scene, "safe spawn area%d" % aid)
@@ -162,7 +163,7 @@ func run() -> void:
 				break
 		check(current_scene.scene_file_path.contains(str(neighbor[2])), "cross-town entry " + str(neighbor[2]))
 		var arrived := current_scene as Node2D
-		var neighbor_cfg := ConfigStore.read_dict("res://config/%s_areas.json" % str(neighbor[3]))
+		var neighbor_cfg := TownAreaConfigs.for_package(str(neighbor[3]))
 		for row in neighbor_cfg["areas"][0]["movable"]:
 			if int(row["to"]["town"]) == 2:
 				await step_into(arrived,row)

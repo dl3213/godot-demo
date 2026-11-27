@@ -1,8 +1,10 @@
 @tool
 class_name BasePlayerCharacter extends CharacterBody2D
 
-## 用户2026-10-25要求：暂时全部锁定手搓指令，快捷栏和原始指令元数据保留。
-const SKILL_COMMANDS_ENABLED := false
+## 手搓指令总开关（方向序列+终结键 Z/X/Space、↓+C 后跳、空中Z、倒地C）。
+## 2026-10-25 曾按用户要求全局锁定；2026-11-01 用户要求重新开启。
+## ⚠️ 这里是唯一开关：改这一处即全局生效，禁止在别处复制一份判断或加临时解锁按钮。
+const SKILL_COMMANDS_ENABLED := true
 
 func is_skill_command_enabled(_skill_key: String = "") -> bool:
 	return SKILL_COMMANDS_ENABLED

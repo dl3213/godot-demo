@@ -66,7 +66,7 @@ size = Vector2(110, 50)
 
 [node name="GuildAgit" type="Node2D" unique_id=1954856374]
 script = ExtResource("1_town")
-config_path = "res://config/guildagit_areas.json"
+config_path = "res://main/scene/GuildAgit/guildagit_areas.json"
 area_id = 1
 metadata/baked = true
 

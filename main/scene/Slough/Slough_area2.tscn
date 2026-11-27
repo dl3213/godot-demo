@@ -9,7 +9,7 @@ size = Vector2(35, 149)
 
 [node name="Slough" type="Node2D" unique_id=737079249]
 script = ExtResource("1_town")
-config_path = "res://config/slough_areas.json"
+config_path = "res://main/scene/Slough/slough_areas.json"
 area_id = 2
 metadata/baked = true
 

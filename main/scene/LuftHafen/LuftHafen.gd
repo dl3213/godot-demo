@@ -5,7 +5,7 @@ const TownArrival := preload("res://common/TownArrival.gd")
 
 ## 鲁夫特悬空海港：PVF 四区内容离线解包、同一 builder 烘焙进 tscn。
 ## 出口/行走带/落点只读 config；图集帧/动画/摆放只读素材 manifest。
-const CONFIG_PATH := "res://config/lufthafen_areas.json"
+const CONFIG_PATH := "res://main/scene/LuftHafen/lufthafen_areas.json"
 const MANIFEST_PATH := "res://main/scene/LuftHafen/assets/manifest.json"
 const ASSETS := "res://main/scene/LuftHafen/assets/"
 const TOWN_ID := 9
@@ -648,7 +648,7 @@ func _sync_frame_appearance(sprite: AnimatedSprite2D) -> void:
 
 func _setup_industrial_travel() -> void:
 	if area_id != 1: return
-	var cfg := ConfigStore.read_dict("res://config/slough_areas.json")
+	var cfg := ConfigStore.read_dict("res://main/scene/Slough/slough_areas.json")
 	var travel: Node = load("res://main/scene/TownNpcTravel.gd").new()
 	add_child(travel)
 	travel.setup(self,cfg["entry_travel"])

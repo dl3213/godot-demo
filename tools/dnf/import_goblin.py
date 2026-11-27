@@ -8,7 +8,7 @@ def run(argv,api):
     parser.add_argument('--write',action='store_true')
     args=parser.parse_args(argv)
     client=Path(args.client_root).resolve()
-    if client!=Path('C:/Workspace/game/86幻境/86幻境客户端').resolve():raise ValueError('仅允许86幻境来源')
+    if client!=Path('C:/Workspace/game/神迹新生/客户端20260316/DNF').resolve():raise ValueError('仅允许86幻境来源')
     archive=api['ImportChrAttributesTool'].Archive(client/'Script.pvf')
     records={}
     def sections(path):

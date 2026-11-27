@@ -17,7 +17,7 @@ const TownArrival := preload("res://common/TownArrival.gd")
 ## T0-7 已完成（2026-10-08）：BGM → AudioManager.start_playlist 单曲 hendonmyre_new.ogg（_start_bgm），
 ##   离场停 → tree_exiting 守卫 stop_playlist（_on_before_exit）；tscn $BGM 占位节点已删（单一路由）；
 ##   依据链见 _start_bgm 注释与 素材来源.md §2。
-## T0-8 已完成（2026-10-08）：出口触发框架（数据驱动）——config/hendonmyre_areas.json（11 区 + movable 六列
+## T0-8 已完成（2026-10-08）：出口触发框架（数据驱动）——main/scene/HendonMyre/hendonmyre_areas.json（11 区 + movable 六列
 ##   + 出生点 + gate 数据；PVF 原值零篡改，工程性回程行标 source=engineered 带 reason/entry_from）
 ##   → _setup_exits() 运行期建 Area2D（Elvengard 门区同范式，rect 与 config 逐项等值）；出生点 SPAWN_POS
 ##   数据化（_config_spawn 读 config，A9 缺失退本常量）；分发 exit_action（goto 回艾尔文防线 / goto_area 同镇跨区
@@ -68,12 +68,12 @@ const VIEW_TOP := 0
 const VIEW_BOTTOM := 600
 
 ## 出生点（D1 入口在艾尔文防线左缘方向 → 靠左落位；y=446 = 行走带下沿——原 480 出带 34px，T0-5 对齐）
-## T0-8 数据化：权威 = config/hendonmyre_areas.json areas[scene_area].spawn（_config_spawn() 读取）；
+## T0-8 数据化：权威 = main/scene/HendonMyre/hendonmyre_areas.json areas[scene_area].spawn（_config_spawn() 读取）；
 ## 本常量 = 迁入 config 前的 T0-5 原值，仅 config 缺失/字段缺失（A9）时兜底 → 行为与 T0-5 完全一致。
 const SPAWN_POS := Vector2(160.0, 446.0)
 
 ## ── T0-8 出口框架：config 是出口/分区数据唯一事实源（11 区 + movable 六列 + 出生点 + gate；读取必经 ConfigStore）──
-const AREAS_CONFIG_PATH := "res://config/hendonmyre_areas.json"
+const AREAS_CONFIG_PATH := "res://main/scene/HendonMyre/hendonmyre_areas.json"
 ## P0 goto 目标之一 = 艾尔文防线（engineered 回程行；跨城 3/5/8 与同镇未建区仍 D3 占位）
 const TOWN_ELVENGARD := 1
 ## T1-3 同镇（赫顿玛尔）判据（= config 顶层 scene_town，t08_smoke 对拍同值）
@@ -957,7 +957,7 @@ func _setup_shonan_travel() -> void:
 	# 诺羽区域传送读取同一配置；保留既有烘焙NPC位置和朝向。
 	if area_id != 6:
 		return
-	var cfg := ConfigStore.read_dict("res://config/shonan_areas.json")
+	var cfg := ConfigStore.read_dict("res://main/scene/Shonan/shonan_areas.json")
 	_shonan_travel = cfg.get("travel", {})
 	if area_id != int(_shonan_travel.get("hendon_area", -1)):
 		return
@@ -1030,7 +1030,7 @@ func _on_before_exit() -> void:
 		EventBus.ambient_stop.emit(0.5)
 
 
-## ── T0-8：出口触发框架（数据=config/hendonmyre_areas.json → 运行期 Area2D，Elvengard.gd:83-96 门区同范式）──
+## ── T0-8：出口触发框架（数据=main/scene/HendonMyre/hendonmyre_areas.json → 运行期 Area2D，Elvengard.gd:83-96 门区同范式）──
 ## 数据链：PVF town/HendonMyre.twn [area] 段 + 各区 map [town movable area] 六列 → .tmp/hendonmyre_twn_extract.json
 ##   → config（六列原值零篡改；D1 工程性回程行 source=engineered 带 reason/entry_from）→ 本函数。
 ## 只建 scene_area 区（本 tscn=area0）的行：rect 原值 → Area2D（layer=0 / mask=CombatLayers.PLAYER_BODY /
@@ -1442,7 +1442,7 @@ func _goto_elvengard() -> void:
 		_transitioning = false
 		return
 	# 原生城市区与历史工程出口共用艾尔文配置中的安全回程点。
-	var elven_cfg := ConfigStore.read_dict("res://config/elvengard_areas.json")
+	var elven_cfg := ConfigStore.read_dict("res://main/scene/Elvengard/elvengard_areas.json")
 	var arrival: Array = elven_cfg["return_spawns"]["hendonmyre"]
 	Global.player_spawn_override = Vector2(arrival[0], arrival[1])
 	SceneManager.goto(packed.instantiate(), "elvengard_return")
