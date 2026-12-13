@@ -31,6 +31,7 @@ func refresh_cast_state() -> void:
 		return  # 独立F6场景仍可显示编辑器静态预览。
 	cast_enabled = is_instance_valid(player) and not skill_key.is_empty() and player.is_skill_hotbar_enabled(skill_key)
 	var texture: Texture2D = _normal_texture if cast_enabled else _disabled_texture
+	$Icon.self_modulate = Color(0.5, 0.5, 0.5) if not cast_enabled and texture == _normal_texture else Color.WHITE
 	if not cast_enabled:
 		_stop_flash()
 	if $Icon.texture != texture:

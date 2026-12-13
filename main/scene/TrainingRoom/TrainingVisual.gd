@@ -20,7 +20,8 @@ func _ready() -> void:
 	if tile_index >= 0:
 		var tile: Dictionary = data.tiles[tile_index]
 		# 同名560/600px源并存，必须按清单指定包读取，不能被规范包优先规则抢回旧版。
-		texture = DnfRuntimeAssets.packed_img_frame_texture(tile.npk,tile.img,int(tile.frame),"TrainingRoom")
+		var source: Dictionary = DnfRuntimeAssets.config().client_training_floor if DnfRuntimeAssets.npk_source() == "client" else tile
+		texture = DnfRuntimeAssets.packed_img_frame_texture(source.npk, source.img, int(tile.frame), "TrainingRoom")
 		# 完整地板不是加法黑底特效：源alpha恒满时显示原RGB，不让兼容亮度alpha二次变暗。
 		if bool(tile.get("opaque",false)):
 			var opaque := ShaderMaterial.new()

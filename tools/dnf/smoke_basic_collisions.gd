@@ -21,6 +21,16 @@ func hit(_damage: float, _knockback: Vector2) -> void: hits += 1
 
 func run() -> void:
 	CombatLog.enabled = false
+	if DisplayServer.get_name() == "headless":
+		# 快进施放时混音线程仍按墙钟播放。测试只核对事件流，避免退出时残留 OGG 播放实例。
+		var bus: Node = root.get_node("EventBus")
+		var manager: Node = root.get_node("AudioManager")
+		for event: String in ["sfx_play_stream", "voice_play_stream"]:
+			var listener := Callable(manager, "_on_" + event)
+			if bus.is_connected(event, listener):
+				bus.disconnect(event, listener)
+			bus.connect(event, func(stream: AudioStream, _volume: float, _pan: float) -> void:
+				check(stream != null and stream.get_length() > 0.0, "碰撞回放音频流可解码"))
 	holder = Node2D.new()
 	root.add_child(holder)
 	current_scene = holder

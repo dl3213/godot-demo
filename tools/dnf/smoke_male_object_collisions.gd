@@ -90,6 +90,8 @@ func run() -> void:
 	holder.add_child(player)
 	for i in 65: await process_frame
 	player.set_process(false)
+	player.config = player.config.duplicate(true)
+	player.config.passive_levels.vaneslashex = 0
 	basic = player.get("_basic_skills")
 	target = hurt(Vector2(-4000,-4000))
 	neighbor = hurt(Vector2(-4000,-4200))
@@ -142,7 +144,7 @@ func run() -> void:
 		cast("vaneslash")
 		for i in 30:
 			await advance(1.0/float(fps),fps)
-			if basic.get("_grab_confirmed_real"): break
+			if basic.get("_grab").is_holding(): break
 		var capture_point := Vector2.ZERO
 		for object: Dictionary in basic.get("_objects"):
 			if str(object.get("tag","")) == "vane": capture_point = object.collision.origin
@@ -151,7 +153,16 @@ func run() -> void:
 		await advance(2.5,fps)
 		check(count(target)==6,"real Vane target upper/ring/final "+str(fps)+" hits="+str(count(target)))
 		check(count(neighbor)==4,"Vane surrounding ring hits "+str(fps)+" hits="+str(count(neighbor)))
-		check(not basic.active and basic.get("_grab_target")==null,"Vane completes and releases target")
+		check(not basic.active and basic.get("_grab").target == null,"Vane completes and releases target")
+		reset(1)
+		player.config.passive_levels.vaneslashex = 1
+		target.position = player.position + Vector2(50, 0)
+		await advance(0.05, fps)
+		cast("vaneslash")
+		await advance(2.5, fps)
+		check(count(target) == 8, "裂波斩强化一级多两次旋转命中 %d hits=%d" % [fps, count(target)])
+		check(data.objects.vane.control.hit_count == 3, "强化不能修改共享碰撞数据")
+		player.config.passive_levels.vaneslashex = 0
 		reset()
 		cast("vaneslash")
 		await advance(2.0,fps)
@@ -164,7 +175,7 @@ func run() -> void:
 		player._change_state(player.State.Damage1)
 		var old_count := count(target)
 		await advance(1.5,fps)
-		check(count(target)==old_count and basic.get("_grab_target")==null,"interrupted grab clears damage and target")
+		check(count(target)==old_count and basic.get("_grab").target == null,"interrupted grab clears damage and target")
 		reset()
 		var temporary := hurt(player.position+Vector2(50,0))
 		await advance(0.05,fps)

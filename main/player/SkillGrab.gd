@@ -25,20 +25,25 @@ func reset() -> void:
 	_held = false
 
 ## 攻击碰到目标时调用：延迟一帧确认，避免在物理回调内改树/搬节点。
-func request(candidate: Node, cast_revision: int) -> bool:
+func request(candidate: Node, cast_revision: int, on_ready: Callable = Callable()) -> bool:
 	if not _acceptable(candidate):
 		return false
 	pending = candidate
 	revision = cast_revision
-	_commit.call_deferred(candidate, cast_revision)
+	_commit.call_deferred(candidate, cast_revision, on_ready)
 	return true
 
-func _commit(candidate: Node, cast_revision: int) -> void:
-	if cast_revision != revision:
+func _commit(candidate: Node, cast_revision: int, on_ready: Callable) -> void:
+	if cast_revision != revision or not is_instance_valid(candidate) or pending != candidate:
 		return
 	if not is_instance_valid(player) or not player.is_inside_tree():
 		return
-	confirm(candidate)
+	# 裂波斩由控制器同时确认目标和切换阶段。提前清空 pending 会吞掉后续动作。
+	if not on_ready.is_null():
+		if on_ready.is_valid():
+			on_ready.call(candidate)
+	else:
+		confirm(candidate)
 
 func confirm(candidate: Node) -> bool:
 	if not _acceptable(candidate):

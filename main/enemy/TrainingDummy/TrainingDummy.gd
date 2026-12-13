@@ -42,6 +42,10 @@ func _sync_frame() -> void:
 func _on_hurtbox_damage_received(damage: float, _knockback: Vector2) -> void:
 	take_damage(damage)
 
+## 持续伤害也遵守训练沙包无限生命，不重播物理受击。
+func _apply_health_damage(_amount: float, _source: Node) -> void:
+	pass
+
 func take_damage(_amount: float, _source = null) -> void:
 	var incoming: Dictionary = hurt_box.current_hit_feedback
 	apply_hitstop(HitFeedback.stop_ms(incoming, true, HITSTOP_VICTIM_MS))

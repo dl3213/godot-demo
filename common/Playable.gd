@@ -182,10 +182,17 @@ func move_backstep(dir_x: float, step: float) -> void:
 
 ## 技能提供本帧水平距离；共用碰撞/视口约束，不修改走跑速度或在碰墙后补距。
 func move_native_horizontal(dir_x: float, step: float) -> void:
+	move_native_step(Vector2(dir_x * maxf(0.0, step), 0.0))
+
+
+## 技能的地面位移。纵深和水平分别处理，碰到边界后仍可沿另一轴前进。
+func move_native_step(step: Vector2) -> void:
 	var body := host as CharacterBody2D
 	body.velocity = Vector2.ZERO
-	if step > 0.0:
-		body.move_and_collide(Vector2(dir_x * step, 0.0))
+	if not is_zero_approx(step.x):
+		body.move_and_collide(Vector2(step.x, 0.0))
+	if not is_zero_approx(step.y):
+		body.move_and_collide(Vector2(0.0, step.y))
 	_apply_viewport_clamp()
 
 

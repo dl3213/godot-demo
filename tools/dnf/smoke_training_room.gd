@@ -123,7 +123,10 @@ func journey(cid: String) -> void:
 		var tile: Sprite2D = room.get_node("Ground/Tile_%d"%i)
 		check(tile.texture != null and tile.texture.get_size() == Vector2(224,600),cid+" native widescreen tile dimensions")
 		check(tile.position == Vector2(i*224,-80),cid+" tile placement")
-		check(cfg.tiles[i].npk == "!        宽屏黑边.npk",cid+" explicit same-name widescreen source")
+		var client := DnfRuntimeAssets.npk_source() == "client"
+		var source: Dictionary = DnfRuntimeAssets.config().client_training_floor if client else cfg.tiles[i]
+		var pack: String = "!        修复地图黑边.npk" if client else cfg.tiles[i].npk
+		check(source.img == cfg.tiles[i].img and tile.texture == DnfRuntimeAssets.packed_img_frame_texture(pack, source.img, i, "TrainingRoom"),cid+" explicit same-name widescreen source")
 		check(tile.get_rect().end.y+tile.position.y == 520,cid+" floor reaches viewport bottom without fill/stretch")
 	check(room.get_node("Back").position == Vector2(0,120) and room.get_node("Actors/Scenery").position == Vector2(0,120),cid+" screenshot scenery origin")
 	check(room.get_node("Actors").position == Vector2.ZERO,cid+" presentation fix keeps actors and walk grid unchanged")

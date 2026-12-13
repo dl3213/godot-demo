@@ -19,6 +19,25 @@ func capture(name: String) -> void:
 	if DisplayServer.get_name() == "headless": return
 	await RenderingServer.frame_post_draw
 	root.get_texture().get_image().save_png("res://.tmp/tooltips/"+name+".png")
+func male_resource_values(player: BasePlayerCharacter) -> void:
+	# 当前神迹PVF副本/公共首级原值；流心三式的CD来自cooltime level info指定列。
+	# 原始耗蓝用于校验导入，技能说明显示实际生效的消耗。
+	var references: Dictionary = {
+		"chargecrash": [70, 10.0], "hundredsword": [980, 145.0],
+		"standalonewave": [140, 20.0], "tombstonerain": [165, 20.0],
+		"flowmind": [20, 0.1], "flowmindone": [30, 5.0],
+		"flowmindtwo": [30, 6.5], "flowmindthree": [50, 10.0],
+		"weaponcombo": [6, 0.0], "sacrifice": [0, 3.0],
+	}
+	for slug: String in references:
+		var key: String = "skill/swordman/" + slug + ".skl"
+		var skill: SkillData = player._build_skill_data(key)
+		check(skill != null, "native resource skill exists " + slug)
+		if skill == null: continue
+		check(int(player._get_skills_json()[key].mp_cost) == int(references[slug][0]), "native first-level MP " + slug)
+		check(skill.mp_cost == 0 and Data.skill(player, key).body.contains("MP：0"), "effective zero MP in skill and tooltip " + slug)
+		check(is_equal_approx(float(player._get_skills_json()[key].cooldown), float(references[slug][1])), "native dungeon/common cooldown " + slug)
+		check(is_zero_approx(skill.cooldown) and Data.skill(player, key).body.contains("冷却时间：0秒"), "effective zero cooldown " + slug)
 func command_enabled(player: BasePlayerCharacter, role: String) -> void:
 	check(player.is_skill_command_enabled(),"commands enabled globally "+role)
 	var before_mp := player.stats.mp
@@ -122,9 +141,10 @@ func run() -> void:
 		var info := Data.skill(player,key)
 		check(info.title.contains("Lv1"),"explicit reference level")
 		check(not info.body.contains("<int>") and not info.body.contains("<float"),"no unexpanded placeholders")
-		check(info.body.contains("操作指令") and info.body.contains("冷却时间"),"skill source command and cooldown")
+		check(info.body.contains("操作指令") and info.body.contains("冷却时间：0秒"),"skill source command and effective cooldown")
 		check(not info.body.contains("已锁定"),"description no longer marks native command locked")
 		if role == "GhostKnight_male":
+			male_resource_values(player)
 			check(info.body.contains("90%") and info.body.contains("149% + 35"),"dungeon first level row chosen, not PvP table")
 		var button: Button = load("res://main/ui/dnf/SkillIcon.tscn").instantiate()
 		button.position = Vector2(1060,540)

@@ -289,6 +289,22 @@ theme_override_styles/pressed = null
 theme_override_styles/hover_pressed = null
 text = "熟练度"
 
+[node name="Awakening" type="Button" parent="Tabs"]
+visible = false
+layout_mode = 0
+offset_left = 188.0
+offset_right = 258.0
+offset_bottom = 20.0
+focus_mode = 0
+tooltip_text = "点击或按 F6 切换转职、一觉、二觉外观"
+theme_override_colors/font_color = Color(1, 0.86, 0.48, 1)
+theme_override_colors/font_hover_color = Color(1, 0.97, 0.8, 1)
+theme_override_font_sizes/font_size = 11
+theme_override_styles/normal = null
+theme_override_styles/pressed = null
+theme_override_styles/hover = null
+text = "觉醒 F6"
+
 [node name="Character" type="Control" parent="."]
 
 layout_mode = 0

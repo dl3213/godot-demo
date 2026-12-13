@@ -1,5 +1,15 @@
 class_name SkillData extends Resource
 
+## 测试阶段统一调整实际耗蓝和施放冷却，保留原始副本数据。蓄力、连段和持续时间独立。
+const MP_COST_SCALE: float = 0.0
+const COOLDOWN_SCALE: float = 0.0
+
+static func effective_mp_cost(source_cost: float) -> float:
+	return source_cost * MP_COST_SCALE
+
+static func effective_cooldown(source_seconds: float) -> float:
+	return source_seconds * COOLDOWN_SCALE
+
 enum SkillType {
 	ACTIVE,
 	PASSIVE,

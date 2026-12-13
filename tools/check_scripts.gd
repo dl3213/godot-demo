@@ -14,6 +14,13 @@ extends SceneTree
 ## 判据：全部 OK 且 `DONE fail=0`（退出码 0）；任何 FAIL / ⚠ / Parser Error / SCRIPT ERROR 都要处理。
 
 const SCRIPTS := [
+	"res://common/DnfImgDecoder.gd",
+	"res://tools/dnf/smoke_runtime_assets.gd",
+	"res://tools/dnf/smoke_male_job_assets.gd",
+	"res://tools/dnf/smoke_skill_object.gd",
+	"res://main/player/GhostKnight_male/MaleNativeAttackObject.gd",
+	"res://main/player/GhostKnight_male/FrenzyNormalAttack.gd",
+	"res://tools/dnf/smoke_frenzy_normal.gd",
 	"res://tools/dnf/smoke_combat_impact.gd",
 	"res://main/combat/CombatImpact.gd",
 	"res://main/combat/CombatCamera.gd",
@@ -61,6 +68,7 @@ const SCRIPTS := [
 	"res://tools/dnf/smoke_buff_bar.gd",
 	"res://main/player/GhostKnight_male/SwordSoulSkills.gd",
 	"res://main/player/GhostKnight_male/BerserkerSkills.gd",
+	"res://main/player/GhostKnight_male/BloodMarble.gd",
 	"res://main/player/GhostKnight_male/SoulBenderSkills.gd",
 	"res://main/player/GhostKnight_male/AsuraSkills.gd",
 	"res://tools/dnf/smoke_male_basic_skills.gd",
@@ -112,6 +120,8 @@ const SCRIPTS := [
 	"res://main/scene/Ghent/Ghent.gd",
 	"res://main/scene/SeriasRoom/SharedSeriasRoom.gd",
 	"res://main/player/BasePlayerCharacter.gd",
+	"res://main/player/DnfJobCharacter.gd",
+	"res://main/player/JobAppearance.gd",
 	"res://main/player/GhostKnight_male/GhostKnight_male.gd",
 	"res://main/player/GhostKnight_female/GhostKnight_female.gd",
 	"res://main/player/Gunner_female/Gunner_female.gd",

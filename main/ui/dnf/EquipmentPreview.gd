@@ -1,6 +1,6 @@
 @tool
 extends Control
-## 只画已加载的Stay装备层；无额外玩家、碰撞、技能或音频。
+## 画已加载的 Stay 装备层及职业外观；无额外玩家、碰撞、技能或音频。
 var player: Node = null
 var show_fashion := true
 var show_weapon := true
@@ -57,6 +57,8 @@ func _draw() -> void:
 			var order: int = player.EQUIP_RENDER_ORDER.find(part)
 			layers.append({"texture": tex, "position": Vector2(float(frame.x), float(frame.y)), "z": z, "order": order})
 	if not has_bounds: return
+	if show_fashion and player.has_method("append_job_preview_layers"):
+		player.call("append_job_preview_layers", layers)
 	layers.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
 		return int(a.z) < int(b.z) if int(a.z) != int(b.z) else int(a.order) < int(b.order))
 	var zoom := minf(1.0, minf((size.x - 6.0) / maxf(bounds.size.x, 1.0), (size.y - 6.0) / maxf(bounds.size.y, 1.0)))
@@ -64,4 +66,5 @@ func _draw() -> void:
 	var feet := Vector2(size.x * 0.5, size.y - 3.0)
 	for layer: Dictionary in layers:
 		var tex: Texture2D = layer.texture
-		draw_texture_rect(tex, Rect2(feet + (Vector2(layer.position) - anchor) * zoom, tex.get_size() * zoom), false)
+		var layer_size: Vector2 = layer.get("size", tex.get_size())
+		draw_texture_rect(tex, Rect2(feet + (Vector2(layer.position) - anchor) * zoom, layer_size * zoom), false, layer.get("color", Color.WHITE))

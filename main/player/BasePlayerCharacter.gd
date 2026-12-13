@@ -195,6 +195,7 @@ const DnfSkillLoadout := preload("res://main/player/DnfSkillLoadout.gd")
 var _skill_loadout := DnfSkillLoadout.new()
 var _audio_map: Dictionary = {}          # config/dnf_audio_map.json 的 sounds（DNF audio.xml id → 本工程 ogg 文件名）
 var _animation_audio_events: Dictionary = {}
+var _unmapped_audio_warned: Dictionary = {}
 var _last_skill_audio_frame := ""
 var _audio_map_loaded: bool = false
 # 蓄力技能（拔刀斩）：按下技能键进入蓄力（播前段动画并停在 hold 帧，聚光循环），
@@ -257,6 +258,7 @@ var anim_frame_seq: Dictionary = {}   # 非连续帧动画的精确帧号序列 
 # Equipment system (data-driven, optional)
 # 身体锚点参考中心（默认动画首帧 body 中心，对应 DNF .ani 的 IMAGE_POS 恒定锚点）
 var _body_ref_center := Vector2.ZERO
+var _last_equipment_animation: StringName = &""
 var _body_ref_ready := false
 var _equip_layer_coords: Dictionary = {}     # { part_name: { layer_id: [{x,y,w,h}] } }
 var _equip_layer_textures: Dictionary = {}   # { part_name: { layer_id: {idx: tex} } }
@@ -514,6 +516,11 @@ func _get_max_combo() -> int:
 func _get_attack_states() -> Array:
 	return [State.Attack1, State.Attack2, State.Attack3, State.Attack4]
 
+## 普攻动作名钩子：状态与取消权限不变，职业增益可以选择自己的原生动作。
+func _normal_attack_animation(state: State) -> String:
+	var name: String = _state_name(state)
+	return str(_state_animations.get(name, name))
+
 ## 第 hit 击（1-based）的状态序列：默认单状态 [AttackN]（近战一段一击）。
 ## 女枪覆盖为一击两状态 [Attack1, attack1shootdown] 等（起手→射击自动衔接）。
 func _attack_states_of_hit(hit: int, max_hits: int) -> Array:
@@ -614,8 +621,8 @@ func _setup() -> void:
 	_load_attack_frame_config()
 	# 玩家受击判定区（BoxPainter/DamageBoxes/HurtArea, layer32/mask8）：被敌人攻击盒命中 → 扣血/硬直/闪红
 	var hurt_box := _hurt_box_node()
-	if hurt_box and not hurt_box.damage_received.is_connected(_on_damage_received):
-		hurt_box.damage_received.connect(_on_damage_received, CONNECT_DEFERRED)
+	if hurt_box and not hurt_box.damage_received.is_connected(_queue_received_damage):
+		hurt_box.damage_received.connect(_queue_received_damage)
 	# 攻击命中反馈：敌人 HurtBox 侧命中后回调本盒 hit_landed → 播命中音效（各职业 _get_attack_hit_sfx_paths）
 	var atk_box := _attack_box_node()
 	if atk_box and not atk_box.hit_resolved.is_connected(_on_attack_landed):
@@ -700,8 +707,6 @@ func _play_move_sfx(path: String) -> void:
 		bus.emit_signal("sfx_loop_start_stream", st, -8.0, 0.0)
 
 
-## res:// 音效路径 → 运行时 AudioStream：先角色包（weapon→effect→char），未命中再通用包 `sounds_effect.npk`。
-## 读不到返回 null（**不回落 res://**，单一事实源）。
 ## ⚠️ 音效包的**角色码与 PVF 码不同**（2026-10-03）：女鬼是 `swordman_f`、女枪是 `gunner_f`（PVF 码分别是
 ## atswordman/atgunner）；客户端没有 `sounds_char_atswordman*.npk`。
 func _sound_char_code() -> String:
@@ -712,6 +717,9 @@ func _sound_char_code() -> String:
 
 func _runtime_sfx_stream(path: String) -> AudioStream:
 	var fn := path.get_file()
+	# audio.xml 把走跑、起跳和落地明确指向 sounds/effect，避免在角色包里误报缺失。
+	if path in [MOVE_SOUND_PATH, DASH_SOUND_PATH, JUMP_SOUND_PATH, LANDING_SOUND_PATH]:
+		return DnfRuntimeAssets.common_sound_stream(fn, _char_name)
 	var st := DnfRuntimeAssets.sound_stream_any(_sound_char_code(), fn, _char_name)
 	if st == null:
 		st = DnfRuntimeAssets.common_sound_stream(fn, _char_name)
@@ -1085,17 +1093,21 @@ func _update_attack_hitbox(anim_name: String, local_frame: int) -> void:
 	var area := _attack_box_node()
 	if area == null:
 		return
-	area.segment_ledger = not native.is_empty() or not normal.is_empty() or _normal_attack_uses_segment_ledger(anim_name)
+	area.segment_ledger = not native.is_empty() or not normal.is_empty() or _normal_attack_uses_segment_ledger(anim_name) or _skill_uses_segment_ledger()
 	area.contact_only = bool(native.get("query_only",false))
 	area.guard_current_shapes = area.guard_current_shapes or area.segment_ledger
 	if area.segment_ledger:
 		var first := local_frame
-		while first > 0 and _has_attack_box_on(anim_name, first - 1):
+		# 原生重置标记会在连续攻击窗内重新开放同一目标。帧内多次采样仍共用同一段。
+		var resets: Dictionary = _anim_clips_data.get(anim_name, {}).get("hit_resets", {})
+		while first > 0 and not resets.has(str(first)) and _has_attack_box_on(anim_name, first - 1):
 			first -= 1
 		area.set_attack_segment(active, "%d:%s:%d" % [_melee_play_id, anim_name, first])
 	# 伤害 = 力量（stats.attack 实为 PVF `[physical attack]`=力量；见 CHR_STAT_MAP 注释）
 	# ⚠️ 2026-09-26 修正：原该行缩进在 `if area == null: return` 之内 → 死代码，伤害从未生效
 	area.damage = stats.attack if stats else 10.0
+	if active and normal.has("damage_pct"):
+		area.damage = _native_normal_damage(anim_name, area.damage, float(normal.damage_pct))
 	# 击退/浮空：技能若带 .atk 属性（push aside / lift up），按其取值（缩放 0.5 / 0.2），否则旧默认
 	var kb := Vector2(50.0, 20.0)
 	if current_skill_data != null:
@@ -1107,7 +1119,22 @@ func _update_attack_hitbox(anim_name: String, local_frame: int) -> void:
 						float(str((a1_v as Dictionary).get("push aside", "100"))) * 0.5,
 						float(str((a1_v as Dictionary).get("lift up", "100"))) * 0.2)
 	area.knockback = Vector2(kb.x * _facing_sign(), -kb.y)
+	if active and current_state == State.SkillActive:
+		_before_skill_sample(anim_name, local_frame)
 	area.sample_attack_segment()
+
+
+func _native_normal_damage(_animation: String, base: float, percent: float) -> float:
+	return base * percent * 0.01
+
+
+func _skill_uses_segment_ledger() -> bool:
+	return false
+
+
+## 先在当前段登记已锁定的目标，再查询其余重叠目标，防止同一终结击结算两次。
+func _before_skill_sample(_anim_name: String, _frame: int) -> void:
+	pass
 
 
 ## 该动画是否**有任何**真实攻击盒数据（身体 ∪ 武器；frame < 0 = 全部帧）
@@ -1966,6 +1993,14 @@ func _capture_normal_attack_afterimage() -> void:
 
 ## 施放技能核心（slot 与指令两条路径共用）：
 ## 按键连段推进 / 状态与 MP 冷却检查 / 进入 SkillActive（动画存在时）/ 特效 / 音效。
+func _can_start_active_skill(_skill_key: String, cancel_attack: bool) -> bool:
+	return current_state in [State.Stay, State.Move] or cancel_attack
+
+
+func _key_chain_window_open(_skill_key: String) -> bool:
+	return _skill_combo_timer > 0.0
+
+
 func _try_cast_skill(skill: SkillData) -> void:
 	if not skill:
 		return
@@ -1974,8 +2009,8 @@ func _try_cast_skill(skill: SkillData) -> void:
 
 	# 按键连段技能：段播完停在原地，窗口内再按技能键 → 进下一段（不重复扣 MP/冷却）
 	if skill.key_chain and current_skill_data != null and skill.skill_id == current_skill_data.skill_id \
-			and current_state == State.SkillActive and _skill_combo_timer > 0 \
-			and _skill_combo_step + 1 < _skill_anim_queue.size():
+			and current_state == State.SkillActive and _skill_combo_step + 1 < _skill_anim_queue.size() \
+			and _key_chain_window_open(skill.skill_id):
 		_skill_combo_step += 1
 		_skill_combo_timer = 0.0
 		_play_animation(State.SkillActive)
@@ -1986,7 +2021,7 @@ func _try_cast_skill(skill: SkillData) -> void:
 		return
 
 	var cancel_attack: bool = _can_cancel_normal_attack(skill.skill_id)
-	if current_state not in [State.Stay, State.Move] and not cancel_attack:
+	if not _can_start_active_skill(skill.skill_id, cancel_attack):
 		return
 
 	# 身体动画缺失时提前退出，避免不可用技能消耗 MP/冷却却没有任何表现。
@@ -2248,7 +2283,9 @@ func _emit_skill_audio_id(id: String, source_root: String = "") -> void:
 	_get_audio_map()
 	var candidates: Array = _animation_audio_events.get(id, [])
 	if candidates.is_empty():
-		push_warning("技能音效 ID 未解析：%s" % id)
+		if not _unmapped_audio_warned.has(id):
+			_unmapped_audio_warned[id] = true
+			push_warning("技能音效 ID 未解析：%s" % id)
 		return
 	var total: float = 0.0
 	for event: Dictionary in candidates:
@@ -2260,7 +2297,8 @@ func _emit_skill_audio_id(id: String, source_root: String = "") -> void:
 			if bool(event.get("silent", false)):
 				break
 			var voice: bool = event.get("channel", "sfx") == "voice"
-			_emit_skill_audio(str(event.file), -8.0 if voice else 0.0, voice, str(event.get("npk", "")), source_root)
+			var asset_root: String = source_root if not source_root.is_empty() else str(event.get("source_root", ""))
+			_emit_skill_audio(str(event.file), -8.0 if voice else 0.0, voice, str(event.get("npk", "")), asset_root)
 			break
 
 
@@ -2438,6 +2476,11 @@ func release_skill_key(skill_key: String) -> bool:
 	if _charging_skill_key.is_empty() or skill_key != _charging_skill_key:
 		return false
 	_charging_skill_key = ""
+	_finish_charge_release()
+	return true
+
+
+func _finish_charge_release() -> void:
 	_charge_hold_frame = -1
 	var from := _charge_release_from
 	_charge_release_from = -1
@@ -2448,7 +2491,6 @@ func release_skill_key(skill_key: String) -> bool:
 		var fx := _get_skill_effect_cfg(current_skill_data.skill_id)
 		if not fx.is_empty():
 			_play_skill_effect(fx, _skill_combo_step, "release", _get_skill_effect_variant(current_skill_data))
-	return true
 
 
 ## 专项原生目录按明确成员门禁；未迁移角色沿用既有growtype规则。
@@ -2492,8 +2534,8 @@ func _build_skill_data(skill_key: String) -> SkillData:
 	sd.animation_names.assign(anims)
 	sd.animation_name = anims[0] if not anims.is_empty() else ""
 	sd.key_chain = (entry as Dictionary).get("key_chain", false)
-	sd.mp_cost = int((entry as Dictionary).get("mp_cost", 0))
-	sd.cooldown = float((entry as Dictionary).get("cooldown", 0.0))
+	sd.mp_cost = int(SkillData.effective_mp_cost(float((entry as Dictionary).get("mp_cost", 0))))
+	sd.cooldown = SkillData.effective_cooldown(float((entry as Dictionary).get("cooldown", 0.0)))
 	return sd
 
 
@@ -2621,12 +2663,21 @@ func _start_backstep() -> void:
 	_jump_landing = false
 	_backstep_landing = false
 	_jump_phases = _anim_clips_data.get("Jump", {}).get("jump_phases", {})
+	_begin_backstep_motion(float(static_data[0]))
+	animated_sprite.flip_h = not playable.facing_right
+	if current_state == State.Backstep:
+		_play_animation(State.Backstep)
+	else:
+		_change_state(State.Backstep)
+
+
+## DNF 与 KOF 共用后跳物理，动作帧由各自的时钟推进。
+func _begin_backstep_motion(power: float) -> void:
 	is_jumping = true
 	is_backstepping = true
 	_backstep_dir_x = -1.0 if playable.facing_right else 1.0
-	animated_sprite.flip_h = not playable.facing_right
 	jump_z = 0.0
-	var motion: Vector2 = DnfSpeed.backstep_motion(float(static_data[0]), get_attr("weight", 68000.0))
+	var motion: Vector2 = DnfSpeed.backstep_motion(power, get_attr("weight", 68000.0))
 	jump_velocity = motion.x
 	jump_gravity = motion.y
 	BACKSTEP_HEIGHT = jump_velocity * jump_velocity / maxf(0.001, -2.0 * jump_gravity)
@@ -2637,10 +2688,6 @@ func _start_backstep() -> void:
 		playable.running = false
 		run_stopped.emit()
 	velocity = Vector2.ZERO
-	if current_state == State.Backstep:
-		_play_animation(State.Backstep)
-	else:
-		_change_state(State.Backstep)
 
 
 func _backstep_skill_key() -> String:
@@ -2659,7 +2706,7 @@ func _advance_backstep(delta: float) -> void:
 	var gravity: float = maxf(0.001, -jump_gravity)
 	var until_land: float = (jump_velocity + sqrt(maxf(0.0, jump_velocity * jump_velocity + 2.0 * gravity * jump_z))) / gravity
 	var step: float = minf(maxf(0.0, delta), maxf(0.0, until_land))
-	_advance_body_animation(step)
+	_advance_backstep_pose(step)
 	_advance_jump(step)
 	playable.move_backstep(_backstep_dir_x, DnfSpeed.backstep_velocity(get_speed_raw("move speed")) * step)
 	position.y = _backstep_y0
@@ -2668,12 +2715,20 @@ func _advance_backstep(delta: float) -> void:
 		jump_velocity = 0.0
 		is_jumping = false
 		is_backstepping = false
-		_play_landing_sfx()
-		if current_state == State.Backstep:
-			_backstep_landing = true
-			animated_sprite.set_frame_and_progress(int(_backstep_phases.landing), 0.0)
-		if delta > step:
-			_advance_body_animation(delta - step)
+		_land_backstep(delta - step)
+
+
+func _advance_backstep_pose(step: float) -> void:
+	_advance_body_animation(step)
+
+
+func _land_backstep(remaining: float) -> void:
+	_play_landing_sfx()
+	if current_state == State.Backstep:
+		_backstep_landing = true
+		animated_sprite.set_frame_and_progress(int(_backstep_phases.landing), 0.0)
+	if remaining > 0.0:
+		_advance_body_animation(remaining)
 
 
 ## 是否有任意方向输入（供跳跃落地/空中移动判定）
@@ -2752,15 +2807,35 @@ func _change_state(new_state: State) -> void:
 # Damage handling
 # ============================================================================
 
-func _on_damage_received(damage: float, knockback: Vector2) -> void:
+func _has_skill_super_armor() -> bool:
+	return false
+
+
+## 单次免伤仍保留受击硬直，避免发送伤害值为零的扣血事件。
+func _consume_damage_protection() -> bool:
+	return false
+
+
+## HurtBox 只在同步发出 damage_received 时保留本次上下文。立即快照，状态切换仍延迟至物理查询后。
+func _queue_received_damage(damage: float, knockback: Vector2) -> void:
+	var snapshot := _hurt_box_node().current_hit_feedback.duplicate()
+	var actor := HitFeedback.source_actor(snapshot) as Node2D
+	if is_instance_valid(actor):
+		var side := signf(actor.global_position.x - global_position.x)
+		snapshot["backstrike_side"] = side if side * _facing_sign() < 0.0 else 0.0
+	_on_damage_received.call_deferred(damage, knockback, snapshot)
+
+
+func _on_damage_received(damage: float, knockback: Vector2, incoming: Dictionary = {}) -> void:
+	if not is_inside_tree() or is_queued_for_deletion():
+		return
 	if current_state == State.Damage1:
 		return
 	if current_state == State.Dead:
 		return
-	var incoming: Dictionary = _hurt_box_node().current_hit_feedback if _hurt_box_node() != null else {}
 	apply_hitstop(HitFeedback.stop_ms(incoming, true, HITSTOP_VICTIM_MS))
 	# 扣血（受击无敌由 HurtBox.invincible_time 控制，默认 0.5s）
-	if stats:
+	if stats and not _consume_damage_protection():
 		# 伤害直接用原值（2026-09-23 起去掉 armor 减免公式，待后续重定公式）
 		var final_damage: float = damage
 		var old_hp := stats.hp
@@ -2770,6 +2845,9 @@ func _on_damage_received(damage: float, knockback: Vector2) -> void:
 		if stats.hp <= 0.0:
 			_on_died()
 			return
+	# 霸体只阻止硬直打断，保留扣血、受击反馈和死亡处理。
+	if _has_skill_super_armor():
+		return
 	if playable.running:
 		playable.running = false
 		run_stopped.emit()
@@ -2928,6 +3006,8 @@ func _play_animation(state: State) -> void:
 	# 默认动画名 = 状态名（枚举成员名即动画名）；state_animations 配置可覆盖
 	var state_name := _state_name(state)
 	var anim_name: String = _state_animations.get(state_name, state_name)
+	if state in _get_attack_states():
+		anim_name = _normal_attack_animation(state)
 	match state:
 		State.Move:
 			if playable.running:
@@ -2958,6 +3038,10 @@ func _play_animation(state: State) -> void:
 			anim_name = found
 		# 未找到则跳过播放（保持当前帧，防御空动画）
 	_body_clock.restart(animated_sprite)
+	# 单帧动作切到下一段第 0 帧时，frame_changed 可能不发出。只补绘图层，
+	# 避免重复触发技能帧音、位移和攻击对象。
+	if _use_equip and animated_sprite.animation != _last_equipment_animation:
+		_sync_equipment_frame()
 	if state == State.Jump and is_jumping and _jump_prepare_left <= 0.0:
 		_set_jump_frame(int(_jump_phases.get("takeoff", 1)) if jump_velocity > 0.0 else int(_jump_phases.get("fall", 1)))
 	if state == State.Backstep and is_backstepping and not _backstep_phases.is_empty():
@@ -3094,9 +3178,16 @@ func _on_level_up(new_level: int) -> void:
 
 func _on_animated_frame_changed() -> void:
 	_sync_body_shape()
+	_update_attack_hitbox(animated_sprite.animation, animated_sprite.frame)
+	_sync_equipment_frame()
+	_play_skill_frame_audio()
+	_play_normal_frame_audio()
+
+
+func _sync_equipment_frame() -> void:
 	var anim_name := animated_sprite.animation
 	var local_frame := animated_sprite.frame
-	_update_attack_hitbox(anim_name, local_frame)
+	_last_equipment_animation = anim_name
 	var start_frame: int = anim_start_frames.get(anim_name, 0)
 	# 非连续帧动画：实际 body 帧号从精确序列取（如 113,114,115,116,118...）
 	var seq: Array = anim_frame_seq.get(anim_name, [])
@@ -3124,8 +3215,6 @@ func _on_animated_frame_changed() -> void:
 	_fx_dnf_k = _ref_center
 	if _clip_pos is Array and _clip_pos.size() >= 2:
 		_fx_dnf_k += Vector2(float(_clip_pos[0]), float(_clip_pos[1]))
-	_play_skill_frame_audio()
-	_play_normal_frame_audio()
 	for _n in _effect_nodes:
 		if is_instance_valid(_n) and _n.visible:
 			_apply_effect_offset(_n)  # 身体换帧→特效同步（随武器挥动）
@@ -3145,6 +3234,9 @@ func _on_animated_frame_changed() -> void:
 			var part_sprites: Dictionary = _equip_layer_sprites[part_name]
 			var part_coords: Dictionary = _equip_layer_coords.get(part_name, {})
 			var part_textures: Dictionary = _equip_layer_textures.get(part_name, {})
+			var weapon_part := part_name == "weapon"
+			var hide_part := weapon_part and bool(body_clip.get("hide_weapon", false))
+			var override_images := weapon_part and body_clip.has("weapon_image_frames")
 			for layer_id: String in part_sprites.keys():
 				var spr_v: Variant = part_sprites[layer_id]
 				if not is_instance_valid(spr_v):
@@ -3153,13 +3245,26 @@ func _on_animated_frame_changed() -> void:
 				var spr: Sprite2D = spr_v as Sprite2D
 				if not is_instance_valid(spr):
 					continue
+				# 剑阵动作的装备 ANI 全帧为 ?，对应的剑由原生特效轨道绘制。
+				if hide_part:
+					spr.visible = false
+					spr.texture = null
+					continue
+				var layer_frame := actual_idx
+				if override_images:
+					# 破军下砸时巨剑 c 层与身体选图不同。保留身体锚点和本地帧的命中判定。
+					var layer: Dictionary = _equipment_config.get("weapon", {}).get("layers", {}).get(layer_id, {})
+					var model := str(layer.get("img", "")).get_base_dir().get_file() + layer_id
+					var picks: Array = body_clip.weapon_image_frames.get(model, [])
+					if local_frame < picks.size():
+						layer_frame = int(picks[local_frame])
 				spr.rotation = body_rotation
 				spr.scale = body_rate.abs()
 				spr.flip_v = body_rate.y < 0.0
 				var coords: Array = part_coords.get(layer_id, [])
 				var textures: Dictionary = part_textures.get(layer_id, {})
-				if textures.has(actual_idx) and actual_idx < coords.size() and actual_idx < body_coords.size():
-					var e: Dictionary = coords[actual_idx] as Dictionary
+				if textures.has(layer_frame) and layer_frame < coords.size() and actual_idx < body_coords.size():
+					var e: Dictionary = coords[layer_frame] as Dictionary
 					var b: Dictionary = body_coords[actual_idx] as Dictionary
 					# 1×1 占位帧跳过
 					if int(e.get("w", 0)) <= 1 or int(e.get("h", 0)) <= 1:
@@ -3168,7 +3273,7 @@ func _on_animated_frame_changed() -> void:
 						spr.position = Vector2.ZERO
 						continue
 					spr.visible = true
-					spr.texture = textures[actual_idx] as Texture2D
+					spr.texture = textures[layer_frame] as Texture2D
 					spr.centered = true
 					spr.flip_h = animated_sprite.flip_h != (body_rate.x < 0.0)
 					var offset_x: float = (float(e.x) - float(b.x)) - float(b.w) / 2.0 + float(e.w) / 2.0
@@ -3231,7 +3336,7 @@ func _capture_hit_feedback() -> Dictionary:
 
 func _on_attack_landed(_target: Node, _damage: float, snapshot: Dictionary = {}) -> void:
 	apply_hitstop(HitFeedback.stop_ms(snapshot, false, HITSTOP_ATTACKER_MS))
-	# 技能显式禁用音效（如里·鬼剑术暂不配音效）：命中音整体跳过
+	# 技能显式禁用音效时跳过命中音。
 	var sound_skill: String = str(snapshot.get("skill_key", "")) if bool(snapshot.get("native", false)) else (str(current_skill_data.skill_id) if current_skill_data != null else "")
 	if not sound_skill.is_empty() and _skill_sfx_disabled(sound_skill):
 		return
@@ -3248,7 +3353,6 @@ func _on_attack_landed(_target: Node, _damage: float, snapshot: Dictionary = {})
 
 
 ## 技能是否显式禁用音效：`_skills.json` 条目 `"sfx_disabled": true`。
-## 当前用于里·鬼剑术（只保留动画，特效/音效暂缺）。
 func _skill_sfx_disabled(skill_key: String) -> bool:
 	var entry: Variant = _get_skills_json().get(skill_key)
 	if entry is Dictionary:
@@ -3469,12 +3573,15 @@ func get_equipment_preset_error(preset_name: String) -> String:
 	return ""
 
 
-func apply_equipment_preset(preset_name: String, persist: bool = true) -> bool:
+## 手动换装和角色阶段换装都先解析整套，保持当前武器不变。
+func _resolve_equipment_preset(preset_name: String) -> Dictionary:
 	var presets := get_equipment_presets()
 	if not _use_equip or not presets.get(preset_name) is Dictionary:
-		return false
-	if not get_equipment_preset_error(preset_name).is_empty():
-		return false
+		return {}
+	var error := get_equipment_preset_error(preset_name)
+	if not error.is_empty():
+		push_warning("装扮预设 %s：%s" % [preset_name, error])
+		return {}
 	var preset: Dictionary = presets[preset_name]
 	var db := _get_equip_db()
 	var next := _equipment_config.duplicate(true)
@@ -3487,7 +3594,14 @@ func apply_equipment_preset(preset_name: String, persist: bool = true) -> bool:
 			next[part] = db[part][id].duplicate(true)
 		else:
 			push_warning("装扮预设 %s 的 %s 不存在：%s" % [preset_name, part, id])
-			return false
+			return {}
+	return next
+
+
+func apply_equipment_preset(preset_name: String, persist: bool = true) -> bool:
+	var next := _resolve_equipment_preset(preset_name)
+	if next.is_empty():
+		return false
 	_equip_load_generation += 1
 	_equip_loading = false
 	_equipment_config = next
@@ -3505,6 +3619,10 @@ func apply_equipment_preset(preset_name: String, persist: bool = true) -> bool:
 	if _userinfo_ui and _userinfo_ui.has_method("refresh"):
 		_userinfo_ui.refresh()
 	return true
+
+
+func _equipment_for_save() -> Dictionary:
+	return _equipment_config
 
 
 ## 把当前穿戴（_equipment_config 的 String id）写回 {职业}.json 的 config.equipment 节。
@@ -3558,8 +3676,9 @@ func _persist_equipment_to_json() -> void:
 	var key_indent := indent + "    "
 	var lines := PackedStringArray()
 	lines.append("%s\"equipment\": {" % indent)
+	var saved := _equipment_for_save()
 	for part_name: String in EQUIP_RENDER_ORDER:
-		var v: Variant = _equipment_config.get(part_name)
+		var v: Variant = saved.get(part_name)
 		var equip_id := ""
 		if v is Dictionary:
 			equip_id = str(v.get("id", ""))
@@ -3839,6 +3958,10 @@ func _add_clip_frames(clip: Dictionary, frames: Dictionary) -> void:
 		frames[start + i] = true
 	for f in clip.get("frames", []):
 		frames[int(f)] = true
+	if clip.has("weapon_image_frames"):
+		for picks: Array in clip.weapon_image_frames.values():
+			for index: Variant in picks:
+				frames[int(index)] = true
 
 
 ## 单个动画 clip 覆盖的帧集合
@@ -4032,7 +4155,8 @@ func _native_skill_timeline(path: String) -> Dictionary:
 	return _native_effect_data[path]
 
 
-func _play_skill_effect(fx: Dictionary, seg_idx: int = 0, role: String = "", variant: String = "") -> void:
+func _play_skill_effect(fx: Dictionary, seg_idx: int = 0, role: String = "", variant: String = "",
+		world_tracks_handled: bool = false) -> void:
 	_pending_effects.clear()
 	if not is_instance_valid(_effect_root):
 		_build_effect_root()
@@ -4054,10 +4178,19 @@ func _play_skill_effect(fx: Dictionary, seg_idx: int = 0, role: String = "", var
 		timeline = timeline.get("weapons", {}).get(weapon, timeline)
 		if not role.is_empty():
 			timeline = timeline.get("phases", {}).get(role, timeline)
-		var tracks: Array = timeline.get("animations", {}).get(String(animated_sprite.animation), []).duplicate(true)
-		for track: Dictionary in tracks:
+		var tracks: Array = []
+		var anim := String(animated_sprite.animation)
+		var sources: Array = timeline.get("animations", {}).get(anim, [])
+		if not variant.is_empty() and timeline.has("variant_animations"):
+			sources = sources + timeline.variant_animations.get(variant, {}).get(anim, [])
+		for source: Dictionary in sources:
+			# 世界对象接管轨道时，从入场前就排除它，避免第0帧已经播放一次。
+			if (world_tracks_handled or bool(timeline.get("object_owns_world_tracks", false))) and bool(source.get("world", false)):
+				continue
+			var track: Dictionary = source.duplicate(true)
 			if str(track.get("ani", "")).get_file() in ["buffchargeglow.ani", "buffchargeparticle.ani", "buffstartglow.ani", "buffstartparticle.ani"]:
 				track.attachment = "buff_head"
+			tracks.append(track)
 		var audio: Array = timeline.get("audio", {}).get(String(animated_sprite.animation), []).duplicate()
 		# 挥击与技能独立声音分开声明；当前武器没有映射时不冒充其他武器。
 		var weapon_audio: Dictionary = timeline.get("weapon_audio", {})
@@ -4066,7 +4199,9 @@ func _play_skill_effect(fx: Dictionary, seg_idx: int = 0, role: String = "", var
 				audio.append_array(weapon_audio[weapon].get(String(animated_sprite.animation), []))
 			else:
 				push_warning("技能 %s：武器类型 '%s' 无原生挥击音映射，跳过挥击声" % [skill_key, weapon])
-		_native_effect_player.play_tracks(self, tracks, seg_idx > 0 and role.is_empty(), audio)
+		# 续按里鬼会打断上一段的收招，刀光与帧音从新段重新计时。独立剑气仍走自己的时钟。
+		var append := seg_idx > 0 and role.is_empty() and not (current_skill_data != null and current_skill_data.key_chain)
+		_native_effect_player.play_tracks(self, tracks, append, audio)
 		return
 	if is_instance_valid(_native_effect_player):
 		_native_effect_player.stop()
@@ -4442,3 +4577,6 @@ func _emit_skill_audio(res_path: String, volume_db: float = 0.0, is_voice: bool 
 	var stream: AudioStream = DnfRuntimeAssets.packed_sound_stream(pack_name, res_path.get_file(), asset_root) if not pack_name.is_empty() else DnfRuntimeAssets.sound_stream_any(code, res_path.get_file(), asset_root)
 	if stream != null:
 		bus.emit_signal("voice_play_stream" if is_voice else "sfx_play_stream", stream, volume_db, 0.0)
+	elif res_path.get_file() == "sm_gue_01.ogg":
+		# 临时诊断：区分帧事件未派发与项目 NPK 音频流读取失败。
+		print("[流心升音频] stream=null file=%s code=%s root=%s pack=%s voice=%s" % [res_path.get_file(), code, asset_root, pack_name, is_voice])

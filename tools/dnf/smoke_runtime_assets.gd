@@ -41,6 +41,14 @@ const KNOWN_MISSING_ICONS := {
 
 var _fail := 0
 var _warn := 0
+var _known_native_missing := 0
+var _audio_events: Dictionary = {}
+
+## 当前神迹原包的帧数也只有5/8，原ANI引用越界；记录源缺，不能补近似帧。
+const KNOWN_MISSING_NATIVE_FRAMES := {
+	"GhostKnight_male|sprite/character/swordman/effect/rage/cast.img|5": "当前源rage/cast.img仅5帧，源ANI索引5越界",
+	"GhostKnight_male|sprite/character/swordman/effect/rage/attack01.img|8": "当前源rage/attack01.img仅8帧，源ANI索引8越界",
+}
 
 
 func _initialize() -> void:
@@ -75,10 +83,13 @@ func _run() -> void:
 		_smoke_audio(ch)
 	_smoke_enemy_frames()
 	print("\n--- 汇总 ---")
-	print("缺项 %d｜已知例外 %d" % [_fail, _warn])
+	print("未声明缺项 %d｜清单已声明的原生资源缺项 %d｜其他已知例外 %d" % [_fail, _known_native_missing, _warn])
 	if sources_mode:
 		_print_sources(chars)
-	print("结果：%s" % ("PASS（全部命中）" if _fail == 0 else "FAIL"))
+	if _known_native_missing > 0:
+		print("结果：%s（另有已声明缺项，素材不完整；未使用其他客户端替代）" % ("PASS 无新增缺项" if _fail == 0 else "FAIL"))
+	else:
+		print("结果：%s" % ("PASS（全部命中）" if _fail == 0 else "FAIL"))
 	quit(1 if _fail > 0 else 0)
 
 
@@ -158,6 +169,8 @@ func _smoke_skills(ch: String) -> void:
 			continue  # 该角色没有这个技能（同名 slug 限定在别的角色）
 		var extras: Array = DnfRuntimeAssets.extra_npk("", slug)
 		var anims := _effect_anims(entry)
+		if not str(entry.get("effect", {}).get("native_timeline", "")).is_empty():
+			continue # 原生时间轴由下面逐帧检查，不能把旧anims=[]打印成“特效OK 动画0”。
 		var bad: Array = []
 		for anim: String in anims:
 			anim_n += 1
@@ -170,6 +183,137 @@ func _smoke_skills(ch: String) -> void:
 			("" if bad.is_empty() else ("｜缺：" + ", ".join(bad)))])
 	if anim_n > 0:
 		print("  特效合计    动画 %d/%d" % [anim_n - anim_miss, anim_n])
+	_smoke_native_skills(ch, skills_json)
+
+
+## 递归覆盖animations、weapons/phases、object_tracks、attack_objects和独立对象配置。
+## 按IMG归并后逐个解码，不让大图集在缓存驱逐后被逐帧反复解码。
+func _collect_native_references(value: Variant, origin: String, images: Dictionary, audio: Dictionary) -> void:
+	if value is Dictionary:
+		if value.has("img") and value.has("index"):
+			var img: String = str(value.img).to_lower().replace("\\", "/")
+			if not img.is_empty():
+				if not img.begins_with("sprite/"): img = "sprite/" + img
+				if not images.has(img): images[img] = {"indices": {}, "origin": origin}
+				images[img].indices[int(value.index)] = true
+		if value.has("id") and (value.has("frame") or value.has("time_ms")):
+			audio[str(value.id)] = origin
+		for name: String in value:
+			var child: Variant = value[name]
+			if name == "sounds" and child is Array:
+				for id: Variant in child:
+					if id is String and not id.is_empty(): audio[str(id)] = origin
+			elif name == "hit wav" and child is String and not child.is_empty():
+				audio[str(child)] = origin
+			_collect_native_references(child, origin + "/" + name, images, audio)
+	elif value is Array:
+		for child: Variant in value:
+			_collect_native_references(child, origin, images, audio)
+
+
+func _known_native_images(ch: String) -> Dictionary:
+	var known: Dictionary = {}
+	for path: String in ["%s%s/native_swordsoul_effects.manifest.json" % [PLAYER_ROOT, ch],
+			"%s%s/npk/86幻境技能特效来源.manifest.json" % [PLAYER_ROOT, ch]]:
+		var manifest: Dictionary = _read_json(path)
+		for entry: Variant in manifest.get("npk_unresolved", []):
+			if entry is Dictionary and not str(entry.get("img", "")).is_empty():
+				known[str(entry.img).to_lower()] = path
+		for img: Variant in manifest.get("missing_source_imgs", []):
+			var name: String = str(img.get("img", "")) if img is Dictionary else str(img)
+			if not name.is_empty(): known[name.to_lower()] = path
+	return known
+
+
+func _native_missing(ch: String, img: String, indices: Array, reason: String, origin: String, known: Dictionary) -> void:
+	var declared: bool = known.has(img)
+	if not declared and not indices.is_empty():
+		declared = true
+		for index: int in indices:
+			if not KNOWN_MISSING_NATIVE_FRAMES.has("%s|%s|%d" % [ch, img, index]): declared = false
+	if declared: _known_native_missing += 1
+	else: _fail += 1
+	print("  %s 原生资源缺项 %s %s #%s（%s；引用 %s）" % ["KNOWN_MISSING" if declared else "FAIL", ch, img, str(indices), reason, origin])
+
+
+func _smoke_native_skills(ch: String, skills_json: Dictionary) -> void:
+	var paths: Dictionary = {}
+	for entry: Variant in skills_json.values():
+		if entry is Dictionary:
+			var path: String = str(entry.get("effect", {}).get("native_timeline", ""))
+			if not path.is_empty(): paths[path] = true
+	var images: Dictionary = {}
+	var audio: Dictionary = {}
+	var skill_count: int = 0
+	for path: String in paths:
+		var timeline: Dictionary = _read_json(path)
+		if timeline.is_empty():
+			_fail += 1
+			print("  FAIL 原生时间轴不存在/无效 ", path)
+			continue
+		var skills: Dictionary = timeline.get("skills", {})
+		skill_count += skills.size()
+		_collect_native_references(skills, path + "/skills", images, audio)
+	for filename: String in ["native_soulbender_objects.json", "native_frenzy_normal.json", "native_wavemark.json"]:
+		var independent_path := "%s%s/%s" % [PLAYER_ROOT, ch, filename]
+		if FileAccess.file_exists(independent_path):
+			_collect_native_references(_read_json(independent_path), independent_path, images, audio)
+	if paths.is_empty(): return
+	var known: Dictionary = _known_native_images(ch)
+	var referenced: int = 0
+	var decoded: int = 0
+	var empty_frames: int = 0
+	var fail_before: int = _fail
+	var known_before: int = _known_native_missing
+	for img: String in images:
+		var indices: Array = images[img].indices.keys()
+		indices.sort()
+		referenced += indices.size()
+		var source: Array = DnfRuntimeAssets.img_frames_by_path(img, ch, false)
+		if source.is_empty():
+			_native_missing(ch, img, indices, "IMG未找到/不能解码", images[img].origin, known)
+			continue
+		var bad_indices: Array = []
+		var bad_decode: Array = []
+		for index: int in indices:
+			if index < 0 or index >= source.size():
+				bad_indices.append(index)
+				continue
+			var frame: Dictionary = source[index]
+			if frame.get("image") != null:
+				decoded += 1
+			elif int(frame.get("width", 0)) == 0 or int(frame.get("height", 0)) == 0:
+				empty_frames += 1 # 原生零尺寸帧不是缺图，需保留其时长。
+			else:
+				bad_decode.append(index)
+		if not bad_indices.is_empty(): _native_missing(ch, img, bad_indices, "帧索引越界，IMG实际%d帧" % source.size(), images[img].origin, known)
+		if not bad_decode.is_empty(): _native_missing(ch, img, bad_decode, "非空尺寸帧未解码", images[img].origin, known)
+	_smoke_native_audio(ch, audio)
+	print("  原生特效    技能%d｜IMG%d｜引用帧%d｜解码%d｜原生空帧%d｜已声明缺项%d｜新增缺项%d" % [skill_count, images.size(), referenced, decoded, empty_frames, _known_native_missing - known_before, _fail - fail_before])
+
+
+func _smoke_native_audio(ch: String, ids: Dictionary) -> void:
+	if _audio_events.is_empty(): _audio_events = _read_json(DNF_AUDIO_MAP).get("events", {})
+	var files: Dictionary = {}
+	for id: String in ids:
+		if not _audio_events.has(id):
+			_fail += 1
+			print("  FAIL 原生声音ID未解析 %s %s（%s）" % [ch, id, ids[id]])
+			continue
+		for event: Dictionary in _audio_events[id]:
+			if bool(event.get("silent", false)): continue
+			var file: String = str(event.get("file", ""))
+			var pack: String = str(event.get("npk", ""))
+			var source: String = str(event.get("source_root", ch))
+			files[source + "|" + pack + "|" + file] = {"file": file, "pack": pack, "id": id, "source": source}
+	var misses: int = 0
+	for event: Dictionary in files.values():
+		var valid: bool = DnfRuntimeAssets.packed_sound_stream(event.pack, event.file, event.source, true) != null if not str(event.pack).is_empty() else _audio_resolves(DnfRuntimeAssets.sound_char_code(ch), event.source, event.file)
+		if not valid:
+			misses += 1
+			_fail += 1
+			print("  FAIL 原生声音文件缺失 %s %s / %s（ID=%s）" % [ch, event.pack, event.file, event.id])
+	print("  原生声音    ID%d｜OGG %d/%d" % [ids.size(), files.size() - misses, files.size()])
 
 
 ## slug → 技能条目（按 skill_id basename 匹配）。
@@ -402,6 +546,13 @@ func _smoke_audio(ch: String) -> void:
 ## 与运行时同序：weapon → effect → char（角色包）→ 通用包 `sounds_effect.npk`（走路/跑步/跳跃/落地）。
 ## 全用 quiet=true 探，避免一个名字刷 4 条 warning。
 func _audio_resolves(code: String, ch: String, file_name: String) -> bool:
+	# ATK的命中声可明确引用别职业声包（如CHASERP_HIT/TWINSWD_HIT_01）。
+	# 与_emit_skill_audio_id一致先用事件声明的包，不能误报成“男鬼包里没有”。
+	if _audio_events.is_empty(): _audio_events = _read_json(DNF_AUDIO_MAP).get("events", {})
+	for candidates: Array in _audio_events.values():
+		for event: Dictionary in candidates:
+			if str(event.get("file", "")) == file_name and not str(event.get("npk", "")).is_empty():
+				if DnfRuntimeAssets.packed_sound_stream(str(event.npk), file_name, str(event.get("source_root", ch)), true) != null: return true
 	for cat: String in ["weapon", "effect", "char"]:
 		if DnfRuntimeAssets.sound_stream(code, cat, file_name, ch, true) != null:
 			return true

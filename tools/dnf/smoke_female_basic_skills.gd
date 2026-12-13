@@ -97,8 +97,10 @@ func run() -> void:
 				var handler: String = str(behavior.handler)
 				check(player.is_skill_available(key), role + " base icon enabled " + key)
 				prepare_condition(handler)
+				player.stats.mp = 0.0
 				player.try_cast_skill_key(key)
 				check(basic.get("active") and basic.get("key") == key, role + " enters " + key)
+				check(is_zero_approx(player.stats.mp), key + " casts at zero MP without charging")
 				var left: float = 6.0
 				while basic.get("active") and left > 0.0:
 					if handler == "chain" and player.animated_sprite.frame >= int(behavior.get("queue_frame", 0)):
@@ -117,17 +119,7 @@ func run() -> void:
 					reset()
 					player.try_cast_skill_key(key)
 					check(not basic.get("active"), key + " denied when standing")
-				# 成功与资源不足/冷却的状态差别；直接修改内存副本，不写真实技能档。
-				reset()
-				var skills: Dictionary = player._get_skills_json()
-				var original: Dictionary = skills[key]
-				skills[key] = original.duplicate(true)
-				skills[key].mp_cost = 5
-				prepare_condition(handler)
-				player.stats.mp = 0
-				player.try_cast_skill_key(key)
-				check(not basic.get("active") and player.stats.mp == 0, key + " no MP cannot start")
-				skills[key] = original
+				# 零耗蓝仍要通过冷却检查。
 				reset()
 				prepare_condition(handler)
 				root.get_node("SkillManager").start_cooldown(key, 20.0)

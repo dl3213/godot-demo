@@ -53,6 +53,8 @@ static func to_flat(cfg: Dictionary) -> Dictionary:
 	r["stats_path"] = cfg.get("stats_path", "")
 	r["attack_frame_config_path"] = cfg.get("attack_frame_config_path", "")
 	r["character_id"] = cfg.get("character_id", "")
+	# 暂无加点存档。每个角色独立持有测试等级，不能写回 ConfigStore 的共享字典。
+	r["passive_levels"] = cfg.get("passive_levels", {}).duplicate(true)
 	# PVF 原始属性层（chr_attributes.initial_value）：玩家属性 API 的数据源，UI 经 API 读取
 	r["chr_attributes"] = cfg.get("chr_attributes", {})
 

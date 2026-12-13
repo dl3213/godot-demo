@@ -32,15 +32,70 @@ const HITSTOP_ATTACKER_MS: float = 60.0
 var _hitstop_until_ms: int = 0
 var _hitstop_timer: Timer = null
 var _dead := false
+var _stun_timer: Timer
+var _forced_hit_timer: Timer
+var _stun_effect: Node2D
+var stun_level := 0
+@onready var ailments := preload("res://main/enemy/EnemyAilments.gd").new()
+## 已确认的离地高度。平面上的纵向坐标、普通受击硬直均不代表浮空。
+var airborne_height := 0.0
+
+func has_abnormal_status() -> bool:
+	return is_stunned() or not ailments.active.is_empty()
+
+## 持续眩晕使用单独计时器，连续普通受击只刷新本次硬直，不能提前覆盖异常状态。
+func apply_stun(level: int, duration_ms: int, effect: Node2D) -> void:
+	if _dead or duration_ms <= 0:
+		if is_instance_valid(effect):
+			effect.queue_free()
+		return
+	if not is_instance_valid(_stun_timer):
+		_stun_timer = Timer.new()
+		_stun_timer.one_shot = true
+		_stun_timer.timeout.connect(_clear_stun)
+		add_child(_stun_timer)
+	_clear_stun()
+	stun_level = level
+	_stun_effect = effect
+	_stun_timer.start(float(duration_ms) / 1000.0)
+
+## ATK 指定的强制硬直独立于眩晕。受击状态仍允许扣血、死亡和后续命中。
+func force_hit_stun(duration_ms: int) -> void:
+	if _dead or duration_ms <= 0 or ai_state_machine == null:
+		return
+	if not is_instance_valid(_forced_hit_timer):
+		_forced_hit_timer = Timer.new()
+		_forced_hit_timer.one_shot = true
+		add_child(_forced_hit_timer)
+	_forced_hit_timer.start(maxf(_forced_hit_timer.time_left, duration_ms * 0.001))
+
+func in_forced_hit_stun() -> bool:
+	return is_instance_valid(_forced_hit_timer) and not _forced_hit_timer.is_stopped()
+
+func is_stunned() -> bool:
+	return is_instance_valid(_stun_timer) and not _stun_timer.is_stopped()
+
+func _clear_stun() -> void:
+	stun_level = 0
+	if is_instance_valid(_stun_timer):
+		_stun_timer.stop()
+	if is_instance_valid(_stun_effect):
+		_stun_effect.hide()
+		_stun_effect.queue_free()
+	_stun_effect = null
 
 
 func _ready() -> void:
+	add_child(ailments)
+	ailments.bleed_tick.connect(_apply_health_damage)
+	ailments.speed_changed.connect(_refresh_anim_speed)
 	HitFeedback.data() # 初始化缓存；首次命中不做配置IO。
 	add_to_group("enemy")
 	# 碰撞层唯一来源 = CombatLayers（场景文件不再写裸数字）
 	CombatLayers.apply(self, "enemy")
 
 	if hurt_box:
+		hurt_box.hit_bonus = ailments.hit_bonus
 		hurt_box.damage_received.connect(_on_hurtbox_damage_received)
 	if hit_box and not hit_box.hit_resolved.is_connected(_on_hit_landed):
 		hit_box.hit_resolved.connect(_on_hit_landed)
@@ -121,7 +176,7 @@ func _on_hitstop_timeout() -> void:
 
 ## 冻结因子：冻结中 = 0，否则 = 1。
 func _hitstop_scale() -> float:
-	return 0.0 if Time.get_ticks_msec() < _hitstop_until_ms else 1.0
+	return 0.0 if Time.get_ticks_msec() < _hitstop_until_ms or ailments.active.has("freeze") else 1.0
 
 
 ## 敌人正常倍速恒 1.0（fps 烘进 SpriteFrames）→ 直接写冻结因子。
@@ -137,6 +192,15 @@ func take_damage(amount: float, source = null) -> void:
 	apply_hitstop(HitFeedback.stop_ms(incoming, true, HITSTOP_VICTIM_MS))
 	if not bool(incoming.get("native", false)): _play_hit_sfx()
 
+	_apply_health_damage(amount, source)
+	if not _dead:
+		_flash_hurt()
+		if ai_state_machine and ai_state_machine.has_state(AIStateMachine.StateType.DAMAGE):
+			ai_state_machine.switch_state(AIStateMachine.StateType.DAMAGE, true)
+
+func _apply_health_damage(amount: float, source: Node) -> void:
+	if _dead or not stats or amount <= 0.0:
+		return
 	var old_hp := stats.hp
 	stats.hp = max(0.0, stats.hp - amount)
 
@@ -146,15 +210,15 @@ func take_damage(amount: float, source = null) -> void:
 
 	if stats.hp <= 0:
 		die()
-	else:
-		_flash_hurt()
-		if ai_state_machine and ai_state_machine.has_state(AIStateMachine.StateType.DAMAGE):
-			ai_state_machine.switch_state(AIStateMachine.StateType.DAMAGE, true)
 
 
 func die() -> void:
 	if _dead: return
 	_dead = true
+	ailments.clear()
+	if is_instance_valid(_forced_hit_timer):
+		_forced_hit_timer.stop()
+	_clear_stun()
 	velocity = Vector2.ZERO
 	if hit_box:
 		hit_box.set_attack_segment(false, "")

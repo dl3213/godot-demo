@@ -2962,36 +2962,30 @@ class InjectBalanceTool:
 
     @staticmethod
     def parse_balance(text: str) -> dict:
-        """从 #PVF_File 明文提取 [dungeon] 段的消耗/冷却/等级数据。"""
-        out = {}
-        in_dungeon = False
-        lines = text.splitlines()
-        i = 0
-        while i < len(lines):
-            s = lines[i].strip()
-            if s == "[dungeon]":
-                in_dungeon = True
-                i += 1
+        """副本段覆盖公共值，隔离 PvP；保留等级表全部列，不让内层结束标签退出副本。"""
+        groups = {"common": {}, "dungeon": {}}
+        modes = {"dungeon", "pvp", "death tower", "warroom"}
+        wanted = {"consume MP", "cool time", "cooltime level info", "level info"}
+        mode = "common"
+        field = ""
+        for line in text.splitlines():
+            value = line.split("//", 1)[0].strip()
+            if not value:
                 continue
-            if in_dungeon and s.startswith("[") and s.endswith("]") and not s.startswith("[/"):
-                name = s[1:-1].strip()
-                vals = []
-                i += 1
-                while i < len(lines):
-                    inner = lines[i].strip()
-                    if inner.startswith("["):
-                        break
-                    if inner:
-                        # 数值行可能带反引号字符串（如 `100`）或纯数字
-                        vals.append(inner.strip("`").split("\t")[0])
-                    i += 1
-                if name in ("consume MP", "cool time", "level info"):
-                    out[name] = vals
+            if value.startswith("[") and value.endswith("]"):
+                tag = value[1:-1].strip()
+                field = ""
+                if tag in modes:
+                    mode = tag
+                elif tag.startswith("/") and tag[1:] in modes:
+                    mode = "common"
+                elif tag in wanted and mode in groups:
+                    field = tag
+                    groups[mode][field] = []
                 continue
-            if in_dungeon and s.startswith("["):
-                in_dungeon = False
-            i += 1
-        return out
+            if field:
+                groups[mode][field].extend(value.replace("`", "").split())
+        return {**groups["common"], **groups["dungeon"]}
 
     @staticmethod
     def parse_command(cmd: str):
@@ -3022,6 +3016,22 @@ class InjectBalanceTool:
             return None
 
     @staticmethod
+    def first_level_cooldown_ms(balance):
+        """工程取值统一为首级；流心等技能的冷却在等级表指定列，不在 [cool time]。"""
+        direct = balance.get("cool time", [])
+        if direct:
+            return InjectBalanceTool.to_int(direct[0])
+        columns = balance.get("cooltime level info", [])
+        rows = balance.get("level info", [])
+        if not columns or not rows:
+            return None
+        index = InjectBalanceTool.to_int(columns[0])
+        width = InjectBalanceTool.to_int(rows[0])
+        if index is None or width is None or not 0 <= index < width or len(rows) <= index + 1:
+            return None
+        return InjectBalanceTool.to_int(rows[index + 1])
+
+    @staticmethod
     def run(argv):
         for char_dir, player_dir, player_name in InjectGrowtypeTool.CHARS:
             json_path = os.path.join(PLAYER_DIR, player_dir, player_name + "_skills.json")
@@ -3036,7 +3046,7 @@ class InjectBalanceTool:
                 b = balance.get(key)
                 if b:
                     mp = InjectBalanceTool.to_int(b.get("consume MP", [None])[0]) if b.get("consume MP") else None
-                    cd = InjectBalanceTool.to_int(b.get("cool time", [None])[0]) if b.get("cool time") else None
+                    cd = InjectBalanceTool.first_level_cooldown_ms(b)
                     if mp is not None:
                         v["mp_cost"] = mp
                         mp_n += 1
@@ -4598,7 +4608,7 @@ class ImportMaleSwordsoulAssetsTool:
         args = ap.parse_args(argv)
         client = Path(args.client_root).resolve()
         if client != CLIENT_ROOT.resolve():
-            raise ValueError('剑魂技能仅允许本轮86源')
+            raise ValueError('剑魂技能仅允许当前配置的客户端源')
         folder = Path(PROJ_ROOT) / 'main/player/GhostKnight_male'
         role_path = folder / 'GhostKnight_male.json'
         skill_path = folder / 'GhostKnight_male_skills.json'
@@ -4669,6 +4679,12 @@ class ImportMaleSwordsoulAssetsTool:
                         'damage_box': {str(i): f['damage_box'] for i, f in enumerate(frames)},
                         'attack_box': {str(i): f['attack_box'] for i, f in enumerate(frames)},
                     }
+                    if name in ('bloodrivencharge', 'bloodrivenjump'):
+                        clip['actor_box_origin'] = True
+                    # 只为完整逐帧导入且已核对空帧的动作声明；旧版稀疏数据仍继承。
+                    if name.startswith(('meteorsword', 'flashcut', 'swordofmind', 'hundredsword', 'chargecrash')) \
+                            and any(not f['damage_box'] for f in frames):
+                        clip['explicit_empty_damage'] = True
                     # 没有 [PLAY SOUND] 的动画不能留空的 "sounds" 键：
                     # BasePlayerCharacter._skill_uses_frame_audio() 用 has("sounds") 判断，
                     # 空字典会被当成"有帧音"而抑制 skills.json 的施放音。
@@ -4774,6 +4790,24 @@ class ImportMaleSwordsoulAssetsTool:
             print('   SKIP', item['skill'], item['reason'])
 
 
+def _resolve_skill_frame_path(ani, template, frame_index):
+    """ANI 的帧号只索引 IMG 内部，不是暴风式的分层后缀。"""
+    if '/hundredsword/weapon' in template and template.endswith('%02d.img'):
+        # 神迹新生原包：前四组 01 仅 0/1 帧有像素，00 仅 2 帧有像素。
+        # 第五组的蓝色发光层是 03，普通斩击层 02 为空占位。
+        name = ani.lower().split('/')[-1]
+        if name in ('weaponready5dodge.ani', 'weaponslash5dodge.ani'):
+            return template % 3
+        if name == 'weaponslash5normal.ani':
+            return template % 2
+        if name.startswith('weaponready'):
+            return template % 1
+        if name.startswith('weaponslash'):
+            return template % 0
+        raise ValueError('未映射的暴风式武器层 ' + name)
+    return template % int(frame_index)
+
+
 class ImportMaleSwordsoulEffectsTool:
     """86剑魂转职技能特效：沿用已接入技能的同一接入规则——轨道取自
     character/swordman/effect/animation/<技能目录>/，按命名对应到身体阶段并叠加（含 ALS 递归）。
@@ -4811,23 +4845,29 @@ class ImportMaleSwordsoulEffectsTool:
         },
     }
 
+    # 训练场同武器轻按、长按录音。第 0 帧保持蓄力，松开或到顶后才进入第 1 帧。
+    STAGE_AUDIO = {
+        'chargecrash': {
+            'chargecrashdash': [{'id': 'CCRASH_MOVING', 'frame': 0}, {'id': 'SM_CHARGE_CRASH', 'frame': 0}],
+            'chargecrashupper': [{'id': 'SM_CHARGE_CRASH_UP', 'frame': 0}],
+            'chargecrashfinish': [{'id': 'CCRASH_GET', 'frame': 0}, {'id': 'SM_CHARGE_CRASH_DOWN', 'frame': 1},
+                                  {'id': 'CCRASH_CRASH', 'frame': 1}],
+        },
+    }
     # 按 SoundPacks 文件名语义确定的音效 ID（audio.xml 反查）：
     # 这些 ID 在对应技能的 .ani 里**没有**，属于原版单独准备的技能音。
     # 与 anim_clips 已有的帧音自动去重，避免同一 ID 双播。
     AUDIO_PLAN = {
-        'chargecrash': {
-            'chargecrashdash': ['CCRASH_MOVING'],
-            'chargecrashfinish': ['CCRASH_CRASH'],
-        },
         'chargecrashex': {
             'chargecrashdash': [],
-            'chargecrashexshoulder': ['CCRASH_MOVING'],
-            'chargecrashexpick': ['CCRASH_GET'],
-            'chargecrashexupper': ['CCRASH_CRASH'],
+            'chargecrashexshoulder': ['CCRASH_MOVING', 'SM_CHARGE_CRASH'],
+            'chargecrashexpick': ['CCRASH_MOVING', 'SM_CHARGE_CRASH_DOWN'],
+            'chargecrashexupper': [],
         },
         'swordman_flashcut': {
             'flashcutready_body': [],
-            'flashcutatk_body': ['SM_FLASHCUT'],
+            # 神迹新生实机只匹配到身体 ANI 的 SM_BOONGSAN，不按同名文件叠加第二声。
+            'flashcutatk_body': [],
             'flashcutend_body': [],
         },
         'swordman_swordofmind': {
@@ -4849,12 +4889,16 @@ class ImportMaleSwordsoulEffectsTool:
         },
         'flowmindthree': {
             'flowmindthreeready': ['RYUSIM_READY'],
-            'flowmindthreeattack': ['RUYSIM_KANG'],
+            # 当前源 ANI/SQR 无 RUYSIM_KANG 调用依据；喊声沿用身体 ANI 的 SM_GUE_ATK_01。
+            'flowmindthreeattack': [],
         },
     }
 
     # 这些技能是冲撞/反击/蓄势，不是挥剑连击：挂五武器挥击声会明显不像原版。
-    NO_WEAPON_SWING = {'chargecrash', 'chargecrashex', 'hitback', 'hundredsword'}
+    NO_WEAPON_SWING = {'chargecrashex', 'hitback', 'hundredsword', 'swordman_meteorsword'}
+    # 冲撞类技能里仍有真正的挥剑段：只给指定身体段挂挥击声（突进是肩撞不是挥刀）。
+    # 破军升龙击仅上斩挂 A 组挥击声，长按追加下捶独立使用 CCRASH_CRASH。
+    WEAPON_SWING_BODIES = {'chargecrash': {'chargecrashupper'}}
 
     # 没有手写映射表、走 auto_plan 自动对应的转职技能
     EXTRA = [
@@ -4962,27 +5006,7 @@ class ImportMaleSwordsoulEffectsTool:
             'bloodsnatchcatch_body': ['bloodsnatch/bloodsnatchshot1.ani'],
             'bloodsnatchdashcatch_body': ['bloodsnatch/bloodsnatchshot2.ani'],
         },
-        'swordman_bladephantom': {
-            # 身体复用 bladephantomex 的三段，特效目录却是 bladephantom：
-            # 起手是烟雾/魔法阵，攻击段是鬼手/斩击。
-            'bladephantomex_cast_body': ['bladephantom/ghost_smoke_start_start.ani',
-                                         'bladephantom/ghost_smoke_start_smoke.ani',
-                                         'bladephantom/ghost_smoke_start_end.ani',
-                                         'bladephantom/smoke1_smoke1.ani', 'bladephantom/smoke2_smoke2.ani',
-                                         'bladephantom/bladephantom_mist.ani',
-                                         'bladephantom/bladephantom_mist_dod.ani',
-                                         'bladephantom/bladephantom_magicsquar.ani'],
-            'bladephantomex_jump_body': [],
-            'bladephantomex_slash_body': ['bladephantom/ghost_attack_attack.ani',
-                                          'bladephantom/ghost_attack_smoke_start.ani',
-                                          'bladephantom/ghost_attack_smoke_end.ani',
-                                          'bladephantom/ghost_attack_sword.ani',
-                                          'bladephantom/lsat_finish_lsat_finish.ani',
-                                          'bladephantom/1normal_finish_1normal_finish.ani',
-                                          'bladephantom/2normal_finish_2normal_finish.ani',
-                                          'bladephantom/normal_ghost_end_normal_ghost.ani',
-                                          'bladephantom/normal_ghost_end_ghost_smoke_end.ani'],
-        },
+        'swordman_bladephantom': {'grab': []},  # 239 的独立阵体由 import_ghost_step 导入。
         'swordman_vajra': {
             'vajracast': ['vajra/vajra_start_eff_a.ani', 'vajra/vajra_start_eff_b.ani',
                           'vajra/vajra_start_eff_c.ani', 'vajra/vajra_start_eff_d.ani',
@@ -5050,15 +5074,14 @@ class ImportMaleSwordsoulEffectsTool:
                                         'swordofmind/last_hit.ani', 'swordofmind/newhit.ani'],
         },
         'hundredsword': {
-            'hundredswordready': (['hundredsword/ready.ani']
-                                  + ['hundredsword/weaponready%dnormal.ani' % i for i in range(1, 6)]),
-            'hundredswordmoveready1': [], 'hundredswordmoveready2': [], 'hundredswordmoveready3': [],
-            'hundredswordmoveready4': [], 'hundredswordmoveready5': [],
+            'hundredswordready': ['hundredsword/ready.ani'],
+            **{'hundredswordmoveready%d' % i: ['hundredsword/weaponready%dnormal.ani' % i] for i in range(1, 5)},
+            'hundredswordmoveready5': ['hundredsword/weaponready5normal.ani', 'hundredsword/weaponready5dodge.ani'],
             'hundredswordmoveslash1': ['hundredsword/weaponslash1normal.ani', 'hundredsword/light1.ani', 'hundredsword/lighttail1.ani'],
             'hundredswordmoveslash2': ['hundredsword/weaponslash2normal.ani', 'hundredsword/light2.ani', 'hundredsword/lighttail2.ani'],
             'hundredswordmoveslash3': ['hundredsword/weaponslash3normal.ani', 'hundredsword/light3.ani', 'hundredsword/lighttail3.ani'],
             'hundredswordmoveslash4': ['hundredsword/weaponslash4normal.ani'],
-            'hundredswordmoveslash5': ['hundredsword/weaponslash5normal.ani'],
+            'hundredswordmoveslash5': ['hundredsword/weaponslash5normal.ani', 'hundredsword/weaponslash5dodge.ani'],
             'hundredswordfinish': (['hundredsword/finishslash.ani', 'hundredsword/finishflash.ani',
                                     'hundredsword/finishfloor.ani', 'hundredsword/finishparticle1.ani',
                                     'hundredsword/finishparticle2.ani']
@@ -5082,7 +5105,7 @@ class ImportMaleSwordsoulEffectsTool:
             'flowmindthreeattack': ['flowmindthree/effect_dodge.ani', 'flowmindthree/line_dodge.ani'],
         },
         'flowmind': {
-            'flowmindstart': ['flowmindone/move_shadow_normal.ani'],
+            'flowmindstart': [],
             'flowmindstay': [],
             'flowmindone': ['flowmindone/move_shadow_normal.ani', 'flowmindone/dash_dodge.ani'],
             'flowmindoneadd': ['flowmindone/short_heavy_add_dodge.ani'],
@@ -5191,6 +5214,9 @@ class ImportMaleSwordsoulEffectsTool:
         folder = Path(PROJ_ROOT) / 'main/player/GhostKnight_male'
         effect_path = folder / 'native_skill_effects.json'
         effects = json.loads(effect_path.read_text(encoding='utf-8-sig'))
+        manifest_path = folder / 'native_swordsoul_effects.manifest.json'
+        previous_report = (json.loads(manifest_path.read_text(encoding='utf-8-sig'))
+                           if manifest_path.exists() else {})
         skill_json = json.loads((folder / 'GhostKnight_male_skills.json').read_text(encoding='utf-8-sig'))
         role_json = json.loads((folder / 'GhostKnight_male.json').read_text(encoding='utf-8-sig'))
         slugs = [s.strip() for s in (args.skills.split(',') if args.skills
@@ -5219,10 +5245,8 @@ class ImportMaleSwordsoulEffectsTool:
             for f in frames:
                 img = 'sprite/' + f['path'].lower() if f['path'] not in ('?', '') else ''
                 if '%' in img:
-                    # hundredsword 的武器残影：IMG 名里的 %02d 由该帧 IMG 索引填充
-                    # （weapon00%02d + param 2 → weapon0002.img；武器段前缀已写在 ANI 里）。
                     try:
-                        img = img % int(f['param'])
+                        img = _resolve_skill_frame_path(name, img, f['param'])
                     except (TypeError, ValueError):
                         absent.add(name + ' [img_template]')
                         return []
@@ -5274,21 +5298,9 @@ class ImportMaleSwordsoulEffectsTool:
             return total or 100
 
         def schedule(names):
-            """按特效文件名前缀分组（boom1_/boom2_/casting_…），组间用前组时长累加。
-            对应幻影剑舞 final 段 0ms / 250ms / 280ms 那种时间点编排。"""
-            groups = {}
-            for n in names:
-                base = n.split('/')[-1][:-4]
-                prefix = base.split('_')[0].split('-')[0]
-                groups.setdefault(prefix, []).append(n)
-            ordered = []
-            start = 0
-            for prefix in sorted(groups):
-                members = groups[prefix]
-                for n in members:
-                    ordered.append((n, start))
-                start += max(ani_duration(n) for n in members)
-            return ordered
+            # 无程序时序证据的层仅按并行工程映射导入；文件名字典序不代表技能阶段。
+            # 落盘后由修复器优先读取身体 ALS，并为已取证对象构建明确状态轨道。
+            return [(name, 0) for name in names]
 
         try:
             for slug in slugs:
@@ -5322,29 +5334,39 @@ class ImportMaleSwordsoulEffectsTool:
                 segment_bodies = [str(a) for a in skill_json.get(key, {}).get('animation', [])]
                 if segment_bodies and slug not in ImportMaleSwordsoulEffectsTool.NO_WEAPON_SWING:
                     weapon_audio = {}
+                    only_bodies = ImportMaleSwordsoulEffectsTool.WEAPON_SWING_BODIES.get(slug)
                     for weapon, (a_id, b_id) in ImportMaleSwordsoulEffectsTool.WEAPON_SWING.items():
                         per_body = {}
                         for index, body in enumerate(segment_bodies):
+                            # 冲撞类技能只给指定挥剑段挂挥击声（如破军升龙击仅上斩段）。
+                            if only_bodies is not None and body not in only_bodies:
+                                continue
                             # 只给**该段身体有攻击盒**的段落挂挥击声：冲撞/蓄势/收招段没有挥刀，
                             # 一律挂 A/B 会把整套动作铺满挥击声（原版不是这样）。
                             boxes = (role_json['anim_clips'].get(body, {}) or {}).get('attack_box') or {}
                             if not any(boxes.values()):
                                 continue
-                            per_body[body] = [{'time_ms': 0, 'id': b_id if index == len(segment_bodies) - 1 else a_id}]
+                            per_body[body] = [{'time_ms': 60 if body == 'chargecrashupper' else 0,
+                                               'id': b_id if index == len(segment_bodies) - 1 else a_id}]
                         if per_body:
                             weapon_audio[weapon] = per_body
                     if weapon_audio:
                         node['weapon_audio'] = weapon_audio
-                nut_audio = ImportMaleSwordsoulEffectsTool.NUT_AUDIO.get(slug)
-                if nut_audio:
-                    node['frame_audio'] = {body: list(events) for body, events in nut_audio.items()}
-                    for events in nut_audio.values():
+                stage_audio = (ImportMaleSwordsoulEffectsTool.NUT_AUDIO.get(slug)
+                               or ImportMaleSwordsoulEffectsTool.STAGE_AUDIO.get(slug))
+                if stage_audio:
+                    node['frame_audio'] = {body: list(events) for body, events in stage_audio.items()}
+                    for events in stage_audio.values():
                         for event in events:
                             sound_ids.add(str(event['id']))
                 plan_audio = ImportMaleSwordsoulEffectsTool.AUDIO_PLAN.get(slug)
-                if plan_audio:
+                if plan_audio is not None:
                     frame_audio = node.get('frame_audio', {})
                     for body, ids in plan_audio.items():
+                        # 显式空列表清除旧补充帧音；身体 ANI 的 sounds 不受影响。
+                        if not ids:
+                            frame_audio[body] = []
+                            continue
                         merged = list(frame_audio.get(body, []))
                         have = {str(event['id']) for event in merged}
                         for ident in ids:
@@ -5372,10 +5394,16 @@ class ImportMaleSwordsoulEffectsTool:
             'sound_ids': sorted(sound_ids),
             'files_sha256': dict(hashes),
         }
+        # 人工核实的排除项与源空轨道记录须跨重导保留；缺键时不补空字段。
+        for name in ('audio_exclusions', 'confirmed_empty'):
+            if name in previous_report:
+                report[name] = previous_report[name]
 
         # 帧音 ID → config/dnf_audio_map.json 的 events（RANDOM 权重/静音候选原样保留）
         import xml.etree.ElementTree as ET
         frame_ids = set(sound_ids)
+        if 'skill/swordman/weaponcombo.skl' in effects['skills']:
+            frame_ids.update(('R_SM_ATK', 'R_BEAMSWDA'))
         for slug in written:
             node = effects['skills']['skill/swordman/' + slug + '.skl']
             for body in node.get('animations', {}):
@@ -5402,7 +5430,9 @@ class ImportMaleSwordsoulEffectsTool:
             event = {'file': posixpath.basename(file),
                      'channel': 'sfx' if '/effect/' in file or '/weapon/' in file else 'voice',
                      'weight': weight}
-            if not file.startswith('sounds/char/'):
+            # 本导入器只生成男鬼剑技能。跨职业引用（如三击剑的 SILVER_ATK12）
+            # 必须按 audio.xml 指向的子包读取，运行时不会遍历其他职业。
+            if not file.startswith('sounds/char/swordman/'):
                 pack_name = posixpath.dirname(file).replace('/', '_') + '.npk'
                 pack = client / 'SoundPacks' / pack_name
                 if not pack.is_file():
@@ -5490,6 +5520,10 @@ class ImportMaleSwordsoulEffectsTool:
         needed = set()
         for slug in written:
             node = effects['skills']['skill/swordman/' + slug + '.skl']
+            # 独立对象不在身体动画里，重建来源清单时也核实专项导入标记的缺图。
+            for part in node.get('attack_objects', {}).values():
+                if isinstance(part, dict):
+                    needed.update(part.get('missing_images', []))
             for tracks in node.get('animations', {}).values():
                 for track_def in tracks:
                     for frame in track_def.get('frames', []):
@@ -5548,7 +5582,7 @@ class ImportMaleSwordsoulEffectsTool:
         if args.write:
             pending = {
                 effect_path: (json.dumps(effects, ensure_ascii=False, indent=1) + '\n').encode('utf-8'),
-                folder / 'native_swordsoul_effects.manifest.json': (json.dumps(report, ensure_ascii=False, indent=2) + '\n').encode('utf-8'),
+                manifest_path: (json.dumps(report, ensure_ascii=False, indent=2) + '\n').encode('utf-8'),
                 audio_path: audio_text.encode('utf-8'),
             }
             if audio_path.read_bytes().startswith(b'\xef\xbb\xbf'):
@@ -5569,6 +5603,1432 @@ class ImportMaleSwordsoulEffectsTool:
             print('   ', skill, count)
         if absent:
             print('   MISSING SOURCES:', ', '.join(sorted(absent)[:20]))
+        if args.write:
+            RepairMaleJobEffectsTool.run(['--client-root', str(client), '--write'])
+
+
+class RepairMaleJobEffectsTool:
+    """按身体 ALS / 明文对象状态修复男鬼转职轨道；预览默认不写入。"""
+
+    @staticmethod
+    def weapon_combo(archive, effects, role):
+        """67：短剑按 attack.nut 换身体动作，24370 的剑气与巨剑风压独立计时。"""
+        import hashlib
+        from itertools import accumulate
+        from bisect import bisect_right
+        node = effects['skills']['skill/swordman/weaponcombo.skl']
+        hashes = {}
+        def read(path):
+            raw = archive.read(path)
+            hashes[path] = hashlib.sha256(raw).hexdigest()
+            return raw
+        script = read('sqr/character/swordman/attack/attack.nut').decode('utf8', 'replace')
+        flag_script = script.split('function onKeyFrameFlag_swordman_attack(')[1].split('\nfunction ')[0]
+        if not re.search(r'data1 == 67.*?case 100:\s*case 101:\s*obj.resetHitObjectList\(\)', flag_script, re.S):
+            raise ValueError('里鬼重置命中标记变化')
+        dust, = re.findall(r'case 1:\s*if \(substate == 3\)\s*sq_CreateDrawOnlyObject\(obj, "([^"]+)"', flag_script)
+        node.setdefault('object_tracks', {})['blunt_dust'] = RepairMaleJobEffectsTool.read_tracks(archive, dust, hashes=hashes)
+        script = script.split('function weaponcombo_swordman_attack(')[1].split('\nfunction ')[0]
+        setup = read('sqr/common_object/share_obj/swordman/setcustomdata.nut').decode('utf8', 'replace')
+        setup = setup.split('case 67:')[1].split('case 248:')[0]
+        root = 'passiveobject/script_sqr_nut_qq506807329/swordman/'
+        sources = re.findall(r'case (\d+):\s*obj.setCurrentAnimation\([^\n]+?"(passiveobject/[^"]+\.ani)"[^\n]*\s*local attackInfo = sq_GetCustomAttackInfo\(obj, (\d+)\)', setup)
+        if [(kind, atk) for kind, _, atk in sources] != [('1', '46'), ('2', '47'), ('3', '47')]:
+            raise ValueError('里鬼独立对象映射变化')
+        node['attack_objects'] = {}
+        for kind, path, atk in sources:
+            path = path.lower()
+            name = 'weaponcomboheavywind' if atk == '46' else 'weaponshortswordsub'
+            tracks = RepairMaleJobEffectsTool.read_tracks(archive, path, hashes=hashes)
+            frames = ParseAniTool.parse_ani(read(path))[1]
+            attack = root + 'attackinfo/' + name + '.atk'
+            read(attack)
+            node['attack_objects'][kind] = dict(source_ani=path, source_atk=attack, tracks=tracks,
+                frames=[dict(delay=f['delay'], attack_box=f['attack_box'], flags=f['flags'],
+                             sounds=[f['sound']] if f['sound'] else []) for f in frames])
+        events = re.findall(r'sq_BinaryWriteDword\(67\);\s*sq_BinaryWriteDword\((\d+)\);'
+                            r'\s*sq_BinaryWriteDword\(bonusRate\);\s*sq_SendCreatePassiveObjectPacket'
+                            r'\(obj, 24370, 0, (-?\d+), 0, 0, obj.getDirection\(\)\)', script)
+        if events != [('1','100'), ('3','0'), ('3','0'), ('2','0')]:
+            raise ValueError('里鬼对象顺序或偏移变化')
+        names = ['weaponcomboheavy1'] + ['weaponcomboshort' + str(i) for i in range(1, 4)]
+        node['object_events'] = {key: dict(kind=kind, x=int(x)) for key, (kind,x) in zip(names,events)}
+        node['animations']['weaponcomboheavy1'] = []  # 由类型 1 播放完整 ALS，不能叠放
+        # 道场 S：五种武器末段仍为 A 组。同一动作在不同轮次的声纹不同。
+        node.pop('swing_groups', None)
+        for weapon, suffix, count in [('beamsword', 'light', 3), ('katana', 'blade', 4), ('ssword', 'short', 3),
+                                      ('hsword', 'heavy', 2), ('club', 'blunt', 4)]:
+            swings = node.setdefault('weapon_frame_audio', {}).setdefault(weapon, {})
+            for stage in range(1, count + 1):
+                key = f'weaponcombo{suffix}{stage}'
+                # 巨剑第二段两次人声相隔 85~107ms，按 ANI 第2帧映射；不额外重置命中。
+                frames = (0, 2) if key == 'weaponcomboheavy2' else (0,)
+                node.setdefault('frame_audio', {})[key] = [dict(id='R_SM_ATK', frame=f) for f in frames]
+                sound = ImportMaleSwordsoulEffectsTool.WEAPON_SWING[weapon][0]
+                swings[key] = [dict(id=sound, frame=f) for f in frames]
+        for stage in (1, 2, 3):
+            key = 'weaponcombolight' + str(stage)
+            layers = []
+            for part, layer in enumerate((-3, -2, -1, 10000, 10001, 10002), 1):
+                path = f'character/swordman/effect/animation/weaponcombo/light{stage}-{part}.ani'
+                track, = RepairMaleJobEffectsTool.read_tracks(archive, path, layer=layer, hashes=hashes)
+                if any(f['img'] for f in track['frames']):
+                    layers.append(track)
+            node['animations'][key] = layers
+        # [level property] 为感电/出血分列；只保留运行期使用的原始副本值和单位。
+        rules = {}
+        for slug, width in [('lightswordmastery',16), ('blademastery',14)]:
+            path = 'skill/swordman/' + slug + '.skl'
+            parts = archive.sections(read(path), 'cp950')
+            start = next(i for i,(tag,_) in enumerate(parts) if tag == 'dungeon')
+            end = next(i for i,(tag,_) in enumerate(parts) if tag == '/dungeon')
+            dungeon = dict(parts[start:end])
+            values, static = dungeon['level info'], dungeon['static data']
+            if values[0] != width or (len(values)-1) % width:
+                raise ValueError('精通列数变化 ' + slug)
+            rows = [values[i:i+width] for i in range(1,len(values),width)]
+            if slug == 'lightswordmastery':
+                rules['beamsword'] = {
+                    'weaponcombo': dict(min_level=static[0], levels=[[static[5],r[14],static[6],r[15]] for r in rows]),
+                    'momentaryslash': dict(min_level=static[3], levels=[r[9:13] for r in rows]),
+                    'rapidmoveslash': dict(min_level=static[2], levels=[r[4:8] for r in rows])}
+            else:
+                rules['katana'] = {'momentaryslash': dict(min_level=static[2], levels=[r[5:9] for r in rows])}
+        effects['swordsoul_passives']['mastery_status'] = rules
+        motions = re.findall(r'sq_GetAttackAni\((\d+)\)', script)
+        if motions != ['1','0','1']:
+            raise ValueError('短剑里鬼身体动作变化')
+        slots = dict(archive.sections(read('character/swordman/swordman.chr'), 'cp950'))['attack motion']
+        clips = {}
+        for i, slot in enumerate(motions, 1):
+            key = names[i]
+            alias = slots[int(slot)].split('/')[-1].split('.')[0]
+            base = role['anim_clips'][alias]
+            body = ParseAniTool.parse_ani(read(base['pvf_path']))[1]
+            if hashes[base['pvf_path']] != base['source_sha256'] or any(f['attack_box'] for f in body):
+                raise ValueError('普攻源动作变更，请先核对 ' + alias)
+            layer = node['animations'][key][0]
+            extra = node['variant_animations']['shortswordmastery'][key][0]
+            # 各层帧长不同。只在攻击盒变化处拆分身体帧，武器盒仍取原动作的同一帧。
+            body_times = list(accumulate(base['delay'], initial=0))
+            cuts = set(body_times)
+            windows = {}
+            for field, track in [('attack_box', layer), ('mastery_attack_box', extra)]:
+                frames = ParseAniTool.parse_ani(read(track['ani']))[1]
+                tick = track['start_ms']
+                windows[field] = []
+                for f in frames:
+                    end = tick + f['delay']
+                    if f['attack_box']:
+                        if end > body_times[-1] or track.get('offset', [0,0]) != [0,0]:
+                            raise ValueError('短剑附加层时长或偏移变化 ' + key)
+                        cuts.update((tick, end))
+                        windows[field].append((tick, end, f['attack_box']))
+                    tick = end
+            times = sorted(cuts)
+            indices = [bisect_right(body_times, t)-1 for t in times[:-1]]
+            clip = {k:base[k] for k in ('dir','pvf_path','source_sha256','start','fps','loop','image_pos')}
+            clip.update(count=len(indices), delay=[b-a for a,b in zip(times,times[1:])],
+                        frames=[base['frames'][j] for j in indices],
+                        image_pos_frames=[base['image_pos_frames'][j] for j in indices],
+                        damage_box={str(j):base['damage_box'][str(src)] for j,src in enumerate(indices)},
+                        weapon_box_motion=alias, weapon_box_frames=indices, sounds={})
+            for field, spans in windows.items():
+                clip[field] = {str(j):boxes for j,t in enumerate(times[:-1]) for a,b,boxes in spans if a <= t < b}
+            clip['attack_box_source'] = 'attack.nut 67 ' + alias + ' + ' + layer['ani'] + ' + Lv3 ' + extra['ani']
+            clips[key] = clip
+        for key, tracks in node['animations'].items():
+            if key in clips:
+                continue
+            clip = role['anim_clips'][key].copy()
+            path = clip['pvf_path']
+            body = ParseAniTool.parse_ani(read(path))[1]
+            if [f['param'] for f in body] != clip['frames']:
+                raise ValueError('里鬼身体帧序列变化 ' + key)
+            # 钝器第二段第 4 帧没有 DELAY，仅用最小正时长推进，不重写有值的收招时间。
+            clip['delay'] = [max(1, f['delay'] or 1) for f in body]
+            positions = [[f['x'], f['y']] for f in body]
+            if any(pos != clip['image_pos'] for pos in positions) or 'image_pos_frames' in clip:
+                clip['image_pos_frames'] = positions
+            clip['source_sha256'] = hashes[path]
+            resets = {str(j):flag for j,f in enumerate(body) for flag in f['flags'] if flag in (100,101)}
+            # 道场光剑实测 2+2+2；装备 ANI 的第 2、3 帧各采一次，不扩大攻击范围。
+            if key.startswith('weaponcombolight'):
+                resets['3'] = 'dojo_double_hit'
+            if resets:
+                clip['hit_resets'] = resets
+            else:
+                clip.pop('hit_resets', None)
+            if key == 'weaponcomboblunt4':
+                node['dust_frame'], = [j for j,f in enumerate(body) if 1 in f['flags']]
+            if key.startswith(('weaponcomboheavy', 'weaponcombolight')):
+                clip['attack_box_source'] = '身体 ANI 无攻击盒，使用当前装备层的 ' + key + '.ani'
+            if key.startswith('weaponcomboblunt'):
+                node['animations'][key] = RepairMaleJobEffectsTool.read_tracks(archive, path, hashes=hashes)[1:]
+            clips[key] = clip
+        node['combo_sources'] = hashes
+        return clips
+
+    @staticmethod
+    def swordsoul_layer_clips(archive, role, models, hashes):
+        """只在装备 ANI 明确留空或另选 IMG 时覆盖身体帧，攻击盒仍按动作帧取样。"""
+        import hashlib
+        names = ['chargecrashfinish', 'flowmindoneadd']
+        names += ['hundredswordmove' + phase + str(i) for phase in ('ready', 'slash') for i in range(1, 6)]
+        root = 'equipment/character/swordman/weapon/'
+        sources = {}
+        for path in archive.index:
+            if not path.startswith(root):
+                continue
+            model, filename = path.rsplit('/', 2)[-2:]
+            if model not in models or filename.removesuffix('.ani') not in names or not filename.endswith('.ani'):
+                continue
+            key = (model, filename[:-4])
+            if key in sources:
+                raise ValueError('武器动作存在多份来源 ' + path)
+            sources[key] = path
+
+        def read(path):
+            raw = archive.read(path)
+            hashes[path] = hashlib.sha256(raw).hexdigest()
+            return ParseAniTool.parse_ani(raw)[1]
+
+        result = {}
+        for name in names:
+            clip = role['anim_clips'][name].copy()
+            body = read(clip['pvf_path'])
+            if [f['param'] for f in body] != clip['frames'] or [f['delay'] for f in body] != clip['delay']:
+                raise ValueError('身体动作变化 ' + name)
+            clip['source_sha256'] = hashes[clip['pvf_path']]
+            clip.pop('hide_weapon', None)
+            clip.pop('weapon_image_frames', None)
+            overrides = {}
+            empty = []
+            for model in models:
+                path = sources[model, name]
+                frames = read(path)
+                if len(frames) != len(body):
+                    raise ValueError('装备帧数不同，需重新审计 ' + path)
+                if all(f['path'] == '?' for f in frames):
+                    empty.append(model)
+                    continue
+                if any(f['path'] == '?' for f in frames):
+                    raise ValueError('有独立的武器空帧 ' + path)
+                indices = [f['param'] for f in frames]
+                if indices != clip['frames']:
+                    overrides[model] = indices
+            if empty:
+                if len(empty) != len(models):
+                    raise ValueError('仅部分武器隐藏 ' + name)
+                clip['hide_weapon'] = True
+            if overrides:
+                clip['weapon_image_frames'] = overrides
+            result[name] = clip
+        return result
+
+    @staticmethod
+    def bleed_interval_ms(archive):
+        labels = archive.read('etc/etc.kor.str').decode('cp950', errors='replace')
+        tick = re.search(r'(?m)^option_text_9>[^\r\n]*?每([0-9.]+)秒', labels)
+        if not tick:
+            raise ValueError('出血间隔说明变化')
+        return round(float(tick[1]) * 1000)
+
+    @staticmethod
+    def meteor_sword(archive, effects):
+        """235 和 248 读取副本列。保留极神剑术全部等级，不能从角色技能预览的决斗场数据取值。"""
+        import hashlib
+        def rows(slug, width):
+            raw = archive.read('skill/swordman/' + slug + '.skl')
+            parts = archive.sections(raw, 'cp950')
+            start = next(i for i, (name, _) in enumerate(parts) if name == 'dungeon')
+            end = next(i for i, (name, _) in enumerate(parts) if name == '/dungeon')
+            values = dict(parts[start:end])['level info']
+            if values[0] != width or len(values) <= width or (len(values) - 1) % width:
+                raise ValueError('副本等级表列数变化 ' + slug)
+            return hashlib.sha256(raw).hexdigest(), [values[i:i+width] for i in range(1, len(values), width)]
+
+        signature, levels = rows('swordman_meteorsword', 15)
+        passive = effects['swordsoul_passives']
+        passive['limit_sha256'], passive['limit_levels'] = rows('swordman_stateoflimit', 25)
+        passive.pop('flow_armor_ms', None)
+        node = effects['skills']['skill/swordman/swordman_meteorsword.skl']
+        # 状态 5 是落地爆炸。身体第 1 帧已有 DARKPOWER_EXP，实测未检出额外的 B 组挥击。
+        node.pop('weapon_audio', None)
+        params = node['dungeon']
+        first = levels[0]
+        params.update(source_sha256=signature, levels=levels, charge_ms=first[0], charge_bonus_pct=first[1],
+                      aim_step=first[3], aim_ms=first[4], drop_count=first[6], interval_ms=first[7],
+                      radius_x=first[8], radius_y=first[9])
+        params.pop('sky_count', None)
+        # 三次道场黑场到白闪约 2.45~2.51s。保留 50ms 表值，按 37 次间隔拟合调度差。
+        params['rain_tick_extra_ms'] = 5
+        hashes = {}
+        for status in ('hold', 'bleeding', 'lightning'):
+            path = 'common/activestatus/animation/' + status + '.ani'
+            node['object_tracks'][status] = RepairMaleJobEffectsTool.read_tracks(archive, path, hashes=hashes)
+        params['bleed_interval_ms'] = RepairMaleJobEffectsTool.bleed_interval_ms(archive)
+        table = 'etc/activestatustable_ex.etc'
+        params['lightning_time_per_number_ms'], = dict(archive.sections(archive.read(table), 'cp950'))['lightning time per number']
+        script = 'sqr/common_object/share_obj/swordman/else.nut'
+        if not re.search(rb'case 235:.{0,500}?case 2:.{0,150}?== 1 && obj.isMyControlObject\(\)\) sq_SetMyShake\(obj, 3, 50\)', archive.read(script), re.S):
+            raise ValueError('流星剑震屏脚本变化')
+        for path in ('etc/etc.kor.str', table, script):
+            hashes[path] = hashlib.sha256(archive.read(path)).hexdigest()
+        node['meteor_sources'] = hashes
+        for idx in range(20, 27):
+            # procappend 235/2 从 Z=1000 匀速落至地面，时长为首帧，攻击窗仍由 ANI 定义。
+            source = node['attack_objects'][str(idx)]
+            fall = source['frames'][0]['delay']
+            if fall <= 0 or source['frames'][0]['attack_box']:
+                raise ValueError('流星剑飞行帧变化 ' + source['source_ani'])
+            source.update(motion_ms=fall, motion_velocity=[0.0, 1000000.0/fall])
+            frames = ParseAniTool.parse_ani(archive.read(source['source_ani']))[1]
+            flag, = [i for i, frame in enumerate(frames) if 1 in frame['flags']]
+            for frame in source['frames']:
+                frame.pop('camera_event', None)
+            source['frames'][flag]['camera_event'] = 'meteorsword_drop'
+
+    @staticmethod
+    def backstep_cutter(archive, effects, hashes):
+        """后跳状态 49 的附加对象与钝器精通分开导入，只取地下城表。"""
+        import hashlib
+
+        def read(path):
+            raw = archive.read(path)
+            hashes[path] = hashlib.sha256(raw).hexdigest()
+            return raw
+
+        def field(path, key):
+            return next(v for k, v in archive.sections(read(path), 'cp950') if k == key)
+
+        def attack(ani, atk):
+            read(atk)
+            frames = ParseAniTool.parse_ani(read(ani))[1]
+            return dict(source_ani=ani, source_atk=atk, ground_anchored=True, attack_origin_y=-47,
+                        frames=[dict(delay=f['delay'], attack_box=f['attack_box'],
+                                     sounds=[f['sound']] if f['sound'] else []) for f in frames],
+                        tracks=RepairMaleJobEffectsTool.read_tracks(archive, ani, hashes=hashes))
+
+        key = 'skill/swordman/backstepcutter.skl'
+        blunt = 'skill/swordman/bluntmastery.skl'
+        root = 'passiveobject/character/swordman/'
+        shared = 'passiveobject/script_sqr_nut_qq506807329/swordman/'
+        script = 'sqr/common_object/share_obj/swordman/'
+        hook = read('sqr/character/swordman/backstep/backstep.nut')
+        setup = read(script + 'setcustomdata.nut')
+        read(script + 'onendcurrentani.nut')
+        ani = shared + 'animation/stateoflimit/state_of_limit_backstep_01.ani'
+        if b'== 49' not in hook or b'ap_stateoflimit' not in hook or ani.encode() not in setup:
+            raise ValueError('后跳斩状态或西岚剑气挂接已变化')
+        wave = attack(ani, shared + 'attackinfo/stateoflimitswordwave.atk')
+        life = field(shared + 'particle/stateoflimit.ptl', 'life time')[0]
+        if b'sq_SetSpeedToMoveParticle(obj, 0, 700)' not in setup or not all(
+                f['attack_box'] == wave['frames'][0]['attack_box'] and not f['sounds'] for f in wave['frames']):
+            raise ValueError('西岚剑气速度、盒或逐帧声音已变化')
+        # 贴图每 150ms 循环，整条轨迹共用一次命中记录。
+        wave['frames'] = [dict(delay=life, attack_box=wave['frames'][0]['attack_box'])]
+        wave['motion_velocity'] = [700, 0]
+        for track in wave['tracks']:
+            track.update(loop=True, lifetime_ms=life)
+
+        obj = root + 'bluntmasterysub.obj'
+        shock = attack(root + field(obj, 'basic motion')[0].lower(), root + field(obj, 'attack info')[0].lower())
+        shock['source_obj'] = obj
+        width, *data = field(blunt, 'level info')
+        if width != 12 or len(data) % width:
+            raise ValueError('钝器精通地下城列已变化')
+        # 工程映射：原生状态未单列身体 ANI，沿用跳跃斩的动作、武器、挥动声以及第一个有盒帧。
+        body = ParseAniTool.parse_ani(read('character/swordman/animation/jumpattack.ani'))[1]
+        frame, box = next((i, f['attack_box'][0]) for i, f in enumerate(body) if f['attack_box'])
+        read('character/swordman/attackinfo/jumpattack.atk')
+        effects['skills'][key] = dict(
+            source=key, animations={},
+            frame_audio=dict(basic_jumpattack=[dict(id='R_SM_JUMP_ATK', frame=0)]),
+            weapon_frame_audio={w: dict(basic_jumpattack=[dict(id=ids[0], frame=0)])
+                                for w, ids in ImportMaleSwordsoulEffectsTool.WEAPON_SWING.items()},
+            attack_objects=dict(wave=wave, club=shock),
+            dungeon=dict(power_pct=field(key, 'static data')[0], blunt_level=field(blunt, 'static data')[0],
+                         blunt_rows=[data[i+2:i+4] for i in range(0, len(data), width)],
+                         blunt_frame=frame, blunt_offset=box[0] + box[3] / 2))
+
+    @staticmethod
+    def swordsoul_tp(archive, effects):
+        """只取副本及其后的共用强化列。PVP 部分同名字段会把猛龙、拔刀的增幅覆盖成零。"""
+        import hashlib
+        rules = {}
+        for slug, feature, columns in (
+                ('flowmindone', 'flowmindoneex', (0,)), ('flowmindtwo', 'flowmindtwoex', (0, 3)),
+                ('flowmindthree', 'flowmindthreeex', (0,)), ('rapidmoveslash', 'rapidmoveslashex', (0, 1)),
+                ('chargecrash', 'chargecrashexp', (0, 1)), ('illusionslash', 'illusionslashexp', (0, 1, 2)),
+                ('momentaryslash', 'momentaryslashexp', (0,)), ('hitback', 'hitbackex', (1,))):
+            raw = archive.read('skill/swordman/' + feature + '.skl')
+            parts = archive.sections(raw, 'cp950')
+            table = dict(parts[:next(i for i, (name, _) in enumerate(parts) if name == 'pvp')])
+            values = table['special level up']
+            changes = {tuple(values[i:i+3]): values[i+3] for i in range(0, len(values), 4)}
+            rates = {changes[-1, col, '%'] for col in columns}
+            if len(rates) != 1 or min(rates) <= 0:
+                raise ValueError('强化攻击列需要分开结算 ' + feature)
+            entry = dict(feature=feature, max_level=table['maximum level'][0], attack_pct=rates.pop(),
+                         source_sha256=hashlib.sha256(raw).hexdigest())
+            if slug == 'flowmindone':
+                entry['abnormal_pct'] = changes[12, 12, '+'] / 10
+            elif slug == 'momentaryslash':
+                entry['delay_ms'] = changes[0, 0, '+']
+            elif slug == 'hitback':
+                # 说明和副本静态第 2 列一致，保护间隔与主动反击的冷却分开。
+                entry['protection_ms'] = table['static data'][2]
+            elif slug in ('rapidmoveslash', 'chargecrash'):
+                entry['power'] = table['level info'][1:3]
+            elif slug == 'illusionslash':
+                # 速度沿用 explain ex 的 9.5%，不把强化静态列 29 当作攻击力。
+                entry['power'] = table['level info'][1:4]
+                st = table['static data']
+                entry['mastery_penalty_pct'] = {'katana': st[21] / 10, 'beamsword': st[24] / 10}
+            rules['skill/swordman/' + slug + '.skl'] = entry
+        passive = effects['swordsoul_passives']
+        passive['tp'] = rules
+        passive.pop('draw_tp_delay_ms', None)
+
+    @staticmethod
+    def flow_mind(archive, skills, hashes):
+        """保留流心副本原列；动作字段按技能说明、level property 与道场实测解释。"""
+        import hashlib
+        stance = skills['skill/swordman/flowmind.skl']
+        for anim in ('flowmindstart', 'flowmindstay'):
+            # 单按流心录像未见刺的移动残影。仅使用身体 ANI 直接挂接的特效。
+            path = 'character/swordman/animation/' + anim + '.ani'
+            stance['animations'][anim] = (RepairMaleJobEffectsTool.read_tracks(archive, path, hashes=hashes)[1:]
+                                          if path + '.als' in archive.index else [])
+        for suffix, width, columns in [('one', 13, 4), ('two', 14, 4), ('three', 10, 2)]:
+            key = 'skill/swordman/flowmind' + suffix + '.skl'
+            node = skills[key]
+            raw = archive.read(key)
+            sections = archive.sections(raw, 'cp950')
+            start = next(i for i, (name, _) in enumerate(sections) if name == 'dungeon')
+            end = next(i for i, (name, _) in enumerate(sections) if name == '/dungeon')
+            table = dict(sections[start:end])
+            st, values = table['static data'], table['level info']
+            if len(st) != width or values[0] != columns or (len(values)-1) % columns:
+                raise ValueError('流心副本列数变化 ' + key)
+            params = dict(source_sha256=hashlib.sha256(raw).hexdigest(), static=st,
+                          levels=[values[i:i+columns] for i in range(1, len(values), columns)])
+            node['dungeon'] = params
+            if suffix == 'one':
+                params.update(interval_ms=st[1], hits=st[2], fast_hits=st[5]*2, fast_pct=st[6],
+                              stun_ms=st[7], abnormal_pct=st[12]*0.1, additional_pct=st[8])
+                name = 'character/swordman/animation/flowmindoneadd.ani'
+                node['animations']['flowmindoneadd'] = RepairMaleJobEffectsTool.read_tracks(archive, name, hashes=hashes)[1:]
+                node['frame_audio']['flowmindone'] = [dict(id='RYUSIM_3', frame=3)]
+            elif suffix == 'two':
+                params.update(interval_ms=st[6], wide_hits=st[7], wide_pct=st[13])
+                # 地面起跳、落地没有 ALS。fallstate_two 属于空中下落分支，不在这里叠加。
+                for anim in ['flowmindtwojump', 'flowmindtwolanding']:
+                    if 'character/swordman/animation/'+anim+'.ani.als' in archive.index:
+                        raise ValueError('流心跃出现新的身体绑定 ' + anim)
+                    node['animations'][anim] = []
+                node['frame_audio'] = {}
+            else:
+                params.update(interval_ms=st[2], fast_hits=st[5], airborne_pct=st[7])
+                node['frame_audio'] = {'flowmindthreeattack': [dict(id='RYUSIM_3', frame=0)]}
+            # 实机光剑没有可独立匹配的额外挥动，不影响其他武器表。
+            node.setdefault('weapon_audio', {})['beamsword'] = {}
+
+    @staticmethod
+    def delayed_slashes(archive, effects, hashes):
+        """234、236 的独立追击只用副本表。标记帧与背景轨道直接取身体 ANI 和原始 SQR。"""
+        import hashlib
+        def read(path):
+            blob = archive.read(path)
+            hashes[path] = hashlib.sha256(blob).hexdigest()
+            return blob
+
+        for slug, width in [('swordofmind', 20), ('flashcut', 5)]:
+            key = f'skill/swordman/swordman_{slug}.skl'
+            node = effects['skills'][key]
+            script = read(f'sqr/character/swordman/{slug}/{slug}.nut').lower()
+            sections = archive.sections(read(key), 'cp950')
+            start = next(i for i, (tag, _) in enumerate(sections) if tag == 'dungeon')
+            end = next(i for i, (tag, _) in enumerate(sections) if tag == '/dungeon')
+            dungeon = dict(sections[start+1:end])
+            levels = dungeon['level info']
+            if levels[0] != width or (len(levels)-1) % width or len(levels) <= 1:
+                raise ValueError(f'{slug} 副本表列数变化')
+            params = node.setdefault('dungeon', {})
+            params['source_sha256'] = hashes[key]
+            # 未接加点存档，和项目的其他独立对象一致，按副本首级取值。
+            row = levels[1:1+width]
+            if slug == 'swordofmind':
+                params.update(charge_ms=dungeon['static data'][0], pulse_count=row[0],
+                              power=row[1:3], bonus={'beamsword':row[10], 'katana':row[15]},
+                              pull_range=row[16], pull_rate=row[17],
+                              heavy_charge_ms=row[18], heavy_bonus_pct=row[19],
+                              status={'club':row[3:6], 'beamsword':row[6:10], 'katana':row[11:15]})
+                # 状态 0 的起手音只在进入蓄力时播放，身体 ANI 循环不重播。
+                params['cast_audio'] = ImportMaleSwordsoulEffectsTool.NUT_AUDIO['swordman_swordofmind']['swordofmindcharge'][0]
+                for body in ('swordofmindcharge', 'swordofmindchargeattract'):
+                    node['frame_audio'].pop(body, None)
+                continue
+            params.update(distance=row[0], power=[row[1],row[2],row[4]], pulse_count=row[3], flags={})
+            for part in ('ready','atk','end'):
+                anim = f'flashcut{part}_body'
+                frames = ParseAniTool.parse_ani(read('character/swordman/animation/'+anim+'.ani'))[1]
+                flag, = [i for i, fr in enumerate(frames) if 1 in fr['flags']]
+                params['flags'][anim] = flag
+                if part == 'ready':
+                    params['darken_ms'] = sum(fr['delay'] for fr in frames[:6])
+                elif part == 'atk':
+                    params['dash_ms'] = [fr['delay'] for fr in frames[:flag]]
+            background = []
+            for index, layer in [(1,10000),(2,-1)]:
+                path = f'character/swordman/effect/animation/flashcut/flashcutbg_{index:02d}.ani'
+                if path.encode() not in script:
+                    raise ValueError('瞬斩背景脚本已变化')
+                background.extend(RepairMaleJobEffectsTool.read_tracks(archive, path, layer=layer, hashes=hashes))
+            node['object_tracks']['background'] = background
+
+    @staticmethod
+    def charge_ex(archive, node):
+        """斩龙击的去程/回程用各自 ANI 标志，上挑初速度和加速度用副本静态列。"""
+        import hashlib
+        path = 'skill/swordman/chargecrashex.skl'
+        raw = archive.read(path)
+        sections = archive.sections(raw, 'cp950')
+        dungeon = next(i for i, (key, _) in enumerate(sections) if key == 'dungeon')
+        static = next(v for k, v in sections[dungeon:] if k == 'static data')
+        levels = next(v for k, v in sections[dungeon:] if k == 'level info')
+        if len(static) != 4 or levels[0] != 8 or (len(levels) - 1) % 8:
+            raise ValueError('破军斩龙击副本表列数变化')
+        node['dungeon'] = {'source_sha256': hashlib.sha256(raw).hexdigest(), 'static': static,
+                           'levels': [levels[i:i+8] for i in range(1, len(levels), 8)],
+                           'columns': ['shoulder', 'pick', 'upper', 'lift', 'reserved', 'stun_permille', 'stun_level', 'stun_ms'],
+                           'motion': {}}
+        for suffix in ('shoulder', 'pick', 'upper'):
+            name = 'chargecrashex' + suffix
+            ani = archive.read('character/swordman/animation/' + name + '.ani')
+            frames = ParseAniTool.parse_ani(ani)[1]
+            flag, = [i for i, frame in enumerate(frames) if 1 in frame['flags']]
+            node['dungeon']['motion'][name] = {'flag_frame': flag, 'flag_ms': sum(f['delay'] for f in frames[:flag]),
+                'duration_ms': sum(f['delay'] for f in frames), 'sha256': hashlib.sha256(ani).hexdigest()}
+        # 神迹新生光剑两次空挥与一次命中：两段均为移动声，终结只保留 ANI 的原始声音。
+        node['frame_audio'] = {body: [{'id': sound, 'frame': 0} for sound in ids]
+                               for body, ids in ImportMaleSwordsoulEffectsTool.AUDIO_PLAN['chargecrashex'].items()
+                               if body.startswith('chargecrashex')}
+        node.get('weapon_frame_audio', {}).pop('beamsword', None)
+        hashes = {}
+        tracks = []
+        for layer in (1, 2):
+            name = f'common/activestatus/animation/stun{layer}.ani'
+            track, = RepairMaleJobEffectsTool.read_tracks(archive, name, hashes=hashes)
+            tracks.append(track)
+        node.setdefault('object_tracks', {})['stun'] = tracks
+        node['stun_sha256'] = hashes
+
+    @staticmethod
+    def sword_array(archive, node, hashes):
+        """暴风式地阵拥有独立的 OBJ、ANI、ATK，身体斩击没有攻击盒。"""
+        import hashlib
+        base = 'passiveobject/character/swordman/'
+        local_hashes = {}
+        def read(path):
+            raw = archive.read(path)
+            local_hashes[path] = hashlib.sha256(raw).hexdigest()
+            return raw
+        obj = base + 'hundredswordhit.obj'
+        parts = dict(archive.sections(read(obj), 'cp950'))
+        motions = [base + path.lower() for path in parts['basic motion'] + parts['etc motion']]
+        atk = base + parts['attack info'][0].lower()
+        physics = dict(archive.sections(read(atk), 'cp950'))
+        frames = ParseAniTool.parse_ani(read(motions[0]))[1]
+        if len(motions) != 4 or len(frames) != 2 or len(frames[1]['attack_box']) != 3:
+            raise ValueError('暴风式地阵结构变更，需复核碰撞与消散时序')
+        tracks = []
+        for index, path in enumerate(motions):
+            # 地阵由独立对象定位，不能挂在随取剑动作移动的 Equipment 下面。
+            track, = RepairMaleJobEffectsTool.read_tracks(archive, path, hashes=local_hashes)
+            track['interpolate_tint_scale'] = True
+            track['object_space'] = True
+            tracks.append(track)
+        sections = archive.sections(read('skill/swordman/hundredsword.skl'), 'cp950')
+        dungeon = next(i for i, (key, _) in enumerate(sections) if key == 'dungeon')
+        levels = next(v for k, v in sections[dungeon:] if k == 'level info')
+        assert levels[0] == 6 and (len(levels) - 1) % 6 == 0
+        node['dungeon'] = {'power_by_level': [levels[i:i+3] for i in range(1, len(levels), 6)],
+                           'power_order': ['insert', 'slash', 'finish']}
+        node.setdefault('attack_objects', {})['array'] = {
+            'source_obj': obj, 'source_ani': motions[0], 'attacks': [{'source': atk}],
+            'push': physics['push aside'][0], 'lift': physics['lift up'][0], 'attack_origin_y': 0,
+            'frames': [{'delay': fr['delay'] or 1, 'attack_box': fr['attack_box'],
+                        'sounds': [fr['sound']] if fr['sound'] else []} for fr in frames], 'tracks': tracks[:2]}
+        node['object_tracks']['array_disappear'] = tracks[2:]
+        node['array_sha256'] = local_hashes
+        hashes.update(local_hashes)
+        # W_WEAPON_DRIVE 在地阵第二帧，与实机插剑命中同步。
+        events = node['frame_audio']['hundredswordready']
+        node['frame_audio']['hundredswordready'] = [e for e in events if e['id'] != frames[1]['sound']]
+
+    @staticmethod
+    def repair_audio(effects, role):
+        # 身体 ANI 自带事件是唯一来源；补充帧音不能把同一声音提前再播一次。
+        for key, node in effects['skills'].items():
+            # 基础多段控制器会主动屏蔽部分身体帧音，并由补充轨道补齐；不能跨段去重。
+            if key.endswith('/gorecross.skl'):
+                continue
+            for body, events in node.get('frame_audio', {}).items():
+                existing = {ident for ids in role['anim_clips'].get(body, {}).get('sounds', {}).values() for ident in ids}
+                node['frame_audio'][body] = [event for event in events if event['id'] not in existing]
+        prefix = 'skill/swordman/'
+        # 道场 F/R 的 A 组挥击与 SM_BAL_SHOT 相差不超过一个混音块。只挂已采到的组合。
+        for slug in ('momentaryslash', 'momentaryslashex'):
+            node = effects['skills'].get(prefix + slug + '.skl')
+            if node is None:
+                continue
+            for weapon in ImportMaleSwordsoulEffectsTool.WEAPON_SWING:
+                events = node.setdefault('weapon_frame_audio', {}).setdefault(weapon, {})
+                events[slug] = [{'id': ImportMaleSwordsoulEffectsTool.WEAPON_SWING[weapon][0], 'frame': 2}]
+        # 道场实录：猛龙每次突进都叠加 A 组挥击，含末段上斩。
+        node = effects['skills'].get(prefix + 'rapidmoveslash.skl')
+        if node is not None:
+            for weapon in ImportMaleSwordsoulEffectsTool.WEAPON_SWING:
+                events = node.setdefault('weapon_frame_audio', {}).setdefault(weapon, {})
+                for anim in ('rapidmoveslashmove1', 'rapidmoveslashmove2'):
+                    events[anim] = [{'id': ImportMaleSwordsoulEffectsTool.WEAPON_SWING[weapon][0], 'frame': 0}]
+        # 五种武器的破军上挑、破空斩出刀均未检出此前猜配的 60/70ms 额外挥击。
+        for slug in ('chargecrash', 'swordman_swordofmind'):
+            node = effects['skills'].get(prefix + slug + '.skl')
+            if node is not None:
+                node.pop('weapon_audio', None)
+        # 剑舞的续斩人声由控制器自第二段起播放，100ms 轨道是独立的剑气声。
+        node = effects['skills'].get(prefix + 'illusionslash.skl', {})
+        node['frame_audio'] = {body: [] for body in node.get('frame_audio', {})}
+        # 道场录音中挥击与每刀人声同步。独立剑气仍走时间轨，不随挥击挪到首帧。
+        for weapon in ImportMaleSwordsoulEffectsTool.WEAPON_SWING:
+            timed = node.get('weapon_audio', {}).get(weapon)
+            if timed is None:
+                continue
+            events = node.setdefault('weapon_frame_audio', {}).setdefault(weapon, {})
+            for i in range(1, 5):
+                anim = 'illusionslash' + str(i)
+                timed.pop(anim, None)
+                events[anim] = [{'id': ImportMaleSwordsoulEffectsTool.WEAPON_SWING[weapon][0], 'frame': 0}]
+            # 五种终结的混音都未证实 250ms 的 B 组挥击。保留 ANI 的剑气、冲击波与终结喊声。
+            timed.pop('illusionslashfinal', None)
+        # 当前源 bladephantomex.nut：起手01、斩击02；普通布雷德使用独立声音。
+        for slug, mapping in {
+            'swordman_bladephantomex': {'bladephantomex_cast_body': 'SM_BLADE_PHANTOM_01',
+                                      'bladephantomex_slash_body': 'SM_BLADE_PHANTOM_02'},
+        }.items():
+            if prefix + slug + '.skl' in effects['skills']:
+                effects['skills'][prefix + slug + '.skl']['frame_audio'] = {
+                    body: [{'id': ident, 'frame': 0}] for body, ident in mapping.items()}
+
+    @staticmethod
+    def read_tracks(archive, name, start=0, layer=10000, stack=(), hashes=None):
+        import hashlib
+        import posixpath
+        name = name.lower()
+        if name in stack:
+            raise ValueError('循环 ALS: ' + name)
+        if name not in archive.index:
+            raise ValueError('缺失原始 ANI/ALS: ' + name)
+        data = archive.read(name)
+        if hashes is not None:
+            hashes[name] = hashlib.sha256(data).hexdigest()
+        _, frames = ParseAniTool.parse_ani(data)
+        rows = []
+        for frame in frames:
+            img = 'sprite/' + frame['path'].lower() if frame['path'] not in ('?', '') else ''
+            if '%' in img:
+                img = _resolve_skill_frame_path(name, img, frame['param'])
+            rows.append({'img': img, 'index': frame['param'], 'delay': max(1, frame['delay'] or 1),
+                         'pos': [frame['x'], frame['y']], 'rate': [frame['rx'], frame['ry']],
+                         'rgba': frame['rgba'], 'rotation': frame['rotation'],
+                         'blend': frame['graphic_effect'], 'flip': frame['flip_type'],
+                         'sounds': [frame['sound']] if frame['sound'] else []})
+        result = [{'ani': name, 'start_ms': start, 'layer': layer, 'frames': rows}]
+        als = name + '.als'
+        if als not in archive.index:
+            return result
+        raw = archive.read(als)
+        if hashes is not None:
+            hashes[als] = hashlib.sha256(raw).hexdigest()
+        sections = archive.sections(raw, 'cp950')
+        refs = {v[1].lower(): posixpath.normpath(posixpath.join(posixpath.dirname(name), v[0].lower()))
+                for tag, v in sections if tag == 'use animation'}
+        for tag, values in sections:
+            if tag not in ('add', 'none effect add', 'create draw only object', 'create draw only object follow parent'):
+                continue
+            dx = dy = dz = 0
+            if tag.startswith('create draw only object'):
+                index, ref, dx, dy, dz = values[:5]
+                z = 10000
+            else:
+                index, z, ref = values[:3]
+            if not 0 <= index < len(frames):
+                continue
+            delay = sum(max(1, frame['delay'] or 1) for frame in frames[:index])
+            for child in RepairMaleJobEffectsTool.read_tracks(archive, refs[ref.lower()], start + delay, z, stack + (name,), hashes):
+                offset = child.get('offset', [0, 0])
+                child['offset'] = [offset[0] + dx, offset[1] + dy - dz]
+                child['binding'] = {'file': als, 'tag': tag, 'frame': index}
+                result.append(child)
+        return result
+
+    @staticmethod
+    def tombstone_objects(archive, effects, hashes):
+        """墓碑三绝阵：地下城等级 1，三点来自 SKL，攻击帧和子层来自同一组 ANI/ALS。"""
+        import hashlib
+        root = 'passiveobject/character/swordman/'
+        skill = 'skill/swordman/tombstonerainex.skl'
+
+        def read(path):
+            data = archive.read(path)
+            hashes[path] = hashlib.sha256(data).hexdigest()
+            return data
+
+        sections = archive.sections(read(skill), 'cp950')
+        offsets = next(v for k, v in sections if k == 'static data')
+        levels = next(v for k, v in sections if k == 'level info')
+        row = levels[1:1 + levels[0]]
+        if len(row) != 14 or len(offsets) != 2 * row[2]:
+            raise ValueError('墓碑三绝阵的技能表结构变化')
+        body = ParseAniTool.parse_ani(read('character/swordman/animation/tombstoneex.ani'))[1]
+        spawn = next(i for i, frame in enumerate(body) if 1 in frame['flags'])
+        tracks = RepairMaleJobEffectsTool.read_tracks
+
+        def object_data(name, motion_key, multiplier):
+            path = root + name + '.obj'
+            obj = dict(archive.sections(read(path), 'cp950'))
+            ani = root + obj[motion_key][0].lower()
+            atk = root + obj['attack info'][0].lower()
+            read(atk)
+            frames = ParseAniTool.parse_ani(read(ani))[1]
+            return dict(source_obj=path, source_ani=ani, source_atk=atk,
+                        ground_anchored=True, attack_origin_y=0, attacks=[dict(source=atk)],
+                        damage_multipliers=[multiplier / 100],
+                        frames=[dict(delay=max(1, f['delay'] or 1), attack_box=f['attack_box'],
+                                     flags=f['flags'], sounds=[f['sound']] if f['sound'] else []) for f in frames],
+                        tracks=tracks(archive, ani, hashes=hashes)), obj
+
+        fall, obj = object_data('tombstoneex', 'etc motion', row[3])
+        blast, _ = object_data('tombstoneexexplosion', 'basic motion', row[9])
+        _, stay, end, circle, fade = [root + name.lower() for name in obj['etc motion']]
+        fall_ms = sum(f['delay'] for f in fall['frames'])
+        # 录屏约 1.1s 展开光环、11s 消失、11.7s 爆炸。光环和驻留同步，不给贴图末帧额外续时。
+        for name in (stay, circle):
+            for track in tracks(archive, name, start=fall_ms, hashes=hashes):
+                track['lifetime_ms'] = row[10]
+                if name == circle:
+                    track['layer'] = -1
+                    track['interpolate_tint_scale'] = True
+                fall['tracks'].append(track)
+        fall['life_ms'] = fall_ms + row[10]
+        ending = tracks(archive, end, hashes=hashes)
+        end_ms = sum(f['delay'] for f in ending[0]['frames'])
+        for track in ending:
+            track['lifetime_ms'] = min(end_ms - track['start_ms'], sum(f['delay'] for f in track['frames']))
+        for track in tracks(archive, fade, hashes=hashes):
+            track.update(layer=-1, interpolate_tint_scale=True)
+            ending.append(track)
+        for track in blast['tracks']:
+            track['start_ms'] += end_ms
+        # 加入收阵空帧后根 ANI 不再与判定帧一一对应，声音只交给带起始偏移的渲染轨道。
+        for frame in blast['frames']:
+            frame['sounds'] = []
+        blast['tracks'] = ending + blast['tracks']
+        blast['frames'].insert(0, dict(delay=end_ms, attack_box=[], flags=[], sounds=[]))
+        blast['life_ms'] = max(t['start_ms'] + t.get('lifetime_ms', sum(f['delay'] for f in t['frames']))
+                               for t in blast['tracks'])
+        node = effects['skills'][skill]
+        node.update(batch='native_objects', evidence='身体 flag1 落碑，三点及驻留时间取地下城 SKL。提前引爆与自动引爆共用 End 和 Explosion。伤害仅映射百分比项。',
+                    tombs=dict(spawn_frame=spawn, fall_ms=fall_ms, end_ms=end_ms,
+                               offsets=[offsets[i:i+2] for i in range(0, len(offsets), 2)],
+                               fall=fall, blast=blast))
+        rain_key = 'skill/swordman/tombstonerain.skl'
+        rain = archive.sections(read(rain_key), 'cp950')
+        level = next(v for k, v in rain if k == 'level info')
+        tp = archive.sections(read('skill/swordman/tombstonerainexp.skl'), 'cp950')
+        changes = next(v for k, v in tp if k == 'special level up')
+        if level[0] != 8 or changes[0:3] != [-1, 0, '+'] or changes[4:7] != [-1, 3, '%'] or changes[8:11] != [-1, 2, '+']:
+            raise ValueError('死亡墓碑或强化技能字段变化')
+        stone, obj = object_data('tombstone', 'basic motion', 100)
+        for motion in obj['etc motion']:
+            stone['tracks'].extend(tracks(archive, root + motion.lower(), hashes=hashes))
+        stone['life_ms'] = max(sum(f['delay'] for f in t['frames']) for t in stone['tracks'])
+        effects['skills'][rain_key].update(
+            animations={'basic_summon1': [], 'basic_throw1': []}, batch='native_objects',
+            evidence='地下城 SKL 和 TP special level up。道场 F 键读条后持续落碑，身体姿势、随机散布、循环音起止为工程映射。固定伤害未换算独立攻击力。',
+            rain=dict(cast_ms=next(v[0] for k, v in rain if k == 'casting time'),
+                      radius=level[1], duration_ms=level[2], per_second=level[3],
+                      tp_max=next(v[0] for k, v in tp if k == 'maximum level'),
+                      tp_radius=changes[3], tp_damage=changes[7], tp_count=changes[11], stone=stone))
+
+    @staticmethod
+    def berserker_objects(archive, effects, hashes):
+        """普通地下城独立对象。帧、声音和攻击盒来自同一条 ANI。"""
+        import hashlib
+        import posixpath
+        root = 'passiveobject/character/swordman/'
+        def read(path):
+            data = archive.read(path)
+            hashes[path] = hashlib.sha256(data).hexdigest()
+            return data
+
+        def obj(number, name, motion=None, layers=()):
+            path = root + name + '.obj'
+            sections = dict(archive.sections(read(path), 'cp950'))
+            ani = posixpath.normpath(root + (motion or sections['basic motion'][0]).lower())
+            atk = posixpath.normpath(root + sections['attack info'][0].lower())
+            read(atk)
+            frames = ParseAniTool.parse_ani(read(ani))[1]
+            tracks = RepairMaleJobEffectsTool.read_tracks(archive, ani, hashes=hashes)
+            for layer in layers:
+                extra = posixpath.normpath(root + sections['etc motion'][layer].lower())
+                tracks.extend(RepairMaleJobEffectsTool.read_tracks(archive, extra, hashes=hashes))
+            return dict(object_id=number, source_obj=path, source_ani=ani, source_atk=atk,
+                        attacks=[dict(source=atk)], attack_origin_y=0,
+                        tracks=tracks,
+                        frames=[dict(delay=max(1, f['delay'] or 1), attack_box=f['attack_box'],
+                                     flags=f['flags'], sounds=[f['sound']] if f['sound'] else []) for f in frames])
+
+        def dungeon(key):
+            # static data 第二组是决斗场，不能用 dict 覆盖第一组。
+            return next(v for tag, v in archive.sections(read(key), 'cp950') if tag == 'static data')
+
+        # 怒气爆发的中心命中叠加外围。原始 ANI 先浮空一次，随后外围 3 帧、内圈 4 帧。
+        # 道场 1.93s 共 8 Hit，强化说明为外围 5、中心 10，不额外再加一次起手。
+        for suffix, ids in (('', (20031, 20009, 20010)), ('ex', (20104, 20102, 20103))):
+            key = 'skill/swordman/bloodblast' + suffix + '.skl'
+            values = dungeon(key)
+            launch = obj(ids[0], 'blastbloodpresub' + suffix, layers=(0,))
+            core = obj(ids[1], 'blastblood' + suffix, layers=(1, 2) if suffix else (2, 3, 4))
+            outer = obj(ids[2], 'blastbloodsub' + suffix)
+            objects = dict(launch=launch, core=core, outer=outer)
+            for part in objects.values():
+                # 原平面盒以角色的行走轴为中心。仅判定从脚底锚点回到角色根，血柱图层仍落地。
+                part.update(x=0, attack_origin_y=-47)
+            node = dict(source=dict(pvf=key, sha256=hashes[key]), animations=dict(basic_summon1=[], basic_summon2=[]),
+                        attack_objects=objects, effect_mapping='独立对象读取原始 ANI 和 ALS，召唤两段姿势按道场画面映射。')
+            effects['skills'][key] = node
+            if not suffix:
+                tp = dungeon('skill/swordman/bloodblastexp.skl')[0]
+                node.update(hits=values[0], tp_hits=tp,
+                            object_evidence='地下城首项为外围总段数。起手计入外围，中心额外叠加同等段数。')
+                for part, count in ((core, values[0]), (outer, values[0] - 1)):
+                    if sum(bool(f['attack_box']) for f in part['frames']) != count:
+                        raise ValueError('怒气爆发攻击帧数量变化')
+                    part['pulse_by_frame'] = True
+                core['life_ms'] = max(sum(f['delay'] for f in t['frames']) + t['start_ms'] for t in core['tracks'])
+                continue
+
+            level = next(v for tag, v in archive.sections(read(key), 'cp950') if tag == 'level info')
+            node.update(max_ms=values[4], hp_per_second=level[4], min_ms=sum(f['delay'] for f in core['frames']),
+                        object_evidence='血气爆发地下城上限/间隔取 static[4:6]。短按 9 Hit，长按 2/3/4/5s 为 8/11/14/18 Hit。持续段按实测拟合，非原程序公式。')
+            # 长按保持在喷发段，只循环 6 帧血柱，音轨交给渲染器首次播放。结束尾迹独立派发。
+            intro_audio = []
+            for track in core['tracks']:
+                if '/blastbloodex/' not in track['ani']:
+                    continue
+                frames = track['frames']
+                visible = [i for i, f in enumerate(frames) if f.get('img')]
+                # ex_blood1 的 P_BLOODEXP 在首张图之前的空白帧，保留原始时间且只响一次。
+                lead = frames[:visible[0]]
+                if any(f.get('sounds') for f in lead):
+                    intro_audio.append(dict(track, frames=lead))
+                track.update(start_ms=track['start_ms'] + sum(f['delay'] for f in frames[:visible[0]]),
+                             frames=frames[visible[0]:visible[-1]+1], loop=True, lifetime_ms=values[4])
+            core['tracks'].extend(intro_audio)
+            end = obj(ids[1], 'blastbloodex', motion='animation/blastbloodexend.ani')
+            end.update(x=0, attacks=[])
+            objects['end'] = end
+            for part, interval, pulses in ((core, 320, 13), (outer, values[5], 4)):
+                frames = part['frames']
+                active = [f for f in frames if f['attack_box']]
+                start = frames.index(active[0])
+                if part is core:
+                    # 原盒 1100ms 开始，按实测把第一个持续判定推后半帧。
+                    frames[start-1]['delay'] += frames[start]['delay'] // 2
+                part.update(frames=frames[:start] + [dict(active[min(i, len(active)-1)], delay=interval)
+                                                     for i in range(pulses)],
+                            pulse_by_frame=True, life_ms=values[4])
+
+        # 嗜魂之手和灭魂之手共用抓取身体帧，吐血对象和前置层各自取源。
+        grab = ParseAniTool.parse_ani(read('character/swordman/animation/grab.ani'))[1]
+        def marker(flag):
+            return next(i for i, frame in enumerate(grab) if flag in frame['flags'])
+        for suffix, number in (('', 20017), ('ex', 20115)):
+            name = 'grabblastblood' + suffix
+            key = 'skill/swordman/' + name + '.skl'
+            node = effects['skills'][key]
+            values = dungeon(key)
+            exp = obj(number, name, layers=() if suffix else (0, 1, 2))
+            exp.update(x=34, z=82, life_ms=max(sum(f['delay'] for f in t['frames']) + t['start_ms']
+                                               for t in exp['tracks']))
+            source_atk = 'character/swordman/attackinfo/' + name + '.atk'
+            read(source_atk)
+            node['attack_objects'] = dict(explosion=exp)
+            node['grab'] = dict(hold_frame=marker(100), release_frame=marker(65534),
+                                hold_ms=values[1], source_atk=source_atk)
+            base = 'character/swordman/effect/animation/' + name + '/'
+            def tracks(files):
+                return [t for file in files for t in RepairMaleJobEffectsTool.read_tracks(
+                    archive, base + file + '.ani', hashes=hashes)]
+            node['animations']['grab'] = tracks(['body_dodge', 'cast_light_dodge', 'cast1', 'cast2']) if suffix else []
+            node['contact_tracks'] = tracks(['drain_blood_normal'] if suffix else ['bloodlustgrabcannon_00'])
+            node.pop('weapon_audio', None)
+            node['effect_mapping'] = 'grab_contact'
+            node['evidence'] = '抓取命中后吸血，身体 flag100/65534 映射保持和喷发。持有时长、掌心坐标是工程映射。嗜魂之手道场近身2段，空挥无喷发。'
+
+        sword = 'skill/swordman/bloodsword.skl'
+        leap = 'skill/swordman/outragebreak.skl'
+        charge, drop = dungeon(sword), dungeon(leap)
+        script = read('sqr/character/swordman/bloodsword/bloodsword.nut').decode('utf8')
+        fallback = int(re.search(r'sq_GetCurrentFrameIndex\([^)]+\)\s*>=\s*(\d+)', script)[1])
+        if '== 20066' not in script or drop[3] <= 0 or drop[4] <= 0:
+            raise ValueError('狂战士独立对象参数变化')
+        explosion = obj(20066, 'bloodswordexplosion')
+        explosion.update(x=charge[2], z=charge[3], fallback_frame=fallback)
+        explosion['missing_images'] = ['sprite/character/swordman/effect/bloodsword/' + n
+                                       for n in ('blooda.img', 'n_wave.img')]
+        effects['skills'][sword]['attack_objects'] = dict(explosion=explosion)
+        effects['skills'][sword]['object_evidence'] = 'bloodsword.nut 命中或空挥补判创建20066。static[2:4]出生偏移为工程映射。'
+        levels = next(v for tag,v in archive.sections(read(leap), 'cp950') if tag == 'level info')
+        outbreak = read('sqr/character/swordman/outbreak/outbreak.nut').decode('utf8')
+        if levels[0] != 4 or len(drop) < 9 or not re.search(r'sq_GetLevelData\(obj,\s*81,\s*3,', outbreak):
+            raise ValueError('崩山裂地斩地下城数据列变化')
+        effects['skills'][leap]['leap'] = dict(hp=levels[4], height=drop[1], distance=drop[5:8], depth=drop[8])
+        floor = obj(20043, 'outragebreakfloor')
+        eruption = obj(20044, 'outragebreakbloodexp')
+        floor.update(x=drop[0])
+        eruption.update(x=drop[0], delay_ms=drop[2], max_pulses=drop[3], hit_interval_ms=drop[4])
+        for target, names in ((floor, ('floor_over', 'floor_blood', 'floor_impact_ldodge')),
+                              (eruption, ('bloodexp1_none', 'bloodexp1_ldodge', 'bloodexp2_none',
+                                          'bloodexp2_ldodge', 'bloodexp_glow'))):
+            for name in names:
+                target['tracks'].extend(RepairMaleJobEffectsTool.read_tracks(
+                    archive, root + 'animation/outragebreak/' + name + '.ani', hashes=hashes))
+        effects['skills'][leap]['attack_objects'] = dict(floor=floor, eruption=eruption)
+        effects['skills'][leap]['object_evidence'] = '20043/20044 原始盒，地下城 static[2:5] 延迟/次数/间隔。落点与喷发图层并行时序为工程映射。'
+
+        rave = effects['skills']['skill/swordman/bloodyrave.skl']
+        script = read('sqr/character/swordman/bloodyrave/bloodyrave.nut').decode('utf8')
+        if not all(x in script for x in ('getMyPassiveObjectCount(20041)', '65534', 'setFrameDelay(0, 0, true)', '1.5, 1.5')):
+            raise ValueError('嗜魂封魔斩的收招事件变化')
+        slash = ParseAniTool.parse_ani(read('character/swordman/animation/bloodyraveslash.ani'))[1]
+        finish = obj(20041, 'bloodyrave')
+        finish.update(x=0, body_spawn_frame=next(i for i,f in enumerate(slash) if 65534 in f['flags']))
+        # 首帧是等待事件的空帧，连同通过 ALS 绑定的两层一起移除等待时间。
+        standby = finish['frames'].pop(0)
+        if standby['attack_box'] or standby['delay'] != 9999999 or standby['sounds']:
+            raise ValueError('嗜魂封魔斩等待帧变化')
+        for track in finish['tracks']:
+            if track['ani'] == finish['source_ani']:
+                track['frames'].pop(0)
+            else:
+                track['start_ms'] = max(0, track['start_ms'] - standby['delay'])
+        rave['attack_objects'] = {'finish': finish}
+        timing = dungeon('skill/swordman/bloodyrave.skl')
+        rave['inhale'] = dict(min_ms=timing[0], max_ms=timing[1], range_x=timing[2],
+                              range_y=timing[3], loop_audio='BLOODYR_BLACKHOLE_LOOP')
+        for track in rave['animations']['bloodyraveinhale']:
+            if posixpath.basename(track['ani']) in ('new_loop1.ani', 'new_loop2.ani'):
+                track['loop'] = True
+        rave['object_evidence'] = 'bloodyrave.nut 身体标记65534释放20041，按角色当前坐标和朝向播放。等待期不实例化。'
+
+        # 神迹新生 share_obj/swordman/setcustomdata.nut 的 case 231/232/233。
+        base = 'passiveobject/script_sqr_nut_qq506807329/swordman/'
+        shared = base + 'qq506807329new_swordman_24370.obj'
+        custom = dict(archive.sections(read(shared), 'cp950'))
+        dispatch = read('sqr/common_object/share_obj/swordman/setcustomdata.nut').decode('utf8')
+        def attack(case, motion, profile, x=0):
+            if 'case %d:' % case not in dispatch:
+                raise ValueError('缺少独立对象分支 ' + str(case))
+            ani = base + custom['etc motion'][motion].lower()
+            atk = base + custom['etc attack info'][profile].lower()
+            read(atk)
+            frames = ParseAniTool.parse_ani(read(ani))[1]
+            return dict(object_id=24370, subtype=case, motion=motion, source_obj=shared, x=x,
+                        source_ani=ani, source_atk=atk, attacks=[dict(source=atk)], attack_origin_y=0,
+                        tracks=RepairMaleJobEffectsTool.read_tracks(archive, ani, hashes=hashes),
+                        frames=[dict(delay=max(1, f['delay'] or 1), attack_box=f['attack_box'],
+                                     flags=f['flags'], sounds=[f['sound']] if f['sound'] else []) for f in frames])
+
+        def skill(slug):
+            read('sqr/character/swordman/' + slug + '/' + slug + '.nut')
+            return effects['skills']['skill/swordman/swordman_' + slug + '.skl']
+
+        # 一觉两次按键。20052 的 basic motion 为空，必须从 etc motion 取出三个阶段。
+        hell_key = 'skill/swordman/hellbenter.skl'
+        hell = effects['skills'][hell_key]
+        values = dungeon(hell_key)
+        level = next(v for tag, v in archive.sections(read(hell_key), 'cp950') if tag == 'level info')
+        hook = read('sqr/character/swordman/hellbenter/hellbenter.nut')
+        helper = read('sqr/common_object/share_obj/swordman/procappend.nut')
+        info = dict(archive.sections(read(root + 'hellbenterfinish.obj'), 'cp950'))
+        body = ParseAniTool.parse_ani(read('character/swordman/animation/hellbenterfinish.ani'))[1]
+        if b'20052' not in hook or b'case 85:' not in helper or not (values[16] > 1 and level[0] == 15):
+            raise ValueError('魔狱血刹对象或等级表变化')
+        directory = 'character/swordman/effect/animation/hellbenter/'
+        def hell_tracks(names, **options):
+            return [dict(t, **options) for name in names for t in RepairMaleJobEffectsTool.read_tracks(
+                    archive, directory + name + '.ani', hashes=hashes)]
+        hell['animations'] = dict(basic_throw2=hell_tracks(['cast1', 'cast2']),
+                                  hellbenterfinish=hell_tracks(['finish1', 'finish2', 'finish3']))
+        # 道场截图以脚底为原点，目标中心背剑 (-60,-80)、印记 (0,-140)。
+        # ANI 裁切后的中心各自还有 +21 和 -39 的纵向偏差，闪光使用自己的锚点。
+        hell['aura_tracks'] = (hell_tracks(['completesword1', 'completesword2', 'completesword3'],
+                                          layer=9999, loop=True, offset=[-60, -101])
+                               + hell_tracks(['completeflash1', 'completeflash2'], offset=[-60, -80])
+                               + hell_tracks(['buffmark1'], offset=[0, -101])
+                               + hell_tracks(['buffmark2'], offset=[0, -101], start_ms=500, loop=True))
+        hell.pop('weapon_audio', None)
+        hell.pop('frame_audio', None)  # SM_HELLBENTER 直接在 completesword2，不能终结时再喊一遍。
+        hell['effect_mapping'] = 'hellbenter_20052'
+        hell['evidence'] = '神迹新生道场 Ctrl 首次召剑，再按终结。召剑姿势、佩剑位置和召唤时序为画面对齐的工程映射。'
+        melee = 'character/swordman/attackinfo/hellbenterfinish.atk'
+        read(melee)
+        hell['summon'] = dict(duration_ms=level[12], attack_pct=level[7]/10, move_pct=level[9]/10,
+                              melee=melee, spawn_frame=next(i for i, f in enumerate(body) if f['attack_box']))
+        def eruption(index, layers=(), extra=''):
+            part = obj(20052, 'hellbenterfinish', info['etc motion'][index], layers)
+            part.update(x=values[17], motion=index, attack_origin_y=-47)
+            if extra:
+                if extra.encode() not in helper:
+                    raise ValueError('缺少魔狱血刹子层 ' + extra)
+                part['tracks'].extend(RepairMaleJobEffectsTool.read_tracks(
+                    archive, base + 'animation/hellbenterr/' + extra, hashes=hashes))
+            part['life_ms'] = max(t['start_ms'] + sum(f['delay'] for f in t['frames']) for t in part['tracks'])
+            return part
+        start = eruption(4, (1, 2), 'hellbenterstarta_01.ani')
+        column = eruption(6, extra='hellbenterloopfloor_06.ani')
+        final = eruption(9, (8,))
+        # 神迹新生包索引无这两个 IMG，保留原始引用与缺帧告警。
+        for part in (start, column, final):
+            part['missing_images'] = sorted({f['img'] for t in part['tracks'] for f in t['frames']
+                if f.get('img', '').endswith(('/hellbenter/new18.img', '/hellbenter/new19.img'))})
+        final_atk = posixpath.normpath(root + info['etc attack info'][0].lower())
+        read(final_atk)
+        # z3kr 的多段次数指向 static[16]。实测 0.36s 2、1.08s 3、2.16s 14、3.59s 27 Hit。
+        # 计入开始爆发一次，循环补足余下各次。角色在血柱出现时解除动作，物体继续独立播放。
+        intro_ms = sum(f['delay'] for f in start['frames'])
+        interval = values[15] // values[16]
+        loop_ms = (values[16] - 1) * interval
+        column.update(delay_ms=intro_ms + interval, life_ms=loop_ms, hit_interval_ms=interval,
+                      max_pulses=values[16] - 1, loop_audio='EXTREME_OVERKILL_BLOOD_LOOP')
+        column['frames'][0]['delay'] = loop_ms
+        for t in column['tracks']:
+            t['loop'] = True
+        final.update(delay_ms=intro_ms + values[15], source_atk=final_atk, attacks=[dict(source=final_atk)])
+        hell['attack_objects'] = dict(start=start, column=column, final=final)
+        hell['object_evidence'] = '20052 读取 etc motion；24370 case85 补起爆、地面循环。地下城 static[15:18] 对照实机多段 25 次、身前约 300px。'
+
+        marble = skill('bloodmarble')
+        for filename in ('setstate', 'procappend', 'else', 'onendcurrentani'):
+            read('sqr/common_object/share_obj/swordman/' + filename + '.nut')
+        read(base + 'particle/bloodmarblemove.ptl')
+        duration, max_rate = dungeon('skill/swordman/swordman_bloodmarble.skl')[:2]
+        marble['marble'] = dict(max_charge_ms=duration, max_pct=max_rate, wait_ms=300, extract_ms=600,
+                                reset_ms=200, height=300, angle=50, speed=100, fast_speed=500)
+        parts = dict(extract=attack(230, 67, 44), charge=attack(230, 2, 3), flight=attack(230, 2, 4),
+                     impact=attack(230, 3, 2), explosion=attack(230, 4, 5))
+        for part, extra in (('impact', 'miniexplosionround'), ('explosion', 'bloodmarbleexplosion_finish_floor')):
+            parts[part]['tracks'].extend(RepairMaleJobEffectsTool.read_tracks(
+                archive, base + 'animation/bloodmarble/' + extra + '.ani', hashes=hashes))
+        for part in parts.values():
+            part['life_ms'] = max(sum(f['delay'] for f in t['frames']) + t['start_ms'] for t in part['tracks'])
+        for part in ('charge', 'flight'):
+            for track in parts[part]['tracks']:
+                track['loop'] = True
+        parts['flight']['hit_interval_ms'] = marble['marble']['reset_ms']
+        parts['impact']['attacks'] = []  # 状态12只是过渡，没有攻击盒或切换攻击信息。
+        parts['extract']['attack_origin_y'] = -47
+        parts['explosion']['attack_origin_y'] = -47
+        marble['attack_objects'] = parts
+        marble['object_evidence'] = 'bloodmarble.nut 动作结束创建24370/230。状态10吸取，11飞行可再按加速，12小爆，13终爆。速度投影和蓄力缩放按项目二维映射。'
+
+        rage = skill('rage')
+        rage['attack_objects'] = {str(i): attack(232, 5+i, 7 if i else 6) for i in range(5)}
+        folder = 'character/swordman/effect/animation/rage/'
+        rage['animations']['ragestartbody_body'] = RepairMaleJobEffectsTool.read_tracks(
+            archive, folder + 'start/ragestartcast_00.ani', hashes=hashes)
+        rage['attack_objects']['0']['tracks'].extend(RepairMaleJobEffectsTool.read_tracks(
+            archive, folder + 'start/ragestartfront_00.ani', hashes=hashes))
+        for i in range(1, 5):
+            prefix = folder + 'loop/%02d/rageloop%02d' % (i, i)
+            body = rage['animations']['rageloop%02dbody_body' % i]
+            for suffix in ('shadow_00.ani', 'traceloop_%02d.ani' % (i % 2)):
+                layers = RepairMaleJobEffectsTool.read_tracks(archive, prefix + suffix, hashes=hashes)
+                for track in layers:
+                    offset = track.get('offset', [0, 0])
+                    track['offset'] = [offset[0], offset[1]-1]
+                body[:] = [t for t in body if t['ani'] not in {v['ani'] for v in layers}]
+                body.extend(layers)
+        rage['object_evidence'] = 'rage.nut 起手flag1与循环1..4产生24370/232，最后一击只用身体ANI。'
+        riven = skill('bloodriven')
+        riven['attack_objects'] = dict(explosion=attack(231, 1, 1))
+        riven_path = 'skill/swordman/swordman_bloodriven.skl'
+        values = dungeon(riven_path)
+        level = next(v for tag, v in archive.sections(read(riven_path), 'cp950') if tag == 'level info')
+        hook = read('sqr/character/swordman/bloodriven/bloodriven.nut')
+        if b'resetHitObjectList' not in hook or level[0] != 11 or level[2] < 2:
+            raise ValueError('血魔弑天多段数据变化')
+        riven.pop('weapon_audio', None)
+        riven.pop('charge_size_pct', None)
+        riven['animations'] = {}
+        hidden = {}
+        for suffix in ('cast', 'charge', 'change', 'jump'):
+            name = 'bloodriven' + suffix
+            tracks = RepairMaleJobEffectsTool.read_tracks(
+                archive, 'character/swordman/animation/' + name + '.ani', hashes=hashes)
+            # 主 ANI 从皮肤切换到特效 IMG。只把变身图交给特效播放器，声音仍由身体帧派发。
+            frames = tracks[0]['frames']
+            hidden[name] = next(i for i, f in enumerate(frames) if '/equipment/' not in f['img'])
+            for f in frames:
+                if '/equipment/' in f['img']:
+                    f['img'] = ''
+                f['sounds'] = []
+            for t in tracks:
+                dx, dy = t.get('offset', [0, 0])
+                t.update(object_space=True, offset=[dx, dy + 47])
+            riven['animations'][name] = tracks
+        atk = 'character/swordman/attackinfo/bloodriven'
+        read(atk + 'chargehit.atk')
+        read(atk + 'multihit.atk')
+        riven['transform'] = dict(hide_from=hidden, max_ms=values[0], size_pct=values[1],
+            distance=values[2], jump_ms=sum(f['delay'] for f in frames), hits=level[2],
+            stun_range=values[3], stun_level=level[8], stun_pct=level[9], stun_ms=level[7],
+            charge_atk=atk + 'chargehit.atk', jump_atk=atk + 'multihit.atk')
+        riven['stun_tracks'] = [t for i in (1, 2) for t in RepairMaleJobEffectsTool.read_tracks(
+            archive, 'common/activestatus/animation/stun%d.ani' % i, hashes=hashes)]
+        riven['evidence'] = 'bloodriven.nut 状态 0~4，蓄力扩大眩晕半径与爆炸，地下城距离固定 300。跃击重置命中名单，命中数取决于当前帧是否重叠。'
+        riven['effect_mapping'] = 'bloodriven_body_and_als'
+        riven['frame_audio'] = {'bloodrivencast': [dict(id='SM_BLOODRIVEN_01', frame=0)],
+                                'bloodrivenchange': [dict(id='SM_BLOODRIVEN_02', frame=0)]}
+        fatal = skill('fatalblood')
+        # flag 1 时由屏幕中心播放，不能随第一击身体移动。
+        fx_root = 'character/swordman/effect/animation/'
+        border = fx_root + 'fatalblood/directionforeground.ani'
+        # 只使用 onSetState 的两条根轨和它们的 ALS。SQR 的 Y-1 映射至角色后侧。
+        for motion, back, front in (
+                ('1hit', '01', '04'), ('2hit', '02', '02'), ('3hit', '00', '07'), ('3hitfail', '00', '04')):
+            fatal_root = fx_root + 'fatalblood/' + motion
+            rear = RepairMaleJobEffectsTool.read_tracks(archive, fatal_root + 'back_' + back + '.ani', hashes=hashes)
+            for track in rear:
+                if track['layer'] >= 10000:
+                    track['layer'] -= 10000
+            fatal['animations']['fatalblood' + motion + '_body'] = rear + RepairMaleJobEffectsTool.read_tracks(
+                archive, fatal_root + 'front_' + front + '.ani', hashes=hashes)
+        fatal['object_tracks'] = dict(
+            foreground=RepairMaleJobEffectsTool.read_tracks(archive, border, hashes=hashes),
+            bleeding=RepairMaleJobEffectsTool.read_tracks(archive, 'common/activestatus/animation/bleeding.ani', hashes=hashes))
+        params = next(v for tag, v in archive.sections(read('skill/swordman/swordman_fatalblood.skl'), 'cp950')
+                      if tag == 'level info')
+        fatal['bleeding'] = dict(chance=params[4], level=params[5], duration_ms=params[6], power=params[7],
+                                 interval_ms=RepairMaleJobEffectsTool.bleed_interval_ms(archive))
+        fatal['evidence'] = 'fatalblood.nut 96~99，第三击命中分支 flag1 前景、flag2 追加判定。血气旺盛开启时取地下城等级 1 出血。'
+        snatch = skill('bloodsnatch')
+        read('sqr/character/swordman/bloodsnatch/ap_bloodsnatch.nut')
+        snatch['attack_objects'] = dict(explosion=attack(233, 10, 8, 100))
+        prefix = fx_root + 'bloodsnatch/bloodsnatch'
+        # boomb_02 的 ALS 已包含 01、00，补在 boomf 前面只播一次。
+        bottom = RepairMaleJobEffectsTool.read_tracks(archive, prefix + 'boomb_02.ani', hashes=hashes)
+        for track in bottom:
+            track['layer'] -= 10000
+        snatch['attack_objects']['explosion']['tracks'][:0] = bottom
+        snatch['animations']['bloodsnatchspin_body'] = RepairMaleJobEffectsTool.read_tracks(
+            archive, 'character/swordman/animation/bloodsnatchspin_body.ani', hashes=hashes)[1:]
+        snatch['object_tracks'] = dict(contact=[t for i in (1, 2) for t in RepairMaleJobEffectsTool.read_tracks(
+            archive, prefix + 'shot%d.ani' % i, layer=9999+i, hashes=hashes)])
+        snatch['evidence'] = 'bloodsnatch.nut 135~140，抓取命中附加 shot1/2，落地 flag1 在身前 100 生成 24370/233。'
+        for node in (fatal, snatch):
+            node.pop('weapon_audio', None)  # 喊声、斩击和爆炸声由身体帧派发。
+        snatch['frame_audio'] = {}  # 抓取喊声在 catch 和 dashcatch 身体帧，冲刺段不重复喊。
+        dust = 'character/swordman/effect/animation/bloodsnatch/bloodsnatchdash_dust.ani'
+        dash = snatch['animations']['bloodsnatchdash_body']
+        dash[:] = [t for t in dash if t['ani'] != dust]
+        dash.extend(RepairMaleJobEffectsTool.read_tracks(archive, dust, layer=-1, hashes=hashes))
+
+        # 23 嗜血和 222 血气分流是两个技能，sacrifice.nut 只对应后者。
+        for slug, width, stages in (
+            ('sacrifice', 18, [('staysacrifice', ['giveblood/givebloodstay', 'giveblood/givebloodblood'])]),
+            ('swordman_sacrifice', 7, [('basic_throw1', ['sacrificecharge1']), ('basic_throw2', ['sacrifice1'])]),
+            ('reckless', 14, [('basic_summon1', []), ('basic_summon2', [])]),
+            ('diehard', 5, [('Stay', []), ('Rest', [])]),
+            ('defaneblood', 3, [('Stay', [])]),
+        ):
+            path = 'skill/swordman/' + slug + '.skl'
+            # 保留首个地下城段，不能让后面的决斗场字段覆盖它。
+            fields = {}
+            for field, values in archive.sections(read(path), 'cp950'):
+                fields.setdefault(field, values)
+            columns, *data = fields['level info']
+            if columns != width or not data or len(data) % width:
+                raise ValueError('狂战士增益等级数据列数异常 ' + path)
+            animations = {}
+            for anim, names in stages:
+                animations[anim] = []
+                for name in names:
+                    ani = 'character/swordman/effect/animation/' + name + '.ani'
+                    animations[anim].extend(RepairMaleJobEffectsTool.read_tracks(archive, ani, hashes=hashes))
+            entry = effects['skills'].setdefault(path, {})
+            entry.pop('weapon_audio', None)
+            entry.update(source={'pvf': path, 'sha256': hashes[path]}, animations=animations,
+                         frame_audio={'staysacrifice': [{'id': 'SM_SACRIFICE_CAST', 'frame': 0}]} if slug == 'sacrifice' else {},
+                         evidence='神迹新生普通地下城 SKL 首段，动作和特效挂点为道场录像工程映射',
+                         buff={'casting_ms': fields.get('casting time', [0])[0], 'static_data': fields['static data'],
+                               'rows': [data[i:i + width] for i in range(0, len(data), width)]})
+            if slug == 'sacrifice':
+                entry['aura_tracks'] = RepairMaleJobEffectsTool.read_tracks(
+                    archive, 'character/swordman/effect/animation/giveblood/bleeding.ani', hashes=hashes)
+            if slug == 'diehard':
+                # 强化死亡抗拒的等级表按主动技能等级索引，第六列是有 TP 时的额外力量。
+                tp = {}
+                for field, values in archive.sections(read('skill/swordman/diehardex.skl'), 'cp950'):
+                    tp.setdefault(field, values)
+                cols, *tp_data = tp['level info']
+                modifiers = tp['special level up']
+                if cols != 6 or len(tp_data) % cols or [modifiers[i:i+3] for i in (0, 4, 8)] != [
+                        [-1, 0, '%'], [0, 0, '+'], [-1, 5, '%']]:
+                    raise ValueError('死亡抗拒强化表变化')
+                entry['buff']['tp'] = dict(heal_pct=modifiers[3], threshold=modifiers[7], strength_pct=modifiers[11],
+                                           strength=tp_data[5::cols], max_level=tp['maximum level'][0])
+                entry['heal_tracks'] = RepairMaleJobEffectsTool.read_tracks(
+                    archive, 'character/swordman/effect/animation/pinchhpregen.ani', hashes=hashes)
+                entry['heal_audio'] = 'DIE_HARD_LOOP'
+                for part in ('glow', 'particle'):
+                    animations['Rest'].extend(RepairMaleJobEffectsTool.read_tracks(
+                        archive, 'common/commoneffect/animation/buffstart' + part + '.ani', hashes=hashes))
+            if slug == 'defaneblood':
+                for script in ('defaneblood/defaneblood', 'defaneblood/ap_defaneblood', 'swordman_common'):
+                    read('sqr/character/swordman/' + script + '.nut')
+                for phase, ani in [('aura_tracks', 'berserk'), ('hit_tracks', 'berserkhit_a')]:
+                    entry[phase] = RepairMaleJobEffectsTool.read_tracks(
+                        archive, 'character/swordman/animation/berserk/' + ani + '.ani', hashes=hashes)
+                entry['evidence'] = 'defaneblood.nut 原地瞬发，不切身体动作；ap_defaneblood.onSetHp 及 swordman_common.createFrontDefaneBlood'
+            if slug == 'reckless':
+                # 道场施放首段已有立绘。berserk/berserk.ani 属于狂气涌动的附加层。
+                entry['cutin'] = RepairMaleJobEffectsTool.read_tracks(
+                    archive, 'etc/ultimateskillani/sword_berserker_neo_buff.ani', layer=-1, hashes=hashes)
+                for anim, stage in [('basic_summon1', 'charge'), ('basic_summon2', 'start')]:
+                    for part in ('glow', 'particle'):
+                        ani = 'common/commoneffect/animation/buff' + stage + part + '.ani'
+                        animations[anim].extend(RepairMaleJobEffectsTool.read_tracks(archive, ani, hashes=hashes))
+            if slug == 'swordman_sacrifice':
+                for script in ('sacrifice/sacrifice', 'appendage/ap_sacrifice'):
+                    read('sqr/character/swordman/' + script + '.nut')
+
+    @staticmethod
+    def tombstone_tracks(archive, hashes):
+        import hashlib
+        root = 'character/swordman/effect/animation/tombstoneswamp/'
+        duration = lambda name: sum(frame['delay'] for frame in RepairMaleJobEffectsTool.read_tracks(archive, name)[0]['frames'])
+        start_end = duration(root + 'groundstart_00.ani')
+        # 技能 247 等级1 level_info[1]，procappend 以对象总龄计时。
+        sections = archive.sections(archive.read('skill/swordman/swordman_tombstoneswamp.skl'), 'cp936')
+        values = next(v for tag, v in sections if tag == 'level info')
+        hold_end = int(values[2])
+        blast_start = hold_end + duration(root + 'groundend_00.ani')
+        blast = 'passiveobject/script_sqr_nut_qq506807329/swordman/animation/tombstoneswamp/explosion_02.ani'
+        blast_end = blast_start + duration(blast)
+        positions = [(0, -60), (-150, 50), (150, 50)]
+        specs = [(root + 'groundstart_00.ani', 0, start_end, (0, 0), False),
+                 (root + 'groundloop_00.ani', start_end, hold_end, (0, 0), True),
+                 (root + 'groundend_00.ani', hold_end, blast_start, (0, 0), False),
+                 (blast, blast_start, blast_end, (0, 0), False),
+                 (root + 'tombstoneenda_01.ani', blast_start, blast_end, (0, 0), False),
+                 (root + 'tombstoneendb_01.ani', blast_start, blast_end, (0, 0), False)]
+        for offset in positions:
+            specs.extend([(root + 'tombstonestart_03.ani', 0, start_end, offset, False),
+                          (root + 'tombstoneloop_02.ani', start_end, blast_start, offset, True),
+                          (root + 'tombstoneendc_00.ani', blast_start, blast_end, offset, False)])
+        result = []
+        for path, start, end, offset, loop in specs:
+            for track in RepairMaleJobEffectsTool.read_tracks(archive, path, start, hashes=hashes):
+                track['world'] = True
+                track['object_space'] = True
+                track['loop'] = loop
+                track['lifetime_ms'] = max(1, end - track['start_ms'])
+                prior = track.get('offset', [0, 0])
+                track['offset'] = [prior[0] + offset[0], prior[1] + offset[1]]
+                result.append(track)
+        for name in ('setstate', 'setcustomdata', 'onendcurrentani', 'procappend'):
+            path = 'sqr/common_object/share_obj/swordman/' + name + '.nut'
+            if path in archive.index:
+                hashes[path] = hashlib.sha256(archive.read(path)).hexdigest()
+        return result
+
+    @staticmethod
+    def controlled_tracks(archive, effects, hashes):
+        """保留控制器已接管的对象契约；数值物理不随图层导入改变。
+
+        蓄力门槛/世界阵体4s为现有工程映射；ALS内部层仍严格按源帧绑定。
+        不再把 circleback/front/create/hold 的名字当成依次播放的整套动画。
+        """
+        root = 'character/swordman/effect/animation/'
+        prefix = 'skill/swordman/'
+        plans = {
+            'chargecrash': {
+                'chargecrashdash': [('chargecrash/dash.ani', 0), ('chargecrash/dustdash.ani', 320)],
+                'chargecrashupper': [('chargecrash/up-slash.ani', 0)],
+                'chargecrashfinish': [('chargecrash/down-slash.ani', 0), ('chargecrash/dustdashlast.ani', 500)]},
+            'grandwave': {'wave': [('grandwave.ani', 0)]},
+            'standalonewave': {
+                'standalonewaveready': [('standalonewave/charge1.ani', 0), ('standalonewave/charge2.ani', 540)],
+                'standalonewavebasic': [('standalonewave/floor.ani', 0), ('standalonewave/slash1.ani', 0), ('standalonewave/slash2.ani', 0)],
+                'standalonewavestrong': [('standalonewave/blast1.ani', 0), ('standalonewave/blast2.ani', 360),
+                                       ('standalonewave/slash1.ani', 0), ('standalonewave/slash2.ani', 0)]},
+        }
+        for slug, bodies in plans.items():
+            node = effects['skills'].get(prefix + slug + '.skl')
+            if node is None:
+                continue
+            for body, names in bodies.items():
+                tracks = []
+                for name, start in names:
+                    tracks.extend(RepairMaleJobEffectsTool.read_tracks(archive, root + name, start, hashes=hashes))
+                for track in tracks:
+                    if track['ani'] in (root + 'grandwave.ani', root + 'standalonewave/blast2.ani'):
+                        track['world'] = True
+                        track['lifetime_ms'] = sum(frame['delay'] for frame in track['frames'])
+                node['animations'][body] = tracks
+            node['controlled_timing_evidence'] = '对象出生/蓄力门槛沿用已接控制器工程映射；层内按源ALS。'
+        node = effects['skills'].get(prefix + 'wavespinarea.skl')
+        if node is not None:
+            tracks = []
+            for name, start, end, loop in [
+                ('circle.ani', 0, 4000, True), ('circleback.ani', 0, 4000, True),
+                ('circlefront.ani', 0, 4000, True), ('create.ani', 0, 640, False),
+                ('hold.ani', 640, 4000, True), ('holddodge.ani', 640, 4000, True),
+                ('holdfloor.ani', 0, 4000, True), ('holdlight.ani', 640, 4000, True),
+            ]:
+                for track in RepairMaleJobEffectsTool.read_tracks(archive, root + 'wavespinarea/' + name, start, hashes=hashes):
+                    track.update(world=True, loop=loop, lifetime_ms=max(1, end - track['start_ms']))
+                    tracks.append(track)
+            node['animations']['wavespinareabomb'] = tracks
+            node['controlled_timing_evidence'] = '工程映射：create起阵640ms、hold维持至控制器4s；非原程序焰珠轨道。'
+        node = effects['skills'].get(prefix + 'frenzy.skl')
+        if node is not None:
+            # Frenzy1..4 是开关开启后的四刀，不能再作为BUFF起手串播。
+            # Throw2使用源姿态/DELAY；起手选择由当前录屏动作指纹核对，状态索引尚非程序取证。
+            casting = []
+            for name in ('cast.ani', 'buff.ani'):
+                casting.extend(RepairMaleJobEffectsTool.read_tracks(archive, root + 'frenzy/' + name, hashes=hashes))
+            node['animations'] = {'basic_throw2': casting}
+            # 四刀由独立导入器按CHR登记；修复BUFF轨道不得清掉已确认的普通攻击。
+            normal_path = os.path.join(PROJ_ROOT, 'main/player/GhostKnight_male/native_frenzy_normal.json')
+            if os.path.isfile(normal_path):
+                with open(normal_path, encoding='utf-8-sig') as normal_file:
+                    normal_data = json.load(normal_file)
+                for stage in normal_data.get('stages', []):
+                    node['animations'][stage['animation']] = stage['tracks']
+            node['effect_mapping'] = 'source_frenzy_buff_cast'
+            node['evidence'] = '源cast/buff ANI；Throw2与2026-12-12录屏10.85..11.35姿态匹配，非原程序状态索引取证。四刀轨道在native_frenzy_normal.json。'
+
+    @staticmethod
+    def run(argv):
+        from pathlib import Path
+        ap = argparse.ArgumentParser(description=RepairMaleJobEffectsTool.__doc__)
+        ap.add_argument('--client-root', required=True)
+        ap.add_argument('--write', action='store_true')
+        args = ap.parse_args(argv)
+        client = Path(args.client_root).resolve()
+        if client != CLIENT_ROOT.resolve():
+            raise ValueError('仅允许当前配置的神迹新生客户端')
+        folder = Path(PROJ_ROOT) / 'main/player/GhostKnight_male'
+        path = folder / 'native_skill_effects.json'
+        effects = json.loads(path.read_text('utf-8-sig'))
+        role = json.loads((folder / 'GhostKnight_male.json').read_text('utf-8-sig'))
+        catalog = json.loads((folder / 'GhostKnight_male_skill_tree.json').read_text('utf-8-sig'))
+        hashes, changed = {}, []
+        archive = ImportChrAttributesTool.Archive(client / 'Script.pvf')
+        try:
+            for key, node in effects['skills'].items():
+                if key in ('skill/swordman/frenzy.skl', 'skill/swordman/wavemark.skl'):
+                    continue # 开启轨道与持久增益分别由下方专项源数据重建，勿先处理旧叠层。
+                owners = catalog.get('skills', {}).get(key, {}).get('professions', [])
+                if not owners or 0 in owners or node.get('effect_mapping') not in ('naming_correspondence', 'source_als_or_parallel_unverified'):
+                    continue
+                # 有身体 ALS 就严格依源绑定；无证据的独立层保持并行，禁止以文件名字典序发明时间。
+                for body, previous in list(node.get('animations', {}).items()):
+                    source = role['anim_clips'].get(body, {}).get('pvf_path', '')
+                    if source + '.als' in archive.index:
+                        node['animations'][body] = RepairMaleJobEffectsTool.read_tracks(archive, source, hashes=hashes)[1:]
+                        continue
+                    roots = [track['ani'] for track in previous if not track.get('binding')]
+                    trees = {name: RepairMaleJobEffectsTool.read_tracks(archive, name, hashes=hashes) for name in dict.fromkeys(roots)}
+                    children = {track['ani'] for tree in trees.values() for track in tree[1:]}
+                    node['animations'][body] = [track for name, tree in trees.items() if name not in children for track in tree]
+                node['effect_mapping'] = 'source_als_or_parallel_unverified'
+                node['evidence'] = '身体ALS按原帧绑定；其余独立根层仅并行工程映射，未证实时序不按文件名推算。'
+                changed.append(key)
+            RepairMaleJobEffectsTool.sword_array(archive, effects['skills']['skill/swordman/hundredsword.skl'], hashes)
+            RepairMaleJobEffectsTool.delayed_slashes(archive, effects, hashes)
+            RepairMaleJobEffectsTool.charge_ex(archive, effects['skills']['skill/swordman/chargecrashex.skl'])
+            key = 'skill/swordman/swordman_tombstoneswamp.skl'
+            effects['skills'][key]['object_tracks'] = RepairMaleJobEffectsTool.tombstone_tracks(archive, hashes)
+            effects['skills'][key]['object_evidence'] = '24370 subtype247 状态10→11→12→13；身体flag1创建；源level1总龄5000ms。'
+            effects['skills'][key]['animations']['tombstoneswamp_body'] = []
+            key = 'skill/swordman/swordman_bloodboom.skl'
+            if key in effects['skills']:
+                body_source = role['anim_clips']['bloodboom']['pvf_path']
+                effects['skills'][key]['animations']['bloodboom'] = (RepairMaleJobEffectsTool.read_tracks(archive, body_source, hashes=hashes)[1:]
+                                                                          if body_source + '.als' in archive.index else [])
+                floor = []
+                for suffix in ('', '2', '3', '4'):
+                    floor.extend(RepairMaleJobEffectsTool.read_tracks(archive, 'character/swordman/effect/animation/bloodboom/finish_bloodboom_finish_floorblood' + suffix + '.ani', hashes=hashes))
+                for track in floor:
+                    track['world'] = True
+                effects['skills'][key]['object_tracks'] = floor
+            RepairMaleJobEffectsTool.controlled_tracks(archive, effects, hashes)
+            RepairMaleJobEffectsTool.repair_audio(effects, role)
+            RepairMaleJobEffectsTool.berserker_objects(archive, effects, hashes)
+            RepairMaleJobEffectsTool.tombstone_objects(archive, effects, hashes)
+            RepairMaleJobEffectsTool.flow_mind(archive, effects['skills'], hashes)
+            RepairMaleJobEffectsTool.swordsoul_tp(archive, effects)
+            RepairMaleJobEffectsTool.backstep_cutter(archive, effects, hashes)
+            RepairMaleJobEffectsTool.meteor_sword(archive, effects)
+            repaired_clips = RepairMaleJobEffectsTool.weapon_combo(archive, effects, role)
+            # fatalblood.nut 在子状态 0 隐藏武器，离开子状态 1 后恢复。
+            for name in ('fatalblood1hit_body', 'fatalblood2hit_body'):
+                repaired_clips[name] = dict(role['anim_clips'][name], hide_weapon=True)
+            weapon_data = json.loads((folder / 'GhostKnight_male_weapon_attack_boxes.json').read_text('utf-8-sig'))
+            from import_ghost_step import build_ghost_step, write_weapon_rows
+            ghost_clips, ghost_rows = build_ghost_step(archive, effects, hashes, weapon_data, globals())
+            from import_zig import build_zig
+            build_zig(archive, effects, hashes, globals())
+            from import_asura import build_asura
+            build_asura(archive, effects, hashes, globals())
+            repaired_clips.update(ghost_clips)
+            repaired_clips['ghostsidewind'] = dict(role['anim_clips']['ghostsidewind'], hit_resets={'3': True})
+            repaired_clips.update(RepairMaleJobEffectsTool.swordsoul_layer_clips(
+                archive, role, weapon_data['weapon_dir'], hashes))
+            effects['source_timeline_repair'] = {'client_root': str(client), 'files_sha256': hashes,
+                                                'skills': changed, 'unverified_mapping': 'source_als_or_parallel_unverified'}
+            # 刻印独立状态数据沿用同一个Archive与预览/写入门禁。
+            from import_wavemark import build_wavemark
+            wavemark_data = build_wavemark(archive, client)
+            wave_node = effects['skills'].get('skill/swordman/wavemark.skl')
+            if wave_node is not None:
+                wave_node['animations'] = {'basic_throw1': [dict(track, object_space=False) for track in wavemark_data['cast_tracks']]}
+                wave_node['effect_mapping'] = 'source_wavemark_cast'
+                wave_node['evidence'] = '仅源cast.ani用于起手；逐印add/remove与常驻状态在native_wavemark.json，绕头摆位为工程映射。'
+        finally:
+            archive.file.close()
+        print('REPAIR MALE JOB EFFECTS skills=', len(changed), 'source_files=', len(hashes), 'write=', args.write)
+        if args.write:
+            role_path = folder / 'GhostKnight_male.json'
+            text = role_path.read_text(encoding='utf-8')
+            for key, clip in repaired_clips.items():
+                text = ImportChrAttributesTool.replace_field(text, ['anim_clips'], key, clip)
+            write_weapon_rows(folder, ghost_rows, ImportChrAttributesTool.replace_field)
+            if text != role_path.read_text(encoding='utf-8'):
+                role_path.write_text(text, encoding='utf-8', newline='\n')
+            path.write_text(json.dumps(effects, ensure_ascii=False, indent=1) + '\n', encoding='utf-8', newline='\n')
+            target = folder / 'native_wavemark.json'
+            output = json.dumps(wavemark_data, ensure_ascii=False, indent=1) + '\n'
+            if not target.exists() or target.read_text(encoding='utf-8') != output:
+                target.write_text(output, encoding='utf-8', newline='\n')
 
 
 class ImportMaleBasicPresentationTool:
@@ -6312,7 +7772,7 @@ class ImportNpcInteractionsTool:
 
 
 class ImportTrainingRoomTool:
-    """86修炼道场场景/行走格/沙包原生数据；只更新数据及同源素材，不覆盖场景摆位。"""
+    """修炼道场场景/行走格/沙包原生数据；只更新数据及同源素材，不覆盖场景摆位。"""
     @staticmethod
     def run(argv):
         from pathlib import Path
@@ -6367,6 +7827,8 @@ class ImportTrainingRoomTool:
             # 当前UI只接用户授权的召唤/清除/资源恢复/清CD，不导统计/属性/其它怪物功能。
             panel_track = track('map/trainingroom/trainingroomback.ani')
             packages = {}; sources = {}; key=(b'puchikon@neople dungeon and fighter '+b'DNF'*100)[:256]
+            cfgpath=project/'config/skill_asset_source.json'
+            floor=json.loads(cfgpath.read_text(encoding='utf-8-sig'))['client_training_floor']
             for pack in (client/'ImagePacks2').iterdir():
                 if not pack.is_file() or pack.suffix.lower()!='.npk': continue
                 with pack.open('rb') as f:
@@ -6380,15 +7842,17 @@ class ImportTrainingRoomTool:
                 choices = sources.get(img,[])
                 # 用户原机截图底部为600px整图；规范包560px版不足一屏。
                 # 只显式选择这一个IMG的宽屏版本，不推断全局NPK覆盖优先级。
-                selected = '!        宽屏黑边.npk' if img == 'sprite/map/chn_pvp/chn_studio/map1_tile.img' else canonical
+                selected = floor['npk'].lower() if img == floor['img'] else canonical
                 chosen = next((v for v in choices if v[0].name.lower()==selected),None)
                 if chosen is None and selected != canonical:
-                    raise RuntimeError('86修炼道场截图对应宽屏地板源缺失：'+selected)
+                    raise RuntimeError('修炼道场截图对应宽屏地板源缺失：'+selected)
                 if chosen is None:
                     if len(choices)!=1: raise RuntimeError('训练素材缺失/来源冲突：'+img+' '+str([v[0].name for v in choices]))
                     chosen=choices[0]
                 pack, off,length=chosen
                 with pack.open('rb') as f: f.seek(off); digest=hashlib.sha256(f.read(length)).hexdigest()
+                if img == floor['img'] and digest != floor['sha256']:
+                    raise RuntimeError('修炼道场地板源变更，请重新核实七帧宽屏尺寸：'+selected)
                 packages[img]={'npk':pack.name,'sha256':digest}
             for tile in tiles:
                 tile.update(npk=packages[tile['img']]['npk'], size=[224,600], opaque=True)
@@ -6406,7 +7870,7 @@ class ImportTrainingRoomTool:
             target=project/'assets/dnf/training/aganzo.ogg';digest=hashlib.sha256(source.read_bytes()).hexdigest()
             if not target.exists(): shutil.copyfile(source,target)
             elif hashlib.sha256(target.read_bytes()).hexdigest()!=digest: raise RuntimeError('项目训练BGM与源不同，未覆盖')
-            cfgpath=project/'config/skill_asset_source.json';text=cfgpath.read_text(encoding='utf-8-sig')
+            text=cfgpath.read_text(encoding='utf-8-sig')
             text=ImportChrAttributesTool.replace_field(text,['npk_roots'],'TrainingRoom','res://assets/dnf/training/npk')
             if cfgpath.read_text(encoding='utf-8-sig')!=text: cfgpath.write_text(text,encoding='utf8',newline='\n')
             result={'schema_version':1,'id':6000,'map_id':18500,'name':'修炼道场',
@@ -6419,7 +7883,7 @@ class ImportTrainingRoomTool:
                             'note':'脚底上界对应600px视口y360（场景y280），下界保留原通行格480；玩家出生Marker和沙包位置/盒由TSCN静态保存，导入不覆盖。'},
               'presentation':{'props_origin':[0,120],
                               'evidence':'用户2026-10-23左右对比截图：人物/摆件下移120px对齐原机；局部显示映射，保留原MAP/ANI坐标与TIL通行格。',
-                              'floor':'显式选86宽屏黑边包600px原始地板，不拉伸560px规范版，不补造地面。'},
+                              'floor':'按 client_training_floor 显式选取600px宽屏地板，不拉伸560px规范版。'},
               'bgm':'res://assets/dnf/training/aganzo.ogg','ui_track':panel_track,
               'dummy':{'id':56923,'name':'沙包','pvf':base+'sandbag.mob','idle':idle,'damage':damage,
                        'attributes':mob,'infinite_hp':True},
@@ -6521,7 +7985,219 @@ class ImportHitFeedbackTool:
         runpy.run_path(str(Path(__file__).with_name('import_hit_feedback.py')))['run'](argv, globals())
 
 
+class DojoTestTool:
+    @staticmethod
+    def run(argv):
+        import runpy
+        from pathlib import Path
+        runpy.run_path(str(Path(__file__).with_name('dojo_test.py')))['run'](argv, globals())
+
+
+class ImportMaleFrenzyNormalTool:
+    """神迹男鬼血之狂暴四段普攻：原CHR/身体/武器盒/双刀轨道。默认预览，--write落盘。"""
+
+    @staticmethod
+    def run(argv):
+        import hashlib
+        import posixpath
+        import shutil
+        from pathlib import Path
+        from import_hit_feedback import read_attack_feedback
+        ap = argparse.ArgumentParser(description=ImportMaleFrenzyNormalTool.__doc__)
+        ap.add_argument('--client-root', required=True)
+        ap.add_argument('--write', action='store_true')
+        args = ap.parse_args(argv)
+        client = Path(args.client_root).resolve()
+        if client != CLIENT_ROOT.resolve():
+            raise ValueError('狂暴普攻只允许当前神迹新生客户端源')
+        folder = Path(PROJ_ROOT) / 'main/player/GhostKnight_male'
+        role_path = folder / 'GhostKnight_male.json'
+        weapon_path = folder / 'GhostKnight_male_weapon_attack_boxes.json'
+        role_text = role_path.read_text(encoding='utf-8-sig')
+        weapon_text = weapon_path.read_text(encoding='utf-8-sig')
+        role = json.loads(role_text)
+        weapons = json.loads(weapon_text)
+        feedback_path = Path(PROJ_ROOT) / 'config/dnf_hit_feedback.json'
+        feedback_text = feedback_path.read_text(encoding='utf-8-sig')
+        feedback_data = json.loads(feedback_text)
+        skill_path = folder / 'GhostKnight_male_skills.json'
+        skill_text = skill_path.read_text(encoding='utf-8-sig')
+        skills = json.loads(skill_text)
+        timeline_path = folder / 'native_skill_effects.json'
+        timeline_text = timeline_path.read_text(encoding='utf-8-sig')
+        archive = ImportChrAttributesTool.Archive(client / 'Script.pvf')
+        hashes, missing, clips = {}, [], {}
+        try:
+            def raw(path):
+                value = archive.read(path)
+                hashes[path] = hashlib.sha256(value).hexdigest()
+                return value
+
+            def parse(path):
+                return ParseAniTool.parse_ani(raw(path))[1]
+
+            def visual(path, layer):
+                frames = parse(path)
+                return {'ani': path, 'start_ms': 0, 'layer': layer,
+                        'frames': [{'img': 'sprite/' + f['path'].lower() if f['path'] not in ('?', '') else '',
+                                    'index': f['param'], 'delay': max(1, f['delay'] or 1),
+                                    'pos': [f['x'], f['y']], 'rate': [f['rx'], f['ry']],
+                                    'rgba': f['rgba'], 'rotation': f['rotation'], 'blend': f['graphic_effect'],
+                                    'flip': f['flip_type'], 'sounds': [f['sound']] if f['sound'] else []}
+                                   for f in frames]}
+
+            chr_path = 'character/swordman/swordman.chr'
+            declarations = archive.sections(raw(chr_path), 'cp950')
+            motions = next(v for k, v in declarations if k == 'etc motion')
+            attack_infos = next(v for k, v in declarations if k == 'etc attack info')
+            wavs = [v for k, v in declarations if k == 'weapon wav']
+            data = {'schema_version': 1, 'client_root': str(client).replace('\\', '/'),
+                    'source_chr': chr_path, 'stages': [],
+                    'weapon_wav': {kind: wavs[index] for kind, index in
+                                   [('ssword', 0), ('katana', 1), ('club', 2), ('hsword', 3), ('beamsword', 5)]},
+                    'limits': ['四段替换由当前录屏双刀姿态与CHR索引57..60交叉核对，未改变已接受三速。',
+                               '身体/武器/双刀ANI无PLAY SOUND；挥击在首个原武器盒帧分派前三A/末段B是工程映射。',
+                               '精确原机四段人声及取消窗未取证；不复制旧普通三刀的喊声或帧窗。',
+                               'under/upper层按对应双刀材质语义作前后层工程映射，原帧数据不改。'],
+                    'missing_sources': missing}
+            model_index = {}
+            for path in archive.index:
+                if path.startswith('equipment/character/swordman/weapon/') and path.endswith('.ani'):
+                    model_index.setdefault((posixpath.basename(posixpath.dirname(path)), posixpath.basename(path)), []).append(path)
+            models = set(weapons.get('weapon_dir', {}))
+            models.update(m for group in weapons.get('normal_collision', {}).get('weapon_item', {}).values() for m in group)
+            for stage in range(1, 5):
+                alias = 'frenzy%d' % stage
+                body_path = posixpath.normpath(posixpath.join('character/swordman', motions[56 + stage])).lower()
+                expected = 'character/swordman/animation/' + alias + '.ani'
+                if body_path != expected:
+                    raise ValueError('CHR狂暴动作索引变动，拒绝按名称套用: ' + body_path)
+                frames = parse(body_path)
+                sequence = [f['param'] for f in frames]
+                clip = role['anim_clips'].get(alias, {}).copy()
+                clip.update(pvf_path=body_path, source_sha256=hashes[body_path], start=min(sequence), count=len(frames),
+                            frames=sequence, delay=[max(1, f['delay'] or 1) for f in frames],
+                            image_pos=[frames[0]['x'], frames[0]['y']], image_pos_frames=[[f['x'], f['y']] for f in frames],
+                            attack_box={str(i): f['attack_box'] for i, f in enumerate(frames)},
+                            damage_box={str(i): f['damage_box'] for i, f in enumerate(frames)},
+                            sounds={str(i): [f['sound']] for i, f in enumerate(frames) if f['sound']})
+                clip['native_normal_collision'] = {'enabled': True, 'source': body_path,
+                    'policy': 'original Frenzy body/weapon boxes; no handwritten fallback; existing contiguous-window ledger'}
+                role_text = ImportChrAttributesTool.replace_field(role_text, ['anim_clips'], alias, clip)
+                clips[alias] = clip
+                windows = {}
+                for model in sorted(models):
+                    candidates = model_index.get((model, alias + '.ani'), [])
+                    if len(candidates) != 1:
+                        missing.append({'animation': alias, 'model': model, 'reason': 'missing_or_ambiguous_weapon_ani', 'candidates': candidates})
+                        continue
+                    source = candidates[0]
+                    original_frames = parse(source)
+                    if [f['param'] for f in original_frames] != sequence:
+                        missing.append({'animation': alias, 'model': model, 'reason': 'body_weapon_frame_sequence_mismatch', 'source': source})
+                        continue
+                    row = {'frames': {str(i): f['attack_box'] for i, f in enumerate(original_frames)},
+                           'pvf_path': source, 'source_sha256': hashes[source],
+                           'source_delays': [f['delay'] for f in original_frames]}
+                    if model not in weapons['weapon_dir']:
+                        weapons['weapon_dir'][model] = {}
+                        weapon_text = ImportChrAttributesTool.replace_field(weapon_text, ['weapon_dir'], model, {})
+                    weapon_text = ImportChrAttributesTool.replace_field(weapon_text, ['weapon_dir', model], alias, row)
+                    windows[model] = [i for i, f in enumerate(original_frames) if f['attack_box']]
+                attack_path = posixpath.normpath(posixpath.join('character/swordman', attack_infos[48 + stage])).lower()
+                if attack_path != 'character/swordman/attackinfo/' + alias + '.atk':
+                    raise ValueError('CHR狂暴ATK索引变动，拒绝猜来源: ' + attack_path)
+                roots = ['character/swordman/effect/animation/frenzy/sword%d-%d.ani' % (stage, layer) for layer in range(1, 5)]
+                tracks = [visual(path, 9999 if i < 2 else 10001) for i, path in enumerate(roots)]
+                data['stages'].append({'animation': alias, 'body_frames': sequence, 'body_source': body_path,
+                    'attack_info': {'source': attack_path, 'sections': archive.sections(raw(attack_path), 'cp950')},
+                    'weapon_active_frames': windows, 'tracks': tracks})
+            frenzy_key = 'skill/swordman/frenzy.skl'
+            # 世界/开启轨道由专项repair维护，本命令只更新普攻四键，保留basic_throw2开启姿态。
+            for stage in data['stages']:
+                timeline_text = ImportChrAttributesTool.replace_field(timeline_text,
+                    ['skills', frenzy_key, 'animations'], stage['animation'], stage['tracks'])
+            # 保留已经与录屏逐帧核对的施法姿态；HP/维护周期仍每次从当前PVF的dungeon段重取。
+            frenzy = skills[frenzy_key].get('native_frenzy', {}).copy()
+            source_skl = 'skill/swordman/frenzy.skl'
+            sections = archive.sections(raw(source_skl), 'cp950')
+            scope, dungeon = '', {}
+            for tag, values in sections:
+                if tag in ('dungeon', 'pvp'):
+                    scope = tag
+                elif tag in ('/dungeon', '/pvp'):
+                    scope = ''
+                elif scope == 'dungeon' and tag in ('static data', 'level info'):
+                    dungeon[tag] = values
+            level_info = dungeon['level info']
+            width = int(level_info[0])
+            row = level_info[1:1 + width]
+            if width != 16 or len(row) != width:
+                raise ValueError('狂暴dungeon等级表列数已变化，拒绝套旧HP列义')
+            native_static = dungeon['static data']
+            previous_source = frenzy.get('source', {}).copy()
+            localization = previous_source.get('localization', {}).copy()
+            locale_path = 'skill/skill.kor.str'
+            locale = raw(locale_path).decode('cp950')
+            label = next((line.split('>', 1)[1] for line in locale.splitlines() if line.startswith('zq3>')), '')
+            if not label or '10' not in label:
+                raise ValueError('当前源缺狂暴等级表列义zq3，拒绝猜HP维护周期')
+            localization.update(path=locale_path, sha256=hashes[locale_path], key='zq3', text=label)
+            switch_path = 'sqr/character/swordman/appendage/ap_swordman_comminterrupt.nut'
+            switch_data = raw(switch_path)
+            if b'STATE_FFRENZY' not in switch_data:
+                raise ValueError('当前源未找到狂暴开关状态，拒绝当普通限时buff')
+            switch = previous_source.get('switch', {}).copy()
+            switch.update(path=switch_path, sha256=hashes[switch_path])
+            previous_source.update(client_root=str(client).replace('\\', '/'), pvf_path=source_skl,
+                sha256=hashes[source_skl], scope='dungeon', level_width=width, level_row=row,
+                static_data=native_static, localization=localization, switch=switch)
+            frenzy.update(hp_on_cast=row[0], hp_maintain=row[1], hp_maintain_interval_ms=native_static[1],
+                          persistent=True, level=1, source=previous_source)
+            skill_text = ImportChrAttributesTool.replace_field(skill_text, [frenzy_key], 'native_frenzy', frenzy)
+            normal = weapons.get('normal_collision', {}).copy()
+            normal['aliases'] = list(dict.fromkeys(normal.get('aliases', []) + list(clips)))
+            weapon_text = ImportChrAttributesTool.replace_field(weapon_text, [], 'normal_collision', normal)
+            data['files_sha256'] = hashes
+            data['pvf_sha256'] = hashlib.sha256((client / 'Script.pvf').read_bytes()).hexdigest()
+            pack_name = 'sprite_character_swordman_effect_frenzy.NPK'
+            source_pack = client / 'ImagePacks2' / pack_name
+            if not source_pack.is_file():
+                raise ValueError('当前源缺狂暴特效包: ' + str(source_pack))
+            data['npk'] = {'file': pack_name, 'sha256': hashlib.sha256(source_pack.read_bytes()).hexdigest()}
+            aliases = feedback_data['roles']['GhostKnight_male'].get('aliases', {}).copy()
+            feedback_hashes = {}
+            for stage in data['stages']:
+                path = stage['attack_info']['source']
+                value = read_attack_feedback(archive, path)
+                feedback_text = ImportChrAttributesTool.replace_field(feedback_text, ['attacks'], path, value)
+                aliases[stage['animation']] = path
+                feedback_hashes[path] = value['source_sha256']
+            feedback_text = ImportChrAttributesTool.replace_field(feedback_text, ['roles', 'GhostKnight_male'], 'aliases', aliases)
+            extension = {'source_client': str(client).replace('\\', '/'), 'source_files_sha256': feedback_hashes,
+                         'policy': '原PVE ATK字段；缺省hitstop和命中声继承当前武器，四段A/B段位为工程映射。'}
+            feedback_text = ImportChrAttributesTool.replace_field(feedback_text, ['extensions'], 'frenzy_normal', extension)
+        finally:
+            archive.file.close()
+        if args.write:
+            for path, text in [(role_path, role_text), (weapon_path, weapon_text), (feedback_path, feedback_text),
+                               (skill_path, skill_text), (timeline_path, timeline_text)]:
+                if path.read_text(encoding='utf-8-sig') != text:
+                    path.write_text(text, encoding='utf-8', newline='\n')
+            target = folder / 'native_frenzy_normal.json'
+            output = json.dumps(data, ensure_ascii=False, indent=1) + '\n'
+            if not target.exists() or target.read_text(encoding='utf-8') != output:
+                target.write_text(output, encoding='utf-8', newline='\n')
+            target_pack = folder / 'npk' / pack_name
+            if not target_pack.exists() or hashlib.sha256(target_pack.read_bytes()).hexdigest() != data['npk']['sha256']:
+                shutil.copy2(source_pack, target_pack)
+        print('MALE FRENZY NORMAL stages=4 weapon_models=%d missing=%d write=%s' % (len(models), len(missing), args.write))
+
+
 SUBCOMMANDS = {
+    "dojo-test": DojoTestTool,
+    "import-male-frenzy-normal": ImportMaleFrenzyNormalTool,
+    "repair-male-job-effects": RepairMaleJobEffectsTool,
     "import-hit-feedback": ImportHitFeedbackTool,
     "import-hit-visuals": ImportHitVisualsTool,
     "import-normal-attacks": ImportNormalAttacksTool,
@@ -6586,6 +8262,8 @@ SUBCOMMANDS = {
 }
 
 EPILOG = """子命令分组与参数速查（来源: tools/dnf/ 20 个 Python 脚本机械合并）:
+  【实机测试】
+    dojo-test E:160 [F:120 ...] [--activate] [--run]   剑魂道场测试，默认只预览，时长单位毫秒
   【提取类】
     import-male-object-collisions --client-root <86目录> [--write]
     import-buff-cast-ui --client-root <86目录> [--write]

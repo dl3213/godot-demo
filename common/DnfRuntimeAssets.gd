@@ -4,7 +4,7 @@ extends RefCounted
 ## 素材「运行时直读」门面：把 NPK/IMG/SoundPacks 直接解成 Godot 资源。
 ##
 ## 配置：`config/skill_asset_source.json`
-##   { "client_root": "...", "npk_source": "project",
+##   { "client_root": "...", "npk_source": "client",
 ##     "default": "runtime", "skills": { "gorecross": { "npk": ["额外包.NPK"] } } }
 ## **2026-10-03 起 runtime 是唯一素材路**：baked 离线 atlas 分支与 F9 强制开关均已删除，
 ## `skills` 条目只剩「额外包 npk」与「限定角色 chars」两层声明含义。
@@ -13,11 +13,10 @@ extends RefCounted
 ## 保证产出的对象契约稳定（fx_coords / 逐帧时长）。
 ##
 ## NPK 位置**由配置 `npk_source` 显式决定（单一事实源，2026-10-02 用户要求）**，两处不再互查：
-##   · "project"（默认）= 只读本工程副本 `res://main/player/{char_dir}/npk/{file}`（自包含；缺失就是缺失）
-##   · "client"           = 只读客户端原目录 `{client_root}/ImagePacks2|SoundPacks/{file}`
+##   · "project" = 只读本工程副本 `res://main/player/{char_dir}/npk/{file}`
+##   · "client"  = 只读客户端原目录 `{client_root}/ImagePacks2|SoundPacks/{file}`
 
 const CONFIG_PATH := "res://config/skill_asset_source.json"
-const DEFAULT_CLIENT_ROOT := "C:/Workspace/game/86幻境/86幻境客户端"
 
 static var _cfg: Dictionary = {}
 static var _cfg_loaded: bool = false
@@ -81,12 +80,13 @@ static func config() -> Dictionary:
 	_cfg_loaded = true
 	# 唯一读取入口（ConfigStore：BOM 剥离 + 解析失败带路径/行号上报）
 	_cfg = ConfigStore.read_dict(CONFIG_PATH)
+	if _cfg.get("npk_source") == "client" and str(_cfg.get("client_root", "")).strip_edges().is_empty():
+		push_warning("素材源已选择 client，但 skill_asset_source.json 未设置 client_root")
 	return _cfg
 
 
 static func client_root() -> String:
-	var r := str(config().get("client_root", ""))
-	return r if not r.is_empty() else DEFAULT_CLIENT_ROOT
+	return str(config().get("client_root", "")).strip_edges()
 
 
 ## 配置 `skills` 条目：用于声明**额外包**（跨包复用素材）与角色限定。
@@ -190,7 +190,8 @@ static func npk_source() -> String:
 
 static func _resolve_npk(char_dir: String, file_name: String, client_subdir: String) -> String:
 	if npk_source() == "client":
-		return "%s/%s/%s" % [client_root(), client_subdir, file_name]
+		var root_dir := client_root()
+		return root_dir.path_join(client_subdir).path_join(file_name) if not root_dir.is_empty() else ""
 	var root := npk_root(char_dir)
 	return "%s/%s" % [root, file_name] if not root.is_empty() else ""
 
@@ -407,15 +408,7 @@ static func img_npk_path(img_path: String, char_dir: String = "") -> String:
 	var npk_name := npk_name_for_img(img_path)
 	if npk_name.is_empty():
 		return ""
-	if npk_source() == "client":
-		var dir_abs := "%s/%s" % [client_root(), IMAGE_PACKS_DIR]
-		var hit := str(_dir_lower(dir_abs).get(npk_name.to_lower(), ""))
-		return "%s/%s" % [dir_abs, hit] if not hit.is_empty() else ""
-	if char_dir.is_empty():
-		return ""
-	var proj := npk_root(char_dir)
-	var hit2 := str(_dir_lower(proj).get(npk_name.to_lower(), ""))
-	return "%s/%s" % [proj, hit2] if not hit2.is_empty() else ""
+	return _extra_pack_path(npk_name, char_dir)
 
 
 ## 任意 IMG 逻辑路径的某帧纹理（runtime 直读的通用入口；缓存）。char_dir 供 npk_source=project 定位副本。
@@ -485,7 +478,10 @@ static func img_packs(char_dir: String = "") -> Array:
 ## 追加包（mod 包）→ 实际 NPK 路径（大小写不敏感；按 npk_source 单一来源，找不到返回 ""）。
 static func _extra_pack_path(pack_name: String, char_dir: String) -> String:
 	if npk_source() == "client":
-		var dir_abs := "%s/%s" % [client_root(), IMAGE_PACKS_DIR]
+		var root_dir := client_root()
+		if root_dir.is_empty():
+			return ""
+		var dir_abs := root_dir.path_join(IMAGE_PACKS_DIR)
 		var hit := str(_dir_lower(dir_abs).get(pack_name.to_lower(), ""))
 		return "%s/%s" % [dir_abs, hit] if not hit.is_empty() else ""
 	if char_dir.is_empty():

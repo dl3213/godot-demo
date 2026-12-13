@@ -151,13 +151,17 @@ func _on_frame_hook() -> void:
 	_refresh_anim_speed()
 
 func move_rate() -> float:
-	return Speed.rate(Speed.effective_raw(float(native_data.fields["move speed"][0]),move_bonus_percent))
+	var slow := float(ailments.active.get("orb_slow_pct", {}).get("power", 0.0)) if is_instance_valid(ailments) else 0.0
+	return Speed.rate(Speed.effective_raw(float(native_data.fields["move speed"][0]),move_bonus_percent)) * (1.0 - slow * 0.01)
 
 func _refresh_anim_speed() -> void:
 	if not is_instance_valid(animated_sprite) or native_data.is_empty(): return
 	var rate := 1.0
 	if animated_sprite.animation in [&"walk",&"run"]: rate = move_rate()
-	elif animated_sprite.animation == &"attack": rate = Speed.rate(float(native_data.fields["attack speed"][0]))
+	elif animated_sprite.animation == &"attack":
+		rate = Speed.rate(float(native_data.fields["attack speed"][0]))
+		rate *= 1.0 - float(ailments.active.get("eye_slow_pct", {}).get("power", 0.0)) * 0.01
+		rate *= 1.0 - float(ailments.active.get("rasa_slow_pct", {}).get("power", 0.0)) * 0.01
 	animated_sprite.speed_scale = rate*_hitstop_scale()
 
 func play_ai_animation(anim: String, restart: bool = false) -> void:
@@ -235,6 +239,9 @@ func choose_wander_point() -> Vector2:
 	return bound_ai_point(_home+delta)
 
 func move_ai_towards(point: Vector2, delta: float) -> void:
+	if ailments.active.has("hold"):
+		velocity = Vector2.ZERO
+		return
 	if delta <= 0.0 or _dead or _hitstop_scale() == 0.0: return
 	var diff := bound_ai_point(point)-global_position
 	var diagonal := absf(diff.x)>1.0 and absf(diff.y)>1.0

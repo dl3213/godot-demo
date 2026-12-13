@@ -75,11 +75,10 @@ func advance(seconds: float, fps: int) -> void:
 func check_upper_cancel(fps: int) -> void:
 	var upper: String = PREFIX + "upperslash.skl"
 	var manager: Node = root.get_node("SkillManager")
-	# 当前上挑工程配置可为零消耗/零冷却；仅测试内存副本覆盖为非零，验证取消不绕门禁。
+	# 即使源数据有冷却，取消普攻后也使用项目统一的零 MP、零冷却。
 	var skills: Dictionary = player._get_skills_json()
 	var original: Dictionary = skills[upper]
 	skills[upper] = original.duplicate(true)
-	skills[upper].mp_cost = 6
 	skills[upper].cooldown = 2.0
 	for hit in range(1, player._get_max_combo() + 1):
 		var attack: int = player._attack_states_of_hit(hit, player._get_max_combo())[0]
@@ -92,28 +91,25 @@ func check_upper_cancel(fps: int) -> void:
 			var frame: int = 0 if phase == 0 else int(count / 2) if phase == 1 else count - 1
 			player.animated_sprite.set_frame_and_progress(frame, 0.3)
 			player.combo_step = hit + 1
-			var mp: float = player.stats.mp
-			var cost: float = player._build_skill_data(upper).mp_cost
+			player.stats.mp = 0.0
 			player.try_cast_skill_key(upper)
 			check(player.current_state == player.State.SkillActive and str(player.animated_sprite.animation) == "Up_Attack", "upper cancels normal hit/phase %s/%s immediately fps=%s" % [hit,phase,fps])
 			check(player.animated_sprite.frame == 0 and player.current_skill_data.skill_id == upper, "cancel starts the actual upper body from frame zero")
 			check(not player.box_painter.attack_active, "upper startup does not retain the cancelled normal attack hitbox")
 			check(player.combo_step == 0 and player.get("_attack_hit") == 0 and is_zero_approx(player.combo_timer), "cancel clears the queued normal combo")
-			check(is_equal_approx(player.stats.mp, mp-cost) and manager.is_on_cooldown(upper), "cancel charges target skill once")
+			check(is_zero_approx(player.stats.mp) and not manager.is_on_cooldown(upper), "zero MP and cooldown on cancel")
 			player.try_cast_skill_key(upper)
-			check(is_equal_approx(player.stats.mp, mp-cost), "upper cannot cancel/restart itself or double charge")
+			check(is_zero_approx(player.stats.mp), "upper recast does not consume MP")
 			advance(2.0, fps)
 			check(player.current_state == player.State.Stay and player.combo_step == 0, "cancelled normal animation never resumes after upper")
-	for denied: String in ["mp", "cooldown", "other_skill"]:
+	for denied: String in ["cooldown", "other_skill"]:
 		reset()
 		player.combo_step = 1
 		player.set("_attack_hit", 1)
 		player.call("_change_state", player.State.Attack1)
 		player.animated_sprite.set_frame_and_progress(0, 0.4)
 		player.combo_step = 2
-		if denied == "mp":
-			player.stats.mp = 0
-		elif denied == "cooldown":
+		if denied == "cooldown":
 			manager.start_cooldown(upper, 20.0)
 		var mp: float = player.stats.mp
 		player.try_cast_skill_key(PREFIX + "khazan.skl" if denied == "other_skill" else upper)
@@ -174,28 +170,19 @@ func check_more_normal_cancels(fps: int) -> void:
 				check(player.combo_step == 0 and player.get("_attack_hit") == 0, slug + " clears buffered normal combo")
 				advance(3.0, fps)
 				check(player.current_state == player.State.Stay and player.combo_step == 0, slug + " never resumes the cancelled normal attack")
-		# 非零MP/CD门禁同样作用于MaleBasicSkills独立施放入口。
-		var skills: Dictionary = player._get_skills_json()
+		# 冷却门禁同样作用于MaleBasicSkills独立施放入口。
 		var key: String = PREFIX + slug + ".skl"
-		var original: Dictionary = skills[key]
-		skills[key] = original.duplicate(true)
-		skills[key].mp_cost = 6
-		for blocked: String in ["mp", "cooldown"]:
-			reset()
-			player.combo_step = 1
-			player.set("_attack_hit", 1)
-			player.call("_change_state", player.State.Attack1)
-			player.combo_step = 2
-			if blocked == "mp":
-				player.stats.mp = 0
-			else:
-				root.get_node("SkillManager").start_cooldown(key, 20.0)
-			var old_mp: float = player.stats.mp
-			player.try_cast_skill_key(key)
-			check(player.current_state == player.State.Attack1 and player.combo_step == 2 and is_equal_approx(player.stats.mp, old_mp), slug + " denied by " + blocked + " preserves attack")
-			var shadow: Node2D = player.get("_normal_attack_afterimage")
-			check(not is_instance_valid(shadow) or not shadow.get("active"), slug + " denied by " + blocked + " creates no afterimage")
-		skills[key] = original
+		reset()
+		player.combo_step = 1
+		player.set("_attack_hit", 1)
+		player.call("_change_state", player.State.Attack1)
+		player.combo_step = 2
+		root.get_node("SkillManager").start_cooldown(key, 20.0)
+		var old_mp: float = player.stats.mp
+		player.try_cast_skill_key(key)
+		check(player.current_state == player.State.Attack1 and player.combo_step == 2 and is_equal_approx(player.stats.mp, old_mp), slug + " denied by cooldown preserves attack")
+		var shadow: Node2D = player.get("_normal_attack_afterimage")
+		check(not is_instance_valid(shadow) or not shadow.get("active"), slug + " denied by cooldown creates no afterimage")
 	reset()
 	player.combo_step = 1
 	player.set("_attack_hit", 1)

@@ -36,16 +36,18 @@ func run() -> void:
 	var before := target.stats.hp
 	player.try_cast_skill_key("skill/swordman/vaneslash.skl")
 	var basic: RefCounted = player.get("_basic_skills")
+	var grab: RefCounted = basic.get("_grab")
 	var captured := false
 	for i in 180:
 		player._hitstop_until_ms = 0
 		player._refresh_anim_speed()
 		player._process(1.0/60)
 		await process_frame
-		if basic.get("_grab_confirmed_real"):
+		if grab.call("is_holding"):
 			captured = true
-			check(basic.get("_grab_target") == target.hurt_box, "Vane selects the real goblin HurtBox")
+			check(grab.get("target") == target.hurt_box and grab.get("moved") == target, "Vane selects the real goblin HurtBox")
 	check(captured, "training goblin triggers actual Vane followup")
+	check(not grab.call("is_holding"), "裂波斩收招后释放目标")
 	check(target.stats.hp < before and target.stats.hp > 0, "target survives the test combo and takes real damage")
 	var original: Goblin = load("res://main/enemy/Goblin/Goblin.tscn").instantiate()
 	root.add_child(original)
@@ -53,5 +55,9 @@ func run() -> void:
 	original.queue_free()
 	room.queue_free()
 	await process_frame
+	var bgm: AudioStreamPlayer2D = root.get_node("AudioManager").bgm_player
+	bgm.stop()
+	bgm.stream = null
+	await create_timer(0.15).timeout
 	print("TRAINING GOBLINS DONE fail=", fails)
 	quit(fails)

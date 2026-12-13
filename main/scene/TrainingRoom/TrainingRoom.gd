@@ -99,7 +99,12 @@ func _process(_delta: float) -> void:
 	_update_camera()
 
 func _update_camera() -> void:
-	$Camera2D.position = Vector2(_player_instance.position.x,220)
+	$Camera2D.position = Vector2(CombatCamera.follow_x(_player_instance),220)
+
+## 技能选点传入世界坐标的角色根。与行走复用同一个脚底偏移和连续投影。
+func constrain_skill_target(start: Vector2, target: Vector2) -> Vector2:
+	var ground := constrain_motion($Actors.to_local(start) + _foot_offset, $Actors.to_local(target) + _foot_offset)
+	return $Actors.to_global(ground - _foot_offset)
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed("ui_switch_character"):

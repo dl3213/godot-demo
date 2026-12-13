@@ -92,12 +92,13 @@ static func skill(player: Node, key: String) -> Dictionary:
 	var lines: Array[String] = []
 	lines.append("主动技能" if active else "被动技能")
 	if active:
-		for pair: Array in [["consume MP", "MP：", 1.0], ["cool time", "冷却时间：", 0.001], ["casting time", "施放时间：", 0.001]]:
-			var values: Array = fields.get(pair[0], [])
-			if not values.is_empty() and (values[0] is float or values[0] is int):
-				var value := float(values[0])*float(pair[2])
-				var shown := String.num(value,2)+"秒" if pair[2] == 0.001 else str(int(value))
-				lines.append(color(str(pair[1])+shown,"#f15f50" if pair[0] == "cool time" else WHITE))
+		var mp_cost: int = int(SkillData.effective_mp_cost(float(entry.get("mp_cost", 0))))
+		lines.append(color("MP：%d" % mp_cost, WHITE))
+		var cooldown := SkillData.effective_cooldown(float(entry.get("cooldown", 0.0)))
+		lines.append(color("冷却时间：%s秒" % String.num(cooldown, 2).trim_suffix(".0"), "#f15f50"))
+		var casting: Array = fields.get("casting time", [])
+		if not casting.is_empty() and (casting[0] is float or casting[0] is int):
+			lines.append(color("施放时间：%s秒" % String.num(float(casting[0]) * 0.001, 2), WHITE))
 	var command_value: Variant = first(fields,"command key explain",entry.get("command", ""))
 	var command := "" if command_value == null else str(command_value)
 	if not command.is_empty():
@@ -117,14 +118,6 @@ static func skill(player: Node, key: String) -> Dictionary:
 	lines.append(color("Lv1原始参数，未计人物修正",DIM))
 	if not bool(player.call("is_skill_available",key)):
 		lines.append(color("尚未接入，暂不可使用",DIM))
-	else:
-		var mp: Variant = entry.get("mp_cost")
-		var cd: Variant = entry.get("cooldown")
-		if mp is float or mp is int or cd is float or cd is int:
-			var current: Array[String] = []
-			if mp is float or mp is int: current.append("MP %d"%int(mp))
-			if cd is float or cd is int: current.append("冷却%s秒"%String.num(float(cd),2))
-			lines.append(color("当前使用："+" / ".join(current),DIM))
 	return {"title":color(escape(name)+" Lv1 [lb]地下城]",GOLD),"body":"\n".join(lines),"icon":null,"kind":"skill"}
 
 static func _properties(record: Dictionary) -> String:

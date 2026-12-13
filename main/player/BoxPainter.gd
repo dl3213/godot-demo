@@ -302,10 +302,24 @@ func damage_boxes(a: String, f: int) -> Array:
 	return _char_box_frames("damage_box", a, f)
 
 
+## 由角色选定当前动作的被动附加盒字段。绘制与命中同取一次并集，不修改共享的动画数据。
+var extra_attack_box_field: String = ""
+## 地下城 TP 扩大指定招式的攻击范围，仍让预览与实际判定读取同一组盒。
+var attack_range_rates: Dictionary = {}
+
 ## 身体攻击盒原始六元组（pvf `[ATTACK BOX]` 原样：`[相对X,相对Y,相对Z,宽,高,深]`）：
 ## 某动画某帧（f < 0 = 全部帧）。数据源 = 角色 JSON 的 `anim_clips[动画].attack_box`
 func attack_boxes_raw(a: String, f: int) -> Array:
-	return _char_box_frames("attack_box", a, f)
+	var boxes := _char_box_frames("attack_box", a, f)
+	var rate := float(attack_range_rates.get(a, 1.0))
+	if not is_equal_approx(rate, 1.0):
+		boxes = boxes.duplicate(true)
+		for box: Array in boxes:
+			for i in box.size():
+				box[i] = float(box[i]) * rate
+	if not extra_attack_box_field.is_empty():
+		return boxes + _char_box_frames(extra_attack_box_field, a, f)
+	return boxes
 
 
 ## 武器盒原始六元组（按 weapon_dir_list() 的目录逐个取，同帧多目录合并返回）
@@ -319,6 +333,16 @@ func weapon_boxes_raw_of(dirs: PackedStringArray, a: String, f: int) -> Array:
 	var d := dirs if not dirs.is_empty() else weapon_dir_list()
 	if d.is_empty():
 		return []
+	# 技能叠层可按攻击窗拆分身体帧。武器按原动作帧取盒，避免重复帧挤偏后续判定。
+	_ensure_char()
+	var clip: Dictionary = _char_data.get("anim_clips", {}).get(a, {})
+	if clip.has("weapon_box_motion"):
+		a = str(clip.weapon_box_motion)
+		if f >= 0:
+			var indices: Array = clip.weapon_box_frames
+			if f >= indices.size():
+				return []
+			f = int(indices[f])
 	_ensure_atk()
 	var wd: Variant = _atk_data.get("weapon_dir")
 	if not (wd is Dictionary):
@@ -367,6 +391,9 @@ func image_pos_delta(a: String) -> Vector2:
 	_ensure_char()
 	var clips: Variant = _char_data.get("anim_clips")
 	if not (clips is Dictionary):
+		return Vector2.ZERO
+	# 化身的 IMG 使用特效画布。其左上角不是身体锚点，攻击盒已经相对角色原点。
+	if (clips as Dictionary).get(a, {}).get("actor_box_origin", false):
 		return Vector2.ZERO
 	return _image_pos_of(clips as Dictionary, a) - _image_pos_of(clips as Dictionary, reference_anim)
 
@@ -613,7 +640,7 @@ func active_attack_rects() -> Array[Rect2]:
 ## ⚠️ 与"画不画"无关：`enabled` / `show_*` 只管绘制，判定形状照常驱动。
 ##   · attack ← **身体攻击盒 ∪ 武器盒**（逐盒；2026-09-13 定稿）；一个盒都没有 → 用 `attack_fallback`；
 ##              形状 `disabled = not attack_active`；无盒无回退 → 全部禁用
-##   · damage ← 受击盒**逐盒**；该帧无数据时不动作（保留旧形状防抖动）
+##   · damage ← 受击盒逐盒。稀疏帧继续继承，逐帧核对过的动作可明确用 [] 关闭受击。
 func sync_shapes() -> void:
 	var st := _frame_state()
 	var a: String = st["anim"]
@@ -627,6 +654,10 @@ func sync_shapes() -> void:
 	var dmg := damage_rects(a, f, facing)
 	if not dmg.is_empty():
 		_drive_shapes("damage", dmg, false)
+	elif _char_data.get("anim_clips", {}).has(a):
+		var clip: Dictionary = _char_data.anim_clips[a]
+		if clip.get("explicit_empty_damage", false) and clip.damage_box.get(str(f)) == []:
+			_drive_shapes("damage", dmg, true)
 
 
 ## 判定区（Area2D）：`<组画布>/<AREA_NAMES[组]>`；没有 → null（该组只画不判定）

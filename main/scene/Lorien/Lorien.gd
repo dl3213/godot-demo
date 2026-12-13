@@ -226,13 +226,18 @@ func _on_character_selected(cid: String) -> void:
 func _process(_delta: float) -> void:
 	if not is_instance_valid(_player) or _transitioning:
 		return
-	var room: Dictionary = _room()
-	var w: float = float(room.get("width", 1600.0))
 	# 行走带（body 中心）与横向边界
-	_player.position = _player.position.clamp(Vector2(20.0, PLAYER_Y_MIN), Vector2(w - 20.0, PLAYER_Y_MAX))
+	_player.position = _clamp_body_position(_player.position)
 	# 相机水平跟随（limit 自动裁剪）
-	_camera.position.x = _player.position.x
+	_camera.position.x = CombatCamera.follow_x(_player)
 	# 四向门触发已事件化：门组件门扇 Trigger body_entered → _on_door_zone_entered（见 _rebuild_door_zones）
+
+func _clamp_body_position(point: Vector2) -> Vector2:
+	var w: float = float(_room().get("width", 1600.0))
+	return point.clamp(Vector2(20.0, PLAYER_Y_MIN), Vector2(w - 20.0, PLAYER_Y_MAX))
+
+func constrain_skill_target(_start: Vector2, target: Vector2) -> Vector2:
+	return _player_container.to_global(_clamp_body_position(_player_container.to_local(target)))
 
 
 ## 格→静态房节点名：同房 key 复用走格级覆盖（CELL_ROOM_OVERRIDE），空串=未静态化

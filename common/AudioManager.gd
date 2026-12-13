@@ -162,6 +162,20 @@ func _on_sfx_play_stream(stream: AudioStream, volume_db: float = 0.0, pan: float
 		_play_voice(&"sfx", stream, volume_db, pan)
 
 
+## 可中途停止的音效使用播放序号，不占用移动循环声，也不误停复用同一声部的新声音。
+func play_scoped_sfx(stream: AudioStream, volume_db: float = 0.0, pan: float = 0.0) -> int:
+	return _play_voice(&"sfx", stream, volume_db, pan, true) if stream else -1
+
+
+func stop_scoped_sfx(serial: int) -> void:
+	if serial < 0:
+		return
+	for slot: Dictionary in _poly_pan_slots.get(&"sfx", []):
+		if slot.id == serial:
+			slot.player.stop()
+			return
+
+
 func _on_voice_play_stream(stream: AudioStream, volume_db: float = 0.0, pan: float = 0.0) -> void:
 	if stream:
 		_play_voice(&"voice", stream, volume_db, pan)
@@ -173,7 +187,7 @@ func _on_sfx_loop_start(path: String, volume_db: float = 0.0, pan: float = 0.0) 
 	if stream:
 		var loop_stream := stream.duplicate() as AudioStream
 		_enable_loop(loop_stream)
-		_loop_sfx_id = _play_voice(&"sfx", loop_stream, volume_db, pan)
+		_loop_sfx_id = _play_voice(&"sfx", loop_stream, volume_db, pan, true)
 
 
 func _on_sfx_loop_stop() -> void:
@@ -186,7 +200,7 @@ func _on_sfx_loop_start_stream(stream: AudioStream, volume_db: float = 0.0, pan:
 	if stream:
 		var loop_stream := stream.duplicate() as AudioStream
 		_enable_loop(loop_stream)
-		_loop_sfx_id = _play_voice(&"sfx", loop_stream, volume_db, pan)
+		_loop_sfx_id = _play_voice(&"sfx", loop_stream, volume_db, pan, true)
 
 
 func _on_bus_volume(bus: String, volume_db: float) -> void:
@@ -299,18 +313,25 @@ func _enable_loop(stream: AudioStream) -> void:
 	else:
 		push_warning("不支持循环的音频类型：%s" % stream.get_class())
 
-## 在有界播放器池播放一个声部，返回递增 id（-1 为声部已满）。
-func _play_voice(channel: StringName, stream: AudioStream, volume_db: float, pan: float) -> int:
+## 剑舞刀风长约 1246ms，连斩间隔约 74ms。满池时复用最早的一次性声部，
+## 保留新一刀的起音。循环、蓄力和 NPC 对话由各自的播放序号控制，不能抢占。
+func _play_voice(channel: StringName, stream: AudioStream, volume_db: float, pan: float, reserved: bool = false) -> int:
 	var player := sfx_player if channel == &"sfx" else voice_player
 	var slots: Array = _poly_pan_slots.get(channel, [])
 	var slot: Dictionary = {}
+	var oldest: Dictionary = {}
 	for candidate: Dictionary in slots:
 		if not candidate.player.playing:
 			slot = candidate
 			break
-	if slot.is_empty():
-		if slots.size() >= MAX_POLYPHONY:
+		if not candidate.reserved and (oldest.is_empty() or candidate.id < oldest.id):
+			oldest = candidate
+	if slot.is_empty() and slots.size() >= MAX_POLYPHONY:
+		if oldest.is_empty():
 			return -1
+		slot = oldest
+		slot.player.stop()
+	if slot.is_empty():
 		var bus_name := StringName("DNF_%s_%s_%s" % [get_instance_id(), player.name, slots.size()])
 		AudioServer.add_bus()
 		var bus_index := AudioServer.bus_count - 1
@@ -324,6 +345,7 @@ func _play_voice(channel: StringName, stream: AudioStream, volume_db: float, pan
 		slot = {"id": -1, "bus": bus_name, "panner": panner, "player": voice, "volume": volume_db}
 		slots.append(slot)
 		_poly_pan_slots[channel] = slots
+	slot.reserved = reserved
 	slot.event_pan = pan
 	(slot.panner as AudioEffectPanner).pan = clampf(pan + (sfx_pan if channel == &"sfx" else voice_pan), -1.0, 1.0)
 	AudioServer.set_bus_send(AudioServer.get_bus_index(slot.bus), player.bus)
@@ -338,7 +360,7 @@ func _play_voice(channel: StringName, stream: AudioStream, volume_db: float, pan
 
 func _on_npc_voice_play_stream(stream: AudioStream, volume_db: float, pan: float) -> void:
 	_on_npc_voice_stop()
-	_npc_voice_id = _play_voice(&"voice", stream, volume_db, pan)
+	_npc_voice_id = _play_voice(&"voice", stream, volume_db, pan, true)
 
 
 func _on_npc_voice_stop() -> void:
@@ -361,11 +383,7 @@ func _exit_tree() -> void:
 
 
 func _stop_loop_sfx() -> void:
-	if _loop_sfx_id < 0:
-		return
-	for slot: Dictionary in _poly_pan_slots.get(&"sfx", []):
-		if slot.id == _loop_sfx_id:
-			slot.player.stop()
+	stop_scoped_sfx(_loop_sfx_id)
 	_loop_sfx_id = -1
 
 

@@ -8,6 +8,8 @@ var path: String = ""
 var persistence_enabled: bool = false
 var growtype: int = 0
 var profiles: Dictionary = {}
+## 与快捷栏分开存，旧档缺字段时各职业均从转职外观开始。
+var awakening_stages: Dictionary = {}
 
 func setup(role: String, override_path: String = "") -> void:
 	persistence_enabled = not OS.get_cmdline_args().has("--script") or not override_path.is_empty()
@@ -18,6 +20,8 @@ func setup(role: String, override_path: String = "") -> void:
 	var value: Variant = saved.get("profiles", {})
 	profiles = value.duplicate(true) if value is Dictionary else {}
 	growtype = int(saved.get("growtype", 0))
+	var stages: Variant = saved.get("awakening_stages", {})
+	awakening_stages = stages.duplicate() if stages is Dictionary else {}
 
 func get_profile(index: int, defaults: Dictionary) -> Dictionary:
 	var value: Variant = profiles.get(str(index), defaults)
@@ -31,5 +35,17 @@ func get_profile(index: int, defaults: Dictionary) -> Dictionary:
 func store(index: int, hotbar: Dictionary) -> void:
 	growtype = index
 	profiles[str(index)] = hotbar.duplicate()
+	_save()
+
+func set_awakening_stage(stage: int) -> void:
+	if growtype <= 0 or stage < 0 or stage > 2:
+		return
+	awakening_stages[str(growtype)] = stage
+	_save()
+
+func _save() -> void:
 	if persistence_enabled:
-		ConfigStore.write_json(path, {"version": 1, "growtype": growtype, "profiles": profiles})
+		var data := {"version": 1, "growtype": growtype, "profiles": profiles}
+		if not awakening_stages.is_empty():
+			data.awakening_stages = awakening_stages
+		ConfigStore.write_json(path, data)

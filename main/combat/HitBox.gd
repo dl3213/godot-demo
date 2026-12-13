@@ -21,6 +21,8 @@ var _segment_key: String = ""
 var _segment_targets: Dictionary = {}
 ## 身体用实时provider；独立弹/对象用生成时快照，避免换装后串上下文。
 var feedback_provider: Callable
+## 只在命中通过门禁后计算当前目标的倍率，不写回同一攻击段共享的 damage。
+var target_multiplier: Callable
 var feedback_snapshot: Dictionary = {}
 var last_hit_feedback: Dictionary = {}
 
@@ -35,7 +37,22 @@ func set_attack_segment(active: bool, key: String) -> void:
 	_segment_active = active
 	if active and key != _segment_key:
 		_segment_key = key
-		_segment_targets.clear()
+		# 已离体的剑气仍需保留上一段的命中记录。
+		_segment_targets = {}
+
+
+## 仅供同一攻击拆成身体与飞行判定时使用。任何一方开始下一段即自动分离。
+func share_current_segment(other: HitBox) -> void:
+	if segment_ledger and _segment_active and other.segment_ledger and other._segment_active:
+		_segment_targets = other._segment_targets
+
+
+## 持续攻击帧进入下一次多段判定。沿用当前形状，不能把上一轮目标直接算作命中。
+func sample_next_pulse() -> void:
+	if not segment_ledger or not _segment_active:
+		return
+	_segment_targets = {}
+	sample_attack_segment()
 
 
 func accept_segment_hit(target: Node, ignore_guard: bool = false) -> bool:

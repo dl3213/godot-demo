@@ -100,7 +100,7 @@ func _collect_audio_events(value: Variant, result: Dictionary) -> void:
 func supports(skill_key: String) -> bool:
 	return skill_key == PREFIX+"gorecross.skl" or bool(player._get_skills_json().get(skill_key, {}).get("native_basic_presentation", false))
 
-func begin(skill: SkillData) -> bool:
+func begin(skill: SkillData, mastery_level: int = 0) -> bool:
 	if skill == null or not supports(skill.skill_id):
 		return false
 	if active:
@@ -144,6 +144,17 @@ func begin(skill: SkillData) -> bool:
 	_events.clear()
 	player.velocity = Vector2.ZERO
 	_enter_skill_active(skill)
+	# 仅扩展本次施放的队列，保持基础技能定义为三段。后两刀仍须逐次追加。
+	var extension: Dictionary = runtime.get("mastery_chain", {})
+	if not extension.is_empty():
+		if int(player.config.get("passive_levels", {}).get(extension.tp, 0)) > 0:
+			# TP 为一次性 +2，PVF 的 5/7 段表在终结动作之前重复前两次普通斩击。
+			player._skill_anim_queue.insert(2, player._skill_anim_queue[0])
+			player._skill_anim_queue.insert(3, player._skill_anim_queue[1])
+		if mastery_level >= int(extension.level) and player._get_weapon_type() in extension.weapons:
+			for animation: String in extension.animations:
+				player._skill_anim_queue.append(animation)
+		player._skill_anim_total = player._skill_anim_queue.size()
 	hold_action = ""
 	for action: String in player.get_hotbar():
 		if player.get_hotbar()[action] == key and Input.is_action_pressed(action):
@@ -172,6 +183,9 @@ func _profession_allowed(professions: Array) -> bool:
 	return false
 
 func process(delta: float) -> bool:
+	# 被抓对象被释放后 is_holding() 已经为假，仍须在下一次伤害采样前退出抓取阶段。
+	if active and stage == 1 and str(runtime.get("handler", "")) == "grab" and _grab.target_dead():
+		finish()
 	# 独立对象离开施法动作后继续播放；切场景随宿主销毁。
 	var grab_done := false
 	for i in range(_objects.size() - 1, -1, -1):
@@ -190,8 +204,6 @@ func process(delta: float) -> bool:
 				object.node.queue_free()
 			_objects.remove_at(i)
 	if grab_done and active and str(runtime.get("handler","")) == "grab": finish()
-	if active and _grab.is_holding() and _grab.target_dead():
-		finish()
 	if not active:
 		# X第一击仍为原始前冲/跳攻，追加X才进入连突刺/空中连斩。
 		if Input.is_action_just_pressed("attack") and player.current_state == player.State.Dash:
@@ -363,7 +375,7 @@ func frame_changed() -> void:
 
 func _try_chain_transition() -> bool:
 	var frames: Array = runtime.get("chain_frames", [])
-	if not active or not queued or stage >= frames.size() or player.animated_sprite.frame < int(frames[stage]):
+	if not active or not queued or stage + 1 >= player._skill_anim_total or stage >= frames.size() or player.animated_sprite.frame < int(frames[stage]):
 		return false
 	stage += 1
 	_play_stage()
@@ -477,7 +489,7 @@ func confirm_grab(target: Node) -> void:
 func request_grab(target: Node) -> void:
 	if not active or str(runtime.get("handler","")) != "grab" or stage != 0 or is_instance_valid(_grab.pending):
 		return
-	_grab.request(target, _cast_revision)
+	_grab.request(target, _cast_revision, confirm_grab)
 
 func _start_grab_followup() -> void:
 	if not active or str(runtime.handler) != "grab" or stage != 0:
@@ -542,6 +554,17 @@ func _update_hop_visual() -> void:
 	player.animated_sprite.position.y = -player.jump_z
 	if is_instance_valid(player.visual_root):
 		player.visual_root.position.y = -player.jump_z
+
+func consume_khazan() -> bool:
+	for i in range(_objects.size() - 1, -1, -1):
+		var item := _objects[i]
+		if item.get("tag") != "khazan" or not is_instance_valid(item.node) or item.node.is_queued_for_deletion():
+			continue
+		item.node.hide()
+		item.node.queue_free()
+		_objects.remove_at(i)
+		return true
+	return false
 
 func _spawn_khazan() -> void:
 	var data: Dictionary = definition.get("objects", {})
@@ -614,6 +637,11 @@ func _spawn_collision_object(kind: String, visual_tracks: Array, point: Vector2 
 	if not data.get("professions",[]).is_empty() and not _profession_allowed(data.professions): return
 	if kind == "wave" and player.growtype_index != 4:
 		data.merge(data.get("variants",{}).get("0",{}),true)
+	if kind == "vane" and data.control.has("tp"):
+		# 仅改变本次裂波旋转的采样次数。持续时间、抓取起手与终结击保持独立。
+		var tp: Dictionary = data.control.tp
+		var learned := int(player.config.get("passive_levels", {}).get(tp.skill, 0))
+		data.control.hit_count = int(data.control.hit_count) + clampi(learned, 0, int(tp.max_level)) * int(tp.hits_per_level)
 	if point == Vector2.INF: point = player.global_position
 	var renderer := Renderer.new()
 	player._effect_root.add_child(renderer)

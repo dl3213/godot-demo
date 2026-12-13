@@ -1,5 +1,5 @@
 @tool
-class_name GhostKnight_female extends BasePlayerCharacter
+class_name GhostKnight_female extends "res://main/player/DnfJobCharacter.gd"
 
 ## 来源标记：本角色出自哪条素材链（DNF 原版 = "dnf"；MUGEN 侧角色为 "mugen"）
 @export var from: String = "dnf"
@@ -93,23 +93,10 @@ func _change_state(state: State) -> void:
 		_basic_skills.finish(false)
 	super._change_state(state)
 
-## 名称使用已校正的运行职业映射；86原始CHR末位仍为“鬼剑士”，不能当刃影显示名。
-func _refresh_name_tag() -> void:
-	var tag := get_node_or_null("NameTag") as Label
-	if tag == null:
-		return
-	var names: Array = _get_growtype_names()
-	if names.is_empty():
-		return
-	var idx: int = clampi(growtype_index, 0, names.size() - 1)
-	tag.text = String(names[idx])
-
-## 转职切换：基类重建指令表后，刷新头顶名字为新职业名
 func set_growtype(idx: int) -> void:
 	if _basic_skills != null:
 		_basic_skills.finish()
 	super.set_growtype(idx)
-	_refresh_name_tag()
 
 
 ## 女鬼帝国剑术按当前装备筛选身体动画变体，避免把短剑/太刀/钝器/巨剑整套连播。

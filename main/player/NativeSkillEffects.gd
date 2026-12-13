@@ -6,12 +6,14 @@ var elapsed_ms: float = 0.0
 var _cache: Dictionary = {}
 var _clock_speed: float = 1.0
 var _audio: Array[Dictionary] = []
+var _audio_sequence: int = 0
 var _origins: Dictionary = {}
 var _skill_id: String = ""
 var _rear_root: Node2D
 ## 独立出生的剑气/法阵使用自己的时钟，不继承施法者后来切换的动作速度和顿帧。
 var follow_owner_clock: bool = true
 const MAX_TEXTURES: int = 512
+const WATERLINE := preload("res://main/player/SkillWaterline.gdshader")
 
 ## 角色初始化时预解码并创建纹理；施放中的新对象复用同一个有界缓存。
 func use_texture_cache(cache: Dictionary) -> void:
@@ -57,7 +59,7 @@ func play_tracks(owner_player: Node2D, definitions: Array, append: bool = false,
 	_skill_id = skill.skill_id if skill != null else ""
 	_clock_speed = float(player.get("_anim_speed_normal"))
 	for event: Dictionary in audio:
-		_audio.append({"id": event.id, "time_ms": float(event.time_ms) + elapsed_ms, "played": false})
+		_schedule_audio(str(event.id), float(event.time_ms) + elapsed_ms)
 	# ALS的负优先级表示角色后侧，不是整个场景的负z；否则下层刀光会被地板盖掉。
 	if not is_instance_valid(_rear_root):
 		_rear_root = Node2D.new()
@@ -85,9 +87,12 @@ func play_tracks(owner_player: Node2D, definitions: Array, append: bool = false,
 		var timed: Dictionary = definition.duplicate()
 		timed.start_ms = float(definition.get("start_ms", 0.0)) + elapsed_ms
 		var sound_time: float = float(timed.start_ms)
+		var lifetime_ms: float = float(timed.get("lifetime_ms", 0.0))
 		for frame: Dictionary in timed.get("frames", []):
+			if lifetime_ms > 0.0 and sound_time >= float(timed.start_ms) + lifetime_ms:
+				break
 			for id: String in frame.get("sounds", []):
-				_audio.append({"id": id, "time_ms": sound_time, "played": false})
+				_schedule_audio(id, sound_time, str(timed.get("ani", "")))
 			sound_time += maxf(1.0, float(frame.get("delay", 0.0)))
 		if timed.has("motion_start_ms"):
 			timed.motion_start_ms = float(timed.motion_start_ms) + elapsed_ms
@@ -96,27 +101,39 @@ func play_tracks(owner_player: Node2D, definitions: Array, append: bool = false,
 	rear_sprites.sort_custom(func(a: Node, b: Node) -> bool: return int(a.get_meta("native_layer")) < int(b.get_meta("native_layer")))
 	for i in rear_sprites.size():
 		_rear_root.move_child(rear_sprites[i], i)
+	_audio.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+		return a.sequence < b.sequence if a.time_ms == b.time_ms else a.time_ms < b.time_ms)
 	set_process(not tracks.is_empty() or not _audio.is_empty())
 	update_at(elapsed_ms)
+
+func _schedule_audio(id: String, time_ms: float, animation_path: String = "") -> void:
+	_audio.append({"id": id, "time_ms": time_ms, "played": false, "animation_path": animation_path,
+		"sequence": _audio_sequence})
+	_audio_sequence += 1
 
 func stop() -> void:
 	set_process(false)
 	for track: Dictionary in tracks:
-		var sprite: Sprite2D = track.sprite
-		sprite.get_parent().remove_child(sprite)
-		sprite.queue_free()
+		_retire_sprite(track.sprite)
 	tracks.clear()
 	_audio.clear()
+	_audio_sequence = 0
 	_origins.clear()
 
 func remove_animation_tracks(paths: Array[String]) -> void:
-	# 独立飞行对象接管尾迹时，只移走对应层；其他轨道和声音时钟保持连续。
+	# 轨道分离后，后续帧音由接管对象派发，保留与该轨道无关的声音。
 	for i in range(tracks.size()-1,-1,-1):
 		if str(tracks[i].definition.get("ani", "")) in paths:
-			var sprite: Sprite2D = tracks[i].sprite
-			sprite.get_parent().remove_child(sprite)
-			sprite.queue_free()
+			_retire_sprite(tracks[i].sprite)
 			tracks.remove_at(i)
+	for i in range(_audio.size() - 1, -1, -1):
+		if not _audio[i].played and str(_audio[i].animation_path) in paths:
+			_audio.remove_at(i)
+
+func _retire_sprite(sprite: Variant) -> void:
+	if is_instance_valid(sprite):
+		sprite.hide()
+		sprite.queue_free()
 
 func _exit_tree() -> void:
 	if is_instance_valid(_rear_root):
@@ -147,7 +164,9 @@ func update_at(time_ms: float) -> void:
 				player.call("_emit_skill_audio_id", str(event.id))
 	for track: Dictionary in tracks:
 		var k: Vector2 = track.anchor
-		var sprite: Sprite2D = track.sprite
+		var sprite: Variant = track.sprite
+		if not is_instance_valid(sprite) or sprite.is_queued_for_deletion():
+			continue
 		var definition: Dictionary = track.definition
 		var tick: float = time_ms - float(definition.get("start_ms", 0.0))
 		var frames: Array = definition.get("frames", [])
@@ -194,7 +213,26 @@ func update_at(time_ms: float) -> void:
 		var xy: Array = definition.get("anchor_override", frame.get("pos", [0, 0]))
 		var rate_data: Array = frame.get("rate", [1.0, 1.0])
 		var rate: Vector2 = Vector2(float(rate_data[0]), float(rate_data[1]))
-		var center: Vector2 = (Vector2(float(xy[0]), float(xy[1])) + Vector2(data.crop) + texture.get_size() * 0.5 - k) * rate
+		var rgba: Array = frame.get("rgba", [255, 255, 255, 255])
+		var rotation_angle := float(frame.get("rotation", 0))
+		var pos := Vector2(float(xy[0]), float(xy[1]))
+		var interpolate := bool(frame.get("interpolate", false))
+		# 暴风式地阵是同一张图的两个控制点，按相邻帧的缩放和颜色过渡。
+		if (interpolate or definition.get("interpolate_tint_scale", false)) and index + 1 < frames.size():
+			var next: Dictionary = frames[index + 1]
+			var weight := clampf(1.0 + tick / maxf(1.0, float(frame.delay)), 0.0, 1.0)
+			if interpolate:
+				pos = pos.lerp(Vector2(next.pos[0], next.pos[1]), weight)
+				rotation_angle = lerp_angle(rotation_angle, float(next.rotation), weight)
+			rate = rate.lerp(Vector2(next.rate[0], next.rate[1]), weight)
+			rgba = rgba.duplicate()
+			for channel in 4:
+				rgba[channel] = lerpf(float(rgba[channel]), float(next.rgba[channel]), weight)
+		var center: Vector2 = (pos + Vector2(data.crop) + texture.get_size() * 0.5 - k) * rate
+		if definition.get("rotate_about_origin", false):
+			# 怖拉修四片共用地面原点。只转纹理自身会让上下颚在破水时分开。
+			rotation_angle = -rotation_angle
+			center = center.rotated(rotation_angle)
 		var offset_data: Array = definition.get("offset", [0, 0])
 		center += Vector2(float(offset_data[0]), float(offset_data[1]))
 		if str(definition.get("attachment", "")) == "buff_head":
@@ -221,8 +259,7 @@ func update_at(time_ms: float) -> void:
 		sprite.position = Vector2(-center.x if flip_h else center.x, center.y)
 		if track.has("origin"):
 			sprite.global_position = Vector2(track.origin) + sprite.position
-		sprite.rotation = float(frame.get("rotation", 0)) * (-1.0 if flip_h else 1.0)
-		var rgba: Array = frame.get("rgba", [255, 255, 255, 255])
+		sprite.rotation = rotation_angle * (-1.0 if flip_h else 1.0)
 		var alpha: float = float(rgba[3])
 		var curve: Array = definition.get("alpha_curve", [])
 		if not curve.is_empty():
@@ -237,7 +274,15 @@ func update_at(time_ms: float) -> void:
 					break
 			alpha *= value / 255.0
 		sprite.modulate = Color(float(rgba[0]) / 255.0, float(rgba[1]) / 255.0, float(rgba[2]) / 255.0, alpha / 255.0)
-		if blend == 2:
+		if definition.has("clip_ground_y"):
+			if sprite.material == null:
+				var water := ShaderMaterial.new()
+				water.shader = WATERLINE
+				sprite.material = water
+			var transform_2d: Transform2D = sprite.transform
+			sprite.material.set_shader_parameter("local_y", Vector3(transform_2d.x.y, transform_2d.y.y,
+				transform_2d.origin.y - float(definition.clip_ground_y)))
+		elif blend == 2:
 			if sprite.material == null:
 				var material: CanvasItemMaterial = CanvasItemMaterial.new()
 				material.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD

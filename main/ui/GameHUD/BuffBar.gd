@@ -54,7 +54,7 @@ func _refresh() -> void:
 			item = _make_entry(str(entry.get("icon_skill_key", "")))
 			_entries[id] = item
 		if is_instance_valid(item.label):
-			item.label.text = "%d" % ceili(float(entry.left_ms) / 1000.0)
+			item.label.text = "∞" if bool(entry.get("persistent", false)) else "%d" % ceili(float(entry.left_ms) / 1000.0)
 	for id: String in _entries.keys():
 		if not seen.has(id):
 			var entry: Dictionary = _entries[id]

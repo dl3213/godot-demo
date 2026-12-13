@@ -24,6 +24,12 @@ func _run() -> void:
 	await _audio_mix()
 	for char: String in CHARS:
 		await _character(char)
+	# 末次帧音可能仍在混音线程中，先停各声部再退出，避免播放实例滞留。
+	for slots: Array in audio._poly_pan_slots.values():
+		for slot: Dictionary in slots:
+			slot.player.stop()
+	audio_events.clear()
+	await _wait_for_mixer(70)
 	print("COMBAT FOUNDATION DONE fail=", fails)
 	quit(0 if fails == 0 else 1)
 
@@ -75,10 +81,23 @@ func _audio_mix() -> void:
 	_check(stream.loop_mode == AudioStreamWAV.LOOP_DISABLED, "循环播放不修改缓存原始音频")
 	# 同时播放左右声部时不得互相改 pan，池达到上限后不继续创建总线。
 	for i in 14:
-		audio._play_voice(&"sfx", stream, 0.0, -1.0 if i % 2 == 0 else 1.0)
+		var serial: int = audio._play_voice(&"sfx", stream, 0.0, -1.0 if i % 2 == 0 else 1.0)
+		_check(serial > 0, "满池后仍应播出最新一刀")
 	var slots: Array = audio._poly_pan_slots.get(&"sfx", [])
 	_check(slots.size() == audio.MAX_POLYPHONY, "sfx 声部池上限12")
 	_check((slots[0].panner as AudioEffectPanner).pan == -1.0 and (slots[1].panner as AudioEffectPanner).pan == 1.0, "声部 pan 相互独立")
+	for slot: Dictionary in slots:
+		slot.player.stop()
+	audio._on_sfx_loop_start_stream(stream)
+	var charge: int = audio.play_scoped_sfx(stream)
+	var last: int = -1
+	for i in 48:
+		last = audio._play_voice(&"sfx", stream, 0.0, 0.0)
+	_check(audio.is_loop_sfx_playing() and slots[1].id == charge and slots[1].player.playing, "连斩不抢占循环和蓄力声")
+	_check(last > charge and slots.size() == audio.MAX_POLYPHONY, "连斩复用已有声部")
+	audio.stop_scoped_sfx(charge)
+	audio._on_sfx_loop_stop()
+	_check(not slots[1].player.playing and not audio.is_loop_sfx_playing(), "受保护声部正常停止")
 	for slot: Dictionary in slots:
 		slot.player.stop()
 	stream.loop_mode = AudioStreamWAV.LOOP_DISABLED
@@ -86,12 +105,18 @@ func _audio_mix() -> void:
 	# 此时声部总线仍指向此捕获总线；留到 AudioManager 出树统一释放。
 	print("AUDIO PASS")
 
+## --fixed-fps 只加速游戏时钟。混音线程按真实时间产出采样，不能用游戏秒数控制采集。
+func _wait_for_mixer(ms: int) -> void:
+	var until := Time.get_ticks_msec() + ms
+	while Time.get_ticks_msec() < until:
+		await process_frame
+
 func _measure(stream: AudioStream, volume: float, pan: float) -> Vector2:
-	await create_timer(0.07).timeout
+	await _wait_for_mixer(70)
 	capture.clear_buffer()
 	var id: int = audio._play_voice(&"sfx", stream, volume, pan)
 	_check(id >= 0, "声部申请成功")
-	await create_timer(0.18).timeout
+	await _wait_for_mixer(180)
 	var data := capture.get_buffer(capture.get_frames_available())
 	var power := Vector2.ZERO
 	for frame: Vector2 in data:
@@ -247,22 +272,29 @@ func _frame_audio(player: Node, char: String) -> void:
 	player._try_cast_skill(player._build_skill_data(key))
 	player.animated_sprite.pause()
 	_check(player.current_skill_data != null, char + " 技能真实施放")
-	_check(audio_events.size() == (1 if frame == 0 else 0), char + " 首帧事件/无抢播旧施放音")
+	# 女鬼剑格挡由技能轨道第0帧 SW_GUARD 喊声和身体第1帧 GUARD_SWD 效果声组成。
+	var guard := char == "GhostKnight_female"
+	var per_cast := 2 if guard else 1
+	_check(audio_events.size() == (1 if guard or frame == 0 else 0), char + " 首帧事件/无抢播旧施放音")
 	player.animated_sprite.frame = frame
 	player._on_animated_frame_changed()
 	player._on_animated_frame_changed()
-	_check(audio_events.size() == 1, char + " 指定帧只播一次")
+	_check(audio_events.size() == per_cast, char + " 指定帧只播一次")
 	var channel := "voice" if char == "Gunner_female" else "sfx"
-	_check(not audio_events.is_empty() and audio_events[0][0] == channel, char + " 喊声/效果音正确通道")
+	_check(audio_events.size() == per_cast and audio_events.back()[0] == channel and
+		(not guard or audio_events[0][0] == "voice"), char + " 喊声/效果音正确通道")
 	player._play_animation(player.State.SkillActive)
 	player.animated_sprite.pause()
 	player.animated_sprite.frame = frame
 	player._on_animated_frame_changed()
-	_check(audio_events.size() == 2, char + " 重播同动画可再次触发")
+	_check(audio_events.size() == 2 * per_cast, char + " 重播同动画可再次触发")
+	if guard:
+		_check(audio_events.size() == 4 and audio_events[2][0] == "voice" and audio_events[3][0] == "sfx",
+			"格挡重播时人声和效果音顺序不变")
 	player._change_state(player.State.Stay)
 	player.animated_sprite.animation = slug
 	player.animated_sprite.frame = frame
 	player._on_animated_frame_changed()
-	_check(audio_events.size() == 2, char + " 打断后不补播技能音")
+	_check(audio_events.size() == 2 * per_cast, char + " 打断后不补播技能音")
 	if char == "GhostKnight_male": player.set_growtype(old_grow)
 	print("FRAME AUDIO PASS ", char)

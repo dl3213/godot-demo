@@ -32,6 +32,7 @@ var _last_growtype := -1
 
 func _ready() -> void:
 	for i in 3: get_node("Tabs/Tab%d" % i).pressed.connect(_switch_tab.bind(i))
+	$Tabs/Awakening.pressed.connect(_cycle_awakening)
 	$TitleBar.gui_input.connect(_on_titlebar_gui)
 	$TitleBar/Close.pressed.connect(_close)
 	visibility_changed.connect(_on_visibility_changed)
@@ -82,10 +83,19 @@ func refresh() -> void:
 	_refresh_vitals()
 	_refresh_equipment()
 
+func _cycle_awakening() -> void:
+	if is_instance_valid(_player) and _player.has_method("cycle_awakening"):
+		_player.call("cycle_awakening")
+		_refresh_identity()
+
 func _refresh_identity() -> void:
 	var names: Array = _player.call("_get_growtype_names")
 	_last_growtype = int(_player.get("growtype_index"))
 	var job := str(names[clampi(_last_growtype,0,names.size()-1)]) if not names.is_empty() else ""
+	$Tabs/Awakening.visible = _last_growtype > 0 and _player.has_method("cycle_awakening")
+	if $Tabs/Awakening.visible:
+		job = _player.call("get_job_display_name")
+		$Tabs/Awakening.text = ["转职", "一觉", "二觉"][int(_player.get("awakening_stage"))] + " · F6"
 	$Character/Identity/Name.text = str(names[0]) if not names.is_empty() else str(_player.get("character_id"))
 	$Character/Identity/Job.text = "[" + job + "]"
 	$Proficiency/Job.text = job

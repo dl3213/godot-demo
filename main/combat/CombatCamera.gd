@@ -6,7 +6,13 @@ var duration_ms := 0.0
 var elapsed_ms := 0.0
 var applied := Vector2.ZERO
 
-static func request(actor: Node, event: String) -> CombatCamera:
+## 以技能指定的焦点替换副本水平跟随点，场景相机仍负责边界与平滑。
+static func follow_x(actor: Node2D) -> float:
+	if actor.has_method("skill_camera_offset_x"):
+		return actor.position.x + float(actor.call("skill_camera_offset_x"))
+	return actor.position.x
+
+static func request(actor: Node, event: String, animation_ms: float = -1.0) -> CombatCamera:
 	var value: Dictionary = CombatImpact.data().get("camera_events", {}).get(event, {})
 	if value.is_empty() or not is_instance_valid(actor) or not actor.is_inside_tree(): return null
 	var current := actor.get_viewport().get_camera_2d()
@@ -18,7 +24,7 @@ static func request(actor: Node, event: String) -> CombatCamera:
 		current.add_child(controller)
 		controller.camera = current
 		controller.process_priority = 200
-	controller.begin(int(value.amplitude),float(value.duration_ms))
+	controller.begin(int(value.amplitude), animation_ms if animation_ms >= 0.0 else float(value.duration_ms))
 	return controller
 
 func begin(amount: int, milliseconds: float) -> void:

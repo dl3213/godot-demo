@@ -81,6 +81,37 @@ func spawn_skill_object(definitions: Array, point: Vector2, facing: float = 1.0)
 	object.call("setup", player, definitions, point, facing)
 	return object
 
+func _new_stage_tint(node_name: String) -> Polygon2D:
+	var overlay := Polygon2D.new()
+	overlay.name = node_name
+	overlay.top_level = true
+	overlay.z_as_relative = false
+	overlay.z_index = -1
+	player.add_child(overlay)
+	var screen: Rect2 = player.get_viewport_rect().grow(32.0)
+	overlay.polygon = PackedVector2Array([screen.position, Vector2(screen.end.x, screen.position.y),
+		screen.end, Vector2(screen.position.x, screen.end.y)])
+	return overlay
+
+func _attach_status(hurt: HurtBox, tracks: Array, kind: String) -> Node2D:
+	var actor := hurt.get_parent() as BaseEnemy
+	var top := 0.0
+	for child: Node in hurt.get_children():
+		if child is CollisionShape2D and not child.disabled and child.shape != null:
+			var bounds: Rect2 = (actor.global_transform.affine_inverse() * child.global_transform) * child.shape.get_rect()
+			top = minf(top, bounds.position.y)
+	var effect := spawn_skill_object(tracks, actor.global_position, 1.0)
+	if is_instance_valid(effect):
+		effect.reparent(actor, false)
+		effect.top_level = false
+		# 工程映射：束缚跟随脚底，出血和感电对准受击区域中部。
+		effect.position = Vector2(0, top * 0.5)
+		if kind == "stun":
+			effect.position.y = top - 12.0
+		elif kind == "hold":
+			effect.position.y = 0.0
+	return effect
+
 ## 预热：只解每个技能**首段身体动画**的轨道（首次施放不现场解 IMG），并按共享缓存的剩余额度截断。
 func prewarm_first_segments(timeline_path: String, skill_keys: Array, cap: int = 160) -> void:
 	if not is_instance_valid(player._native_effect_player):

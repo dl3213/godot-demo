@@ -86,6 +86,10 @@ def run(argv, api):
                       'Gunner up/down/jump flags bridge the existing source OBJ/PTL aim branches; bowgun uses a 2D target anchor/flight rotation, not native full XYZ attachment',
                       'Hopsmash initial landing shake only; later native animation timer phases pending exact clock integration']}
         path = project/'config/combat_impact.json'
+        # 本导入器只负责崩山击。保留由职业技能脚本和 ANI 标记独立核对的震屏事件。
+        if path.exists():
+            existing = json.loads(path.read_text('utf-8-sig')).get('camera_events', {})
+            data['camera_events'] = {**existing, **data['camera_events']}
         cfg_path = project/'config/skill_asset_source.json'
         cfg_text = cfg_path.read_text('utf-8-sig')
         cfg_text = api['ImportChrAttributesTool'].replace_field(cfg_text,['npk_roots'],'HitFX','res://assets/dnf/combat/npk')

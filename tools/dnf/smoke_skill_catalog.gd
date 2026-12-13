@@ -99,6 +99,63 @@ func mouse_left(point: Vector2, down: bool) -> void:
 	Input.parse_input_event(event)
 	await process_frame
 
+func check_awakening(player: Node, role: String) -> void:
+	var names := [[], ["剑魂", "剑圣", "剑神"], ["鬼泣", "弑魂", "黑暗君主"],
+		["狂战士", "狱血魔神", "帝血弑天"], ["阿修罗", "大暗黑天", "天帝"]]
+	var base_preset := "鬼剑士"
+	var effects := [[0, 0, 2, 0, 0], [0, 0, 2, 0, 0], [0, 4, 3, 0, 0]]
+	var layers := [[0, 1, 0, 2, 1], [0, 1, 0, 2, 1], [0, 2, 0, 4, 2]]
+	if role == "GhostKnight_female":
+		base_preset = "女鬼剑"
+		names = [[], ["驭剑士", "剑宗", "剑皇"], ["流浪武士", "剑豪", "剑帝"],
+			["契魔者", "剑魔", "弑神者"], ["暗殿骑士", "暗帝", "裁决女神"], ["刃影", "斩夜", "夜皇"]]
+		effects = [[0, 1, 1, 2, 2, 0], [0, 1, 1, 2, 2, 0], [0, 1, 2, 3, 2, 0]]
+		layers = [[0, 0, 0, 0, 0, 2], [0, 0, 0, 0, 0, 2], [0, 0, 0, 0, 0, 2]]
+	elif role == "Gunner_female":
+		base_preset = "枪手"
+		names = [[], ["漫游枪手", "沾血蔷薇", "绯红玫瑰"], ["枪炮师", "重炮掌控者", "风暴骑兵"],
+			["机械师", "机械之心", "机械之灵"], ["弹药专家", "战争女神", "芙蕾雅"]]
+		effects = [[0, 0, 0, 4, 0], [0, 0, 0, 4, 0], [0, 0, 0, 4, 0]]
+		layers = [[0, 2, 3, 0, 3], [0, 4, 3, 0, 3], [0, 4, 3, 0, 3]]
+	var info: Control = player.get("_userinfo_ui")
+	var button: Button = info.get_node("Tabs/Awakening")
+	var weapon: Dictionary = player._equipment_config.get("weapon", {})
+	var personal: Dictionary = player._equipment_config.duplicate(true)
+	var presets: Dictionary = player.get_equipment_presets()
+	for index in range(1, names.size()):
+		player.set_growtype(index)
+		check(button.visible and player.awakening_stage == 0, "转职初始阶段")
+		var hotbar: Dictionary = player.get_hotbar().duplicate()
+		for stage in 3:
+			if stage > 0:
+				button.pressed.emit()
+			var title: String = names[index][stage]
+			var preset: String = title if stage > 0 else base_preset
+			check(player.get_equipment_preset_error(preset).is_empty(), title + " 预设图层齐全")
+			for part: String in ["skin", "cap", "hair", "face", "neck", "coat", "pants", "belt", "shoes"]:
+				var id := str(presets[preset].get(part, ""))
+				check(str(player._equipment_config.get(part, {}).get("id", "")) == id, title + " 时装 " + part)
+				if not id.is_empty():
+					check(player._equip_layer_textures.has(part), title + " 已加载 " + part)
+			check(player._equipment_for_save() == personal, title + " 自动套装不污染个人穿戴")
+			check(player.get_node("NameTag").text == title and info.get_node("Character/Identity/Job").text == "[" + title + "]", title + " 名字同步")
+			check(player.get_hotbar() == hotbar and player._equipment_config.get("weapon", {}) == weapon, title + " 不改快捷栏或武器")
+			var tracks: int = player._job_effects.tracks.size() if is_instance_valid(player._job_effects) else 0
+			check(tracks == effects[stage][index], title + " 独立动画轨")
+			check(player._equip_layer_sprites.get("growtype", {}).size() == layers[stage][index], title + " 随身体层")
+			if role == "GhostKnight_female" and index == 5:
+				for layer: String in ["keeper_c", "keeper_d"]:
+					var frames: Dictionary = player._equip_layer_textures.get("growtype", {}).get(layer, {})
+					check(not frames.is_empty(), title + " 刃影职业层 " + layer)
+		player.set_growtype(0)
+		check(player._equipment_config == personal, "恢复个人穿戴")
+		check(not button.visible and player.awakening_stage == 0 and not player._equipment_config.has("growtype"), "未转职清理外观")
+		player.set_growtype(index)
+		check(player.awakening_stage == 2, "职业单独记忆觉醒")
+		player.cycle_awakening()
+		check(player.awakening_stage == 0, "二觉切回转职")
+	player.set_growtype(0)
+
 func run() -> void:
 	DirAccess.make_dir_recursive_absolute("res://.tmp/skill_catalog")
 	root.size = Vector2i(1119, 600)
@@ -125,6 +182,7 @@ func run() -> void:
 		var implemented: Array[String] = []
 		var skills: Dictionary = player.call("_get_skills_json")
 		var native: Dictionary = player.get_native_skill_catalog()
+		check_awakening(player, role)
 		if role == "GhostKnight_male":
 			check(player._get_growtype_names() == ["鬼剑士","剑魂","鬼泣","狂战士","阿修罗"], "male exposes only base and four professions")
 			player.set_growtype(5)
@@ -143,7 +201,11 @@ func run() -> void:
 		for key: String in skills:
 			if player.is_skill_implemented(key):
 				implemented.append(key)
-		check(implemented.size() == {"GhostKnight_male":23,"GhostKnight_female":18,"Gunner_female":23}[role], role + " actual connected skill count")
+		check(implemented.size() == {"GhostKnight_male":93,"GhostKnight_female":18,"Gunner_female":23}[role], role + " actual connected skill count " + str(implemented.size()))
+		if role == "GhostKnight_male":
+			check("skill/swordman/backstepcutter.skl" in implemented, "剑魂后跳斩进入可用技能目录")
+			for slug: String in ["sacrifice", "swordman_sacrifice", "reckless", "diehard", "defaneblood"]:
+				check("skill/swordman/" + slug + ".skl" in implemented, "狂战士增益已接入 " + slug)
 		for job in player._get_growtype_names().size():
 			player.set_growtype(job)
 			window.open()
@@ -300,8 +362,11 @@ func run() -> void:
 		ConfigStore.write_json(save_path, {})
 		saved.setup(role, save_path)
 		saved.store(1, player.get_hotbar())
+		saved.set_awakening_stage(2)
+		saved.store(1, player.get_hotbar())
 		var reloaded := Loadout.new()
 		reloaded.setup(role, save_path)
+		check(int(reloaded.awakening_stages.get("1", 0)) == 2, "重启保留二觉，不被快捷栏保存覆盖")
 		check(reloaded.growtype == 1 and reloaded.get_profile(1, {}) == player.get_hotbar(), "restart loadout roundtrip")
 		var other := Loadout.new()
 		other.setup("another_role")
