@@ -1276,8 +1276,27 @@ func _boxes_span(anim: String, frame: int) -> Vector2:
 	return _body_box_rect(anim, frame).size
 
 
-## 创建角色调试节点（F3 切换显示）：展示状态机当前/上一状态、连击、冲刺、
-## 跳跃、资源与动画帧，并记录最近状态切换历史。测试用，正式版可移除。
+## 调试面板共用布局和 F3 开关，具体角色提供实际状态和动画时钟。
+func debug_state_name() -> String:
+	if current_state == State.SkillActive and is_instance_valid(current_skill_data):
+		return str(current_skill_data.animation_name)
+	return _state_name(current_state)
+
+
+func debug_animation_name() -> String:
+	return str(animated_sprite.animation) if is_instance_valid(animated_sprite) else "-"
+
+
+func debug_animation_frame() -> int:
+	return animated_sprite.frame if is_instance_valid(animated_sprite) else -1
+
+
+## 仅切换画布，保留攻击许可、物理形状和命中。
+func set_debug_boxes_visible(value: bool) -> void:
+	if box_painter != null:
+		box_painter.visible = value
+
+
 func _create_debug_node() -> void:
 	if is_instance_valid(debug_node):
 		return

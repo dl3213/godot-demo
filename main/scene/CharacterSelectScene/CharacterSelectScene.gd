@@ -8,6 +8,7 @@
 extends Control
 
 
+const TownScenes := preload("res://common/TownScenes.gd")
 const CHAR_CONFIG_PATH := "res://main/scene/CharacterSelectScene/selectable_characters.json"
 
 # 游戏开始按钮四态贴图路径（118x47, selectcharacter 帧 64-67）
@@ -74,11 +75,19 @@ func _build_icon_buttons() -> void:
 		btn.toggle_mode = true
 		btn.button_group = group
 		btn.focus_mode = Control.FOCUS_NONE
-		btn.custom_minimum_size = Vector2(60, 60)
+		btn.custom_minimum_size = Vector2(60, 54)
+		btn.tooltip_text = str(data.name)
+		btn.ignore_texture_size = true
+		btn.stretch_mode = TextureButton.STRETCH_KEEP_ASPECT_CENTERED
 
 		var tex_normal := _load_tex(data.get("icon", ""))
 		var tex_hover := _load_tex(data.get("icon_hover", ""))
 		var tex_pressed := _load_tex(data.get("icon_selected", ""))
+
+		if data.id == PlayerFactory.THE_SON and data.available:
+			tex_normal = PlayerFactory.preview_icon(data)
+			tex_hover = tex_normal
+			tex_pressed = tex_normal
 
 		# 无图标素材的角色（KOF 5 角色暂缺）：生成边框占位贴图
 		if tex_normal == null:
@@ -177,6 +186,10 @@ func _on_start_pressed() -> void:
 	var target_scene: String = data.get("target_scene", "")
 	var scene_path: String = data.get("scene", "")
 
+	if _selected_id == PlayerFactory.THE_SON and not PlayerFactory.world_assets_ready(_selected_id):
+		_start_btn.disabled = true
+		return
+
 	if target_scene.is_empty() and scene_path.is_empty():
 		push_warning("角色 %s 未配置目标场景" % _selected_id)
 		return
@@ -226,8 +239,11 @@ func _switch_by_scene_id(scene_id: String) -> void:
 	log.info("CharacterSelect: 切换到场景 [{}]，角色 [{}]", scene_id, _selected_id)
 
 	if scene_id == "serias_room":
-		var room := preload("res://common/TownScenes.gd").instantiate("res://main/scene/SeriasRoom/SharedSeriasRoom.tscn",1,1,true)
+		var room := TownScenes.instantiate(TownScenes.ROOM_PATH,1,1,true)
 		SceneManager.goto(room, scene_id)
+	elif scene_id == "elvengard":
+		# 太子使用艾尔文防线室外出生点。
+		SceneManager.goto(TownScenes.instantiate(TownScenes.path_for(1, 0)), scene_id)
 	else:
 		# 占位兜底（selectable_characters 全指向 serias_room，此分支当前不可达）
 		var placeholder := _build_placeholder(scene_id)
@@ -271,7 +287,13 @@ func _start_bgm() -> void:
 
 func _load_characters() -> void:
 	# 唯一读取入口（ConfigStore：BOM 剥离 + 解析失败带路径/行号上报）
-	_characters = ConfigStore.read_dict(CHAR_CONFIG_PATH).get("characters", [])
+	var config := ConfigStore.read_dict(CHAR_CONFIG_PATH)
+	_characters = config.get("characters", [])
+	for entry: Dictionary in _characters:
+		if not PlayerFactory.world_assets_ready(entry.id):
+			entry.available = false
+			entry.name = str(entry.name) + " · 缺少本地素材"
+			entry.icon = ""
 
 
 # ═══════════════════════════════════════════════════════════════

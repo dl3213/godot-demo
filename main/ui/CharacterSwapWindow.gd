@@ -1,19 +1,19 @@
 extends CanvasLayer
 ## 角色切换弹窗（2026-10-05）
-## 用途：在**城镇/地下城场景内**按 ` 键弹出，选择 DNF 可玩角色 → 原地替换当前玩家
+## 用途：在**城镇/地下城场景内**按 ` 键弹出，选择正式角色 → 原地替换当前玩家
 ##       （场景状态不变：不切场景、保留怪/门/相机/位置）。
 ## 与 CharacterSelectScene 的区别：CSS 是开局全屏创建角色并切场景；本窗是运行时原地换人。
-## 数据源：main/scene/CharacterSelectScene/selectable_characters.json（只列可玩进游戏的 DNF 三角色 = target_scene="serias_room"；
-##       MUGEN 角色不是 BasePlayerCharacter，不能换入城镇/副本，故过滤掉）。
+## 和开局选角共用名单。城镇额外接受展示角色，副本与道场只列可战斗角色。
 ## 视觉：复用 CSS 子包素材（图标三态 + 全身立绘），风格与创建角色界面一致。
 ## 暂停：open 时挂起场景树（自身 process_mode=WHEN_PAUSED 存活），close/选中后恢复。
 
 signal character_selected(cid: String)
 
-const CHAR_CONFIG_PATH := "res://main/scene/CharacterSelectScene/selectable_characters.json"
+const CHAR_CONFIG_PATH := PlayerFactory.ROSTER
+const TownArrival := preload("res://common/TownArrival.gd")
 const ASSET_DIR := "res://main/scene/CharacterSelectScene/assets/"
 
-## 只保留可玩 DNF 角色（target_scene 非空 = 能进游戏世界）
+## 可战斗角色经共享房间进入游戏世界。
 const PLAYABLE_TARGET_SCENE := "serias_room"
 
 const BUBBLE_SIZE := Vector2(520, 360)
@@ -144,16 +144,22 @@ func _build_icon_buttons() -> void:
 		btn.button_group = group
 		btn.focus_mode = Control.FOCUS_NONE
 		btn.custom_minimum_size = ICON_SIZE
+		btn.ignore_texture_size = true
+		btn.stretch_mode = TextureButton.STRETCH_KEEP_ASPECT_CENTERED
+		btn.tooltip_text = str(data.name)
 
 		var tex_normal := _load_tex(str(data.get("icon", "")))
+		if cid == PlayerFactory.THE_SON:
+			tex_normal = PlayerFactory.preview_icon(data)
 		var tex_hover := _load_tex(str(data.get("icon_hover", "")))
 		var tex_pressed := _load_tex(str(data.get("icon_selected", "")))
 		if tex_normal == null:
 			tex_normal = _placeholder_tex(PH_BORDER_NORMAL)
+			tex_pressed = _placeholder_tex(PH_BORDER_SELECTED)
 		if tex_hover == null:
 			tex_hover = tex_normal
 		if tex_pressed == null:
-			tex_pressed = _placeholder_tex(PH_BORDER_SELECTED)
+			tex_pressed = tex_normal
 		btn.texture_normal = tex_normal
 		btn.texture_hover = tex_hover
 		btn.texture_pressed = tex_pressed
@@ -188,8 +194,11 @@ func _select(cid: String) -> void:
 func _load_characters() -> void:
 	var all: Array = ConfigStore.read_dict(CHAR_CONFIG_PATH).get("characters", [])
 	_characters = []
-	for d in all:
-		if str(d.get("target_scene", "")) == PLAYABLE_TARGET_SCENE:
+	var in_town := not TownArrival.describe(get_parent()).is_empty()
+	for d: Dictionary in all:
+		# 太子目前只有城镇动作，地下城和道场仅列出战斗角色。
+		var allowed: bool = in_town if d.id == PlayerFactory.THE_SON else d.get("target_scene", "") == PLAYABLE_TARGET_SCENE
+		if allowed and d.get("available", false) and PlayerFactory.world_assets_ready(str(d.id)):
 			_characters.append(d)
 
 
@@ -209,6 +218,8 @@ func _first_cid() -> String:
 
 
 static func _load_tex(path: String) -> Texture2D:
+	if not path.is_empty() and ResourceLoader.exists(path, "Texture2D"):
+		return load(path) as Texture2D
 	if path.is_empty() or not FileAccess.file_exists(path):
 		return null
 	var img := Image.new()

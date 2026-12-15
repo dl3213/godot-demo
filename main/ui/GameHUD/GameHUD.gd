@@ -178,7 +178,8 @@ func _refresh_values() -> void:
 func _set_value(label: Label, value: float, max_value: float) -> void:
 	if label == null:
 		return
-	label.text = "%d/%d" % [roundi(value), roundi(max_value)]
+	# 城镇展示角色尚无战斗属性，不把空值显示为耗尽的资源池。
+	label.text = "%d/%d" % [roundi(value), roundi(max_value)] if max_value > 0.0 else "—"
 
 
 func _process(_delta: float) -> void:

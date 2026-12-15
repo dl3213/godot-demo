@@ -1,0 +1,230 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://main/player/TheSon/TheSon.gd" id="1"]
+[ext_resource type="Script" path="res://main/player/CharacterDebug.gd" id="2"]
+[ext_resource type="Script" path="res://main/player/BoxPainter.gd" id="3"]
+[ext_resource type="Script" path="res://main/player/BoxGroup.gd" id="4"]
+[ext_resource type="Script" path="res://main/combat/HitBox.gd" id="5"]
+[ext_resource type="Script" path="res://main/player/TheSon/BloodlineMagazine.gd" id="6"]
+[ext_resource type="Script" path="res://main/player/TheSon/ReloadDrops.gd" id="7"]
+[ext_resource type="Script" path="res://main/player/TheSon/WeaponSwitch.gd" id="8"]
+
+[sub_resource type="RectangleShape2D" id="feet"]
+size = Vector2(30, 14)
+
+[sub_resource type="ButtonGroup" id="weapons"]
+resource_local_to_scene = true
+
+[sub_resource type="StyleBoxFlat" id="normal"]
+bg_color = Color(0.075, 0.06, 0.09, 0.94)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.5, 0.4, 0.29, 1)
+corner_radius_top_left = 3
+corner_radius_top_right = 3
+corner_radius_bottom_right = 3
+corner_radius_bottom_left = 3
+
+[sub_resource type="StyleBoxFlat" id="selected"]
+bg_color = Color(0.30, 0.17, 0.065, 0.98)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 2
+border_color = Color(1, 0.74, 0.29, 1)
+corner_radius_top_left = 3
+corner_radius_top_right = 3
+corner_radius_bottom_right = 3
+corner_radius_bottom_left = 3
+
+[sub_resource type="Theme" id="weapon_theme"]
+Button/colors/font_color = Color(0.88, 0.84, 0.77, 1)
+Button/colors/font_hover_color = Color(1, 0.85, 0.47, 1)
+Button/colors/font_pressed_color = Color(1, 0.89, 0.48, 1)
+Button/font_sizes/font_size = 14
+Button/styles/normal = SubResource("normal")
+Button/styles/hover = SubResource("normal")
+Button/styles/pressed = SubResource("selected")
+Button/styles/hover_pressed = SubResource("selected")
+
+[node name="TheSon" type="CharacterBody2D"]
+motion_mode = 1
+collision_layer = 0
+collision_mask = 0
+script = ExtResource("1")
+
+[node name="BodyShape" type="CollisionShape2D" parent="."]
+visible = false
+z_index = 300
+shape = SubResource("feet")
+debug_color = Color(0.09, 0.92, 1, 0.55)
+
+[node name="Shadow" type="Polygon2D" parent="."]
+color = Color(0.016, 0.031, 0.071, 0.55)
+polygon = PackedVector2Array(-34, 0, -30, -3, -18, -5, 0, -6, 18, -5, 30, -3, 34, 0, 30, 3, 18, 5, 0, 6, -18, 5, -30, 3)
+
+[node name="Body" type="AnimatedSprite2D" parent="."]
+texture_filter = 1
+centered = false
+offset = Vector2(-32, -106)
+
+[node name="RearArm" type="Sprite2D" parent="Body"]
+show_behind_parent = true
+centered = false
+
+[node name="Stride" type="AnimatedSprite2D" parent="Body"]
+process_priority = -1
+visible = false
+centered = false
+
+[node name="FrontArm" type="Sprite2D" parent="Body"]
+centered = false
+
+[node name="MuzzleFlash" type="Sprite2D" parent="Body"]
+visible = false
+centered = false
+
+[node name="ReloadDrops" type="Node2D" parent="."]
+visible = false
+script = ExtResource("7")
+
+[node name="WeaponSwitch" type="AnimatedSprite2D" parent="."]
+visible = false
+texture_filter = 1
+centered = false
+offset = Vector2(-56, -106)
+script = ExtResource("8")
+
+[node name="Pose" type="Sprite2D" parent="WeaponSwitch"]
+show_behind_parent = true
+centered = false
+
+[node name="BoxPainter" type="Node2D" parent="."]
+visible = false
+z_index = 300
+script = ExtResource("3")
+character_json = "res://main/player/TheSon/TheSon.json"
+follow_sprite = NodePath("../Body")
+use_image_pos_delta = false
+show_damage_boxes = false
+show_weapon_boxes = false
+
+[node name="AttackBoxes" type="Node2D" parent="BoxPainter"]
+script = ExtResource("4")
+
+[node name="HitArea" type="Area2D" parent="BoxPainter/AttackBoxes"]
+visible = false
+collision_layer = 0
+collision_mask = 0
+script = ExtResource("5")
+
+[node name="WeaponBoxes" type="Node2D" parent="BoxPainter"]
+script = ExtResource("4")
+
+[node name="DamageBoxes" type="Node2D" parent="BoxPainter"]
+script = ExtResource("4")
+
+[node name="DebugInfo" type="Label" parent="."]
+visible = false
+z_index = 200
+offset_left = -300.0
+offset_top = -30.0
+offset_right = -45.0
+offset_bottom = 30.0
+mouse_filter = 2
+script = ExtResource("2")
+
+[node name="NameTag" type="Label" parent="."]
+z_index = 210
+offset_left = -80.0
+offset_top = -132.0
+offset_right = 80.0
+offset_bottom = -110.0
+mouse_filter = 2
+theme_override_colors/font_color = Color(1, 0.92, 0.6, 1)
+theme_override_colors/font_outline_color = Color(0, 0, 0, 0.9)
+theme_override_constants/outline_size = 5
+theme_override_font_sizes/font_size = 15
+horizontal_alignment = 1
+
+[node name="WeaponHUD" type="CanvasLayer" parent="."]
+layer = 2
+
+[node name="Weapons" type="HBoxContainer" parent="WeaponHUD"]
+anchors_preset = 7
+anchor_left = 0.5
+anchor_top = 1.0
+anchor_right = 0.5
+anchor_bottom = 1.0
+offset_left = -112.0
+offset_top = -108.0
+offset_right = 112.0
+offset_bottom = -80.0
+grow_horizontal = 2
+grow_vertical = 0
+theme = SubResource("weapon_theme")
+theme_override_constants/separation = 5
+
+[node name="Bodyguard" type="Button" parent="WeaponHUD/Weapons"]
+layout_mode = 2
+size_flags_horizontal = 3
+focus_mode = 0
+toggle_mode = true
+button_group = SubResource("weapons")
+text = "1  太刀"
+
+[node name="DirtyHands" type="Button" parent="WeaponHUD/Weapons"]
+layout_mode = 2
+size_flags_horizontal = 3
+focus_mode = 0
+toggle_mode = true
+button_group = SubResource("weapons")
+text = "2  指虎"
+
+[node name="Bloodline" type="Button" parent="WeaponHUD/Weapons"]
+layout_mode = 2
+size_flags_horizontal = 3
+focus_mode = 0
+toggle_mode = true
+button_group = SubResource("weapons")
+text = "3  双枪"
+
+[node name="Magazine" type="Button" parent="WeaponHUD"]
+visible = false
+anchors_preset = 7
+anchor_left = 0.5
+anchor_top = 1.0
+anchor_right = 0.5
+anchor_bottom = 1.0
+offset_left = 119.0
+offset_top = -108.0
+offset_right = 349.0
+offset_bottom = -80.0
+grow_horizontal = 2
+grow_vertical = 0
+focus_mode = 0
+theme = SubResource("weapon_theme")
+script = ExtResource("6")
+
+[node name="Count" type="Label" parent="WeaponHUD/Magazine"]
+layout_mode = 0
+offset_left = 4.0
+offset_right = 65.0
+offset_bottom = 28.0
+mouse_filter = 2
+theme_override_font_sizes/font_size = 14
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="Hint" type="Label" parent="WeaponHUD/Magazine"]
+layout_mode = 0
+offset_left = 164.0
+offset_right = 229.0
+offset_bottom = 28.0
+mouse_filter = 2
+theme_override_font_sizes/font_size = 12
+horizontal_alignment = 1
+vertical_alignment = 1
+text = "R  换弹"

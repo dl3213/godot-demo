@@ -31,7 +31,7 @@ func _ready() -> void:
 func _valid_character(cid: String) -> bool:
 	for entry: Dictionary in ConfigStore.read_dict("res://main/scene/CharacterSelectScene/selectable_characters.json").get("characters", []):
 		if str(entry.get("id", "")) == cid and bool(entry.get("available", false)):
-			return not str(entry.get("target_scene", "")).is_empty() or not str(entry.get("scene", "")).is_empty()
+			return PlayerFactory.world_assets_ready(cid) and (not str(entry.get("target_scene", "")).is_empty() or not str(entry.get("scene", "")).is_empty())
 	return false
 
 

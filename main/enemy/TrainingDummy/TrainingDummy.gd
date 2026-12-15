@@ -49,7 +49,9 @@ func _apply_health_damage(_amount: float, _source: Node) -> void:
 func take_damage(_amount: float, _source = null) -> void:
 	var incoming: Dictionary = hurt_box.current_hit_feedback
 	apply_hitstop(HitFeedback.stop_ms(incoming, true, HITSTOP_VICTIM_MS))
-	if not bool(incoming.get("native", false)): _play_hit_sfx()
+	# 独立弹体可声明已接管命中音，其余按敌人共用规则处理。
+	if not bool(incoming.get("native", false)) and not bool(incoming.get("has_impact_sfx", false)):
+		_play_hit_sfx()
 	_flash_hurt()
 	animated_sprite.play("damage")
 	_sync_frame()
