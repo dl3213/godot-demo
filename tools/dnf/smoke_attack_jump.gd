@@ -92,8 +92,14 @@ func attack_clock(player: Node2D, role: String) -> void:
 func jump_action(player: Node2D, role: String) -> void:
 	var sprite: AnimatedSprite2D = player.get("animated_sprite")
 	var clip: Dictionary = player.get("_anim_clips_data").Jump
-	check(sprite.sprite_frames.get_frame_count("Jump") == 16, role + " original sixteen Jump entries retained")
-	check(clip.frames.size() == 16 and clip.damage_box.size() == 16, role + " repeated IMG entries retain distinct delays/boxes")
+	var count := 17 if role == "GhostKnight_female" else 16
+	check(sprite.sprite_frames.get_frame_count("Jump") == count, role + " 跳跃完整帧数")
+	check(clip.frames.size() == count and clip.damage_box.size() == count, role + " 跳跃重复帧保留独立时长与受击框")
+	if role == "GhostKnight_female":
+		var back: Dictionary = player.get("_anim_clips_data").Backstep
+		check(clip.frames == back.frames and clip.delay == back.delay and clip.damage_box == back.damage_box, "90us 后跳复用跳跃原帧")
+		check(clip.jump_phases.fall_hold == 15 and clip.jump_phases.landing == 16 and clip.delay[15] == 10000
+			and back.backstep_phases.air_hold == 15 and back.backstep_phases.landing == 16, "90us 落地必须越过第 15 帧停留")
 	for fps in [30, 60, 144]:
 		reset_player(player)
 		player.call("_start_jump")

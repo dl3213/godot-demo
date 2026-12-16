@@ -1,6 +1,6 @@
-[gd_scene format=3]
+[gd_scene format=3 uid="uid://dsv2p1rgrka03"]
 
-[ext_resource type="Script" path="res://main/scene/HendonMyre/HendonMyre.gd" id="1"]
+[ext_resource type="Script" uid="uid://c6kj458mpf8fh" path="res://main/scene/HendonMyre/HendonMyre.gd" id="1"]
 [sub_resource type="CanvasItemMaterial" id="CanvasItemMaterial_q4tax"]
 blend_mode = 1
 
@@ -484,10 +484,10 @@ offset_left = 4.5
 offset_top = -26.0
 offset_right = 144.5
 offset_bottom = -3.0
-theme_override_font_sizes/font_size = 14
 theme_override_colors/font_color = Color(1, 0.92, 0.6, 1)
 theme_override_colors/font_outline_color = Color(0, 0, 0, 0.9)
 theme_override_constants/outline_size = 5
+theme_override_font_sizes/font_size = 14
 text = "布告栏"
 horizontal_alignment = 1
 
@@ -510,10 +510,10 @@ offset_left = -28.0
 offset_top = -26.0
 offset_right = 112.0
 offset_bottom = -3.0
-theme_override_font_sizes/font_size = 14
 theme_override_colors/font_color = Color(1, 0.92, 0.6, 1)
 theme_override_colors/font_outline_color = Color(0, 0, 0, 0.9)
 theme_override_constants/outline_size = 5
+theme_override_font_sizes/font_size = 14
 text = "歌兰蒂斯·格拉西亚"
 horizontal_alignment = 1
 
@@ -536,10 +536,10 @@ offset_left = -51.0
 offset_top = -26.0
 offset_right = 89.0
 offset_bottom = -3.0
-theme_override_font_sizes/font_size = 14
 theme_override_colors/font_color = Color(1, 0.92, 0.6, 1)
 theme_override_colors/font_outline_color = Color(0, 0, 0, 0.9)
 theme_override_constants/outline_size = 5
+theme_override_font_sizes/font_size = 14
 text = "阿尔伯特·伯恩斯坦"
 horizontal_alignment = 1
 
@@ -562,10 +562,10 @@ offset_left = -40.5
 offset_top = -26.0
 offset_right = 99.5
 offset_bottom = -3.0
-theme_override_font_sizes/font_size = 14
 theme_override_colors/font_color = Color(1, 0.92, 0.6, 1)
 theme_override_colors/font_outline_color = Color(0, 0, 0, 0.9)
 theme_override_constants/outline_size = 5
+theme_override_font_sizes/font_size = 14
 text = "博肯"
 horizontal_alignment = 1
 

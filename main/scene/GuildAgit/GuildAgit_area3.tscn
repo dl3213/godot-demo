@@ -1,6 +1,6 @@
-[gd_scene format=3]
+[gd_scene format=3 uid="uid://cdj60jeiwyi6h"]
 
-[ext_resource type="Script" path="res://main/scene/GuildAgit/GuildAgit.gd" id="1_town"]
+[ext_resource type="Script" uid="uid://c7vd3ceeenm3v" path="res://main/scene/GuildAgit/GuildAgit.gd" id="1_town"]
 [sub_resource type="CanvasItemMaterial" id="CanvasItemMaterial_6ose5"]
 blend_mode = 1
 
@@ -2190,10 +2190,10 @@ offset_left = -70.5
 offset_top = -142.0
 offset_right = 109.5
 offset_bottom = -119.0
-theme_override_font_sizes/font_size = 14
 theme_override_colors/font_color = Color(1, 0.92, 0.6, 1)
 theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
 theme_override_constants/outline_size = 5
+theme_override_font_sizes/font_size = 14
 text = "艾丽西亚·亚丁"
 horizontal_alignment = 1
 
@@ -2326,10 +2326,10 @@ offset_left = -84.5
 offset_top = -160.0
 offset_right = 95.5
 offset_bottom = -137.0
-theme_override_font_sizes/font_size = 14
 theme_override_colors/font_color = Color(1, 0.92, 0.6, 1)
 theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
 theme_override_constants/outline_size = 5
+theme_override_font_sizes/font_size = 14
 text = "不海"
 horizontal_alignment = 1
 

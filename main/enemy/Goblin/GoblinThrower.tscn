@@ -1,13 +1,11 @@
-[gd_scene load_steps=9 format=3]
+[gd_scene format=3 uid="uid://b6bg11wp510u7"]
 
-[ext_resource type="Script" path="res://main/enemy/Goblin/GoblinThrower.gd" id="1"]
-[ext_resource type="Script" path="res://main/combat/HurtBox.gd" id="2"]
-[ext_resource type="Script" path="res://main/combat/HitBox.gd" id="3"]
-[ext_resource type="Script" path="res://main/enemy/ai/AIStateMachine.gd" id="4"]
-
-[ext_resource type="Script" path="res://main/enemy/EnemyHitboxDebug.gd" id="5_enemydbg"]
-
-[ext_resource type="PackedScene" path="res://main/enemy/EnemyHealthBar.tscn" id="healthbar"]
+[ext_resource type="Script" uid="uid://pww5rwtuy3f6" path="res://main/enemy/Goblin/GoblinThrower.gd" id="1"]
+[ext_resource type="Script" uid="uid://ctfnc85qhyo1b" path="res://main/combat/HurtBox.gd" id="2"]
+[ext_resource type="Script" uid="uid://c6q6j7uhup2no" path="res://main/combat/HitBox.gd" id="3"]
+[ext_resource type="Script" uid="uid://bgccdfek63tk1" path="res://main/enemy/ai/AIStateMachine.gd" id="4"]
+[ext_resource type="Script" uid="uid://cw3kkxj2211uo" path="res://main/enemy/EnemyHitboxDebug.gd" id="5_enemydbg"]
+[ext_resource type="PackedScene" uid="uid://b62bgh08r7rfd" path="res://main/enemy/EnemyHealthBar.tscn" id="healthbar"]
 
 [sub_resource type="RectangleShape2D" id="body"]
 size = Vector2(32, 48)
@@ -21,55 +19,55 @@ size = Vector2(40, 40)
 [sub_resource type="CircleShape2D" id="detect"]
 radius = 380.0
 
-[node name="GoblinThrower" type="CharacterBody2D"]
+[node name="GoblinThrower" type="CharacterBody2D" unique_id=1169613685]
 collision_layer = 0
 script = ExtResource("1")
 
-[node name="AnimatedSprite2D" type="AnimatedSprite2D" parent="."]
+[node name="AnimatedSprite2D" type="AnimatedSprite2D" parent="." unique_id=1608032695]
 
-[node name="CollisionShape2D" type="CollisionShape2D" parent="."]
+[node name="CollisionShape2D" type="CollisionShape2D" parent="." unique_id=333018481]
 position = Vector2(0, -24)
 shape = SubResource("body")
 
-[node name="HurtBox" type="Area2D" parent="."]
+[node name="HurtBox" type="Area2D" parent="." unique_id=1456435506]
 z_index = -1
 collision_layer = 0
 collision_mask = 0
 script = ExtResource("2")
 invincible_time = 0.0
 
-[node name="CollisionShape2D" type="CollisionShape2D" parent="HurtBox"]
+[node name="CollisionShape2D" type="CollisionShape2D" parent="HurtBox" unique_id=1135765380]
 position = Vector2(0, -24)
 shape = SubResource("hurt")
 
-[node name="HitBox" type="Area2D" parent="."]
+[node name="HitBox" type="Area2D" parent="." unique_id=836125076]
 z_index = -1
 collision_layer = 0
 collision_mask = 0
 script = ExtResource("3")
 
-[node name="CollisionShape2D" type="CollisionShape2D" parent="HitBox"]
+[node name="CollisionShape2D" type="CollisionShape2D" parent="HitBox" unique_id=1754418257]
 position = Vector2(0, -24)
 shape = SubResource("hit")
 disabled = true
 
-[node name="DetectionArea" type="Area2D" parent="."]
+[node name="DetectionArea" type="Area2D" parent="." unique_id=1328617700]
 z_index = -1
 collision_layer = 0
 collision_mask = 0
 monitorable = false
 
-[node name="CollisionShape2D" type="CollisionShape2D" parent="DetectionArea"]
+[node name="CollisionShape2D" type="CollisionShape2D" parent="DetectionArea" unique_id=1575025789]
 shape = SubResource("detect")
 
-[node name="AIStateMachine" type="Node" parent="."]
+[node name="AIStateMachine" type="Node" parent="." unique_id=687724739]
 script = ExtResource("4")
 
-[node name="HitboxDebug" type="Node2D" parent="."]
+[node name="HitboxDebug" type="Node2D" parent="." unique_id=854534469]
 z_index = -1
 script = ExtResource("5_enemydbg")
 
-[node name="NameTag" type="Label" parent="."]
+[node name="NameTag" type="Label" parent="." unique_id=1004532445]
 z_index = 10
 offset_left = -80.0
 offset_top = -168.0
@@ -79,8 +77,6 @@ theme_override_colors/font_color = Color(1, 0.92, 0.6, 1)
 theme_override_colors/font_outline_color = Color(0, 0, 0, 0.9)
 theme_override_constants/outline_size = 5
 theme_override_font_sizes/font_size = 13
-text = ""
 horizontal_alignment = 1
-mouse_filter = 2
 
-[node name="HealthBar" parent="." instance=ExtResource("healthbar")]
+[node name="HealthBar" parent="." unique_id=210385488 instance=ExtResource("healthbar")]

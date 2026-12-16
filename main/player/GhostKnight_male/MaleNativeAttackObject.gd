@@ -190,6 +190,10 @@ func update_at(time_ms: float) -> void:
 			global_position = origin.lerp(player.global_position, pow(clampf(local_ms / duration, 0.0, 1.0), 2.0))
 	else:
 		global_position = origin + Vector2(float(motion[0]) * facing, float(motion[1])) * travel_ms * 0.001
+		if definition.has("accelerate_x"):
+			# 瞬影三绝斩的 sq_GetAccel 工程映射。移动仍逐段扫过，纹理和攻击盒共用同一原点。
+			var progress := travel_ms / maxf(1.0, float(definition.motion_ms))
+			global_position.x += facing * float(definition.accelerate_x) * progress * progress
 	var index: int = -1
 	var tick: float = local_ms
 	if tick >= 0.0:
@@ -279,7 +283,7 @@ func update_at(time_ms: float) -> void:
 					_loop_manager = player._audio_manager()
 					_loop_serial = play_loop(player, definition.loop_audio)
 					tree_exiting.connect(_stop_loop, CONNECT_ONE_SHOT)
-				renderer.call("play_tracks", player, _renderer_tracks)
+				renderer.call("play_tracks", player, _renderer_tracks, false, definition.get("object_audio", []))
 				renderer.set_process(false)
 			renderer.call("update_at", local_ms)
 	queue_redraw()

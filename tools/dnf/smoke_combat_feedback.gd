@@ -146,7 +146,8 @@ func normal_and_swap() -> void:
 			if player.current_state == player.State.Stay: break
 		for name: String in ["Attack1","Attack2","Attack3"]:
 			check(int(hits.get(name,0)) == 1, "actual goblin receives each normal hit exactly once " + name + " fps=" + str(fps) + " hits=" + str(hits) + " enemy=" + str(enemy.position) + " player=" + str(player.position))
-		check(is_equal_approx(hp - enemy.stats.hp, player.stats.attack * 3.0), "three hits deal three damage packets")
+		# 满级空槽物攻 46，基础精通 +427.2%，普通三段分别 -15%、0%、+20%。
+		check(is_equal_approx(hp - enemy.stats.hp, 46.0 * 5.272 * (0.85 + 1.0 + 1.2)), "男鬼剑普攻三段实际扣血")
 	player._attack_box_node().hit_landed.disconnect(landed)
 	enemy.queue_free()
 	await process_frame

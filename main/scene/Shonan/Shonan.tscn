@@ -1,6 +1,6 @@
-[gd_scene format=3]
+[gd_scene format=3 uid="uid://b4cpgv15ykkdm"]
 
-[ext_resource type="Script" path="res://main/scene/Shonan/Shonan.gd" id="1_town"]
+[ext_resource type="Script" uid="uid://bj15sqgt1cu1q" path="res://main/scene/Shonan/Shonan.gd" id="1_town"]
 [sub_resource type="CanvasItemMaterial" id="CanvasItemMaterial_wdg15"]
 blend_mode = 1
 
@@ -2259,10 +2259,10 @@ offset_left = -90.0
 offset_top = -140.0
 offset_right = 90.0
 offset_bottom = -117.0
-theme_override_font_sizes/font_size = 14
 theme_override_colors/font_color = Color(1, 0.92, 0.6, 1)
 theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
 theme_override_constants/outline_size = 5
+theme_override_font_sizes/font_size = 14
 text = "素喃·阿斯卡"
 horizontal_alignment = 1
 
@@ -2916,10 +2916,10 @@ offset_left = -87.0
 offset_top = -131.0
 offset_right = 93.0
 offset_bottom = -108.0
-theme_override_font_sizes/font_size = 14
 theme_override_colors/font_color = Color(1, 0.92, 0.6, 1)
 theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
 theme_override_constants/outline_size = 5
+theme_override_font_sizes/font_size = 14
 text = "剑圣 西岚"
 horizontal_alignment = 1
 
@@ -3088,10 +3088,10 @@ offset_left = -93.0
 offset_top = -345.0
 offset_right = 87.0
 offset_bottom = -322.0
-theme_override_font_sizes/font_size = 14
 theme_override_colors/font_color = Color(1, 0.92, 0.6, 1)
 theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
 theme_override_constants/outline_size = 5
+theme_override_font_sizes/font_size = 14
 text = "终日之梅米特"
 horizontal_alignment = 1
 

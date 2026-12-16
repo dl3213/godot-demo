@@ -1,6 +1,6 @@
-[gd_scene format=3]
+[gd_scene format=3 uid="uid://cgoq8lx4ew05h"]
 
-[ext_resource type="Script" path="res://main/scene/Shonan/Shonan.gd" id="1_town"]
+[ext_resource type="Script" uid="uid://bj15sqgt1cu1q" path="res://main/scene/Shonan/Shonan.gd" id="1_town"]
 [sub_resource type="CanvasItemMaterial" id="CanvasItemMaterial_k4388"]
 blend_mode = 1
 
@@ -1515,10 +1515,10 @@ offset_left = -86.0
 offset_top = -142.0
 offset_right = 94.0
 offset_bottom = -119.0
-theme_override_font_sizes/font_size = 14
 theme_override_colors/font_color = Color(1, 0.92, 0.6, 1)
 theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
 theme_override_constants/outline_size = 5
+theme_override_font_sizes/font_size = 14
 text = "外交使节 诺羽"
 horizontal_alignment = 1
 
@@ -1830,10 +1830,10 @@ offset_left = -100.5
 offset_top = -145.0
 offset_right = 79.5
 offset_bottom = -122.0
-theme_override_font_sizes/font_size = 14
 theme_override_colors/font_color = Color(1, 0.92, 0.6, 1)
 theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
 theme_override_constants/outline_size = 5
+theme_override_font_sizes/font_size = 14
 text = "铁匠 小铁柱"
 horizontal_alignment = 1
 

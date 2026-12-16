@@ -1,31 +1,30 @@
 [gd_scene format=3 uid="uid://esawuvp1lgf6"]
 
-[ext_resource type="Script" path="res://main/ui/GameHUD/GameHUD.gd" id="1"]
-[ext_resource type="PackedScene" path="res://main/ui/dnf/NpcDialogue.tscn" id="npc_dialogue"]
-[ext_resource type="PackedScene" path="res://main/ui/dnf/ExplanationTooltip.tscn" id="explanation"]
-[ext_resource type="Script" path="res://main/ui/GameHUD/SkillBar.gd" id="70"]
-
-[ext_resource type="Script" path="res://main/ui/GameHUD/SkillHotbarSlot.gd" id="71"]
+[ext_resource type="Script" uid="uid://cyro47iwj6sj" path="res://main/ui/GameHUD/GameHUD.gd" id="1"]
+[ext_resource type="Script" uid="uid://8s5rid73anew" path="res://main/ui/GameHUD/SkillBar.gd" id="70"]
+[ext_resource type="Script" uid="uid://7f7ir14jic6l" path="res://main/ui/GameHUD/SkillHotbarSlot.gd" id="71"]
+[ext_resource type="PackedScene" uid="uid://c3355qkhb44oc" path="res://main/ui/dnf/ExplanationTooltip.tscn" id="explanation"]
+[ext_resource type="PackedScene" uid="uid://jettpfgrp6es" path="res://main/ui/dnf/NpcDialogue.tscn" id="npc_dialogue"]
 
 [node name="GameHUD" type="CanvasLayer" unique_id=1730237893]
 script = ExtResource("1")
 
-[node name="ExplanationTooltip" parent="." instance=ExtResource("explanation")]
+[node name="ExplanationTooltip" parent="." unique_id=1545992176 instance=ExtResource("explanation")]
 
 [node name="Backing" type="TextureRect" parent="." unique_id=507679100]
 offset_left = 149.5
-offset_top = 518
+offset_top = 518.0
 offset_right = 969.5
-offset_bottom = 600
+offset_bottom = 600.0
 texture = null
 
 [node name="HPGroup" type="Control" parent="." unique_id=73549891]
 layout_mode = 3
 anchors_preset = 0
 offset_left = 186.5
-offset_top = 518
+offset_top = 518.0
 offset_right = 242.5
-offset_bottom = 574
+offset_bottom = 574.0
 
 [node name="Socket" type="TextureRect" parent="HPGroup" unique_id=1138863818]
 layout_mode = 0
@@ -35,10 +34,11 @@ offset_right = 43.0
 offset_bottom = 77.0
 texture = null
 
-[node name="Value" type="Label" parent="HPGroup/Socket"]
+[node name="Value" type="Label" parent="HPGroup/Socket" unique_id=1088237244]
 layout_mode = 0
 offset_right = 56.0
 offset_bottom = 56.0
+grow_horizontal = 2
 theme_override_colors/font_color = Color(1, 1, 1, 1)
 theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
 theme_override_constants/outline_size = 4
@@ -51,9 +51,9 @@ vertical_alignment = 1
 layout_mode = 3
 anchors_preset = 0
 offset_left = 893.5
-offset_top = 520
+offset_top = 520.0
 offset_right = 949.5
-offset_bottom = 576
+offset_bottom = 576.0
 
 [node name="Socket" type="TextureRect" parent="MPGroup" unique_id=1626551634]
 layout_mode = 0
@@ -63,10 +63,11 @@ offset_right = 31.0
 offset_bottom = 74.0
 texture = null
 
-[node name="Value" type="Label" parent="MPGroup/Socket"]
+[node name="Value" type="Label" parent="MPGroup/Socket" unique_id=638432404]
 layout_mode = 0
 offset_right = 56.0
 offset_bottom = 56.0
+grow_horizontal = 2
 theme_override_colors/font_color = Color(1, 1, 1, 1)
 theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
 theme_override_constants/outline_size = 4
@@ -79,9 +80,9 @@ vertical_alignment = 1
 layout_mode = 3
 anchors_preset = 0
 offset_left = 419.5
-offset_top = 560
+offset_top = 560.0
 offset_right = 709.5
-offset_bottom = 589
+offset_bottom = 589.0
 
 [node name="MyInfo" type="TextureRect" parent="ButtonBar" unique_id=2115844053]
 layout_mode = 0
@@ -139,31 +140,30 @@ offset_right = 238.0
 offset_bottom = 39.0
 texture = null
 
-[node name="SkillBar" type="Control" parent="."]
-script = ExtResource("70")
+[node name="SkillBar" type="Control" parent="." unique_id=678018552]
 layout_mode = 3
 anchors_preset = 0
 offset_left = 678.0
 offset_top = 537.0
 offset_right = 858.0
 offset_bottom = 598.0
+script = ExtResource("70")
 
-[node name="Slots" type="GridContainer" parent="SkillBar"]
+[node name="Slots" type="GridContainer" parent="SkillBar" unique_id=1532115317]
 layout_mode = 0
 offset_right = 180.0
 offset_bottom = 61.0
-columns = 6
 theme_override_constants/h_separation = 0
 theme_override_constants/v_separation = 1
+columns = 6
 
-[node name="SlotQ" type="ColorRect" parent="SkillBar/Slots"]
+[node name="SlotQ" type="ColorRect" parent="SkillBar/Slots" unique_id=1275972024]
 custom_minimum_size = Vector2(30, 30)
 layout_mode = 2
 color = Color(1, 1, 1, 0.08)
-
 script = ExtResource("71")
 
-[node name="Icon" type="TextureRect" parent="SkillBar/Slots/SlotQ"]
+[node name="Icon" type="TextureRect" parent="SkillBar/Slots/SlotQ" unique_id=150877445]
 layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
@@ -175,8 +175,7 @@ texture = null
 expand_mode = 1
 stretch_mode = 5
 
-[node name="Key" type="Label" parent="SkillBar/Slots/SlotQ"]
-mouse_filter = 2
+[node name="Key" type="Label" parent="SkillBar/Slots/SlotQ" unique_id=1318152528]
 layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
@@ -191,24 +190,24 @@ text = "Q"
 horizontal_alignment = 2
 vertical_alignment = 2
 
-[node name="SlotW" type="ColorRect" parent="SkillBar/Slots"]
+[node name="SlotW" type="ColorRect" parent="SkillBar/Slots" unique_id=241612173]
 custom_minimum_size = Vector2(30, 30)
 layout_mode = 2
 color = Color(1, 1, 1, 0.08)
-
 script = ExtResource("71")
 
-[node name="Icon" type="TextureRect" parent="SkillBar/Slots/SlotW"]
+[node name="Icon" type="TextureRect" parent="SkillBar/Slots/SlotW" unique_id=326883173]
 layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
 mouse_filter = 2
 expand_mode = 1
 stretch_mode = 5
 
-[node name="Key" type="Label" parent="SkillBar/Slots/SlotW"]
-mouse_filter = 2
+[node name="Key" type="Label" parent="SkillBar/Slots/SlotW" unique_id=343371128]
 layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
@@ -223,14 +222,13 @@ text = "W"
 horizontal_alignment = 2
 vertical_alignment = 2
 
-[node name="SlotE" type="ColorRect" parent="SkillBar/Slots"]
+[node name="SlotE" type="ColorRect" parent="SkillBar/Slots" unique_id=149724384]
 custom_minimum_size = Vector2(30, 30)
 layout_mode = 2
 color = Color(1, 1, 1, 0.08)
-
 script = ExtResource("71")
 
-[node name="Icon" type="TextureRect" parent="SkillBar/Slots/SlotE"]
+[node name="Icon" type="TextureRect" parent="SkillBar/Slots/SlotE" unique_id=617420403]
 layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
@@ -242,8 +240,7 @@ texture = null
 expand_mode = 1
 stretch_mode = 5
 
-[node name="Key" type="Label" parent="SkillBar/Slots/SlotE"]
-mouse_filter = 2
+[node name="Key" type="Label" parent="SkillBar/Slots/SlotE" unique_id=395659996]
 layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
@@ -258,24 +255,24 @@ text = "E"
 horizontal_alignment = 2
 vertical_alignment = 2
 
-[node name="SlotR" type="ColorRect" parent="SkillBar/Slots"]
+[node name="SlotR" type="ColorRect" parent="SkillBar/Slots" unique_id=331977255]
 custom_minimum_size = Vector2(30, 30)
 layout_mode = 2
 color = Color(1, 1, 1, 0.08)
-
 script = ExtResource("71")
 
-[node name="Icon" type="TextureRect" parent="SkillBar/Slots/SlotR"]
+[node name="Icon" type="TextureRect" parent="SkillBar/Slots/SlotR" unique_id=393514600]
 layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
 mouse_filter = 2
 expand_mode = 1
 stretch_mode = 5
 
-[node name="Key" type="Label" parent="SkillBar/Slots/SlotR"]
-mouse_filter = 2
+[node name="Key" type="Label" parent="SkillBar/Slots/SlotR" unique_id=85729975]
 layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
@@ -290,24 +287,24 @@ text = "R"
 horizontal_alignment = 2
 vertical_alignment = 2
 
-[node name="SlotT" type="ColorRect" parent="SkillBar/Slots"]
+[node name="SlotT" type="ColorRect" parent="SkillBar/Slots" unique_id=1849014088]
 custom_minimum_size = Vector2(30, 30)
 layout_mode = 2
 color = Color(1, 1, 1, 0.08)
-
 script = ExtResource("71")
 
-[node name="Icon" type="TextureRect" parent="SkillBar/Slots/SlotT"]
+[node name="Icon" type="TextureRect" parent="SkillBar/Slots/SlotT" unique_id=1433422713]
 layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
 mouse_filter = 2
 expand_mode = 1
 stretch_mode = 5
 
-[node name="Key" type="Label" parent="SkillBar/Slots/SlotT"]
-mouse_filter = 2
+[node name="Key" type="Label" parent="SkillBar/Slots/SlotT" unique_id=806236965]
 layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
@@ -322,24 +319,24 @@ text = "T"
 horizontal_alignment = 2
 vertical_alignment = 2
 
-[node name="SlotY" type="ColorRect" parent="SkillBar/Slots"]
+[node name="SlotY" type="ColorRect" parent="SkillBar/Slots" unique_id=397832044]
 custom_minimum_size = Vector2(30, 30)
 layout_mode = 2
 color = Color(1, 1, 1, 0.08)
-
 script = ExtResource("71")
 
-[node name="Icon" type="TextureRect" parent="SkillBar/Slots/SlotY"]
+[node name="Icon" type="TextureRect" parent="SkillBar/Slots/SlotY" unique_id=1773197832]
 layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
 mouse_filter = 2
 expand_mode = 1
 stretch_mode = 5
 
-[node name="Key" type="Label" parent="SkillBar/Slots/SlotY"]
-mouse_filter = 2
+[node name="Key" type="Label" parent="SkillBar/Slots/SlotY" unique_id=417551890]
 layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
@@ -354,24 +351,57 @@ text = "V"
 horizontal_alignment = 2
 vertical_alignment = 2
 
-[node name="SlotA" type="ColorRect" parent="SkillBar/Slots"]
+[node name="SlotCtrl" type="ColorRect" parent="SkillBar/Slots"]
+visible = false
 custom_minimum_size = Vector2(30, 30)
 layout_mode = 2
 color = Color(1, 1, 1, 0.08)
-
 script = ExtResource("71")
 
-[node name="Icon" type="TextureRect" parent="SkillBar/Slots/SlotA"]
+[node name="Icon" type="TextureRect" parent="SkillBar/Slots/SlotCtrl"]
 layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
 mouse_filter = 2
 expand_mode = 1
 stretch_mode = 5
 
-[node name="Key" type="Label" parent="SkillBar/Slots/SlotA"]
+[node name="Key" type="Label" parent="SkillBar/Slots/SlotCtrl"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_colors/font_color = Color(1, 0.9, 0.6, 1)
+theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
+theme_override_constants/outline_size = 3
+theme_override_font_sizes/font_size = 10
+text = "Ctrl"
+horizontal_alignment = 2
+vertical_alignment = 2
+
+[node name="SlotA" type="ColorRect" parent="SkillBar/Slots" unique_id=927515106]
+custom_minimum_size = Vector2(30, 30)
+layout_mode = 2
+color = Color(1, 1, 1, 0.08)
+script = ExtResource("71")
+
+[node name="Icon" type="TextureRect" parent="SkillBar/Slots/SlotA" unique_id=979401343]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
 mouse_filter = 2
+expand_mode = 1
+stretch_mode = 5
+
+[node name="Key" type="Label" parent="SkillBar/Slots/SlotA" unique_id=346369148]
 layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
@@ -386,14 +416,13 @@ text = "A"
 horizontal_alignment = 2
 vertical_alignment = 2
 
-[node name="SlotS" type="ColorRect" parent="SkillBar/Slots"]
+[node name="SlotS" type="ColorRect" parent="SkillBar/Slots" unique_id=1590870532]
 custom_minimum_size = Vector2(30, 30)
 layout_mode = 2
 color = Color(1, 1, 1, 0.08)
-
 script = ExtResource("71")
 
-[node name="Icon" type="TextureRect" parent="SkillBar/Slots/SlotS"]
+[node name="Icon" type="TextureRect" parent="SkillBar/Slots/SlotS" unique_id=224585490]
 layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
@@ -405,8 +434,7 @@ texture = null
 expand_mode = 1
 stretch_mode = 5
 
-[node name="Key" type="Label" parent="SkillBar/Slots/SlotS"]
-mouse_filter = 2
+[node name="Key" type="Label" parent="SkillBar/Slots/SlotS" unique_id=2139145505]
 layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
@@ -421,14 +449,13 @@ text = "S"
 horizontal_alignment = 2
 vertical_alignment = 2
 
-[node name="SlotD" type="ColorRect" parent="SkillBar/Slots"]
+[node name="SlotD" type="ColorRect" parent="SkillBar/Slots" unique_id=1666899016]
 custom_minimum_size = Vector2(30, 30)
 layout_mode = 2
 color = Color(1, 1, 1, 0.08)
-
 script = ExtResource("71")
 
-[node name="Icon" type="TextureRect" parent="SkillBar/Slots/SlotD"]
+[node name="Icon" type="TextureRect" parent="SkillBar/Slots/SlotD" unique_id=278259447]
 layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
@@ -440,8 +467,7 @@ texture = null
 expand_mode = 1
 stretch_mode = 5
 
-[node name="Key" type="Label" parent="SkillBar/Slots/SlotD"]
-mouse_filter = 2
+[node name="Key" type="Label" parent="SkillBar/Slots/SlotD" unique_id=766281527]
 layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
@@ -456,14 +482,13 @@ text = "D"
 horizontal_alignment = 2
 vertical_alignment = 2
 
-[node name="SlotF" type="ColorRect" parent="SkillBar/Slots"]
+[node name="SlotF" type="ColorRect" parent="SkillBar/Slots" unique_id=1974746833]
 custom_minimum_size = Vector2(30, 30)
 layout_mode = 2
 color = Color(1, 1, 1, 0.08)
-
 script = ExtResource("71")
 
-[node name="Icon" type="TextureRect" parent="SkillBar/Slots/SlotF"]
+[node name="Icon" type="TextureRect" parent="SkillBar/Slots/SlotF" unique_id=1356720589]
 layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
@@ -475,8 +500,7 @@ texture = null
 expand_mode = 1
 stretch_mode = 5
 
-[node name="Key" type="Label" parent="SkillBar/Slots/SlotF"]
-mouse_filter = 2
+[node name="Key" type="Label" parent="SkillBar/Slots/SlotF" unique_id=2025587510]
 layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
@@ -491,24 +515,24 @@ text = "F"
 horizontal_alignment = 2
 vertical_alignment = 2
 
-[node name="SlotG" type="ColorRect" parent="SkillBar/Slots"]
+[node name="SlotG" type="ColorRect" parent="SkillBar/Slots" unique_id=435961610]
 custom_minimum_size = Vector2(30, 30)
 layout_mode = 2
 color = Color(1, 1, 1, 0.08)
-
 script = ExtResource("71")
 
-[node name="Icon" type="TextureRect" parent="SkillBar/Slots/SlotG"]
+[node name="Icon" type="TextureRect" parent="SkillBar/Slots/SlotG" unique_id=1625626972]
 layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
 mouse_filter = 2
 expand_mode = 1
 stretch_mode = 5
 
-[node name="Key" type="Label" parent="SkillBar/Slots/SlotG"]
-mouse_filter = 2
+[node name="Key" type="Label" parent="SkillBar/Slots/SlotG" unique_id=69335937]
 layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
@@ -523,24 +547,24 @@ text = "G"
 horizontal_alignment = 2
 vertical_alignment = 2
 
-[node name="SlotH" type="ColorRect" parent="SkillBar/Slots"]
+[node name="SlotH" type="ColorRect" parent="SkillBar/Slots" unique_id=1780164685]
 custom_minimum_size = Vector2(30, 30)
 layout_mode = 2
 color = Color(1, 1, 1, 0.08)
-
 script = ExtResource("71")
 
-[node name="Icon" type="TextureRect" parent="SkillBar/Slots/SlotH"]
+[node name="Icon" type="TextureRect" parent="SkillBar/Slots/SlotH" unique_id=344790451]
 layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
 mouse_filter = 2
 expand_mode = 1
 stretch_mode = 5
 
-[node name="Key" type="Label" parent="SkillBar/Slots/SlotH"]
-mouse_filter = 2
+[node name="Key" type="Label" parent="SkillBar/Slots/SlotH" unique_id=440523943]
 layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
@@ -555,5 +579,37 @@ text = "Shift"
 horizontal_alignment = 2
 vertical_alignment = 2
 
+[node name="SlotAlt" type="ColorRect" parent="SkillBar/Slots"]
+visible = false
+custom_minimum_size = Vector2(30, 30)
+layout_mode = 2
+color = Color(1, 1, 1, 0.08)
+script = ExtResource("71")
 
-[node name="NpcDialogue" parent="." instance=ExtResource("npc_dialogue")]
+[node name="Icon" type="TextureRect" parent="SkillBar/Slots/SlotAlt"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+expand_mode = 1
+stretch_mode = 5
+
+[node name="Key" type="Label" parent="SkillBar/Slots/SlotAlt"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_colors/font_color = Color(1, 0.9, 0.6, 1)
+theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
+theme_override_constants/outline_size = 3
+theme_override_font_sizes/font_size = 10
+text = "Alt"
+horizontal_alignment = 2
+vertical_alignment = 2
+
+[node name="NpcDialogue" parent="." unique_id=695765703 instance=ExtResource("npc_dialogue")]

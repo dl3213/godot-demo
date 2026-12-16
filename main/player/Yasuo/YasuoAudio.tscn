@@ -1,0 +1,49 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://main/player/Yasuo/YasuoAudio.gd" id="1"]
+
+[sub_resource type="StyleBoxFlat" id="bubble"]
+content_margin_left = 14.0
+content_margin_top = 6.0
+content_margin_right = 14.0
+content_margin_bottom = 6.0
+bg_color = Color(1, 0.96, 0.84, 1)
+border_width_left = 2
+border_width_top = 2
+border_width_right = 2
+border_width_bottom = 2
+border_color = Color(0.12, 0.13, 0.17, 1)
+corner_radius_top_left = 9
+corner_radius_top_right = 9
+corner_radius_bottom_right = 9
+corner_radius_bottom_left = 9
+shadow_color = Color(0, 0, 0, 0.38)
+shadow_size = 3
+shadow_offset = Vector2(0, 2)
+
+[node name="Audio" type="Node2D"]
+z_index = 218
+script = ExtResource("1")
+
+[node name="Bubble" type="Node2D" parent="."]
+visible = false
+
+[node name="Box" type="PanelContainer" parent="Bubble"]
+mouse_filter = 2
+theme_override_styles/panel = SubResource("bubble")
+
+[node name="Text" type="Label" parent="Bubble/Box"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_colors/font_color = Color(0.10, 0.135, 0.19, 1)
+theme_override_font_sizes/font_size = 16
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="Tip" type="Polygon2D" parent="Bubble"]
+polygon = PackedVector2Array(-9, -10, 8, -10, -3, 1)
+color = Color(0.12, 0.13, 0.17, 1)
+
+[node name="Inner" type="Polygon2D" parent="Bubble/Tip"]
+polygon = PackedVector2Array(-8, -13, 7, -13, -2, -3)
+color = Color(1, 0.96, 0.84, 1)

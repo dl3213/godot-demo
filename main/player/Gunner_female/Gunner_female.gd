@@ -5,6 +5,14 @@ class_name Gunner_female extends "res://main/player/DnfJobCharacter.gd"
 @export var from: String = "dnf"
 const BasicSkills := preload("res://main/player/FemaleBasicSkills.gd")
 var _basic_skills: BasicSkills
+const JobSkills := preload("res://main/player/Gunner_female/GunnerJobSkills.gd")
+var _job_skills: JobSkills
+# 复用 GameHUD 的增益条，计时与装填状态仍只由转职控制器持有。
+var _buffs: RefCounted:
+	get:
+		return _job_skills.buffs if _job_skills != null else null
+const SkillWarmup := preload("res://main/player/SkillWarmup.gd")
+var _skill_warmup: SkillWarmup
 const NormalAttack := preload("res://main/player/Gunner_female/GunnerNormalAttack.gd")
 var _normal_attack: NormalAttack
 const AirAttack := preload("res://main/player/Gunner_female/GunnerAirAttack.gd")
@@ -34,6 +42,27 @@ func _play_animation(state: State) -> void:
 		_normal_attack.play()
 		return
 	super._play_animation(state)
+	if state == State.SkillActive and _skill_uses_segment_ledger():
+		_job_skills.start_stage(current_skill_data.skill_id, str(animated_sprite.animation))
+
+func _skill_uses_segment_ledger() -> bool:
+	return current_state == State.SkillActive and current_skill_data != null and _job_skills != null and _job_skills.supports(current_skill_data.skill_id)
+
+func _filter_skill_animation_names(skill: SkillData) -> Array:
+	if _job_skills != null and _job_skills.supports(skill.skill_id):
+		return _job_skills.select(skill)
+	return super._filter_skill_animation_names(skill)
+
+func _play_skill_sfx(key: String) -> void:
+	if _job_skills == null or not _job_skills.supports(key):
+		super._play_skill_sfx(key)
+
+func _on_damage_received(damage: float, knockback: Vector2, incoming: Dictionary = {}) -> void:
+	if _job_skills != null and _job_skills.cast_key == "skill/atgunner/bulletguard.skl" and is_zero_approx(float(incoming.get("backstrike_side", 0.0))):
+		var levels: Array = _job_skills.definitions[_job_skills.cast_key].level_one
+		var magic: bool = incoming.get("visual", {}).get("attack_type") == "[magic]"
+		damage *= 1.0 - float(levels[1 if magic else 0]) / 100.0
+	super._on_damage_received(damage, knockback, incoming)
 
 func _animation_speed_scale(state: State, animation: String = "") -> float:
 	if _normal_attack != null and _normal_attack.active and state in _get_attack_states():
@@ -51,7 +80,12 @@ func _native_skill_active() -> bool:
 func _process_native_skill(delta: float) -> bool:
 	return _basic_skills.process(delta) if _basic_skills != null else false
 
+func is_skill_hotbar_enabled(skill_key: String) -> bool:
+	return (_job_skills == null or _job_skills.can_activate(skill_key)) and super.is_skill_hotbar_enabled(skill_key)
+
 func _try_cast_skill(skill: SkillData) -> void:
+	if skill != null and _job_skills != null and not _job_skills.can_activate(skill.skill_id):
+		return
 	if _basic_skills != null and _basic_skills.begin(skill):
 		return
 	super._try_cast_skill(skill)
@@ -67,6 +101,8 @@ func _on_anim_finished(state: State) -> void:
 		return
 	if _basic_skills != null and _basic_skills.animation_finished():
 		return
+	if state == State.SkillActive and _skill_uses_segment_ledger() and _skill_anim_queue.size() == 1:
+		_job_skills.complete()
 	super._on_anim_finished(state)
 
 func _on_animated_frame_changed() -> void:
@@ -75,6 +111,12 @@ func _on_animated_frame_changed() -> void:
 		_basic_skills.frame_changed()
 
 func set_growtype(idx: int) -> void:
+	if _job_skills != null and idx != growtype_index:
+		if _skill_uses_segment_ledger():
+			_change_state(State.Stay)
+		_job_skills.clear()
+		if is_instance_valid(_native_effect_player):
+			_native_effect_player.stop()
 	if _basic_skills != null:
 		_basic_skills.finish()
 	super.set_growtype(idx)
@@ -181,6 +223,10 @@ func _ready() -> void:
 		_basic_skills = BasicSkills.new(self)
 		_normal_attack = NormalAttack.new(self)
 		_air_attack = AirAttack.new(self)
+		_skill_warmup = SkillWarmup.new()
+		add_child(_skill_warmup)
+		_job_skills = JobSkills.new(self, _native_skill_timeline("res://main/player/Gunner_female/native_skill_effects.json").skills)
+		_skill_warmup.setup(self, _job_skills.definitions, {})
 		# 所有原生普通弹/炮焰在NormalAttack初始化预热；弹壳另存缓存。
 		_shell_frames_cache = _bullet_frames("automaticshell")
 	_refresh_name_tag()
@@ -188,10 +234,14 @@ func _ready() -> void:
 
 ## 只启用已核对的基础近战盒；普攻/浮空弹交投射物，抓取预览不造伤害。
 func _attack_hitbox_enabled(anim_name: String) -> bool:
+	if _skill_uses_segment_ledger():
+		return bool(_anim_clips_data.get(anim_name, {}).get("native_job_collision", false)) and not anim_name.contains("_pt-15_") and not anim_name.ends_with("_pistolcarbinestart_body")
 	return bool(_anim_clips_data.get(anim_name, {}).get("native_basic_collision", {}).get("enabled", false)) or (current_state == State.DashAttack and anim_name == "DashAttack")
 
 
 func _process(delta: float) -> void:
+	if _job_skills != null:
+		_job_skills.tick(delta)
 	if _normal_attack != null and not _normal_attack.active:
 		_normal_attack.advance_audio(delta)
 	super(delta)
@@ -210,6 +260,13 @@ func _process(delta: float) -> void:
 ## 但每次 _change_state 都会进入射击状态。
 ## 抛壳规则：左轮攒壳（a1s 攒、末击 a2s 全抛）；自动手枪/步枪每射抛 1；手弩/手炮无壳
 func _change_state(new_state: State) -> void:
+	if _job_skills != null and new_state != State.SkillActive and _skill_uses_segment_ledger():
+		_job_skills.finish(true)
+		_skill_anim_queue.clear()
+		skill_playing = false
+		current_skill_data = null
+	if new_state == State.Dead and _job_skills != null:
+		_job_skills.clear()
 	if _air_attack != null and new_state != State.JumpAttack: _air_attack.stop()
 	if _basic_skills != null and new_state in [State.Damage1, State.Dead, State.Down]:
 		_basic_skills.finish(false)
@@ -351,7 +408,9 @@ func _spawn_bullet(final: bool = false, airborne: bool = false) -> void:
 	var collision_origin := Vector2(origin.x, global_position.y + MUZZLE_OFFSET.y - (jump_z if airborne else 0.0))
 	var bullet = BulletScript.new()
 	bullet.name = "Bullet"
-	bullet.damage = stats.attack
+	bullet.damage = normal_attack_damage("Bullet")
+	if _job_skills != null:
+		_job_skills.apply_ammo(bullet)
 	bullet.setup_native(self, facing, cfg, assets.bullet, origin-collision_origin,
 		float(cfg.projectile_origin[2]) + (float(cfg.final_muzzle_offset[1]) if final else 0.0) + (jump_z if airborne else 0.0), airborne)
 	bullet.hit_resolved.connect(_on_bullet_resolved)

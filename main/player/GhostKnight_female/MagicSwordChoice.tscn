@@ -1,0 +1,17 @@
+[gd_scene format=3]
+
+[node name="MagicSwordChoice" type="Label"]
+visible = false
+z_index = 2990
+offset_left = -110.0
+offset_top = -146.0
+offset_right = 110.0
+offset_bottom = -68.0
+mouse_filter = 2
+theme_override_colors/font_color = Color(1, 0.93, 0.7, 1)
+theme_override_colors/font_outline_color = Color(0.07, 0.04, 0.07, 1)
+theme_override_constants/outline_size = 5
+theme_override_font_sizes/font_size = 16
+text = "↑ 冰\n← 火      魔剑      暗 →\n↓ 光"
+horizontal_alignment = 1
+vertical_alignment = 1

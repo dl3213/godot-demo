@@ -1,0 +1,106 @@
+[gd_scene format=3]
+
+[node name="Kof97Selection" type="Control"]
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -559.5
+offset_top = -300.0
+offset_right = 559.5
+offset_bottom = 300.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+clip_contents = true
+
+[node name="Background" type="TextureRect" parent="."]
+layout_mode = 0
+offset_right = 1120.0
+offset_bottom = 600.0
+mouse_filter = 2
+texture = null
+expand_mode = 1
+
+[node name="Portrait" type="TextureRect" parent="."]
+layout_mode = 0
+offset_left = 590.0
+offset_top = 19.0
+offset_right = 1008.0
+offset_bottom = 984.0
+mouse_filter = 2
+expand_mode = 1
+stretch_mode = 5
+
+[node name="Series" type="Label" parent="."]
+layout_mode = 0
+offset_left = 157.0
+offset_top = 105.0
+offset_right = 557.0
+offset_bottom = 147.0
+mouse_filter = 2
+theme_override_colors/font_color = Color(1, 0.66, 0.36, 1)
+theme_override_font_sizes/font_size = 20
+text = "KOF  ’97    /    格斗家"
+vertical_alignment = 1
+
+
+[node name="Title" type="Label" parent="."]
+layout_mode = 0
+offset_left = 153.0
+offset_top = 149.0
+offset_right = 631.0
+offset_bottom = 239.0
+mouse_filter = 2
+theme_override_colors/font_color = Color(1, 0.96, 0.89, 1)
+theme_override_font_sizes/font_size = 56
+text = ""
+vertical_alignment = 1
+
+
+[node name="Subtitle" type="Label" parent="."]
+layout_mode = 0
+offset_left = 157.0
+offset_top = 245.0
+offset_right = 627.0
+offset_bottom = 287.0
+mouse_filter = 2
+theme_override_colors/font_color = Color(0.88, 0.82, 0.79, 1)
+theme_override_font_sizes/font_size = 22
+text = ""
+vertical_alignment = 1
+
+[node name="Rule" type="ColorRect" parent="."]
+layout_mode = 0
+offset_left = 158.0
+offset_top = 315.0
+offset_right = 513.0
+offset_bottom = 317.0
+mouse_filter = 2
+color = Color(0.93, 0.48, 0.21, 1)
+
+[node name="Hint" type="Label" parent="."]
+layout_mode = 0
+offset_left = 157.0
+offset_top = 330.0
+offset_right = 607.0
+offset_bottom = 379.0
+mouse_filter = 2
+theme_override_colors/font_color = Color(0.9, 0.85, 0.8, 1)
+theme_override_font_sizes/font_size = 18
+text = "X   三段普攻        C   跳跃        K   技能目录"
+vertical_alignment = 1
+
+
+[node name="Path" type="Label" parent="."]
+layout_mode = 0
+offset_left = 157.0
+offset_top = 385.0
+offset_right = 612.0
+offset_bottom = 426.0
+mouse_filter = 2
+theme_override_colors/font_color = Color(0.74, 0.68, 0.73, 1)
+theme_override_font_sizes/font_size = 16
+text = "从赛利亚房间出发，进入城镇和地下城。"
+vertical_alignment = 1

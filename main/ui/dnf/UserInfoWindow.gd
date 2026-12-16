@@ -2,27 +2,28 @@
 class_name UserInfoWindow
 extends Control
 const Explanation := preload("res://main/ui/dnf/ExplanationTooltip.gd")
+const BaseAttributes := preload("res://common/DnfBaseAttributes.gd")
 ## 原生个人信息窗：静态节点，共享装备预览；属性只从玩家API读取。
 const TAB_PAGES := ["Character", "FashionPet", "Proficiency"]
 const FASHION_PARTS := ["hair", "cap", "face", "neck", "coat", "skin", "belt", "pants", "shoes"]
 ## chr的physical/magical attack/defense是力量/智力/体力/精神，不能冒充装备攻防。
-## 未实现的装备派生属性留空；速度显示已计算的加成%，基础千分值与实际倍率见提示。
+## 面板攻防按未转职成长计算，装备和技能的额外贡献单独处理。
 const ROW_MAP := {
 	"HP": ["HP MAX", ""], "MP": ["MP MAX", ""],
 	"STR": ["physical attack", ""], "INT": ["magical attack", ""],
 	"VIT": ["physical defense", ""], "SPR": ["magical defense", ""],
-	"PATK": ["", ""], "MATK": ["", ""], "IATK": ["", ""],
-	"PDEF": ["", ""], "MDEF": ["", ""],
-	"PCRIT": ["", "%.1f%%"], "MCRIT": ["", "%.1f%%"],
+	"PATK": ["panel physical attack", ""], "MATK": ["panel magical attack", ""], "IATK": ["independent attack", ""],
+	"PDEF": ["panel physical defense", ""], "MDEF": ["panel magical defense", ""],
+	"PCRIT": ["physical critical hit", "%.1f%%"], "MCRIT": ["magical critical hit", "%.1f%%"],
 	"ASPD": ["attack speed", ""], "CSPD": ["cast speed", ""],
-	"MSPD": ["move speed", ""], "RES": ["", ""],
-	"HIT": ["", "%.1f%%"], "EVA": ["", "%.1f%%"],
-	"HPRE": ["", ""], "MPRE": ["MP regen speed", ""],
-	"STUN": ["", ""], "RECO": ["hit recovery", ""],
-	"FIRE": ["", "%+.0f"], "FIRER": ["fire resistance", "%+.0f"],
-	"ICE": ["", "%+.0f"], "ICER": ["water resistance", "%+.0f"],
-	"LIGHT": ["", "%+.0f"], "LIGHTR": ["light resistance", "%+.0f"],
-	"DARK": ["", "%+.0f"], "DARKR": ["dark resistance", "%+.0f"],
+	"MSPD": ["move speed", ""], "RES": ["anti magic", ""],
+	"HIT": ["hit rate", "%+.1f%%"], "EVA": ["stuck", "%.1f%%"],
+	"HPRE": ["HP regen speed", ""], "MPRE": ["MP regen speed", ""],
+	"STUN": ["rigidity", ""], "RECO": ["hit recovery", ""],
+	"FIRE": ["fire attack", ""], "FIRER": ["fire resistance", ""],
+	"ICE": ["water attack", ""], "ICER": ["water resistance", ""],
+	"LIGHT": ["light attack", ""], "LIGHTR": ["light resistance", ""],
+	"DARK": ["dark attack", ""], "DARKR": ["dark resistance", ""],
 }
 var _player: Node = null
 var _active_tab := 0
@@ -75,11 +76,24 @@ func refresh() -> void:
 			row.tooltip_text = "此项数据尚未接入"
 		else:
 			var value := float(attrs[key])
-			label.text = str(int(value)) if format.is_empty() else format % value
 			row.tooltip_text = "基础属性"
+			if key.begins_with("panel "):
+				value += float(attrs.get(key.replace("panel ", "equipment "), 0.0))
+				row.tooltip_text = "未转职裸装面板值与已接入的额外加成"
+				if id in ["PDEF", "MDEF"] and attrs.has("level"):
+					row.tooltip_text = "被同级敌人攻击时，伤害减少 %.1f%%" % BaseAttributes.reduction_percent(value, int(attrs.level))
+				elif id in ["PATK", "MATK"]:
+					row.tooltip_text = "对零防御目标的基础伤害为 %d 点" % int(value)
+			elif id in ["MPRE", "HPRE"]:
+				row.tooltip_text = "每分钟恢复 %d 点%s" % [int(value), id.left(2)]
+			elif key == "stuck":
+				value /= 10.0
+			label.text = str(int(value)) if format.is_empty() else format % value
 			if key in ["attack speed", "cast speed", "move speed"]:
-				label.text = "%+.1f%%" % float(_player.call("get_speed_bonus_percent", key))
-				row.tooltip_text = "职业基础速度 %.1f%%；当前速度 %.1f%%" % [float(_player.call("get_attr", key)) / 10.0, value / 10.0]
+				# M 面板自带的百分比只用于显示，不重复乘入动作速度。
+				var baseline := float(attrs.get("panel " + key, 0.0))
+				label.text = "%+.1f%%" % (baseline + float(_player.call("get_speed_bonus_percent", key)))
+				row.tooltip_text = "裸装面板 %+.1f%%，当前动作倍率 %.1f%%" % [baseline, value / 10.0]
 	_refresh_vitals()
 	_refresh_equipment()
 
@@ -96,7 +110,9 @@ func _refresh_identity() -> void:
 	if $Tabs/Awakening.visible:
 		job = _player.call("get_job_display_name")
 		$Tabs/Awakening.text = ["转职", "一觉", "二觉"][int(_player.get("awakening_stage"))] + " · F6"
-	$Character/Identity/Name.text = str(names[0]) if not names.is_empty() else str(_player.get("character_id"))
+	var title := str(names[0]) if not names.is_empty() else str(_player.get("character_id"))
+	var level := int(_player.call("get_attr", "level"))
+	$Character/Identity/Name.text = "Lv.%d %s" % [level, title] if level > 0 else title
 	$Character/Identity/Job.text = "[" + job + "]"
 	$Proficiency/Job.text = job
 

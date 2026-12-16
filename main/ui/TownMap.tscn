@@ -1,42 +1,41 @@
 [gd_scene format=3 uid="uid://corcnssb2fwmk"]
 
-[ext_resource type="Script" path="res://main/ui/TownMap.gd" id="1"]
-
+[ext_resource type="Script" uid="uid://ql6411w7jyur" path="res://main/ui/TownMap.gd" id="1"]
 [sub_resource type="StyleBoxFlat" id="SelectNormal"]
+content_margin_left = 9.0
+content_margin_right = 9.0
 bg_color = Color(0.12, 0.08, 0.045, 1)
 border_width_left = 1
 border_width_top = 1
 border_width_right = 1
 border_width_bottom = 1
 border_color = Color(0.55, 0.4, 0.2, 1)
-content_margin_left = 9.0
-content_margin_right = 9.0
 
-[node name="TownMap" type="CanvasLayer"]
+[node name="TownMap" type="CanvasLayer" unique_id=456756570]
 layer = 128
 script = ExtResource("1")
 
-[node name="MapRoot" type="Control" parent="."]
+[node name="MapRoot" type="Control" parent="." unique_id=481659246]
 layout_mode = 3
+anchors_preset = 0
 offset_right = 1066.0
 offset_bottom = 600.0
-mouse_filter = 0
+scale = Vector2(1.0497186, 1)
 
-[node name="Backdrop" type="ColorRect" parent="MapRoot"]
+[node name="Backdrop" type="ColorRect" parent="MapRoot" unique_id=1658442639]
 layout_mode = 0
 offset_right = 1066.0
 offset_bottom = 600.0
 mouse_filter = 2
 color = Color(0.06, 0.04, 0.03, 1)
 
-[node name="Arad" type="Control" parent="MapRoot"]
-visible = true
-layout_mode = 0
+[node name="Arad" type="Control" parent="MapRoot" unique_id=908984482]
+anchors_preset = 0
 offset_right = 800.0
 offset_bottom = 600.0
 mouse_filter = 2
 
-[node name="Background" type="TextureRect" parent="MapRoot/Arad"]
+[node name="Background" type="TextureRect" parent="MapRoot/Arad" unique_id=2120874231]
 layout_mode = 0
 offset_right = 800.0
 offset_bottom = 600.0
@@ -44,7 +43,7 @@ mouse_filter = 2
 texture = null
 expand_mode = 1
 
-[node name="Piece_0000" type="TextureRect" parent="MapRoot/Arad"]
+[node name="Piece_0000" type="TextureRect" parent="MapRoot/Arad" unique_id=1942718660]
 layout_mode = 0
 offset_left = 151.0
 offset_top = 23.0
@@ -54,7 +53,7 @@ mouse_filter = 2
 texture = null
 expand_mode = 1
 
-[node name="Piece_0001" type="TextureRect" parent="MapRoot/Arad"]
+[node name="Piece_0001" type="TextureRect" parent="MapRoot/Arad" unique_id=961312912]
 layout_mode = 0
 offset_left = 603.0
 offset_top = 337.0
@@ -64,7 +63,7 @@ mouse_filter = 2
 texture = null
 expand_mode = 1
 
-[node name="Piece_0002" type="TextureRect" parent="MapRoot/Arad"]
+[node name="Piece_0002" type="TextureRect" parent="MapRoot/Arad" unique_id=1215899747]
 layout_mode = 0
 offset_left = 137.0
 offset_top = 110.0
@@ -74,7 +73,7 @@ mouse_filter = 2
 texture = null
 expand_mode = 1
 
-[node name="Piece_0003" type="TextureRect" parent="MapRoot/Arad"]
+[node name="Piece_0003" type="TextureRect" parent="MapRoot/Arad" unique_id=2045787665]
 layout_mode = 0
 offset_left = 363.0
 offset_top = 193.0
@@ -84,7 +83,7 @@ mouse_filter = 2
 texture = null
 expand_mode = 1
 
-[node name="Piece_0004" type="TextureRect" parent="MapRoot/Arad"]
+[node name="Piece_0004" type="TextureRect" parent="MapRoot/Arad" unique_id=436596850]
 layout_mode = 0
 offset_left = 2.0
 offset_top = 255.0
@@ -94,7 +93,7 @@ mouse_filter = 2
 texture = null
 expand_mode = 1
 
-[node name="Piece_0005" type="TextureRect" parent="MapRoot/Arad"]
+[node name="Piece_0005" type="TextureRect" parent="MapRoot/Arad" unique_id=1649747201]
 layout_mode = 0
 offset_left = 652.0
 offset_top = 165.0
@@ -104,7 +103,7 @@ mouse_filter = 2
 texture = null
 expand_mode = 1
 
-[node name="Piece_0006" type="TextureRect" parent="MapRoot/Arad"]
+[node name="Piece_0006" type="TextureRect" parent="MapRoot/Arad" unique_id=1198565232]
 layout_mode = 0
 offset_left = 603.0
 offset_top = 79.0
@@ -114,7 +113,7 @@ mouse_filter = 2
 texture = null
 expand_mode = 1
 
-[node name="Piece_0007" type="TextureRect" parent="MapRoot/Arad"]
+[node name="Piece_0007" type="TextureRect" parent="MapRoot/Arad" unique_id=1517787927]
 layout_mode = 0
 offset_left = 486.0
 offset_top = 77.0
@@ -124,7 +123,7 @@ mouse_filter = 2
 texture = null
 expand_mode = 1
 
-[node name="Piece_0008" type="TextureRect" parent="MapRoot/Arad"]
+[node name="Piece_0008" type="TextureRect" parent="MapRoot/Arad" unique_id=431665547]
 layout_mode = 0
 offset_left = 393.0
 offset_top = 31.0
@@ -134,7 +133,7 @@ mouse_filter = 2
 texture = null
 expand_mode = 1
 
-[node name="Piece_0009" type="TextureRect" parent="MapRoot/Arad"]
+[node name="Piece_0009" type="TextureRect" parent="MapRoot/Arad" unique_id=376556649]
 layout_mode = 0
 offset_left = 294.0
 offset_top = 29.0
@@ -144,7 +143,7 @@ mouse_filter = 2
 texture = null
 expand_mode = 1
 
-[node name="Piece_0010" type="TextureRect" parent="MapRoot/Arad"]
+[node name="Piece_0010" type="TextureRect" parent="MapRoot/Arad" unique_id=549873301]
 layout_mode = 0
 offset_left = 145.0
 offset_top = 39.0
@@ -154,7 +153,7 @@ mouse_filter = 2
 texture = null
 expand_mode = 1
 
-[node name="Piece_0011" type="TextureRect" parent="MapRoot/Arad"]
+[node name="Piece_0011" type="TextureRect" parent="MapRoot/Arad" unique_id=1806248378]
 layout_mode = 0
 offset_left = 77.0
 offset_top = 136.0
@@ -164,7 +163,7 @@ mouse_filter = 2
 texture = null
 expand_mode = 1
 
-[node name="Piece_0012" type="TextureRect" parent="MapRoot/Arad"]
+[node name="Piece_0012" type="TextureRect" parent="MapRoot/Arad" unique_id=691223524]
 layout_mode = 0
 offset_left = 1.0
 offset_top = 9.0
@@ -174,7 +173,7 @@ mouse_filter = 2
 texture = null
 expand_mode = 1
 
-[node name="Piece_0013" type="TextureRect" parent="MapRoot/Arad"]
+[node name="Piece_0013" type="TextureRect" parent="MapRoot/Arad" unique_id=123517927]
 layout_mode = 0
 offset_left = 14.0
 offset_top = 346.0
@@ -184,7 +183,7 @@ mouse_filter = 2
 texture = null
 expand_mode = 1
 
-[node name="Piece_0014" type="TextureRect" parent="MapRoot/Arad"]
+[node name="Piece_0014" type="TextureRect" parent="MapRoot/Arad" unique_id=53664606]
 layout_mode = 0
 offset_left = 151.0
 offset_top = 23.0
@@ -194,7 +193,7 @@ mouse_filter = 2
 texture = null
 expand_mode = 1
 
-[node name="Piece_0015" type="TextureRect" parent="MapRoot/Arad"]
+[node name="Piece_0015" type="TextureRect" parent="MapRoot/Arad" unique_id=2092412383]
 layout_mode = 0
 offset_left = 671.0
 offset_top = 400.0
@@ -204,7 +203,7 @@ mouse_filter = 2
 texture = null
 expand_mode = 1
 
-[node name="Piece_0016" type="TextureRect" parent="MapRoot/Arad"]
+[node name="Piece_0016" type="TextureRect" parent="MapRoot/Arad" unique_id=1690684434]
 layout_mode = 0
 offset_left = 569.0
 offset_top = 459.0
@@ -214,7 +213,7 @@ mouse_filter = 2
 texture = null
 expand_mode = 1
 
-[node name="Piece_0017" type="TextureRect" parent="MapRoot/Arad"]
+[node name="Piece_0017" type="TextureRect" parent="MapRoot/Arad" unique_id=1354385069]
 layout_mode = 0
 offset_left = 212.0
 offset_top = 416.0
@@ -224,7 +223,7 @@ mouse_filter = 2
 texture = null
 expand_mode = 1
 
-[node name="Piece_0018" type="TextureRect" parent="MapRoot/Arad"]
+[node name="Piece_0018" type="TextureRect" parent="MapRoot/Arad" unique_id=18155470]
 layout_mode = 0
 offset_left = 386.0
 offset_top = 99.0
@@ -234,14 +233,14 @@ mouse_filter = 2
 texture = null
 expand_mode = 1
 
-[node name="Heaven" type="Control" parent="MapRoot"]
+[node name="Heaven" type="Control" parent="MapRoot" unique_id=586405050]
 visible = false
-layout_mode = 0
+anchors_preset = 0
 offset_right = 800.0
 offset_bottom = 600.0
 mouse_filter = 2
 
-[node name="Background" type="TextureRect" parent="MapRoot/Heaven"]
+[node name="Background" type="TextureRect" parent="MapRoot/Heaven" unique_id=967197228]
 layout_mode = 0
 offset_right = 800.0
 offset_bottom = 600.0
@@ -249,7 +248,7 @@ mouse_filter = 2
 texture = null
 expand_mode = 1
 
-[node name="Piece_0000" type="TextureRect" parent="MapRoot/Heaven"]
+[node name="Piece_0000" type="TextureRect" parent="MapRoot/Heaven" unique_id=1535927509]
 layout_mode = 0
 offset_left = 34.0
 offset_top = 328.0
@@ -259,7 +258,7 @@ mouse_filter = 2
 texture = null
 expand_mode = 1
 
-[node name="Piece_0001" type="TextureRect" parent="MapRoot/Heaven"]
+[node name="Piece_0001" type="TextureRect" parent="MapRoot/Heaven" unique_id=1716109127]
 layout_mode = 0
 offset_left = 20.0
 offset_top = 331.0
@@ -269,7 +268,7 @@ mouse_filter = 2
 texture = null
 expand_mode = 1
 
-[node name="Piece_0002" type="TextureRect" parent="MapRoot/Heaven"]
+[node name="Piece_0002" type="TextureRect" parent="MapRoot/Heaven" unique_id=1486263992]
 layout_mode = 0
 offset_left = 19.0
 offset_top = 331.0
@@ -279,7 +278,7 @@ mouse_filter = 2
 texture = null
 expand_mode = 1
 
-[node name="Piece_0003" type="TextureRect" parent="MapRoot/Heaven"]
+[node name="Piece_0003" type="TextureRect" parent="MapRoot/Heaven" unique_id=1263623760]
 layout_mode = 0
 offset_left = 34.0
 offset_top = 327.0
@@ -289,7 +288,7 @@ mouse_filter = 2
 texture = null
 expand_mode = 1
 
-[node name="Piece_0004" type="TextureRect" parent="MapRoot/Heaven"]
+[node name="Piece_0004" type="TextureRect" parent="MapRoot/Heaven" unique_id=718437115]
 layout_mode = 0
 offset_left = 460.0
 offset_top = 209.0
@@ -299,7 +298,7 @@ mouse_filter = 2
 texture = null
 expand_mode = 1
 
-[node name="Piece_0005" type="TextureRect" parent="MapRoot/Heaven"]
+[node name="Piece_0005" type="TextureRect" parent="MapRoot/Heaven" unique_id=235774783]
 layout_mode = 0
 offset_left = 644.0
 offset_top = 249.0
@@ -309,14 +308,14 @@ mouse_filter = 2
 texture = null
 expand_mode = 1
 
-[node name="Shonan" type="Control" parent="MapRoot"]
+[node name="Shonan" type="Control" parent="MapRoot" unique_id=2080297959]
 visible = false
-layout_mode = 0
+anchors_preset = 0
 offset_right = 800.0
 offset_bottom = 600.0
 mouse_filter = 2
 
-[node name="Background" type="TextureRect" parent="MapRoot/Shonan"]
+[node name="Background" type="TextureRect" parent="MapRoot/Shonan" unique_id=1111851985]
 layout_mode = 0
 offset_right = 800.0
 offset_bottom = 600.0
@@ -324,7 +323,7 @@ mouse_filter = 2
 texture = null
 expand_mode = 1
 
-[node name="Piece_0000" type="TextureRect" parent="MapRoot/Shonan"]
+[node name="Piece_0000" type="TextureRect" parent="MapRoot/Shonan" unique_id=1969505327]
 layout_mode = 0
 offset_left = 331.0
 offset_top = 137.0
@@ -334,7 +333,7 @@ mouse_filter = 2
 texture = null
 expand_mode = 1
 
-[node name="Piece_0001" type="TextureRect" parent="MapRoot/Shonan"]
+[node name="Piece_0001" type="TextureRect" parent="MapRoot/Shonan" unique_id=259496921]
 layout_mode = 0
 offset_left = 479.0
 offset_top = 112.0
@@ -344,9 +343,8 @@ mouse_filter = 2
 texture = null
 expand_mode = 1
 
-[node name="Piece_0002" type="TextureRect" parent="MapRoot/Shonan"]
+[node name="Piece_0002" type="TextureRect" parent="MapRoot/Shonan" unique_id=1425908526]
 layout_mode = 0
-offset_left = 0.0
 offset_top = 2.0
 offset_right = 334.0
 offset_bottom = 198.0
@@ -354,7 +352,7 @@ mouse_filter = 2
 texture = null
 expand_mode = 1
 
-[node name="Piece_0003" type="TextureRect" parent="MapRoot/Shonan"]
+[node name="Piece_0003" type="TextureRect" parent="MapRoot/Shonan" unique_id=1499651375]
 layout_mode = 0
 offset_left = 37.0
 offset_top = 48.0
@@ -364,17 +362,16 @@ mouse_filter = 2
 texture = null
 expand_mode = 1
 
-[node name="Piece_0004" type="TextureRect" parent="MapRoot/Shonan"]
+[node name="Piece_0004" type="TextureRect" parent="MapRoot/Shonan" unique_id=449679473]
 layout_mode = 0
 offset_left = 140.0
-offset_top = 0.0
 offset_right = 800.0
 offset_bottom = 316.0
 mouse_filter = 2
 texture = null
 expand_mode = 1
 
-[node name="Piece_0005" type="TextureRect" parent="MapRoot/Shonan"]
+[node name="Piece_0005" type="TextureRect" parent="MapRoot/Shonan" unique_id=1580800281]
 layout_mode = 0
 offset_left = 563.0
 offset_top = 181.0
@@ -384,7 +381,7 @@ mouse_filter = 2
 texture = null
 expand_mode = 1
 
-[node name="Piece_0006" type="TextureRect" parent="MapRoot/Shonan"]
+[node name="Piece_0006" type="TextureRect" parent="MapRoot/Shonan" unique_id=1458060460]
 layout_mode = 0
 offset_left = 502.0
 offset_top = 386.0
@@ -394,7 +391,7 @@ mouse_filter = 2
 texture = null
 expand_mode = 1
 
-[node name="RightPanel" type="TextureRect" parent="MapRoot"]
+[node name="RightPanel" type="TextureRect" parent="MapRoot" unique_id=1858876787]
 layout_mode = 0
 offset_left = 800.0
 offset_right = 1066.0
@@ -403,14 +400,14 @@ mouse_filter = 2
 texture = null
 expand_mode = 1
 
-[node name="TopBar" type="ColorRect" parent="MapRoot"]
+[node name="TopBar" type="ColorRect" parent="MapRoot" unique_id=1583087978]
 layout_mode = 0
 offset_right = 800.0
 offset_bottom = 28.0
 mouse_filter = 2
 color = Color(0.12, 0.075, 0.04, 1)
 
-[node name="RegionSelect" type="OptionButton" parent="MapRoot/TopBar"]
+[node name="RegionSelect" type="OptionButton" parent="MapRoot/TopBar" unique_id=1738687600]
 layout_mode = 0
 offset_left = 7.0
 offset_top = 2.0
@@ -419,10 +416,10 @@ offset_bottom = 26.0
 theme_override_colors/font_color = Color(0.95, 0.85, 0.58, 1)
 theme_override_font_sizes/font_size = 13
 theme_override_styles/normal = SubResource("SelectNormal")
-theme_override_styles/hover = SubResource("SelectNormal")
 theme_override_styles/pressed = SubResource("SelectNormal")
-item_count = 3
+theme_override_styles/hover = SubResource("SelectNormal")
 selected = 0
+item_count = 3
 popup/item_0/text = "阿拉德地区"
 popup/item_0/id = 0
 popup/item_1/text = "天界地区"

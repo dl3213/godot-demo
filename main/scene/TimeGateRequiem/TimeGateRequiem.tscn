@@ -1,6 +1,6 @@
-[gd_scene format=3]
+[gd_scene format=3 uid="uid://ddwbwa7dv10ai"]
 
-[ext_resource type="Script" path="res://main/scene/TimeGateRequiem/TimeGateRequiem.gd" id="1_town"]
+[ext_resource type="Script" uid="uid://bl3yn5a3udh0y" path="res://main/scene/TimeGateRequiem/TimeGateRequiem.gd" id="1_town"]
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_c5a44"]
 size = Vector2(22, 163)
 
@@ -373,10 +373,10 @@ offset_left = -97.0
 offset_top = -139.0
 offset_right = 83.0
 offset_bottom = -116.0
-theme_override_font_sizes/font_size = 14
 theme_override_colors/font_color = Color(1, 0.92, 0.6, 1)
 theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
 theme_override_constants/outline_size = 5
+theme_override_font_sizes/font_size = 14
 text = "吟游诗人艾丽丝"
 horizontal_alignment = 1
 

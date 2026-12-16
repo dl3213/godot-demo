@@ -1,6 +1,6 @@
-[gd_scene format=3]
+[gd_scene format=3 uid="uid://cgtvipiya67wt"]
 
-[ext_resource type="Script" path="res://main/scene/Slough/Slough.gd" id="1_town"]
+[ext_resource type="Script" uid="uid://i06kq4qddese" path="res://main/scene/Slough/Slough.gd" id="1_town"]
 [sub_resource type="CanvasItemMaterial" id="CanvasItemMaterial_m8thq"]
 blend_mode = 1
 
@@ -1858,10 +1858,10 @@ offset_left = -89.5
 offset_top = -170.0
 offset_right = 90.5
 offset_bottom = -147.0
-theme_override_font_sizes/font_size = 14
 theme_override_colors/font_color = Color(1, 0.92, 0.6, 1)
 theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
 theme_override_constants/outline_size = 5
+theme_override_font_sizes/font_size = 14
 text = "中将尼贝尔"
 horizontal_alignment = 1
 
@@ -2425,10 +2425,10 @@ offset_left = -66.0
 offset_top = -146.0
 offset_right = 114.0
 offset_bottom = -123.0
-theme_override_font_sizes/font_size = 14
 theme_override_colors/font_color = Color(1, 0.92, 0.6, 1)
 theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
 theme_override_constants/outline_size = 5
+theme_override_font_sizes/font_size = 14
 text = "米娅·里克特"
 horizontal_alignment = 1
 
@@ -2830,10 +2830,10 @@ offset_left = -90.5
 offset_top = -165.0
 offset_right = 89.5
 offset_bottom = -142.0
-theme_override_font_sizes/font_size = 14
 theme_override_colors/font_color = Color(1, 0.92, 0.6, 1)
 theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
 theme_override_constants/outline_size = 5
+theme_override_font_sizes/font_size = 14
 text = "佩拉·维恩"
 horizontal_alignment = 1
 

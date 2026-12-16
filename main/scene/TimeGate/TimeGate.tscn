@@ -1,6 +1,6 @@
-[gd_scene format=3]
+[gd_scene format=3 uid="uid://b0xmarro5xm7q"]
 
-[ext_resource type="Script" path="res://main/scene/TimeGate/TimeGate.gd" id="1_town"]
+[ext_resource type="Script" uid="uid://bxyfalwh55xow" path="res://main/scene/TimeGate/TimeGate.gd" id="1_town"]
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_bd5v8"]
 size = Vector2(22, 163)
 

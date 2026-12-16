@@ -1,6 +1,6 @@
-[gd_scene format=3]
+[gd_scene format=3 uid="uid://lx4f82jxapea"]
 
-[ext_resource type="Script" path="res://main/scene/StormPass/StormPass.gd" id="1"]
+[ext_resource type="Script" uid="uid://b24cghdrxs1l1" path="res://main/scene/StormPass/StormPass.gd" id="1"]
 [sub_resource type="CanvasItemMaterial" id="CanvasItemMaterial_ftvjt"]
 blend_mode = 1
 

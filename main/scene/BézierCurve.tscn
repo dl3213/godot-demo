@@ -1,6 +1,6 @@
 [gd_scene format=3 uid="uid://bs6tv8ko2f0hl"]
 
-[ext_resource type="Script" uid="uid://n3ipi11uwjur" path="res://main/scene/BezierCurve.gd" id="1_abcde"]
+[ext_resource type="Script" uid="uid://bbpcn4xee6hp7" path="res://main/scene/BezierCurve.gd" id="1_abcde"]
 
 [node name="BézierCurve" type="Node2D" unique_id=986592046]
 script = ExtResource("1_abcde")

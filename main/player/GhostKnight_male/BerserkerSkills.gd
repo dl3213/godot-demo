@@ -233,20 +233,48 @@ func _init(owner_player: BasePlayerCharacter) -> void:
 	owner_player.tree_exiting.connect(_release_snatch)
 	owner_player.tree_exiting.connect(_release_pull)
 	owner_player.get("_buffs").removed.connect(_on_buff_removed)
-	prewarm_first_segments(EFFECTS_PATH, SUPPORTED)
 	prepare_buff_effects()
+
+var _checked_layers := false
+
+## 只清理当前角色运行时的纯缺图层。原始 ANI、对象寿命、根帧与攻击判定均保留。
+## 将来当前素材源补齐同路径 IMG 后，重新加载角色即可自动恢复。
+func _prepare_object_layers() -> void:
+	if _checked_layers:
+		return
+	_checked_layers = true
+	var skills: Dictionary = player._native_skill_timeline(EFFECTS_PATH).skills
+	var absent: Dictionary = {}
+	for id: String in [BLOODSWORD, HELL]:
+		for part: Dictionary in skills[id].attack_objects.values():
+			for img: String in part.get("missing_images", []):
+				if not absent.has(img) and not DnfRuntimeAssets.has_img(img, player._char_name):
+					absent[img] = true
+			var tracks: Array = part.tracks
+			for i in range(tracks.size() - 1, -1, -1):
+				if _only_missing_images(tracks[i], absent):
+					tracks.remove_at(i)
+	if not absent.is_empty():
+		push_warning("狂战士当前素材源缺少以下 IMG，已跳过纯视觉缺层：%s" % str(absent.keys()))
+
+static func _only_missing_images(track: Dictionary, absent: Dictionary) -> bool:
+	var missing := false
+	for frame: Dictionary in track.get("frames", []):
+		if not frame.get("sounds", []).is_empty() or frame.has("camera_event"):
+			return false
+		var img := str(frame.get("img", ""))
+		if not img.is_empty():
+			if not absent.has(img):
+				return false
+			missing = true
+	return missing
 
 func prepare_buff_effects() -> void:
 	if player.growtype_index != 3 or not is_instance_valid(player._native_effect_player):
 		return
-	var skills: Dictionary = player._native_skill_timeline(EFFECTS_PATH).skills
-	survival.prepare()
+	_prepare_object_layers()
 	for id: String in [SACRIFICE, SHARE, RECKLESS, DIEHARD, DEFANE]:
 		player._buff_cast_indicator.prepare_icon(id)
-		for tracks: Array in skills[id].animations.values():
-			player._native_effect_player.call("prepare_tracks", player, tracks)
-	player._native_effect_player.call("prepare_tracks", player, skills[RECKLESS].cutin)
-	player._native_effect_player.call("prepare_tracks", player, skills[SACRIFICE].aura_tracks)
 
 func supports(skill_key: String) -> bool:
 	return SUPPORTED.has(skill_key)

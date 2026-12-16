@@ -78,6 +78,11 @@ func run() -> void:
 		var source: Dictionary = ConfigStore.read_dict("res://main/player/%s/native_skill_effects.json" % role)
 		var manifest: Dictionary = ConfigStore.read_dict("res://main/player/%s/npk/86幻境技能特效来源.manifest.json" % role)
 		var missing: Array = manifest.get("missing_source_imgs", []).duplicate()
+		if role in ["GhostKnight_female", "Gunner_female"]:
+			var female_jobs := ConfigStore.read_dict("res://main/player/%s/native_job_skills.manifest.json" % role)
+			for img: String in female_jobs.missing_source_imgs:
+				check(DnfRuntimeAssets.img_frames_by_path(img, role).is_empty(), "原包已补图，请重导 " + img)
+				missing.append(img)
 		if role == "GhostKnight_male":
 			var jobs := ConfigStore.read_dict("res://main/player/GhostKnight_male/native_swordsoul_effects.manifest.json")
 			for item: Dictionary in jobs.npk_unresolved:
@@ -141,9 +146,14 @@ func run() -> void:
 								check(sprite.texture.get_image().get_data() == pixels, role + " native pixels match source with declared blend")
 							if not bool(definition.get("detached", false)):
 								var right: Vector2 = sprite.position
+								var original_flip: bool = sprite.flip_h
 								animator.flip_h = true
 								renderer.call("update_at", time + 0.1)
-								check(sprite.position.is_equal_approx(Vector2(-right.x,right.y)), role + " facing mirrors effect position")
+								# 锚点等固定朝向轨道应保持朝向和位置，其余轨道须跟随角色镜像。
+								var fixed: bool = definition.has("flip_h_override")
+								var expected_pos := right if fixed else Vector2(-right.x, right.y)
+								check(sprite.position.is_equal_approx(expected_pos) and sprite.flip_h == (original_flip if fixed else not original_flip),
+									role + " facing position and flip " + str(definition.ani))
 								animator.flip_h = false
 					check(sprite.position.is_finite(), role + " finite effect position")
 					check(is_finite(sprite.rotation) and absf(sprite.rotation) < TAU * 10.0, role + " native rotation is radians, not integer bits")
@@ -218,6 +228,28 @@ func run() -> void:
 			player.get("stats").mp = 100000.0
 			root.get_node("SkillManager").get("_cooldowns").clear()
 			var skill: SkillData = player.call("_build_skill_data", key)
+			var nail_dummy: BaseEnemy
+			if key in ["skill/atswordman/buckshot.skl","skill/atswordman/madness.skl"]:
+				player.get("_job_skills").get("dark").set("souls",12)
+			if key in preload("res://main/player/Gunner_female/GunnerJobSkills.gd").MODS:
+				# 本门禁暂停了角色处理，改装前置由女枪回放通过真实施放 G-1 验证。
+				player.get("_buffs").call("apply", "g1", 40000.0)
+			if key == "skill/atswordman/rustynail.skl":
+				nail_dummy = load("res://main/enemy/TrainingDummy/TrainingDummy.tscn").instantiate()
+				holder.add_child(nail_dummy)
+				nail_dummy.global_position = player.global_position + Vector2(320 * float(player.call("_facing_sign")), 47)
+				check(player.call("is_skill_hotbar_enabled", key), "鬼缚钉前方有沙袋才激活")
+			if key == "skill/atswordman/magicswordshoot.skl":
+				# 本门禁只核对附魔后的轨道，选择和解除由 smoke_female_job_skills 覆盖。
+				player.get("_buffs").call("apply", "changesword", 0.0, 1.0, 0.0, "skill/atswordman/changesword.skl", true)
+				check(player.call("is_skill_hotbar_enabled", key), "附魔后可以施放飓风魔剑")
+			if key == "skill/atswordman/counterslash.skl":
+				player.call("try_cast_skill_key", "skill/atswordman/guard.skl")
+				# 本测试禁用了角色 process，按与下方多段回放相同的方式推进到持防段。
+				player.call("_on_anim_finished", player.State.SkillActive)
+				check(player.animated_sprite.animation == &"guard_ex", "招架进入持防动作")
+				player.call("_on_damage_received", 1.0, Vector2.ZERO, {"victim_stop_ms":0})
+				check(player.call("is_skill_hotbar_enabled", key), "成功招架后开放反击")
 			if key == "skill/swordman/waveeye.skl":
 				player.get("_buffs").call("apply", "dotarea", 5000.0)
 			if key == "skill/swordman/standalonewave.skl":
@@ -242,6 +274,15 @@ func run() -> void:
 			if key == "skill/swordman/backstepcutter.skl":
 				player.call("_start_backstep")
 			player.call("_try_cast_skill", skill)
+			if key == "skill/atswordman/dualweapon.skl":
+				var controller: RefCounted = player.get("_job_skills")
+				check(not player.skill_playing and controller.get("buffs").has("dualweapon"), "两仪功瞬发切换")
+				casts += 1
+				continue
+			if key == "skill/atswordman/buckshot.skl":
+				check(not player.skill_playing and not player.get("_native_effect_player").get("tracks").is_empty(), "释魂飞弹瞬发特效")
+				casts += 1
+				continue
 			if key == "skill/swordman/backstepcutter.skl":
 				check(player.current_skill_data == skill and player.animated_sprite.animation == &"basic_jumpattack", "后跳中出刀")
 				for tick in 48:
@@ -290,6 +331,8 @@ func run() -> void:
 				else:
 					player.call("_on_anim_finished", player.State.SkillActive)
 			player.call("_change_state", player.State.Stay)
+			if is_instance_valid(nail_dummy):
+				nail_dummy.queue_free()
 			casts += 1
 		print("NATIVE CASTS ", role, " count=", casts)
 		check(ConfigStore.read_text(path).sha256_text() == before, role + " role JSON unchanged")

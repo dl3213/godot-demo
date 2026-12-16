@@ -1,83 +1,31 @@
-# Godot 4
+# Public source mirror: ignore new paths unless explicitly allowed.
+*
+!*/
+!*.gd
+!*.gdshader
+!*.py
+!*.js
+!*.ps1
+!*.sh
+!*.lua
+!*.tscn
+!/.gitignore
+!/.gitattributes
+!/.editorconfig
+!/project.godot
+!/README.md
+!/LICENSE
+!/config/config.json
+!/config/log.json
+!/config/control.json
+!/addons/lua-gdextension/plugin.cfg
+!/addons/lua-gdextension/luagdextension.gdextension
+!/addons/lua-gdextension/LICENSE
 .godot/
-*.translation
-*.tscn~
-*.tmp
-*.backup
-*.godot~
-
-# IDE
+.tmp/
 .idea/
 .vscode/
-
-# OS
-.DS_Store
-Thumbs.db
-
-# Logs
-err.txt
-logs/
-
-# 会话临时区（AI 中间产物，可随时清空）
-.tmp/
-
-# Playwright MCP cache
-.playwright-mcp/
-
-# Godot auto-generated UID files
-*.gd.uid
-
-# Godot import metadata (regenerated on project open)
-*.import
-
-# 素材/二进制资源过大，全部移出版本控制（本地保留）
 assets/
-
-# Python ����
+build/
+exports/
 __pycache__/
-*.pyc
- 
-# main/player �½�ɫͼƬ�ز�ȫ���Ƴ��汾���ƣ����ر�����
-main/player/**/*.png
-main/player/**/*.jpg
-main/player/**/*.jpeg
-main/player/**/*.gif
-main/player/**/*.bmp
-main/player/**/*.webp
-main/player/**/*.tga
-main/player/**/*.svg
-main/player/**/*.ico
- 
-main/player/**/*.ogg
-main/player/**/*.wav
-main/player/**/*.mp3
-main/player/**/*.mp4
-main/player/**/*.webm
-main/player/**/*.bin
- 
-main/player/*/effect/
-main/player/*/growtype/
-main/player/*/icon/
-main/player/*/equipment/
-main/player/*/sound/
-
-# 运行时直读用的客户端 NPK 副本（二进制，本地保留；规则同 assets/）
-main/player/*/npk/*.npk
-main/player/*/npk/*.NPK
-main/enemy/*/npk/*.npk
-main/enemy/*/npk/*.NPK
-
-# GDExtension build temp copies (Windows write-lock artifacts)
-addons/lua-gdextension/build/~*
-
-# Backup files
-*.bak
-# 赛利亚房间素材（不入库，同 assets/ 规则）
-main/scene/SeriasRoom/assets/
-
-# 运行时 BGM 轮播断点（本地产物，不入库；保留项目根读写，不写项目外）
-serias_bgm.cfg
-
-# Elvengard 调试截图（不入库）
-main/scene/Elvengard/_dbg_*
-main/scene/Elvengard/屏幕截图*

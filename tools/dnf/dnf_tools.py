@@ -4023,6 +4023,30 @@ class ImportChrAttributesTool:
         'character/gunner/atgunner.chr',
     ]))
 
+    @staticmethod
+    def retained_motion_data(manifest_path, clips, aliases, weapons, models):
+        """保留已核定的 90us 身体和武器帧。换源重导时禁止只覆盖其中一层。"""
+        retained = {a for a in aliases if clips.get(a, {}).get('source_client') == 'dnf90us'}
+        if not retained:
+            return {}, {}
+        manifest = json.loads(manifest_path.read_text(encoding='utf-8-sig'))
+        source = manifest['animation_overrides']['dnf90us']
+        if not retained.issubset(source['aliases']):
+            raise ValueError(f'{manifest_path} 缺少 90us 动作来源')
+        hashes = {}
+        for alias in retained:
+            clip = clips[alias]
+            for model in models:
+                entry = weapons['weapon_dir'].get(model, {}).get(alias)
+                if not entry or entry['source_delays'] != clip['delay']:
+                    raise ValueError(f'{alias} 缺少同步的 90us 武器帧 {model}')
+                hashes[entry['pvf_path']] = entry['source_sha256']
+            hashes[clip['pvf_path']] = clip['source_sha256']
+        for path, digest in hashes.items():
+            if manifest['files_sha256'].get(path) != digest:
+                raise ValueError(f'{path} 与 90us 动作来源记录不符')
+        return {'animation_overrides': {'dnf90us': source}}, hashes
+
     class Archive:
         def __init__(self, path):
             import numpy as np
@@ -4213,6 +4237,9 @@ class ImportJumpMotionTool:
                 text = before.decode('utf-8-sig')
                 original = json.loads(text)
                 clip = dict(original['anim_clips']['Jump'])
+                if clip.get('source_client') == 'dnf90us':
+                    print(role, '保留 90us Jump', clip['count'])
+                    continue
                 source = clip['pvf_path'].lower()
                 raw = archive.read(source)
                 _, frames = ParseAniTool.parse_ani(raw)
@@ -4277,6 +4304,11 @@ class ImportBackstepTool:
                 text = before.decode('utf-8-sig')
                 original = json.loads(text)
                 key = 'skill/' + Path(chr_path).stem + '/backstep.skl'
+                backstep = original['anim_clips'].get('Backstep', {})
+                if backstep.get('source_client') == 'dnf90us':
+                    # 后跳共用已校准的跳跃帧，起跳力及技能参数保持项目现值。
+                    print(role, '保留 90us Backstep', backstep['count'])
+                    continue
                 raw = archive.read(key)
                 sections = archive.sections(raw, 'cp950')
                 static = next(v for k, v in sections if k == 'static data')
@@ -4618,6 +4650,11 @@ class ImportMaleSwordsoulAssetsTool:
         skills = json.loads(skill_text)
         effects = json.loads(effect_path.read_text(encoding='utf-8-sig'))
         existing = json.loads(role_text)['anim_clips']
+        # 两处经 ANI / audio.xml / 道场录音交叉核实的缺源事件保留原帧，不能改用近似 ID。
+        import xml.etree.ElementTree as ET
+        verified_gaps = {('meteorswordexplosion', '0'): 'M_CONTROLBLADE_02',
+                         ('momentaryslashex', '2'): 'R_DRAWING_SWORD'}
+        audio_ids = {el.get('ID') for el in ET.parse(client / 'audio.xml').iter() if el.get('ID')}
         slugs = [s.strip() for s in (args.skills.split(',') if args.skills else ImportMaleSwordsoulAssetsTool.SKILLS) if s.strip()]
         archive = ImportChrAttributesTool.Archive(client / 'Script.pvf')
         # CHR 的 [etc motion] 是身体段的权威顺序（状态号 = 7 + 索引）
@@ -4689,6 +4726,10 @@ class ImportMaleSwordsoulAssetsTool:
                     # BasePlayerCharacter._skill_uses_frame_audio() 用 has("sounds") 判断，
                     # 空字典会被当成"有帧音"而抑制 skills.json 的施放音。
                     frame_sounds = {str(i): [f['sound']] for i, f in enumerate(frames) if f['sound']}
+                    for index in list(frame_sounds):
+                        ident = verified_gaps.get((name, index))
+                        if frame_sounds[index] == [ident] and ident not in audio_ids:
+                            clip.setdefault('missing_sounds', {})[index] = frame_sounds.pop(index)
                     if frame_sounds:
                         clip['sounds'] = frame_sounds
                     if any(float(f['rotation']) != 0.0 for f in frames):
@@ -5395,7 +5436,7 @@ class ImportMaleSwordsoulEffectsTool:
             'files_sha256': dict(hashes),
         }
         # 人工核实的排除项与源空轨道记录须跨重导保留；缺键时不补空字段。
-        for name in ('audio_exclusions', 'confirmed_empty'):
+        for name in ('audio_exclusions', 'confirmed_empty', 'source_gap_audit'):
             if name in previous_report:
                 report[name] = previous_report[name]
 
@@ -7895,6 +7936,39 @@ class ImportTrainingRoomTool:
         finally: archive.file.close()
 
 
+class ImportAwakeningCutinsTool:
+    """核对三角色的一觉和二觉立绘。"""
+    @staticmethod
+    def run(argv):
+        from import_awakening_cutins import run
+        run(argv, globals())
+
+
+class ImportHandlingSwordTool:
+    """为剑魂二觉导入身体、御剑与收招，补齐立绘的实际施放入口。"""
+    @staticmethod
+    def run(argv):
+        from import_female_jobs import run
+        run(argv, globals(), "GhostKnight_male")
+
+
+class ImportGunnerJobSkillsTool:
+    """从当前客户端导入女枪手四个转职的地下城主动技能。"""
+    @staticmethod
+    def run(argv):
+        from import_female_jobs import run
+        run(argv, globals(), "Gunner_female")
+
+
+class ImportFemaleJobSkillsTool:
+    """从当前客户端导入女鬼剑五个转职的地下城主动技能。"""
+    @staticmethod
+    def run(argv):
+        from pathlib import Path
+        import runpy
+        runpy.run_path(str(Path(__file__).with_name('import_female_jobs.py')))['run'](argv, globals())
+
+
 class ImportFemaleBasicPresentationTool:
     """86女鬼剑/女枪基础主动表现；保原生目录与同源素材，不写场景/穿戴/武器盒。"""
     @staticmethod
@@ -7983,6 +8057,13 @@ class ImportHitFeedbackTool:
         import runpy
         from pathlib import Path
         runpy.run_path(str(Path(__file__).with_name('import_hit_feedback.py')))['run'](argv, globals())
+
+
+class YasuoAudioTool:
+    @staticmethod
+    def run(argv):
+        from import_yasuo_audio import run
+        run(argv)
 
 
 class DojoTestTool:
@@ -8194,9 +8275,60 @@ class ImportMaleFrenzyNormalTool:
         print('MALE FRENZY NORMAL stages=4 weapon_models=%d missing=%d write=%s' % (len(models), len(missing), args.write))
 
 
+class SelectionVideoTool:
+    """只读选角背景。通过标准输出向 Godot 传送帧，不生成客户端素材副本。"""
+
+    @staticmethod
+    def run(argv):
+        import imageio_ffmpeg
+
+        parser = argparse.ArgumentParser(description=SelectionVideoTool.__doc__)
+        parser.add_argument('path', type=Path)
+        args = parser.parse_args(argv)
+        source = args.path.read_bytes()
+        if source[:16] != b'Neople Video Fil' or len(source) < 1056:
+            parser.error('选角视频文件头无效')
+        size, padded = struct.unpack_from('<II', source, 24)
+        if padded != len(source) - 32 or padded % 1024 or not 160 <= size <= padded:
+            parser.error('选角视频长度无效')
+        # 每块与前一个已还原的 1024 字节块异或，首块保留原值。
+        avi = bytearray()
+        block = 0
+        for offset in range(32, len(source), 1024):
+            block ^= int.from_bytes(source[offset:offset+1024], 'little')
+            avi.extend(block.to_bytes(1024, 'little'))
+        del avi[size:]
+        stream = avi.find(b'strh')
+        if avi[:4] != b'RIFF' or avi[8:12] != b'AVI ' or stream < 0 or avi[stream+8:stream+12] != b'vids':
+            parser.error('选角视频缺少 AVI 视频轨')
+        scale, rate = struct.unpack_from('<II', avi, stream + 28)
+        if not scale or not 1 <= rate / scale <= 120:
+            parser.error('选角视频帧率无效')
+        # Godot 逐帧复用同一张纹理。缓存压缩帧，避免同时常驻三个角色的原始 RGB 数据。
+        command = [imageio_ffmpeg.get_ffmpeg_exe(), '-v', 'error', '-i', 'pipe:0',
+                   '-an', '-fps_mode', 'passthrough', '-c:v', 'mjpeg', '-q:v', '2',
+                   '-f', 'image2pipe', 'pipe:1']
+        frames = subprocess.run(command, input=avi, stdout=subprocess.PIPE, check=True,
+                                timeout=10, creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0)).stdout
+        packets = frames.split(b'\xff\xd9')
+        if len(packets) < 2 or packets[-1] or not all(p.startswith(b'\xff\xd8') for p in packets[:-1]):
+            parser.error('选角视频帧不完整')
+        output = sys.stdout.buffer
+        output.write(struct.pack('<III', scale, rate, len(packets) - 1))
+        for packet in packets[:-1]:
+            output.write(struct.pack('<I', len(packet) + 2))
+            output.write(packet + b'\xff\xd9')
+
+
 SUBCOMMANDS = {
+    "import-yasuo-audio": YasuoAudioTool,
+    "selection-video": SelectionVideoTool,
     "dojo-test": DojoTestTool,
     "import-male-frenzy-normal": ImportMaleFrenzyNormalTool,
+    "import-awakening-cutins": ImportAwakeningCutinsTool,
+    "import-handling-sword": ImportHandlingSwordTool,
+    "import-gunner-job-skills": ImportGunnerJobSkillsTool,
+    "import-female-job-skills": ImportFemaleJobSkillsTool,
     "repair-male-job-effects": RepairMaleJobEffectsTool,
     "import-hit-feedback": ImportHitFeedbackTool,
     "import-hit-visuals": ImportHitVisualsTool,
@@ -8262,6 +8394,10 @@ SUBCOMMANDS = {
 }
 
 EPILOG = """子命令分组与参数速查（来源: tools/dnf/ 20 个 Python 脚本机械合并）:
+  【亚索】
+    import-yasuo-audio [--source 音效合集.mp4] [--multi 语言合集.mp4] [--cn 全部语音.mp4] [--write]   切出音效、国服配音和台词表
+  【选角】
+    selection-video <本机选角背景路径>       仅供 Godot 管道调用，标准输出为二进制帧流
   【实机测试】
     dojo-test E:160 [F:120 ...] [--activate] [--run]   剑魂道场测试，默认只预览，时长单位毫秒
   【提取类】
@@ -8285,6 +8421,10 @@ EPILOG = """子命令分组与参数速查（来源: tools/dnf/ 20 个 Python �
                                             SKL来源、图标及旧角色目录；男鬼职业以独立原生树覆盖
     import-male-skill-tree --client-root <86目录> [--write]
                                             男鬼基础+四转职完整SP/TP树，剔除剑影，觉醒阶段单列
+    import-awakening-cutins [--write]      从当前客户端导入三角色觉醒立绘
+    import-handling-sword [--write]        导入剑魂万剑归宗的御剑、追击与终结
+    import-gunner-job-skills [--write]      导入女枪四转职主动技能、召唤对象和音频
+    import-female-job-skills [--write]      导入女鬼剑五转职主动技能的动作、判定、特效及音频
     import-female-skill-tree --client-root <86目录> [--write]
                                             女鬼保留刃影为第五转职，原生none显式映射5，基础单独投影
     import-gunner-skill-tree --client-root <86目录> [--write]

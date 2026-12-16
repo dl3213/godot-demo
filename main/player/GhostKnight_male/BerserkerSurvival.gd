@@ -25,10 +25,6 @@ func _init(actor: BasePlayerCharacter, timeline: Dictionary) -> void:
 	_guard = timeline[DEFANE]
 	actor.get("_buffs").removed.connect(_on_removed)
 
-func prepare() -> void:
-	for tracks: Array in [_heal.heal_tracks, _guard.aura_tracks, _guard.hit_tracks]:
-		player._native_effect_player.call("prepare_tracks", player, tracks)
-
 func _tp() -> int:
 	return clampi(int(player.config.get("passive_levels", {}).get("diehardex", 0)), 0, int(_heal.buff.tp.max_level))
 

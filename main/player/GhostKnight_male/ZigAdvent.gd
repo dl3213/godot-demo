@@ -10,7 +10,6 @@ var point := Vector2.ZERO
 var facing := 1.0
 var _unit: Attack
 var _walk: Node2D
-var _banner: Node2D
 var _lights: Array[Dictionary] = []
 var _captives: Array[Dictionary] = []
 var _stones := 0
@@ -20,19 +19,6 @@ func _init(actor: BasePlayerCharacter, source: Dictionary) -> void:
 	super._init(actor)
 	data = source
 	actor.skill_used.connect(_assist)
-
-func prepare() -> void:
-	if data.is_empty():
-		return
-	for tracks: Array in [data.cutin, data.stay, data.move, data.states.summon.tracks]:
-		player._native_effect_player.prepare_tracks(player, tracks)
-
-func cutin() -> void:
-	# 原插画 ANI 使用窗口左边缘为基准。工程映射到视口坐标，镜头推进不带走插画。
-	var top := player.get_canvas_transform().affine_inverse() * Vector2.ZERO
-	_banner = spawn_skill_object(data.cutin, top, 1.0)
-	_banner.z_as_relative = false
-	_banner.z_index = 4095
 
 func summon() -> void:
 	facing = player._facing_sign()
@@ -230,8 +216,6 @@ func _light(color: Color, up: float, hold: float, down: float, alpha: int) -> vo
 		"hold": hold, "down": down, "alpha": alpha / 255.0})
 
 func tick(delta: float) -> void:
-	if is_instance_valid(_banner):
-		_banner.global_position = player.get_canvas_transform().affine_inverse() * Vector2.ZERO
 	for i in range(_lights.size()-1, -1, -1):
 		var light := _lights[i]
 		light.age += delta * 1000.0
@@ -261,6 +245,3 @@ func clear() -> void:
 		light.layer.hide()
 		light.layer.queue_free()
 	_lights.clear()
-	if is_instance_valid(_banner):
-		_banner.retire()
-	_banner = null

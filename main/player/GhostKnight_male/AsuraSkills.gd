@@ -68,18 +68,9 @@ func _init(owner_player: BasePlayerCharacter) -> void:
 	judgment = Judgment.new(owner_player, skills[Judgment.SKILL].thunder, thunder)
 	eye = Eye.new(owner_player, skills[Eye.SKILL].eye)
 	spin = Spin.new(owner_player, skills[WAVESPINAREA])
-	prewarm_first_segments(EFFECTS_PATH, SUPPORTED)
-	# 无双波的释放段（basic/strong）不在首段里，单独预热，避免松手瞬间才解 IMG。
-	prewarm_skill_animations(EFFECTS_PATH, STANDALONEWAVE, 120)
 	owner_player.tree_exiting.connect(_release_pull)
 	owner_player.tree_exiting.connect(clear_world_objects)
 	_wm_data = ConfigStore.read_dict(WAVEMARK_DATA)
-	if is_instance_valid(owner_player._native_effect_player):
-		var glyph_tracks: Array = skills[WAVEMARK].cutin.duplicate()
-		for seal: Dictionary in _wm_data.get("seals", []):
-			glyph_tracks.append(seal.add)
-			glyph_tracks.append(seal.remove)
-		owner_player._native_effect_player.call("prepare_tracks", owner_player, glyph_tracks)
 	owner_player.tree_exiting.connect(clear_wavemark)
 	owner_player.died.connect(clear_wavemark)
 	owner_player.skills_changed.connect(_wavemark_profession_changed)

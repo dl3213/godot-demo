@@ -1,6 +1,6 @@
-[gd_scene format=3]
+[gd_scene format=3 uid="uid://ddpwuckkqmv8n"]
 
-[ext_resource type="Script" path="res://main/scene/Shonan/Shonan.gd" id="1_town"]
+[ext_resource type="Script" uid="uid://bj15sqgt1cu1q" path="res://main/scene/Shonan/Shonan.gd" id="1_town"]
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_s4y6p"]
 size = Vector2(22, 163)
 

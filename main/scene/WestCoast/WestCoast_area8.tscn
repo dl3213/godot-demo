@@ -1,6 +1,6 @@
-[gd_scene format=3]
+[gd_scene format=3 uid="uid://jdb47b4qos53"]
 
-[ext_resource type="Script" path="res://main/scene/WestCoast/WestCoast.gd" id="1_wc"]
+[ext_resource type="Script" uid="uid://dejmmmyk16pky" path="res://main/scene/WestCoast/WestCoast.gd" id="1_wc"]
 [sub_resource type="CanvasItemMaterial" id="CanvasItemMaterial_ifmot"]
 blend_mode = 1
 

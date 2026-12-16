@@ -22,11 +22,9 @@ func summon() -> void:
 	source.damage_multipliers = [row[0] * 0.01, row[1] * 0.01, row[6] * 0.01, row[7] * 0.01]
 	source.target_multiplier = _bonus
 	var obj: Node2D = _thunder.call("_launch", source, point, facing, row.slice(2, 6))
-	var top := player.get_canvas_transform().affine_inverse() * Vector2.ZERO
-	var banner := spawn_skill_object(data.cutin, top, 1.0)
 	var shade := _new_stage_tint("JudgmentShade")
 	shade.color = Color.TRANSPARENT
-	var cycle := {"ref": weakref(obj), "center": point, "shade": shade, "banner": banner,
+	var cycle := {"ref": weakref(obj), "center": point, "shade": shade,
 		"roared": false, "blasted": false, "swords": []}
 	for values: Array in data.order:
 		var drop := float(data.starts[1]) + float(values[2]) * 120.0
@@ -95,8 +93,6 @@ func _release(cycle: Dictionary) -> void:
 			item.visual.queue_free()
 	if is_instance_valid(cycle.shade):
 		cycle.shade.queue_free()
-	if is_instance_valid(cycle.banner):
-		cycle.banner.queue_free()
 
 func clear() -> void:
 	for cycle: Dictionary in _cycles:

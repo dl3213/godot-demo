@@ -77,8 +77,6 @@ func _init(owner_player: BasePlayerCharacter) -> void:
 	owner_player._attack_box_node().hit_resolved.connect(_melee_flame)
 	owner_player.tree_exiting.connect(clear_flames)
 	owner_player.tree_exiting.connect(_stop_rain_loop)
-	prepare_tombstones()
-	prewarm_first_segments(EFFECTS_PATH, SUPPORTED)
 	var buffs: RefCounted = owner_player.get("_buffs")
 	if buffs != null:
 		buffs.connect("removed", _on_buff_removed)
@@ -153,30 +151,6 @@ var _advance_left: float
 
 func supports(skill_key: String) -> bool:
 	return SUPPORTED.has(skill_key)
-
-func prepare_tombstones() -> void:
-	if player.growtype_index != 2 or not is_instance_valid(player._native_effect_player):
-		return
-	if not _explosion.is_empty():
-		player._native_effect_player.prepare_tracks(player, _explosion.tracks)
-	field.prepare()
-	zig.prepare()
-	hell.prepare()
-	for data: Dictionary in _cast_sources.values():
-		for part: String in ["appear", "ghost", "moon", "ready", "startup"]:
-			if data.has(part):
-				player._native_effect_player.prepare_tracks(player, data[part])
-	if not _blache.is_empty():
-		for tracks: Array in [_blache.cutin, _blache.start, _blache.floor, _blache.splash, _blache.monster.tracks]:
-			player._native_effect_player.prepare_tracks(player, tracks)
-	# 同一角色的纹理缓存上限为512，优先准备起手与首轮循环，避免换职时将前面刚预热的层挤掉。
-	for part: String in ["floor", "dust", "trail", "ghost"]:
-		player._native_effect_player.prepare_tracks(player, _descent.get(part, []))
-	for track: Dictionary in _swamp_tracks:
-		if float(track.start_ms) < 1000.0:
-			player._native_effect_player.prepare_tracks(player, [track])
-	for source: Dictionary in [_rain.get("stone", {}), _triangle.get("fall", {}), _triangle.get("blast", {})]:
-		player._native_effect_player.prepare_tracks(player, source.get("tracks", []))
 
 func descent_ready() -> bool:
 	return not _descent.is_empty() and (player.current_state != player.State.Jump or
@@ -450,12 +424,8 @@ func _on_phase_started(target: int) -> void:
 		Phase.BLACHE_CAST:
 			_blache_cast_ms = float(_blache.cast_ms) / maxf(0.01, player.get_speed_rate("cast speed"))
 			player._buff_cast_indicator.begin(key)
-			var bottom := player.get_canvas_transform().affine_inverse() * Vector2(0, player.get_viewport_rect().size.y)
-			spawn_skill_object(_blache.cutin, bottom)
 		Phase.BLACHE_SMASH:
 			_summon_blache()
-		Phase.ZIG_CAST:
-			zig.cutin()
 		Phase.FIELD_CAST:
 			player._buff_cast_indicator.begin(key)
 		Phase.BOOM_ATTACK:

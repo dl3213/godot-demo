@@ -1,5 +1,5 @@
 extends SceneTree
-## 三职业全部转职、亮灰目录、12槽拖放、存档隔离与实际技能输入。
+## 三职业全部转职、亮灰目录、快捷栏预设与拖放、存档隔离与实际技能输入。
 const Loadout := preload("res://main/player/DnfSkillLoadout.gd")
 var fails: int = 0
 var last_mouse := Vector2.ZERO
@@ -11,6 +11,38 @@ func check(value: bool, message: String) -> void:
 	if not value:
 		fails += 1
 		print("FAIL ", message)
+
+func check_default_slots(player: Node, hud: Node, role: String, job: int) -> void:
+	var expected := {
+		1: "magicswordshoot excalibur devilslash dragonupex jackcatch thunderslash laevateinn upperslash weaponcombo atflash halfmoon breaksworddance atspeedslash timeslash",
+		2: "fistofexplosion blastsword cometblade rapidstep zweivoltageex soarcut moonlightslash overblowslash nearblow dualweapon coalban flowerbladedance bigjang fatalflower",
+		3: "blooddance groupdance darkstrike phnom blooddemonsword clawblade ragnarok whipswordbal snakedance pikesword wildwhip gigaslash ultimateblade gigablade",
+		4: "buckshot shadowpuppet blackmirror madness deadlycape destroyer punishment shadowlancer shadowharvest shadowbinding scaffold souldrain starfall doomsday",
+		5: "wildflower deepdusk shakerblast nightfall lastorder blackout daybreak blendingpain dangeroushook hangover shatteredglass overpace catharsis showdown",
+	}
+	if role == "Gunner_female":
+		expected = {
+			1: "headshot revolvercriticaldamageup multiheadshot turningshoot atgunner_suppressingfire randomshoot chainsnatch multiheadshotex atgunner_chaindevider doublegunhawk fastknee atgunner_killpoint twingunblade atgunner_bloodnchain",
+			2: "subweaponstuckdown laserrifle blizzardthrowerboost stinger fm31 uraniumbomb steyrheavyrifle extruder atgunner_plasmaboost atgunner_pt_15 atgunner_fsc_7 stingerex ancienttrigger atgunner_operationraze",
+			3: "atgunner_hs12 g3 atgunner_gspfalcon robotez8ex robotsexplosion robottempester g2 mechadrop sparrowfactory atgunner_magneticfield robotics g0 atgunner_mecabolt g1",
+			4: "atgunner_openfire flamebullet armorbullet freezebullet flashmineex atovercharge atgunner_g96thermobaricgranade atgunner_gravitygrenade napalmbomb nielsniping atgunner_pistolcarbine c4remoteex empstorm atgunner_dday",
+		}
+	var grid := hud.get_node("SkillBar/Slots") as GridContainer
+	var extended := role in ["GhostKnight_female","Gunner_female"] and expected.has(job)
+	check(grid.columns == (7 if extended else 6), role + " 快捷栏列数 " + str(job))
+	check(grid.get_node("SlotCtrl").visible == extended and grid.get_node("SlotAlt").visible == extended, "第七列随转职显隐")
+	if not extended:
+		return
+	var layout: Dictionary = player.get_hotbar()
+	var slugs: PackedStringArray = expected[job].split(" ")
+	check(layout.size() == 14, role + " 实机十四槽 " + str(job))
+	for i in slugs.size():
+		var cell := grid.get_child(i) as Control
+		var key := ("skill/atgunner/" if role == "Gunner_female" else "skill/atswordman/") + slugs[i] + ".skl"
+		var action: String = ["skill_q","skill_w","skill_e","skill_r","skill_t","skill_y","skill_ctrl",
+			"skill_a","skill_s","skill_d","skill_f","skill_g","skill_h","skill_alt"][i]
+		check(layout.get(action) == key and cell.get("skill_key") == key, role + " 快捷栏 " + action + " " + key)
+		check(cell.get_node("Icon").texture != null, role + " 快捷栏图标 " + action)
 
 func check_native_page(window: Control, catalog: Dictionary, page: String, job: int, role: String) -> void:
 	var expected: Dictionary = {}
@@ -99,6 +131,73 @@ func mouse_left(point: Vector2, down: bool) -> void:
 	Input.parse_input_event(event)
 	await process_frame
 
+func check_job_idle(player: Node, role: String, title: String) -> void:
+	var sprite: AnimatedSprite2D = player.animated_sprite
+	player._play_animation(player.State.Stay)
+	var stay_ms := {"GhostKnight_male": 720, "GhostKnight_female": 1500, "Gunner_female": 3450}
+	var rest_count := {"GhostKnight_male": 4, "GhostKnight_female": 21, "Gunner_female": 18}
+	check(sprite.sprite_frames.get_frame_count(&"Rest") == rest_count[role], title + " 休闲帧数")
+	if role == "Gunner_female":
+		check(sprite.sprite_frames.get_frame_count(&"Stay") == 14, "女枪站姿保留重复帧")
+	player._advance_body_animation(stay_ms[role] * 0.001 + 0.01)
+	if title == "剑皇":
+		var effects: Node = player._job_effects
+		var track: Dictionary = effects.tracks[0]
+		var sequence: Array = player.anim_frame_seq.SwordEmperorIdle
+		check(sequence.size() == 45 and track.definition.frames.size() == 34, "90us 剑皇身体和剑光帧数")
+		check(PackedInt32Array(sequence.slice(22, 28)) == PackedInt32Array([5, 6, 7, 8, 8, 8]), "剑皇收手帧序")
+		# 分别检查 PVF 标称时间和角色时钟的实际跨帧。后者按项目三速约定逐帧截断毫秒。
+		var source_ms := 0
+		var elapsed := 0.0
+		var boundary := {}
+		for i in sequence.size():
+			source_ms += roundi(sprite.sprite_frames.get_frame_duration(sprite.animation, i) * 1000.0)
+			elapsed += player._body_clock.frame_seconds(sprite, i)
+			boundary[i + 1] = elapsed
+			if i == 21:
+				check(source_ms == 2940, "剑皇 PVF 收手起点")
+		check(source_ms == 8220, "剑皇 PVF 完整周期")
+		player._advance_body_animation(1.06)
+		effects.update_at(5000.0)
+		check(sprite.animation == &"SwordEmperorIdle" and int(sequence[sprite.frame]) == 123,
+			"剑皇伸手帧")
+		check(track.sprite.visible and track.definition.frames[track.index].index == 13 and player.current_state == player.State.Stay, "剑皇亮剑同步")
+		player._advance_body_animation(boundary[22] - 2.57 - 0.01)
+		check(sprite.frame == 21 and int(sequence[sprite.frame]) == 123, "收手前一帧手臂仍伸直")
+		for layer: Sprite2D in player._equip_layer_sprites.get("weapon", {}).values():
+			check(not layer.visible, "亮剑时隐藏普通武器")
+		player._advance_body_animation(0.02)
+		effects.update_at(5380.0)
+		check(sprite.frame == 22 and track.sprite.visible and track.definition.frames[track.index].index == 18,
+			"收手第一帧剑光保留余辉")
+		var restored := false
+		for layer: Sprite2D in player._equip_layer_sprites.get("weapon", {}).values():
+			restored = restored or (layer.visible and layer.texture != null)
+		check(restored, "收手第一帧就恢复原武器")
+		player._advance_body_animation(boundary[26] - boundary[22])
+		effects.update_at(5700.0)
+		check(sprite.frame == 26 and not track.sprite.visible, "剑光消失，仍在收手")
+		player._advance_body_animation(elapsed - boundary[26])
+		check(sprite.animation == &"SwordEmperorIdle" and sprite.frame == 0, "循环不插入普通站姿")
+		for state: int in [player.State.Move, player.State.Attack1]:
+			player._play_animation(player.State.Stay)
+			player._advance_body_animation(2.57)
+			effects.update_at(8000.0)
+			check(track.sprite.visible, "亮剑可重复进入")
+			player._change_state(state)
+			effects.update_at(8010.0)
+			check(not track.sprite.visible and player.job_idle_animation() == &"", "移动和普攻可打断亮剑")
+			player._change_state(player.State.Stay)
+		player._advance_body_animation(2.57)
+		player.set_awakening_stage(1)
+		check(sprite.animation == &"Stay" and player.job_idle_animation() == &"", "切换觉醒立即取消亮剑")
+		player.set_awakening_stage(2)
+		return
+	check(player.job_idle_animation() == &"Rest", title + " 进入共用休闲动作")
+	player._change_state(player.State.Move)
+	check(player.job_idle_animation() == &"" and sprite.animation == &"Move", title + " 移动打断")
+	player._change_state(player.State.Stay)
+
 func check_awakening(player: Node, role: String) -> void:
 	var names := [[], ["剑魂", "剑圣", "剑神"], ["鬼泣", "弑魂", "黑暗君主"],
 		["狂战士", "狱血魔神", "帝血弑天"], ["阿修罗", "大暗黑天", "天帝"]]
@@ -143,6 +242,7 @@ func check_awakening(player: Node, role: String) -> void:
 			var tracks: int = player._job_effects.tracks.size() if is_instance_valid(player._job_effects) else 0
 			check(tracks == effects[stage][index], title + " 独立动画轨")
 			check(player._equip_layer_sprites.get("growtype", {}).size() == layers[stage][index], title + " 随身体层")
+			check_job_idle(player, role, title)
 			if role == "GhostKnight_female" and index == 5:
 				for layer: String in ["keeper_c", "keeper_d"]:
 					var frames: Dictionary = player._equip_layer_textures.get("growtype", {}).get(layer, {})
@@ -177,7 +277,12 @@ func run() -> void:
 		player.set_physics_process(false)
 		hud.bind_player(player)
 		hud.bind_player(player)
-		check(player.hotbar_changed.get_connections().size() == 1, role + " HUD signal deduplicated")
+		# 男鬼剑的技能预热也订阅快捷栏，只统计属于 HUD 的连接。
+		var hud_connections := 0
+		for connection: Dictionary in player.hotbar_changed.get_connections():
+			if connection.callable.get_object() == hud:
+				hud_connections += 1
+		check(hud_connections == 1, role + " HUD signal deduplicated")
 		var window: Control = player.get("_skillshop_ui")
 		var implemented: Array[String] = []
 		var skills: Dictionary = player.call("_get_skills_json")
@@ -201,13 +306,14 @@ func run() -> void:
 		for key: String in skills:
 			if player.is_skill_implemented(key):
 				implemented.append(key)
-		check(implemented.size() == {"GhostKnight_male":93,"GhostKnight_female":18,"Gunner_female":23}[role], role + " actual connected skill count " + str(implemented.size()))
+		check(implemented.size() == {"GhostKnight_male":94,"GhostKnight_female":109,"Gunner_female":91}[role], role + " actual connected skill count " + str(implemented.size()))
 		if role == "GhostKnight_male":
 			check("skill/swordman/backstepcutter.skl" in implemented, "剑魂后跳斩进入可用技能目录")
 			for slug: String in ["sacrifice", "swordman_sacrifice", "reckless", "diehard", "defaneblood"]:
 				check("skill/swordman/" + slug + ".skl" in implemented, "狂战士增益已接入 " + slug)
 		for job in player._get_growtype_names().size():
 			player.set_growtype(job)
+			check_default_slots(player, hud, role, job)
 			window.open()
 			await process_frame
 			var buttons: Array = window.get("_skill_buttons")

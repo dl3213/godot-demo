@@ -1,15 +1,18 @@
 [gd_scene format=3 uid="uid://b8skillshop02"]
 
-[ext_resource type="Script" path="res://main/ui/dnf/SkillShopWindow.gd" id="script"]
-[node name="SkillShopWindow" type="Control"]
+[ext_resource type="Script" uid="uid://cgk2eppqu5ji" path="res://main/ui/dnf/SkillShopWindow.gd" id="script"]
+
+[node name="SkillShopWindow" type="Control" unique_id=526734506]
+layout_mode = 3
+anchors_preset = 0
 offset_left = 159.0
 offset_top = 20.0
 offset_right = 959.0
 offset_bottom = 530.0
-mouse_filter = 0
 script = ExtResource("script")
 
-[node name="WindowBg" type="TextureRect" parent="."]
+[node name="WindowBg" type="TextureRect" parent="." unique_id=1722611129]
+layout_mode = 0
 offset_left = 1.0
 offset_top = 23.0
 offset_right = 799.0
@@ -17,56 +20,50 @@ offset_bottom = 509.0
 mouse_filter = 2
 texture = null
 expand_mode = 1
-stretch_mode = 0
 
-[node name="Frame" type="Control" parent="."]
-offset_left = 0.0
-offset_top = 0.0
+[node name="Frame" type="Control" parent="." unique_id=1835542379]
+anchors_preset = 0
 offset_right = 800.0
 offset_bottom = 510.0
 mouse_filter = 2
 
-[node name="Part0" type="TextureRect" parent="Frame"]
-offset_left = 0.0
-offset_top = 0.0
+[node name="Part0" type="TextureRect" parent="Frame" unique_id=1930120353]
+layout_mode = 0
 offset_right = 10.0
 offset_bottom = 10.0
 mouse_filter = 2
 texture = null
 expand_mode = 1
-stretch_mode = 0
 
-[node name="Part1" type="TextureRect" parent="Frame"]
+[node name="Part1" type="TextureRect" parent="Frame" unique_id=1514516882]
+layout_mode = 0
 offset_left = 10.0
-offset_top = 0.0
 offset_right = 790.0
 offset_bottom = 10.0
 mouse_filter = 2
 texture = null
 expand_mode = 1
-stretch_mode = 0
 
-[node name="Part2" type="TextureRect" parent="Frame"]
+[node name="Part2" type="TextureRect" parent="Frame" unique_id=2145587977]
+layout_mode = 0
 offset_left = 790.0
-offset_top = 0.0
 offset_right = 800.0
 offset_bottom = 10.0
 mouse_filter = 2
 texture = null
 expand_mode = 1
-stretch_mode = 0
 
-[node name="Part3" type="TextureRect" parent="Frame"]
-offset_left = 0.0
+[node name="Part3" type="TextureRect" parent="Frame" unique_id=246089835]
+layout_mode = 0
 offset_top = 10.0
 offset_right = 10.0
 offset_bottom = 500.0
 mouse_filter = 2
 texture = null
 expand_mode = 1
-stretch_mode = 0
 
-[node name="Part5" type="TextureRect" parent="Frame"]
+[node name="Part5" type="TextureRect" parent="Frame" unique_id=1902795435]
+layout_mode = 0
 offset_left = 790.0
 offset_top = 10.0
 offset_right = 800.0
@@ -74,19 +71,18 @@ offset_bottom = 500.0
 mouse_filter = 2
 texture = null
 expand_mode = 1
-stretch_mode = 0
 
-[node name="Part6" type="TextureRect" parent="Frame"]
-offset_left = 0.0
+[node name="Part6" type="TextureRect" parent="Frame" unique_id=534059084]
+layout_mode = 0
 offset_top = 500.0
 offset_right = 10.0
 offset_bottom = 510.0
 mouse_filter = 2
 texture = null
 expand_mode = 1
-stretch_mode = 0
 
-[node name="Part7" type="TextureRect" parent="Frame"]
+[node name="Part7" type="TextureRect" parent="Frame" unique_id=1014708241]
+layout_mode = 0
 offset_left = 10.0
 offset_top = 500.0
 offset_right = 790.0
@@ -94,9 +90,9 @@ offset_bottom = 510.0
 mouse_filter = 2
 texture = null
 expand_mode = 1
-stretch_mode = 0
 
-[node name="Part8" type="TextureRect" parent="Frame"]
+[node name="Part8" type="TextureRect" parent="Frame" unique_id=2017138977]
+layout_mode = 0
 offset_left = 790.0
 offset_top = 500.0
 offset_right = 800.0
@@ -104,130 +100,127 @@ offset_bottom = 510.0
 mouse_filter = 2
 texture = null
 expand_mode = 1
-stretch_mode = 0
 
-[node name="TitleBar" type="Control" parent="."]
-offset_left = 0.0
-offset_top = 0.0
+[node name="TitleBar" type="Control" parent="." unique_id=1154987780]
+anchors_preset = 0
 offset_right = 800.0
 offset_bottom = 22.0
-mouse_filter = 0
 
-[node name="Left" type="TextureRect" parent="TitleBar"]
-offset_left = 0.0
-offset_top = 0.0
+[node name="Left" type="TextureRect" parent="TitleBar" unique_id=396102866]
+layout_mode = 0
 offset_right = 98.0
 offset_bottom = 22.0
 mouse_filter = 2
 texture = null
 expand_mode = 1
-stretch_mode = 0
 
-[node name="Middle" type="TextureRect" parent="TitleBar"]
+[node name="Middle" type="TextureRect" parent="TitleBar" unique_id=267859802]
+layout_mode = 0
 offset_left = 98.0
-offset_top = 0.0
 offset_right = 736.0
 offset_bottom = 22.0
 mouse_filter = 2
 texture = null
 expand_mode = 1
-stretch_mode = 0
 
-[node name="Right" type="TextureRect" parent="TitleBar"]
+[node name="Right" type="TextureRect" parent="TitleBar" unique_id=136215475]
+layout_mode = 0
 offset_left = 736.0
-offset_top = 0.0
 offset_right = 800.0
 offset_bottom = 22.0
 mouse_filter = 2
 texture = null
 expand_mode = 1
-stretch_mode = 0
 
-[node name="Title" type="Label" parent="TitleBar"]
+[node name="Title" type="Label" parent="TitleBar" unique_id=24708293]
+layout_mode = 0
 offset_left = 24.0
-offset_top = 0.0
 offset_right = 776.0
 offset_bottom = 22.0
-mouse_filter = 2
+theme_override_colors/font_color = Color(0.85, 0.9, 1, 1)
+theme_override_font_sizes/font_size = 12
 text = "技能栏 (K)"
 horizontal_alignment = 1
 vertical_alignment = 1
-theme_override_font_sizes/font_size = 12
-theme_override_colors/font_color = Color(0.85,0.9,1,1)
 
-[node name="CloseBtn" type="TextureButton" parent="."]
+[node name="CloseBtn" type="TextureButton" parent="." unique_id=1914351075]
+layout_mode = 0
 offset_left = 782.0
 offset_top = 5.0
 offset_right = 796.0
 offset_bottom = 19.0
+tooltip_text = "关闭"
 focus_mode = 0
 texture_normal = null
-texture_hover = null
 texture_pressed = null
+texture_hover = null
 ignore_texture_size = true
 stretch_mode = 0
-tooltip_text = "关闭"
 
-[node name="Type1" type="Button" parent="."]
+[node name="Type1" type="Button" parent="." unique_id=1942099396]
+layout_mode = 0
 offset_left = 12.0
 offset_top = 29.0
 offset_right = 102.0
 offset_bottom = 54.0
-focus_mode = 0
 tooltip_text = "技能类型Ⅰ：主动技能"
-text = "SP技能"
+focus_mode = 0
 theme_override_font_sizes/font_size = 12
 theme_override_styles/normal = null
-theme_override_styles/hover = null
 theme_override_styles/pressed = null
+theme_override_styles/hover = null
+text = "SP技能"
 
-[node name="Type2" type="Button" parent="."]
+[node name="Type2" type="Button" parent="." unique_id=619540034]
+layout_mode = 0
 offset_left = 108.0
 offset_top = 29.0
 offset_right = 198.0
 offset_bottom = 54.0
-focus_mode = 0
 tooltip_text = "技能类型Ⅱ：被动技能"
-text = "TP技能"
+focus_mode = 0
 theme_override_font_sizes/font_size = 12
 theme_override_styles/normal = null
-theme_override_styles/hover = null
 theme_override_styles/pressed = null
+theme_override_styles/hover = null
+text = "TP技能"
 
-[node name="Status" type="Label" parent="."]
+[node name="Status" type="Label" parent="." unique_id=622274139]
+layout_mode = 0
 offset_left = 210.0
 offset_top = 31.0
 offset_right = 500.0
 offset_bottom = 51.0
-mouse_filter = 2
-text = "已接入 0 / 全部 0"
+theme_override_colors/font_color = Color(0.92, 0.82, 0.53, 1)
 theme_override_font_sizes/font_size = 12
-theme_override_colors/font_color = Color(0.92,0.82,0.53,1)
+text = "已接入 0 / 全部 0"
 
-[node name="Reset" type="Button" parent="."]
+[node name="Reset" type="Button" parent="." unique_id=2075619518]
+layout_mode = 0
 offset_left = 510.0
 offset_top = 31.0
 offset_right = 595.0
 offset_bottom = 51.0
 focus_mode = 0
-text = "清空快捷栏"
 theme_override_font_sizes/font_size = 12
 theme_override_styles/normal = null
-theme_override_styles/hover = null
 theme_override_styles/pressed = null
+theme_override_styles/hover = null
+text = "清空快捷栏"
 
-[node name="Profession" type="Label" parent="."]
+[node name="Profession" type="Label" parent="." unique_id=527518320]
+layout_mode = 0
 offset_left = 602.0
 offset_top = 29.0
 offset_right = 790.0
 offset_bottom = 51.0
-mouse_filter = 2
+theme_override_colors/font_color = Color(0.95, 0.8, 0.3, 1)
+theme_override_font_sizes/font_size = 12
 text = "基础职业"
 horizontal_alignment = 1
-theme_override_font_sizes/font_size = 12
-theme_override_colors/font_color = Color(0.95,0.8,0.3,1)
 
-[node name="CommonTag" type="TextureRect" parent="."]
+[node name="CommonTag" type="TextureRect" parent="." unique_id=1729949484]
+layout_mode = 0
 offset_left = 16.0
 offset_top = 60.0
 offset_right = 65.0
@@ -235,45 +228,37 @@ offset_bottom = 108.0
 mouse_filter = 2
 texture = null
 expand_mode = 1
-stretch_mode = 0
 
-[node name="CommonScroll" type="ScrollContainer" parent="."]
+[node name="CommonScroll" type="ScrollContainer" parent="." unique_id=290142532]
+layout_mode = 0
 offset_left = 76.0
 offset_top = 60.0
 offset_right = 592.0
 offset_bottom = 112.0
-horizontal_scroll_mode = 1
 vertical_scroll_mode = 0
 
-[node name="CommonSkills" type="HBoxContainer" parent="CommonScroll"]
-offset_left = 0.0
-offset_top = 0.0
-offset_right = 0.0
-offset_bottom = 0.0
+[node name="CommonSkills" type="HBoxContainer" parent="CommonScroll" unique_id=2091716872]
 layout_mode = 2
 theme_override_constants/separation = 8
 
-[node name="SkillTreeScroll" type="ScrollContainer" parent="."]
+[node name="SkillTreeScroll" type="ScrollContainer" parent="." unique_id=600001684]
+layout_mode = 0
 offset_left = 16.0
 offset_top = 116.0
 offset_right = 596.0
 offset_bottom = 470.0
 horizontal_scroll_mode = 0
-vertical_scroll_mode = 1
 
-[node name="SkillGrid" type="Control" parent="SkillTreeScroll"]
-offset_left = 0.0
-offset_top = 0.0
-offset_right = 560.0
-offset_bottom = 950.0
+[node name="SkillGrid" type="Control" parent="SkillTreeScroll" unique_id=1166576109]
+custom_minimum_size = Vector2(560, 950)
 layout_mode = 2
-custom_minimum_size = Vector2(560,950)
 mouse_filter = 1
 
-[node name="ConnectionLines" type="Node2D" parent="SkillTreeScroll/SkillGrid"]
+[node name="ConnectionLines" type="Node2D" parent="SkillTreeScroll/SkillGrid" unique_id=2046833956]
 
-[node name="DetailIcon" type="TextureRect" parent="."]
+[node name="DetailIcon" type="TextureRect" parent="." unique_id=637244213]
 texture_filter = 1
+layout_mode = 0
 offset_left = 615.0
 offset_top = 170.0
 offset_right = 647.0
@@ -282,7 +267,8 @@ mouse_filter = 2
 expand_mode = 1
 stretch_mode = 3
 
-[node name="Details" type="RichTextLabel" parent="."]
+[node name="Details" type="RichTextLabel" parent="." unique_id=1388388047]
+layout_mode = 0
 offset_left = 609.0
 offset_top = 213.0
 offset_right = 789.0
@@ -291,36 +277,38 @@ mouse_filter = 1
 theme_override_font_sizes/normal_font_size = 12
 text = "选择技能查看说明"
 
-[node name="Hint" type="Label" parent="."]
+[node name="Hint" type="Label" parent="." unique_id=679489523]
+layout_mode = 0
 offset_left = 19.0
 offset_top = 480.0
 offset_right = 599.0
 offset_bottom = 498.0
-mouse_filter = 2
-text = "无等级限制 · 亮色可拖入快捷栏 · 灰色未接入 · 右键移除"
+theme_override_colors/font_color = Color(0.8, 0.76, 0.6, 1)
 theme_override_font_sizes/font_size = 11
-theme_override_colors/font_color = Color(0.8,0.76,0.6,1)
+text = "无等级限制 · 亮色可拖入快捷栏 · 灰色未接入 · 右键移除"
 
-[node name="BottomClose" type="Button" parent="."]
+[node name="BottomClose" type="Button" parent="." unique_id=806330584]
+layout_mode = 0
 offset_left = 731.0
 offset_top = 479.0
 offset_right = 789.0
 offset_bottom = 501.0
 focus_mode = 0
-text = "关闭"
 theme_override_font_sizes/font_size = 12
 theme_override_styles/normal = null
-theme_override_styles/hover = null
 theme_override_styles/pressed = null
+theme_override_styles/hover = null
+text = "关闭"
 
-[node name="Cancel" type="Button" parent="."]
+[node name="Cancel" type="Button" parent="." unique_id=2025569928]
+layout_mode = 0
 offset_left = 667.0
 offset_top = 479.0
 offset_right = 725.0
 offset_bottom = 501.0
 focus_mode = 0
-text = "取消"
 theme_override_font_sizes/font_size = 12
 theme_override_styles/normal = null
-theme_override_styles/hover = null
 theme_override_styles/pressed = null
+theme_override_styles/hover = null
+text = "取消"

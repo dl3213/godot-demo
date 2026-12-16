@@ -1,11 +1,33 @@
-[gd_scene load_steps=8 format=3]
+[gd_scene format=3 uid="uid://d2kqwnpd0djte"]
 
-[ext_resource type="Script" path="res://main/scene/TrainingRoom/TrainingRoom.gd" id="1"]
-[ext_resource type="Script" path="res://main/scene/TrainingRoom/TrainingVisual.gd" id="2"]
-[ext_resource type="PackedScene" path="res://main/enemy/TrainingDummy/TrainingDummy.tscn" id="3"]
-[ext_resource type="Script" path="res://main/scene/TrainingRoom/TrainingExitMenu.gd" id="4"]
-[ext_resource type="PackedScene" path="res://main/enemy/Goblin/Goblin.tscn" id="goblin"]
-[ext_resource type="Script" path="res://main/scene/TrainingRoom/TrainingGoblin.gd" id="training_goblin"]
+[ext_resource type="Script" uid="uid://cmy30gx2c81m2" path="res://main/scene/TrainingRoom/TrainingRoom.gd" id="1"]
+[ext_resource type="Script" uid="uid://bfjtg21ychsxu" path="res://main/scene/TrainingRoom/TrainingVisual.gd" id="2"]
+[ext_resource type="Shader" uid="uid://b2vgajyg8jevw" path="res://main/scene/TrainingRoom/OpaqueFloor.gdshader" id="2_hpb8g"]
+[ext_resource type="PackedScene" uid="uid://bd0bclxv4ahgr" path="res://main/enemy/TrainingDummy/TrainingDummy.tscn" id="3"]
+[ext_resource type="Script" uid="uid://vv4ilthh2mhl" path="res://main/scene/TrainingRoom/TrainingExitMenu.gd" id="4"]
+[ext_resource type="PackedScene" uid="uid://byr5jcqn5c7ee" path="res://main/enemy/Goblin/Goblin.tscn" id="goblin"]
+[ext_resource type="Script" uid="uid://uwaraxxt5v6" path="res://main/scene/TrainingRoom/TrainingGoblin.gd" id="training_goblin"]
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_byaig"]
+shader = ExtResource("2_hpb8g")
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_piypr"]
+shader = ExtResource("2_hpb8g")
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_eqfi8"]
+shader = ExtResource("2_hpb8g")
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_qauea"]
+shader = ExtResource("2_hpb8g")
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_4en35"]
+shader = ExtResource("2_hpb8g")
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_rmuvr"]
+shader = ExtResource("2_hpb8g")
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_jycdh"]
+shader = ExtResource("2_hpb8g")
 
 [sub_resource type="StyleBoxFlat" id="ControlStyle"]
 bg_color = Color(0.035, 0.03, 0.025, 0.94)
@@ -15,240 +37,308 @@ border_width_right = 1
 border_width_bottom = 1
 border_color = Color(0.58, 0.47, 0.27, 1)
 
-[node name="TrainingRoom" type="Node2D"]
+[node name="TrainingRoom" type="Node2D" unique_id=565995668]
 script = ExtResource("1")
 
-[node name="PlayerSpawn" type="Marker2D" parent="."]
+[node name="PlayerSpawn" type="Marker2D" parent="." unique_id=1614405227]
 position = Vector2(694, 380)
 
-[node name="Backdrop" type="CanvasLayer" parent="."]
+[node name="Backdrop" type="CanvasLayer" parent="." unique_id=1591392598]
 layer = -10
 
-[node name="Color" type="ColorRect" parent="Backdrop"]
+[node name="Color" type="ColorRect" parent="Backdrop" unique_id=1801457774]
+anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
 mouse_filter = 2
 color = Color(0, 0, 0, 1)
 
-[node name="Ground" type="Node2D" parent="."]
+[node name="Ground" type="Node2D" parent="." unique_id=960511122]
 z_index = -100
 
-[node name="Tile_0" type="Sprite2D" parent="Ground"]
+[node name="Tile_0" type="Sprite2D" parent="Ground" unique_id=816954303]
+material = SubResource("ShaderMaterial_byaig")
 position = Vector2(0, -80)
+texture = null
 centered = false
 script = ExtResource("2")
 tile_index = 0
 
-[node name="Tile_1" type="Sprite2D" parent="Ground"]
+[node name="Tile_1" type="Sprite2D" parent="Ground" unique_id=1233014617]
+material = SubResource("ShaderMaterial_piypr")
 position = Vector2(224, -80)
+texture = null
 centered = false
 script = ExtResource("2")
 tile_index = 1
 
-[node name="Tile_2" type="Sprite2D" parent="Ground"]
+[node name="Tile_2" type="Sprite2D" parent="Ground" unique_id=2010803955]
+material = SubResource("ShaderMaterial_eqfi8")
 position = Vector2(448, -80)
+texture = null
 centered = false
 script = ExtResource("2")
 tile_index = 2
 
-[node name="Tile_3" type="Sprite2D" parent="Ground"]
+[node name="Tile_3" type="Sprite2D" parent="Ground" unique_id=1781803654]
+material = SubResource("ShaderMaterial_qauea")
 position = Vector2(672, -80)
+texture = null
 centered = false
 script = ExtResource("2")
 tile_index = 3
 
-[node name="Tile_4" type="Sprite2D" parent="Ground"]
+[node name="Tile_4" type="Sprite2D" parent="Ground" unique_id=2001675828]
+material = SubResource("ShaderMaterial_4en35")
 position = Vector2(896, -80)
+texture = null
 centered = false
 script = ExtResource("2")
 tile_index = 4
 
-[node name="Tile_5" type="Sprite2D" parent="Ground"]
+[node name="Tile_5" type="Sprite2D" parent="Ground" unique_id=1373770238]
+material = SubResource("ShaderMaterial_rmuvr")
 position = Vector2(1120, -80)
+texture = null
 centered = false
 script = ExtResource("2")
 tile_index = 5
 
-[node name="Tile_6" type="Sprite2D" parent="Ground"]
+[node name="Tile_6" type="Sprite2D" parent="Ground" unique_id=564835072]
+material = SubResource("ShaderMaterial_jycdh")
 position = Vector2(1344, -80)
+texture = null
 centered = false
 script = ExtResource("2")
 tile_index = 6
 
-[node name="Back" type="Node2D" parent="."]
-position = Vector2(0, 120)
+[node name="Back" type="Node2D" parent="." unique_id=1752349280]
 z_index = -10
-
-[node name="Actors" type="Node2D" parent="."]
-y_sort_enabled = true
-
-[node name="Scenery" type="Node2D" parent="Actors"]
 position = Vector2(0, 120)
-y_sort_enabled = true
 
-[node name="TrainingDummy" parent="Actors" instance=ExtResource("3")]
-position = Vector2(874, 380)
-
-[node name="Goblin1" parent="Actors" instance=ExtResource("goblin")]
-position = Vector2(780, 400)
-script = ExtResource("training_goblin")
-
-[node name="Goblin2" parent="Actors" instance=ExtResource("goblin")]
-position = Vector2(1010, 420)
-script = ExtResource("training_goblin")
-
-[node name="Goblin3" parent="Actors" instance=ExtResource("goblin")]
-position = Vector2(1150, 450)
-script = ExtResource("training_goblin")
-
-[node name="Prop_0" type="Sprite2D" parent="Back"]
+[node name="Prop_0" type="Sprite2D" parent="Back" unique_id=1699924772]
 position = Vector2(300, -99)
+texture = null
 centered = false
+offset = Vector2(15, -100)
 script = ExtResource("2")
 track_id = "map/poongjintrainingroom/animation/fighter_m.ani"
 
-[node name="Prop_1" type="Sprite2D" parent="Back"]
+[node name="Prop_1" type="Sprite2D" parent="Back" unique_id=63554173]
 position = Vector2(705, -1)
+texture = null
 centered = false
+offset = Vector2(1, -99)
 script = ExtResource("2")
 track_id = "map/poongjintrainingroom/animation/fighter_g.ani"
 
-[node name="Prop_2" type="Sprite2D" parent="Back"]
+[node name="Prop_2" type="Sprite2D" parent="Back" unique_id=497831108]
 position = Vector2(1010, 50)
+texture = null
 centered = false
+offset = Vector2(26, -86)
 script = ExtResource("2")
 track_id = "map/poongjintrainingroom/animation/pungjin.ani"
 
-[node name="Prop_3" type="Sprite2D" parent="Actors/Scenery"]
+[node name="Actors" type="Node2D" parent="." unique_id=370696270]
+y_sort_enabled = true
+
+[node name="Scenery" type="Node2D" parent="Actors" unique_id=2079693789]
+y_sort_enabled = true
+position = Vector2(0, 120)
+
+[node name="Prop_3" type="Sprite2D" parent="Actors/Scenery" unique_id=783426601]
 position = Vector2(88, 183)
+texture = null
 centered = false
+offset = Vector2(-16, -37)
 script = ExtResource("2")
 track_id = "map/poongjintrainingroom/animation/aganzo_chair.ani"
 
-[node name="Prop_4" type="Sprite2D" parent="Actors/Scenery"]
+[node name="Prop_4" type="Sprite2D" parent="Actors/Scenery" unique_id=930236953]
 position = Vector2(1435, 166)
+texture = null
 centered = false
+offset = Vector2(-16, -37)
 script = ExtResource("2")
 track_id = "map/poongjintrainingroom/animation/aganzo_chair.ani"
 
-[node name="Prop_5" type="Sprite2D" parent="Actors/Scenery"]
+[node name="Prop_5" type="Sprite2D" parent="Actors/Scenery" unique_id=671375250]
 position = Vector2(1555, 356)
+texture = null
 centered = false
+offset = Vector2(-16, -37)
 script = ExtResource("2")
 track_id = "map/poongjintrainingroom/animation/aganzo_chair.ani"
 
-[node name="Prop_6" type="Sprite2D" parent="Actors/Scenery"]
+[node name="Prop_6" type="Sprite2D" parent="Actors/Scenery" unique_id=924230658]
+self_modulate = Color(0.54901963, 0.54901963, 0.54901963, 1)
 position = Vector2(116, 293)
+texture = null
 centered = false
+offset = Vector2(-22, -125)
 script = ExtResource("2")
 track_id = "map/poongjintrainingroom/animation/atfighter_a.ani"
 
-[node name="Prop_7" type="Sprite2D" parent="Actors/Scenery"]
+[node name="Prop_7" type="Sprite2D" parent="Actors/Scenery" unique_id=184066501]
+self_modulate = Color(0.54901963, 0.54901963, 0.54901963, 1)
 position = Vector2(119, 213)
+texture = null
 centered = false
+offset = Vector2(-23, -111)
 script = ExtResource("2")
 track_id = "map/poongjintrainingroom/animation/atfighter_b.ani"
 
-[node name="Prop_8" type="Sprite2D" parent="Actors/Scenery"]
+[node name="Prop_8" type="Sprite2D" parent="Actors/Scenery" unique_id=641530920]
+self_modulate = Color(0.54901963, 0.54901963, 0.54901963, 1)
 position = Vector2(50, 376)
+texture = null
 centered = false
+offset = Vector2(-26, -64)
 script = ExtResource("2")
 track_id = "map/poongjintrainingroom/animation/atfighter_c.ani"
 
-[node name="Prop_9" type="Sprite2D" parent="Actors/Scenery"]
+[node name="Prop_9" type="Sprite2D" parent="Actors/Scenery" unique_id=1060478802]
+self_modulate = Color(0.54901963, 0.54901963, 0.54901963, 1)
 position = Vector2(1443, 367)
+scale = Vector2(-1, 1)
+texture = null
 centered = false
+offset = Vector2(-17, -102)
 script = ExtResource("2")
 track_id = "map/poongjintrainingroom/animation/fighter_a.ani"
 
-[node name="Prop_10" type="Sprite2D" parent="Actors/Scenery"]
+[node name="Prop_10" type="Sprite2D" parent="Actors/Scenery" unique_id=449302575]
+self_modulate = Color(0.54901963, 0.54901963, 0.54901963, 1)
 position = Vector2(1515, 174)
+scale = Vector2(-1, 1)
+texture = null
 centered = false
+offset = Vector2(-33, -55)
 script = ExtResource("2")
 track_id = "map/poongjintrainingroom/animation/fighter_b.ani"
 
-[node name="Prop_11" type="Sprite2D" parent="Actors/Scenery"]
+[node name="Prop_11" type="Sprite2D" parent="Actors/Scenery" unique_id=678484093]
+self_modulate = Color(0.54901963, 0.54901963, 0.54901963, 1)
 position = Vector2(1466, 288)
+scale = Vector2(-1, 1)
+texture = null
 centered = false
+offset = Vector2(-38, -89)
 script = ExtResource("2")
 track_id = "map/poongjintrainingroom/animation/fighter_b2.ani"
 
-[node name="Prop_12" type="Sprite2D" parent="Actors/Scenery"]
+[node name="Prop_12" type="Sprite2D" parent="Actors/Scenery" unique_id=2068134937]
+self_modulate = Color(0.7058824, 0.7058824, 0.7058824, 1)
 position = Vector2(121, 359)
+texture = null
 centered = false
+offset = Vector2(-32, -26)
 script = ExtResource("2")
 track_id = "map/poongjintrainingroom/animation/tablechair.ani"
 
-[node name="Prop_13" type="Sprite2D" parent="Actors/Scenery"]
+[node name="Prop_13" type="Sprite2D" parent="Actors/Scenery" unique_id=2118928213]
+self_modulate = Color(0.7058824, 0.7058824, 0.7058824, 1)
 position = Vector2(1534, 278)
+texture = null
 centered = false
+offset = Vector2(-32, -26)
 script = ExtResource("2")
 track_id = "map/poongjintrainingroom/animation/tablechair.ani"
 
-[node name="Prop_14" type="Sprite2D" parent="Actors/Scenery"]
+[node name="Prop_14" type="Sprite2D" parent="Actors/Scenery" unique_id=1893916100]
+self_modulate = Color(0.7058824, 0.7058824, 0.7058824, 1)
 position = Vector2(1500, 380)
+texture = null
 centered = false
+offset = Vector2(-32, -26)
 script = ExtResource("2")
 track_id = "map/poongjintrainingroom/animation/tablechair.ani"
 
-[node name="Prop_15" type="Sprite2D" parent="Actors/Scenery"]
+[node name="Prop_15" type="Sprite2D" parent="Actors/Scenery" unique_id=173489083]
 position = Vector2(53, 273)
+texture = null
 centered = false
+offset = Vector2(-16, -37)
 script = ExtResource("2")
 track_id = "map/poongjintrainingroom/animation/aganzo_chair.ani"
 
-[node name="Prop_16" type="Sprite2D" parent="Actors/Scenery"]
+[node name="Prop_16" type="Sprite2D" parent="Actors/Scenery" unique_id=457119822]
+self_modulate = Color(0.7058824, 0.7058824, 0.7058824, 1)
 position = Vector2(1433, 227)
+texture = null
 centered = false
+offset = Vector2(-32, -26)
 script = ExtResource("2")
 track_id = "map/poongjintrainingroom/animation/tablechair.ani"
 
-[node name="Prop_17" type="Sprite2D" parent="Actors/Scenery"]
+[node name="Prop_17" type="Sprite2D" parent="Actors/Scenery" unique_id=1270507775]
 position = Vector2(1167, 60)
+texture = null
 centered = false
+offset = Vector2(-39, -78)
 script = ExtResource("2")
 track_id = "map/poongjintrainingroom/animation/stay.ani"
 
-[node name="Camera2D" type="Camera2D" parent="."]
+[node name="TrainingDummy" parent="Actors" unique_id=1718123190 instance=ExtResource("3")]
+position = Vector2(874, 380)
+
+[node name="Goblin1" parent="Actors" unique_id=116352149 instance=ExtResource("goblin")]
+position = Vector2(780, 400)
+script = ExtResource("training_goblin")
+training_hp = 2000.0
+
+[node name="Goblin2" parent="Actors" unique_id=68805102 instance=ExtResource("goblin")]
+position = Vector2(1010, 420)
+script = ExtResource("training_goblin")
+training_hp = 2000.0
+
+[node name="Goblin3" parent="Actors" unique_id=1478917443 instance=ExtResource("goblin")]
+position = Vector2(1150, 450)
+script = ExtResource("training_goblin")
+training_hp = 2000.0
+
+[node name="Camera2D" type="Camera2D" parent="." unique_id=1223464526]
 position = Vector2(784, 220)
 limit_left = 0
 limit_top = -80
 limit_right = 1568
 limit_bottom = 520
-position_smoothing_enabled = false
 
-[node name="ExitMenu" type="CanvasLayer" parent="."]
+[node name="ExitMenu" type="CanvasLayer" parent="." unique_id=1580788171]
 process_mode = 3
 layer = 128
 visible = false
 script = ExtResource("4")
 
-[node name="Dim" type="ColorRect" parent="ExitMenu"]
+[node name="Dim" type="ColorRect" parent="ExitMenu" unique_id=1460394165]
+anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
 color = Color(0, 0, 0, 0.55)
 
-[node name="Center" type="CenterContainer" parent="ExitMenu"]
+[node name="Center" type="CenterContainer" parent="ExitMenu" unique_id=1139324924]
+anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
 mouse_filter = 2
 
-[node name="Buttons" type="VBoxContainer" parent="ExitMenu/Center"]
+[node name="Buttons" type="VBoxContainer" parent="ExitMenu/Center" unique_id=1380887131]
 layout_mode = 2
-theme_override_constants/separation = 16
 mouse_filter = 2
+theme_override_constants/separation = 16
 
-[node name="ReturnTown" type="Button" parent="ExitMenu/Center/Buttons"]
-layout_mode = 2
+[node name="ReturnTown" type="Button" parent="ExitMenu/Center/Buttons" unique_id=2030343412]
 custom_minimum_size = Vector2(280, 50)
+layout_mode = 2
 focus_mode = 0
 theme_override_font_sizes/font_size = 20
 theme_override_styles/normal = SubResource("ControlStyle")
 text = "返回上一个城镇"
 
-[node name="Quit" type="Button" parent="ExitMenu/Center/Buttons"]
-layout_mode = 2
+[node name="Quit" type="Button" parent="ExitMenu/Center/Buttons" unique_id=718283364]
 custom_minimum_size = Vector2(280, 50)
+layout_mode = 2
 focus_mode = 0
 theme_override_font_sizes/font_size = 20
 theme_override_styles/normal = SubResource("ControlStyle")

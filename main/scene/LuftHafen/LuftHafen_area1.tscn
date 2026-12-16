@@ -1,6 +1,6 @@
-[gd_scene format=3]
+[gd_scene format=3 uid="uid://bm2sasaxiv1kn"]
 
-[ext_resource type="Script" path="res://main/scene/LuftHafen/LuftHafen.gd" id="1_town"]
+[ext_resource type="Script" uid="uid://cnujb2eqxc8vo" path="res://main/scene/LuftHafen/LuftHafen.gd" id="1_town"]
 [sub_resource type="CanvasItemMaterial" id="CanvasItemMaterial_abkis"]
 blend_mode = 1
 
@@ -1394,10 +1394,10 @@ offset_left = -84.5
 offset_top = -161.0
 offset_right = 95.5
 offset_bottom = -138.0
-theme_override_font_sizes/font_size = 14
 theme_override_colors/font_color = Color(1, 0.92, 0.6, 1)
 theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
 theme_override_constants/outline_size = 5
+theme_override_font_sizes/font_size = 14
 text = "贝伦·博内哥特"
 horizontal_alignment = 1
 

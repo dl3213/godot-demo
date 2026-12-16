@@ -6,7 +6,7 @@ class_name BasePlayerCharacter extends CharacterBody2D
 ## ⚠️ 这里是唯一开关：改这一处即全局生效，禁止在别处复制一份判断或加临时解锁按钮。
 const SKILL_COMMANDS_ENABLED := true
 
-func is_skill_command_enabled(_skill_key: String = "") -> bool:
+static func is_skill_command_enabled(_skill_key: String = "") -> bool:
 	return SKILL_COMMANDS_ENABLED
 
 # Export properties (migrated from PlayerCharacter.gd)
@@ -170,9 +170,7 @@ const EFFECT_Z_INDEX: int = 3000
 ## 特效是否采用 .ani 显示偏移 (effect.offsets) + 帧在 IMG 画布内坐标（manifest frames.x/y）。
 ## 模型：帧左上角 = 角色原点 + .ani(x,y) + 帧画布坐标(x,y)（随挥砍移动）；关闭则旧居中行为。
 const EFFECT_USE_ANI_OFFSET: bool = true
-## MP 回复速率单位：每秒回复 = chr_attributes 的 "MP regen speed" 值 × 本系数。
-## （默认 0.1：值 50 → 5 MP/s，约 28s 回满 140；调大加快，或直接改角色 JSON 的 mp_cost/MP MAX）
-const MP_REGEN_PER_SEC_UNIT: float = 0.1
+const BaseAttributes := preload("res://common/DnfBaseAttributes.gd")
 var _effect_root: Node2D = null          # 特效挂载点（Equipment/SkillEffects，跟随跳跃 Z 与朝向）
 var _buff_cast_indicator: Node2D
 var _buff_head_top := 0.0
@@ -387,12 +385,11 @@ func _apply_config() -> void:
 
 
 # ============================================================================
-# 属性 API（UI 唯一读取入口；数据源 = chr_attributes.initial_value）
+# 属性 API（UI 唯一读取入口）
 # ============================================================================
 
 ## chr_attributes.initial_value 键 → BaseStats 字段（属性系统接入映射）
-## ★ 单一事实源（2026-09-23 定稿）：角色属性以 `chr_attributes.initial_value` 为唯一真源，
-##   stats 与 UI 均由它派生 —— 要调数值只改角色 JSON 这一处。
+## 角色 JSON 的初始值和成长表生成未转职属性。资源池和 UI 读取同一份计算结果。
 ##   三速恢复原始千分值；像素运动标尺在config.controller，不把850当px/s。
 ##   攻速/施放/移速分别计算，1000=1倍速；百分比来源经set_speed_bonus_percent合并。
 ## ⚠️ 键名陷阱（2026-09-23 考证）：`physical attack`/`physical defense`/`magical attack`/`magical defense`
@@ -406,10 +403,11 @@ const CHR_STAT_MAP: Dictionary = {
 	"attack speed": "attack_speed",
 }
 
-## 属性快照：基础值副本，三速合入当前百分比来源。原始值用get_attr/get_chr_attributes。
+## 属性快照：基础值副本，三速合入当前百分比来源。PVF 原值用 get_chr_attributes。
 ## UI经此读取，不直挖player.config；调用方修改副本不会污染角色。
 func get_attrs() -> Dictionary:
 	var result: Dictionary = (_chr_attributes.get("initial_value", {}) as Dictionary).duplicate()
+	result.merge(config.get("unadvanced_profile", {}), true)
 	for key: String in DnfSpeed.KEYS:
 		if result.has(key):
 			result[key] = get_speed_raw(key)
@@ -465,13 +463,16 @@ func _refresh_speed_attributes() -> void:
 
 ## 单个基础属性值；缺失返回 default。
 func get_attr(key: String, default: float = 0.0) -> float:
+	var profile: Dictionary = config.get("unadvanced_profile", {})
+	if profile.has(key):
+		return float(profile[key])
 	var init: Dictionary = _chr_attributes.get("initial_value", {})
 	return float(init.get(key, default))
 
 ## 是否拥有该基础属性。
 func has_attr(key: String) -> bool:
 	var init: Dictionary = _chr_attributes.get("initial_value", {})
-	return init.has(key)
+	return init.has(key) or config.get("unadvanced_profile", {}).has(key)
 
 ## 角色 PVF 原始属性层全量（job / growtype_names / width / initial_value）。
 func get_chr_attributes() -> Dictionary:
@@ -491,7 +492,7 @@ func get_mp_max() -> float:
 	return stats.mp_max if stats else 0.0
 
 
-## 用 chr_attributes.initial_value（PVF .chr 原始属性）覆盖 BaseStats 可映射字段，
+## 用当前角色基础属性覆盖 BaseStats 可映射字段，
 ## 并把资源池当前值置满。仅运行时调用（编辑器 _setup 提前 return，不会写回共享 .tres）。
 func _apply_chr_stats() -> void:
 	if stats == null:
@@ -501,8 +502,8 @@ func _apply_chr_stats() -> void:
 		push_warning("BasePC: chr_attributes.initial_value 缺失，stats 保持 .tres 默认值")
 		return
 	for chr_key: String in CHR_STAT_MAP:
-		if init.has(chr_key):
-			stats.set(CHR_STAT_MAP[chr_key], float(init[chr_key]))
+		if has_attr(chr_key):
+			stats.set(CHR_STAT_MAP[chr_key], get_attr(chr_key))
 	stats.hp = stats.hp_max
 	stats.mp = stats.mp_max
 	_refresh_speed_attributes()
@@ -1102,12 +1103,16 @@ func _update_attack_hitbox(anim_name: String, local_frame: int) -> void:
 		var resets: Dictionary = _anim_clips_data.get(anim_name, {}).get("hit_resets", {})
 		while first > 0 and not resets.has(str(first)) and _has_attack_box_on(anim_name, first - 1):
 			first -= 1
+		# 同一次动作存在多个不连续盒但不清空命中名单时，所有窗口共用一次身体命中。
+		if _anim_clips_data.get(anim_name, {}).get("single_hit", false):
+			first = 0
 		area.set_attack_segment(active, "%d:%s:%d" % [_melee_play_id, anim_name, first])
-	# 伤害 = 力量（stats.attack 实为 PVF `[physical attack]`=力量；见 CHR_STAT_MAP 注释）
-	# ⚠️ 2026-09-26 修正：原该行缩进在 `if area == null: return` 之内 → 死代码，伤害从未生效
+	# 转职替换动作和技能保留各自的倍率入口，普通动作单独取空槽物攻。
 	area.damage = stats.attack if stats else 10.0
 	if active and normal.has("damage_pct"):
 		area.damage = _native_normal_damage(anim_name, area.damage, float(normal.damage_pct))
+	elif active and not normal.is_empty():
+		area.damage = normal_attack_damage(anim_name)
 	# 击退/浮空：技能若带 .atk 属性（push aside / lift up），按其取值（缩放 0.5 / 0.2），否则旧默认
 	var kb := Vector2(50.0, 20.0)
 	if current_skill_data != null:
@@ -1122,6 +1127,18 @@ func _update_attack_hitbox(anim_name: String, local_frame: int) -> void:
 	if active and current_state == State.SkillActive:
 		_before_skill_sample(anim_name, local_frame)
 	area.sample_attack_segment()
+
+
+## 工程映射为零防、无暴击普通命中。各段取地下城 ATK 的 100 + damage bonus，
+## 女枪普通弹取被动对象的 ATK，不套射击动作自身近身段的系数。
+func normal_attack_damage(animation: String) -> float:
+	var strength := stats.attack if stats else 10.0
+	var base: Dictionary = config.get("unadvanced_base", {})
+	var rates: Dictionary = base.get("normal_attack_percent", {})
+	if not rates.has(animation) or not has_attr("panel physical attack"):
+		return strength
+	var physical := BaseAttributes.scaled(int(base["physical"]), int(strength))
+	return physical * BaseAttributes.mastery_multiplier(int(get_attr("level"))) * float(rates[animation]) / 100.0
 
 
 func _native_normal_damage(_animation: String, base: float, percent: float) -> float:
@@ -1221,7 +1238,7 @@ func get_weapon_ani_dirs() -> Array:
 	if box_painter != null and not item_id.is_empty():
 		var dirs := box_painter.dirs_for_weapon_item(item_id, str(animated_sprite.animation) if animated_sprite else "")
 		var clip: Dictionary = _anim_clips_data.get(str(animated_sprite.animation), {})
-		if clip.has("native_basic_collision") or clip.has("native_normal_collision"):
+		if clip.has("native_basic_collision") or clip.has("native_normal_collision") or clip.has("native_job_collision"):
 			return Array(dirs)  # 已审计动作缺女性EQU绑定时，不走类别/旧男模型回退。
 		if not dirs.is_empty():
 			return Array(dirs)
@@ -1404,12 +1421,14 @@ func _process(delta: float) -> void:
 	_update_anim_bar()
 	_advance_pending_effects(delta)
 
-	# MP 回复：按 chr_attributes 的 "MP regen speed"（此前该属性零消费 → 高耗蓝技能只能放一次）
+	# 实机 M 面板给出每分钟恢复量。未接入该面板的角色保持旧单位。
 	if stats and current_state != State.Dead:
 		var mp_cap := stats.mp_max
 		if stats.mp < mp_cap:
 			var old_mp := stats.mp
-			stats.mp = minf(mp_cap, stats.mp + MP_REGEN_PER_SEC_UNIT * float(get_attr("MP regen speed", 50.0)) * delta)
+			var profile: Dictionary = config.get("unadvanced_profile", {})
+			var per_second := get_attr("MP regen speed", 50.0) / (60.0 if profile.has("MP regen speed") else 10.0)
+			stats.mp = minf(mp_cap, stats.mp + per_second * delta)
 			if int(old_mp) != int(stats.mp):
 				mp_changed.emit(old_mp, stats.mp, mp_cap)
 
@@ -1625,6 +1644,9 @@ func _process_native_skill(_delta: float) -> bool:
 ## speed_scale 不参与比值（acc/total 同乘约掉），hitstop/蓄力冻结 speed_scale=0 时
 ## frame_progress 也冻结 → 进度条随动画时钟一起停，正是期望行为。
 func _update_anim_bar() -> void:
+	var progress := _animation_progress()
+	if progress < 0.0:
+		return
 	# 惰性解析 tscn 静态节点：成功 → 首次打开显隐；失败 → 只告警一次（哨兵不逐帧重试）
 	if not _anim_bar_resolved:
 		_anim_bar_bg = get_node_or_null("AnimBarBg") as ColorRect
@@ -1644,36 +1666,35 @@ func _update_anim_bar() -> void:
 			_anim_bar_name.visible = true
 	if not is_instance_valid(_anim_bar_bg) or not is_instance_valid(_anim_bar_fill):
 		return
-	if not is_instance_valid(animated_sprite):
-		return
+	_anim_bar_fill.offset_right = _anim_bar_fill.offset_left + _anim_bar_bg.size.x * progress
+	var anim_name := debug_animation_name()
+	if is_instance_valid(_anim_bar_name) and _anim_bar_name.text != anim_name:
+		_anim_bar_name.text = anim_name
 
+
+## 无可用动画时返回负值，保留上次显示。
+func _animation_progress() -> float:
+	if not is_instance_valid(animated_sprite):
+		return -1.0
 	# 时间加权进度：acc = 当前帧之前的总时长 + 当前帧内已过比例；p = acc / 全动画总时长
 	var sf := animated_sprite.sprite_frames
 	var anim := animated_sprite.animation
 	if sf == null or not sf.has_animation(anim) or sf.get_frame_count(anim) <= 0:
-		return
+		return -1.0
 	var n := sf.get_frame_count(anim)
 	var f := clampi(animated_sprite.frame, 0, n - 1)
 	var total := 0.0
 	for i in n:
 		total += sf.get_frame_duration(anim, i)
 	if total <= 0.0:
-		return
-	var p: float
+		return -1.0
 	if f == n - 1 and not animated_sprite.is_playing():
-		p = 1.0  # 动画播完停在末帧 → 进度条补到 100%（"表示当前动画的开始和结束"）
-	else:
-		var acc := 0.0
-		for i in f:
-			acc += sf.get_frame_duration(anim, i)
-		acc += sf.get_frame_duration(anim, f) * animated_sprite.frame_progress
-		p = clampf(acc / total, 0.0, 1.0)
-	# 填充宽度 = 背景全宽 × p（fill 与 bg 同偏移起步，只推 offset_right）
-	_anim_bar_fill.offset_right = _anim_bar_fill.offset_left + (_anim_bar_bg.offset_right - _anim_bar_bg.offset_left) * p
-	# 标签同步当前动画名（仅变化时写，避免逐帧字符串 churn；上方早退守卫路径保持原文本）
-	var anim_name := String(animated_sprite.animation)
-	if _anim_bar_name != null and is_instance_valid(_anim_bar_name) and _anim_bar_name.text != anim_name:
-		_anim_bar_name.text = anim_name
+		return 1.0
+	var acc := 0.0
+	for i in f:
+		acc += sf.get_frame_duration(anim, i)
+	acc += sf.get_frame_duration(anim, f) * animated_sprite.frame_progress
+	return clampf(acc / total, 0.0, 1.0)
 
 
 # ============================================================================
@@ -2020,6 +2041,10 @@ func _key_chain_window_open(_skill_key: String) -> bool:
 	return _skill_combo_timer > 0.0
 
 
+## 已通过通用消耗和冷却门禁，无身体动作的转职切换技在这里完成。
+func _cast_instant_job_skill(_skill: SkillData) -> bool:
+	return false
+
 func _try_cast_skill(skill: SkillData) -> void:
 	if not skill:
 		return
@@ -2070,6 +2095,10 @@ func _try_cast_skill(skill: SkillData) -> void:
 	if skm:
 		skm.start_cooldown(skill.skill_id, skill.cooldown)
 
+	if _cast_instant_job_skill(skill):
+		skill_used.emit(skill.skill_id)
+		return
+
 	# 快捷栏后跳与↓+C共用物理控制；不能只进SkillActive播一个不位移的身体。
 	if skill.skill_id == _backstep_skill_key():
 		_start_backstep()
@@ -2106,6 +2135,8 @@ func _try_cast_skill(skill: SkillData) -> void:
 func _skill_has_body_anim(skill: SkillData) -> bool:
 	if skill == null:
 		return false
+	if skill.animation_names.is_empty() and _instant_job_ready(skill.skill_id):
+		return true
 	if skill.animation_names.is_empty():
 		push_warning("技能 %s：skills.json 的 animation 列表为空（无身体动画数据）→ 跳过 SkillActive（防锁死）" % skill.skill_id)
 		return false
@@ -2286,10 +2317,18 @@ func _play_skill_frame_audio() -> void:
 	if key == _last_skill_audio_frame:
 		return
 	_last_skill_audio_frame = key
-	var sounds: Dictionary = _anim_clips_data.get(anim, {}).get("sounds", {})
+	var clip: Dictionary = _anim_clips_data.get(anim, {})
+	var frame_key := str(animated_sprite.frame)
 	_get_audio_map()
-	for id: String in sounds.get(str(animated_sprite.frame), []):
+	for id: String in clip.get("sounds", {}).get(frame_key, []):
 		_emit_skill_audio_id(id)
+	# 源 ANI 写入了指令，但当前 audio.xml 没有该 ID。补齐同 ID 后仍在原始帧触发。
+	for id: String in clip.get("missing_sounds", {}).get(frame_key, []):
+		if not _animation_audio_events.get(id, []).is_empty():
+			_emit_skill_audio_id(id)
+		elif not _unmapped_audio_warned.has(id):
+			_unmapped_audio_warned[id] = true
+			push_warning("%s 第 %s 帧的 %s 在源 audio.xml 中无定义，跳过该声部" % [anim, frame_key, id])
 	# 程序硬编码的声音与ANI内PLAY SOUND并存，逐身体帧派发，变速/顿帧不靠估算秒数。
 	var events: Array = native.get("frame_audio", {}).get(anim, []).duplicate()
 	events.append_array(native.get("weapon_frame_audio", {}).get(_get_weapon_type(), {}).get(anim, []))
@@ -2359,19 +2398,29 @@ func get_hotbar() -> Dictionary:
 
 
 func _get_default_hotbar() -> Dictionary:
-	if _hotbar_json_loaded:
-		return _hotbar_json
-	_hotbar_json_loaded = true
-	var json_path: String = get_script().resource_path.get_base_dir().path_join(
-		get_script().resource_path.get_file().get_basename() + "_hotbar.json"
-	)
-	_hotbar_json = ConfigStore.read_dict(json_path)
+	if not _hotbar_json_loaded:
+		_hotbar_json_loaded = true
+		var json_path: String = get_script().resource_path.get_base_dir().path_join(
+			get_script().resource_path.get_file().get_basename() + "_hotbar.json"
+		)
+		_hotbar_json = ConfigStore.read_dict(json_path)
+	# 旧角色仍使用平铺模板。转职模板按当前职业读取，存档中主动清空的槽不回填。
+	if _hotbar_json.has("profiles"):
+		return _hotbar_json.profiles.get(str(growtype_index), {})
 	return _hotbar_json
+
+
+func has_extended_hotbar() -> bool:
+	# 以模板决定列数，拖走末列技能后仍能把它拖回来。
+	var defaults := _get_default_hotbar()
+	return defaults.has("skill_ctrl") or defaults.has("skill_alt")
 
 
 ## 统一拖放入口；同一技能只占一槽，槽间拖动交换，目录拖入覆盖。
 func assign_hotbar_skill(action: String, skill_key: String, source_action: String = "") -> bool:
-	if action not in DnfSkillLoadout.ACTIONS or not is_skill_available(skill_key):
+	if action not in DnfSkillLoadout.ACTIONS and (action not in DnfSkillLoadout.EXTRA_ACTIONS or not has_extended_hotbar()):
+		return false
+	if not is_skill_available(skill_key):
 		return false
 	var mapping := get_hotbar()
 	if not source_action.is_empty() and mapping.get(source_action, "") != skill_key:
@@ -2405,13 +2454,17 @@ func clear_hotbar() -> void:
 
 
 ## 接入判断不读人物等级、学习等级或SP；不能把借用的公共身体当完整技能。
+## 即发型技能必须有对应控制器和独立对象数据，普通技能仍要求身体动作。
+func _instant_job_ready(_key: String) -> bool:
+	return false
+
 func is_skill_implemented(skill_key: String) -> bool:
 	var entry: Dictionary = _get_skills_json().get(skill_key, {})
 	if entry.get("type", "") != "[active]":
 		return false
 	var animations: Array = entry.get("animation", [])
 	if animations.is_empty():
-		return false
+		return _instant_job_ready(skill_key)
 	for animation: String in animations:
 		var clip: Dictionary = _anim_clips_data.get(animation, {})
 		if int(clip.get("count", 0)) <= 0:
@@ -3203,6 +3256,12 @@ func _on_animated_frame_changed() -> void:
 	_play_normal_frame_audio()
 
 
+func is_weapon_hidden_at(clip: Dictionary, local_frame: int) -> bool:
+	# 装备 ANI 中 [IMAGE] 为空的连续区间，起止均为本地帧号且包含端点。
+	var hidden: Array = clip.get("hide_weapon_range", [])
+	return bool(clip.get("hide_weapon", false)) or (hidden.size() == 2
+		and local_frame >= int(hidden[0]) and local_frame <= int(hidden[1]))
+
 func _sync_equipment_frame() -> void:
 	var anim_name := animated_sprite.animation
 	var local_frame := animated_sprite.frame
@@ -3254,7 +3313,7 @@ func _sync_equipment_frame() -> void:
 			var part_coords: Dictionary = _equip_layer_coords.get(part_name, {})
 			var part_textures: Dictionary = _equip_layer_textures.get(part_name, {})
 			var weapon_part := part_name == "weapon"
-			var hide_part := weapon_part and bool(body_clip.get("hide_weapon", false))
+			var hide_part := weapon_part and is_weapon_hidden_at(body_clip, local_frame)
 			var override_images := weapon_part and body_clip.has("weapon_image_frames")
 			for layer_id: String in part_sprites.keys():
 				var spr_v: Variant = part_sprites[layer_id]
@@ -4079,9 +4138,10 @@ func _build_sprite_frames_from_inline() -> void:
 		var frame_count: int = clip.get("count", 0)
 		# 逐帧时长（ms，.ani 原样）：有则按 .ani 真实时序播（speed=1.0 + add_frame 带时长），
 		# 否则退回 fps 匀速。⚠️ 技能/攻击的起手停顿都靠这个还原（如拔刀斩第 0 帧 500ms）。
-		var delays: Array = clip.get("delay", [])
+		# 转职脚本控制的停留在导入时单列，原始 delay 留给取证和逐帧对比。
+		var delays: Array = clip.get("playback_delay", clip.get("delay", []))
 		var use_delays: bool = not delays.is_empty()
-		var preserve_holds: bool = clip.has("jump_phases") or clip.has("backstep_phases")
+		var preserve_holds: bool = clip.has("jump_phases") or clip.has("backstep_phases") or clip.has("playback_delay")
 		anim_start_frames[anim_name] = start_frame
 
 		if frame_count <= 0:

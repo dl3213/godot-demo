@@ -84,7 +84,7 @@ static func _v2_length(data: PackedByteArray, pos: int, ftype: int, comp: int, l
 ##   判定是**整张 IMG** 级的：同一技能的不同动画可能一张有真 alpha、一张没有（必须按 IMG 判，不能按技能一刀切）。
 ##   ⚠️ 0x0E 若 bit15 恒为 1，按标准 1bit alpha 解会整帧不透明（一个大黑框）——这是第一版切过来时"看起来不一样"的原因。
 ## 只解指定帧及其向前LINK，供数百张立绘共用的大IMG使用；像素/alpha与decode一致。
-static func decode_frame(data: PackedByteArray, frame_index: int) -> Dictionary:
+static func decode_frame(data: PackedByteArray, frame_index: int, additive: bool = false, read_payload: Callable = Callable()) -> Dictionary:
 	if data.size() >= 32 and data.slice(0,17).get_string_from_ascii() == LEGACY_MAGIC:
 		data = _index_legacy(data)
 	if data.size() < 32 or data.slice(0, 15).get_string_from_utf8() != MAGIC:
@@ -118,6 +118,9 @@ static func decode_frame(data: PackedByteArray, frame_index: int) -> Dictionary:
 			continue
 		if pos + 36 > data.size():
 			return {}
+		# 裸帧长度纠错需要整份 IMG，按区间读取只接受压缩帧。
+		if read_payload.is_valid() and comp != C_ZLIB:
+			return {}
 		var length := _v2_length(data, pos, ftype, comp, layout)
 		metas.append({"type":ftype, "link":-1, "compress":comp,
 			"width":data.decode_u32(pos+8), "height":data.decode_u32(pos+12),
@@ -134,14 +137,45 @@ static func decode_frame(data: PackedByteArray, frame_index: int) -> Dictionary:
 			return {}
 		source_index = target
 		m = metas[target]
-	if int(m.offset) + int(m.length) > data.size():
+	var payload: PackedByteArray
+	if read_payload.is_valid():
+		payload = read_payload.call(m.offset, m.length)
+		if payload.size() != int(m.length):
+			return {}
+	elif int(m.offset) + int(m.length) > data.size():
 		return {}
-	m.px = _inflate(data.slice(m.offset, m.offset+m.length), m.type, m.compress, m.width, m.height)
+	else:
+		payload = data.slice(m.offset, m.offset + m.length)
+	m.px = _inflate(payload, m.type, m.compress, m.width, m.height)
+	# 加色帧若源 alpha 全满，渲染器最终也要恢复 255。直接保留源 alpha 可省两遍逐像素处理。
+	if m.type in [T_ARGB_8888, T_ARGB_1555] and (additive or _alpha_meaningful(m)):
+		m.image = _bgra_image(m.px, m.width, m.height, m.type == T_ARGB_1555)
+		if m.image != null:
+			m.luminance_alpha = false
+			m.erase("px")
+			return m
 	var meaningful: bool = _alpha_meaningful(m)
 	m.image = _to_image(m.px, m.type, m.width, m.height, data, index_length, meaningful)
 	m.luminance_alpha = not meaningful
 	m.erase("px")
 	return m
+
+
+# v2 的 BGRA8、A1R5G5B5 与左上原点的未压缩 TGA 一致。只在内存中补 18 字节头，
+# 交给引擎的原生解码器交换红蓝通道；不落盘，也不改变普通黑底帧的亮度透明度。
+static func _bgra_image(pixels: PackedByteArray, w: int, h: int, packed: bool) -> Image:
+	# 引擎还会检查头部之后的最小数据长度，透明占位小帧交给原转换器。
+	if pixels.size() < 18 or w <= 0 or h <= 0 or w > 65535 or h > 65535 or pixels.size() != w * h * (2 if packed else 4):
+		return null
+	var data := PackedByteArray([0, 0, 2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 32, 40])
+	if packed:
+		data[16] = 16
+		data[17] = 33
+	data.encode_u16(12, w)
+	data.encode_u16(14, h)
+	data.append_array(pixels)
+	var image := Image.new()
+	return image if image.load_tga_from_buffer(data) == OK else null
 
 
 static func decode(data: PackedByteArray) -> Dictionary:

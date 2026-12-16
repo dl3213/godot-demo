@@ -144,7 +144,10 @@ func _character(char: String) -> void:
 	for anim: StringName in sprite.sprite_frames.get_animation_names():
 		var clip: Dictionary = player._anim_clips_data.get(String(anim), {})
 		var ip: Array = clip.get("image_pos", stay)
-		var delta := Vector2(ip[0] - stay[0], ip[1] - stay[1])
+		# 血魔·弑天化身的盒相对角色原点，画布偏移仍由下方逐帧渲染断言校验。
+		var actor_origin := char == "GhostKnight_male" and String(anim) in ["bloodrivencharge", "bloodrivenjump"]
+		_check(bool(clip.get("actor_box_origin", false)) == actor_origin, char + "/" + String(anim) + " 盒原点")
+		var delta := Vector2.ZERO if actor_origin else Vector2(ip[0] - stay[0], ip[1] - stay[1])
 		for flip: bool in [false, true]:
 			sprite.flip_h = flip
 			sprite.animation = anim

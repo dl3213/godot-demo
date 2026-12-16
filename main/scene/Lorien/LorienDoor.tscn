@@ -1,39 +1,50 @@
-[gd_scene load_steps=2 format=3]
+[gd_scene format=3 uid="uid://b18mi200qrmdl"]
 
-[ext_resource type="Script" path="res://main/scene/Lorien/LorienDoor.gd" id="1_door"]
-
-[node name="LorienDoor" type="Node2D"]
+[ext_resource type="Script" uid="uid://vurwr67k77bd" path="res://main/scene/Lorien/LorienDoor.gd" id="1_door"]
+[node name="LorienDoor" type="Node2D" unique_id=1622400389]
 script = ExtResource("1_door")
 
-[node name="Tree" type="Sprite2D" parent="."]
+[node name="Tree" type="Sprite2D" parent="." unique_id=911756645]
 visible = false
 z_index = -1
 position = Vector2(100, -25)
 
-[node name="Arch" type="Sprite2D" parent="."]
+[node name="Arch" type="Sprite2D" parent="." unique_id=532800551]
+texture = null
 
-[node name="Panel" type="Sprite2D" parent="."]
+[node name="Panel" type="Sprite2D" parent="." unique_id=860748805]
+texture = null
 
-[node name="Light" type="AnimatedSprite2D" parent="."]
+[node name="Light" type="AnimatedSprite2D" parent="." unique_id=1011512758]
+sprite_frames = null
 
-[node name="Badge" type="Node2D" parent="."]
+[node name="Badge" type="Node2D" parent="." unique_id=72393927]
 z_index = 10
+position = Vector2(0, -170)
 
-[node name="OrderLabel" type="Label" parent="Badge"]
+[node name="OrderLabel" type="Label" parent="Badge" unique_id=1616615656]
 offset_left = -40.0
 offset_right = 40.0
 offset_bottom = 24.0
-horizontal_alignment = 1
+theme_override_colors/font_color = Color(0.95, 0.93, 0.85, 1)
+theme_override_colors/font_outline_color = Color(0, 0, 0, 0.9)
+theme_override_constants/outline_size = 6
+theme_override_font_sizes/font_size = 13
 text = "0"
+horizontal_alignment = 1
 
-[node name="TypeLabel" type="Label" parent="Badge"]
+[node name="TypeLabel" type="Label" parent="Badge" unique_id=1028071998]
 offset_left = -40.0
 offset_top = 24.0
 offset_right = 40.0
 offset_bottom = 48.0
-horizontal_alignment = 1
+theme_override_colors/font_color = Color(0.8, 0.8, 0.8, 1)
+theme_override_colors/font_outline_color = Color(0, 0, 0, 0.9)
+theme_override_constants/outline_size = 3
+theme_override_font_sizes/font_size = 13
 text = "普通"
+horizontal_alignment = 1
 
-[node name="TypeIcon" type="Sprite2D" parent="Badge"]
+[node name="TypeIcon" type="Sprite2D" parent="Badge" unique_id=780627600]
 visible = false
 position = Vector2(0, 60)

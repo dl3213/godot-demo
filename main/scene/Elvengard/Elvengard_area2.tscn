@@ -1,6 +1,6 @@
-[gd_scene format=3]
+[gd_scene format=3 uid="uid://7gi5sad6r7y2"]
 
-[ext_resource type="Script" path="res://main/scene/Elvengard/Elvengard.gd" id="1_town"]
+[ext_resource type="Script" uid="uid://cckqj4iw2bge7" path="res://main/scene/Elvengard/Elvengard.gd" id="1_town"]
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_ji7h7"]
 size = Vector2(21, 143)
 

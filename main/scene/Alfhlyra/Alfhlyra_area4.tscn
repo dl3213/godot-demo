@@ -1,6 +1,6 @@
-[gd_scene format=3]
+[gd_scene format=3 uid="uid://bfjxgs0qm8qf1"]
 
-[ext_resource type="Script" path="res://main/scene/Alfhlyra/Alfhlyra.gd" id="1_town"]
+[ext_resource type="Script" uid="uid://55dxk7f01pu6" path="res://main/scene/Alfhlyra/Alfhlyra.gd" id="1_town"]
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_p6mvm"]
 size = Vector2(35, 46)
 
@@ -220,10 +220,10 @@ offset_left = -90.0
 offset_top = -145.0
 offset_right = 90.0
 offset_bottom = -122.0
-theme_override_font_sizes/font_size = 14
 theme_override_colors/font_color = Color(1, 0.92, 0.6, 1)
 theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
 theme_override_constants/outline_size = 5
+theme_override_font_sizes/font_size = 14
 text = "管理校将杜罗西"
 horizontal_alignment = 1
 

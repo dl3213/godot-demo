@@ -24,12 +24,6 @@ func _init(actor: BasePlayerCharacter, source: Dictionary) -> void:
 		# 工程映射：将源 80ms 事件向上取整到固定 60Hz 逻辑刻，避免渲染帧率影响总段数。
 		_interval_ms = ceilf(float(data.interval_ms) * 0.06) / 0.06
 
-func prepare() -> void:
-	if data.is_empty():
-		return
-	for tracks: Array in [data.start, data.loop, data.dash]:
-		player._native_effect_player.prepare_tracks(player, tracks)
-
 func _visual(tracks: Array, point: Vector2, direction: float, scaled: bool = true) -> Node2D:
 	var fx := spawn_skill_object(tracks, point, direction)
 	if scaled and is_instance_valid(fx):

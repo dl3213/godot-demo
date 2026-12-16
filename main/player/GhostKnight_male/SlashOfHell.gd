@@ -13,11 +13,6 @@ func _init(actor: BasePlayerCharacter, source: Dictionary) -> void:
 	super._init(actor)
 	data = source
 
-func prepare() -> void:
-	if not data.is_empty():
-		for tracks: Array in [data.wave.tracks, data.mark, data.release]:
-			player._native_effect_player.prepare_tracks(player, tracks)
-
 func begin_cast() -> void:
 	if not is_instance_valid(_shade):
 		_shade = _new_stage_tint("SlashOfHellShade")

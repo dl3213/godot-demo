@@ -1,6 +1,6 @@
-[gd_scene format=3]
+[gd_scene format=3 uid="uid://bgqss0ibonxf0"]
 
-[ext_resource type="Script" path="res://main/scene/GuildAgit/GuildAgit.gd" id="1_town"]
+[ext_resource type="Script" uid="uid://c7vd3ceeenm3v" path="res://main/scene/GuildAgit/GuildAgit.gd" id="1_town"]
 [sub_resource type="CanvasItemMaterial" id="CanvasItemMaterial_qfhbi"]
 blend_mode = 1
 
@@ -2553,10 +2553,10 @@ offset_left = -64.5
 offset_top = -131.0
 offset_right = 115.5
 offset_bottom = -108.0
-theme_override_font_sizes/font_size = 14
 theme_override_colors/font_color = Color(1, 0.92, 0.6, 1)
 theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
 theme_override_constants/outline_size = 5
+theme_override_font_sizes/font_size = 14
 text = "炼金术师"
 horizontal_alignment = 1
 
@@ -2832,10 +2832,10 @@ offset_left = -55.5
 offset_top = -135.0
 offset_right = 124.5
 offset_bottom = -112.0
-theme_override_font_sizes/font_size = 14
 theme_override_colors/font_color = Color(1, 0.92, 0.6, 1)
 theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
 theme_override_constants/outline_size = 5
+theme_override_font_sizes/font_size = 14
 text = "诸葛亮"
 horizontal_alignment = 1
 
@@ -3327,10 +3327,10 @@ offset_left = -86.5
 offset_top = -114.0
 offset_right = 93.5
 offset_bottom = -91.0
-theme_override_font_sizes/font_size = 14
 theme_override_colors/font_color = Color(1, 0.92, 0.6, 1)
 theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
 theme_override_constants/outline_size = 5
+theme_override_font_sizes/font_size = 14
 text = "卡兰蒂斯"
 horizontal_alignment = 1
 
@@ -4075,10 +4075,10 @@ offset_left = -102.5
 offset_top = -142.0
 offset_right = 77.5
 offset_bottom = -119.0
-theme_override_font_sizes/font_size = 14
 theme_override_colors/font_color = Color(1, 0.92, 0.6, 1)
 theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
 theme_override_constants/outline_size = 5
+theme_override_font_sizes/font_size = 14
 text = "梦娜"
 horizontal_alignment = 1
 
@@ -4534,10 +4534,10 @@ offset_left = -53.5
 offset_top = -219.0
 offset_right = 126.5
 offset_bottom = -196.0
-theme_override_font_sizes/font_size = 14
 theme_override_colors/font_color = Color(1, 0.92, 0.6, 1)
 theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
 theme_override_constants/outline_size = 5
+theme_override_font_sizes/font_size = 14
 text = "艾莉亚"
 horizontal_alignment = 1
 

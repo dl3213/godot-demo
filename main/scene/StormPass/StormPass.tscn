@@ -1,6 +1,6 @@
-[gd_scene format=3]
+[gd_scene format=3 uid="uid://b3067x1r0a1t2"]
 
-[ext_resource type="Script" path="res://main/scene/StormPass/StormPass.gd" id="1"]
+[ext_resource type="Script" uid="uid://b24cghdrxs1l1" path="res://main/scene/StormPass/StormPass.gd" id="1"]
 [sub_resource type="CanvasItemMaterial" id="CanvasItemMaterial_h7ct8"]
 blend_mode = 1
 
@@ -638,10 +638,10 @@ offset_left = -49.0
 offset_top = -26.0
 offset_right = 91.0
 offset_bottom = -3.0
-theme_override_font_sizes/font_size = 14
 theme_override_colors/font_color = Color(1, 0.92, 0.6, 1)
 theme_override_colors/font_outline_color = Color(0, 0, 0, 0.9)
 theme_override_constants/outline_size = 5
+theme_override_font_sizes/font_size = 14
 text = "巴尔雷娜"
 horizontal_alignment = 1
 
@@ -664,10 +664,10 @@ offset_left = -28.0
 offset_top = -26.0
 offset_right = 112.0
 offset_bottom = -3.0
-theme_override_font_sizes/font_size = 14
 theme_override_colors/font_color = Color(1, 0.92, 0.6, 1)
 theme_override_colors/font_outline_color = Color(0, 0, 0, 0.9)
 theme_override_constants/outline_size = 5
+theme_override_font_sizes/font_size = 14
 text = "雷诺"
 horizontal_alignment = 1
 
@@ -690,10 +690,10 @@ offset_left = -45.0
 offset_top = -26.0
 offset_right = 95.0
 offset_bottom = -3.0
-theme_override_font_sizes/font_size = 14
 theme_override_colors/font_color = Color(1, 0.92, 0.6, 1)
 theme_override_colors/font_outline_color = Color(0, 0, 0, 0.9)
 theme_override_constants/outline_size = 5
+theme_override_font_sizes/font_size = 14
 text = "敏泰"
 horizontal_alignment = 1
 
@@ -716,10 +716,10 @@ offset_left = -38.5
 offset_top = -26.0
 offset_right = 101.5
 offset_bottom = -3.0
-theme_override_font_sizes/font_size = 14
 theme_override_colors/font_color = Color(1, 0.92, 0.6, 1)
 theme_override_colors/font_outline_color = Color(0, 0, 0, 0.9)
 theme_override_constants/outline_size = 5
+theme_override_font_sizes/font_size = 14
 text = "奥尔卡"
 horizontal_alignment = 1
 

@@ -3,6 +3,8 @@ class_name GhostKnight_male extends "res://main/player/DnfJobCharacter.gd"
 
 ## 来源标记：本角色出自哪条素材链（DNF 原版 = "dnf"；MUGEN 侧角色为 "mugen"）
 @export var from: String = "dnf"
+const SkillWarmup := preload("res://main/player/SkillWarmup.gd")
+var _skill_warmup: SkillWarmup
 const BasicSkills := preload("res://main/player/GhostKnight_male/MaleBasicSkills.gd")
 const SwordSoulSkills := preload("res://main/player/GhostKnight_male/SwordSoulSkills.gd")
 const BerserkerSkills := preload("res://main/player/GhostKnight_male/BerserkerSkills.gd")
@@ -20,6 +22,8 @@ var _soulbender: SoulBenderSkills
 var _ghost_step: GhostStep
 var _asura: AsuraSkills
 var _buffs: Buffs
+const Handling := preload("res://main/player/GhostKnight_male/HandlingSword.gd")
+var _handling: Handling
 var _frenzy_normal: FrenzyNormal
 var _draw_released_early := false
 var _draw_extra_ms := 0.0
@@ -35,6 +39,7 @@ func _ready() -> void:
 		_buffs = Buffs.new(self)
 		_basic_skills = BasicSkills.new(self)
 		_swordsoul = SwordSoulSkills.new(self)
+		_handling = Handling.new(self, _buffs, _native_skill_timeline(SwordSoulSkills.EFFECTS_PATH).skills[Handling.KEY])
 		_berserker = BerserkerSkills.new(self)
 		_soulbender = SoulBenderSkills.new(self)
 		_asura = AsuraSkills.new(self)
@@ -42,6 +47,12 @@ func _ready() -> void:
 		_ghost_step = GhostStep.new(self)
 		_frenzy_normal.set_spirit_stages(_ghost_step.step_source)
 		_frenzy_normal.set_eye_stages(_native_skill_timeline(AsuraSkills.EFFECTS_PATH).skills[AsuraSkills.Eye.SKILL])
+		_skill_warmup = SkillWarmup.new()
+		add_child(_skill_warmup)
+		_skill_warmup.setup(self, _native_skill_timeline(SwordSoulSkills.EFFECTS_PATH).skills, {
+			FrenzyNormal.SKILL_KEY: _frenzy_normal.data, AsuraSkills.WAVEMARK: _asura._wm_data,
+			2: _soulbender._object_data,
+		})
 	_refresh_name_tag()
 
 func _native_skill_active() -> bool:
@@ -74,6 +85,7 @@ func _process_native_skill(delta: float) -> bool:
 		_berserker.survival.tick(delta)
 	if _buffs != null:
 		_buffs.tick(delta)
+		_handling.tick(delta)
 	if _asura != null:
 		_asura.aura.tick(delta)
 		_asura.waves.tick(delta)
@@ -161,6 +173,9 @@ func _key_chain_window_open(skill_key: String) -> bool:
 		and not _has_attack_box_on(anim, animated_sprite.frame)
 
 func _try_cast_skill(skill: SkillData) -> void:
+	if skill != null and skill.skill_id == Handling.KEY and _buffs != null and _buffs.has("handlingsword"):
+		_handling.finish()
+		return
 	if _ghost_step != null and _ghost_step.begin(skill):
 		return
 	# 直接指令没有快捷栏的松键回调，按轻点处理，避免停留在 EX 的 100000ms 控制帧。
@@ -223,6 +238,8 @@ func release_skill_key(skill_key: String) -> bool:
 	return super.release_skill_key(skill_key)
 
 func _on_anim_finished(state: State) -> void:
+	if state == State.SkillActive and current_skill_data != null and current_skill_data.skill_id == Handling.KEY:
+		_handling.begin()
 	if _ghost_step != null and _ghost_step.animation_finished():
 		return
 	if _swordsoul != null and _swordsoul.animation_finished():
@@ -383,6 +400,11 @@ func _change_state(state: State) -> void:
 			_soulbender.zig.finish_at(last_point)
 	super._change_state(state)
 
+func _on_attack_landed(target: Node, damage: float, snapshot: Dictionary = {}) -> void:
+	super._on_attack_landed(target, damage, snapshot)
+	if _handling != null and damage > 0.0:
+		_handling.landed(target)
+
 func _on_attack_contact(target: Node) -> void:
 	if _basic_skills != null: _basic_skills.request_grab(target)
 
@@ -509,8 +531,6 @@ func set_growtype(idx: int) -> void:
 		_buffs.clear()
 	_clear_job_objects()
 	super.set_growtype(idx)
-	if _soulbender != null:
-		_soulbender.prepare_tombstones()
 	if _berserker != null:
 		_berserker.prepare_buff_effects()
 

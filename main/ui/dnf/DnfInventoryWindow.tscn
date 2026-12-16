@@ -1,15 +1,11 @@
 [gd_scene format=3 uid="uid://dnfinv0000001"]
 
-[ext_resource type="Script" path="res://main/ui/dnf/DnfInventoryWindow.gd" id="script"]
-
-[ext_resource type="Script" path="res://main/ui/dnf/EquipmentPreview.gd" id="preview"]
-
+[ext_resource type="Script" uid="uid://bue8imjsh1h4p" path="res://main/ui/dnf/EquipmentPreview.gd" id="preview"]
+[ext_resource type="Script" uid="uid://6wi3n0on5ykx" path="res://main/ui/dnf/DnfInventoryWindow.gd" id="script"]
 [ext_resource type="PackedScene" path="res://main/ui/dnf/InventorySlot.tscn" id="slot"]
 
-[sub_resource type="StyleBoxEmpty" id="empty"]
-
-[node name="DnfInventoryWindow" type="Control"]
-
+[node name="DnfInventoryWindow" type="Control" unique_id=1218448124]
+texture_filter = 1
 layout_mode = 3
 anchors_preset = 8
 anchor_left = 0.5
@@ -22,1311 +18,1021 @@ offset_right = 127.0
 offset_bottom = 251.0
 grow_horizontal = 2
 grow_vertical = 2
-mouse_filter = 0
-texture_filter = 1
 script = ExtResource("script")
 
-[node name="Frame" type="Control" parent="."]
-
-layout_mode = 0
-offset_left = 0.0
+[node name="Frame" type="Control" parent="." unique_id=792177158]
+anchors_preset = 0
 offset_top = 26.0
 offset_right = 254.0
 offset_bottom = 508.0
-
 mouse_filter = 2
 
-
-[node name="Part0" type="TextureRect" parent="Frame"]
-
+[node name="Part0" type="TextureRect" parent="Frame" unique_id=155512822]
 layout_mode = 0
-offset_left = 0.0
-offset_top = 0.0
 offset_right = 10.0
 offset_bottom = 10.0
-
 mouse_filter = 2
 texture = null
 expand_mode = 1
 
-[node name="Part1" type="TextureRect" parent="Frame"]
-
+[node name="Part1" type="TextureRect" parent="Frame" unique_id=1495396793]
 layout_mode = 0
 offset_left = 10.0
-offset_top = 0.0
 offset_right = 244.0
 offset_bottom = 10.0
-
 mouse_filter = 2
 texture = null
 expand_mode = 1
 
-[node name="Part2" type="TextureRect" parent="Frame"]
-
+[node name="Part2" type="TextureRect" parent="Frame" unique_id=1245357649]
 layout_mode = 0
 offset_left = 244.0
-offset_top = 0.0
 offset_right = 254.0
 offset_bottom = 10.0
-
 mouse_filter = 2
 texture = null
 expand_mode = 1
 
-[node name="Part3" type="TextureRect" parent="Frame"]
-
+[node name="Part3" type="TextureRect" parent="Frame" unique_id=1611436696]
 layout_mode = 0
-offset_left = 0.0
 offset_top = 10.0
 offset_right = 10.0
 offset_bottom = 472.0
-
 mouse_filter = 2
 texture = null
 expand_mode = 1
 
-[node name="Part4" type="TextureRect" parent="Frame"]
-
+[node name="Part4" type="TextureRect" parent="Frame" unique_id=1880087292]
 layout_mode = 0
 offset_left = 10.0
 offset_top = 10.0
 offset_right = 244.0
 offset_bottom = 472.0
-
 mouse_filter = 2
 texture = null
 expand_mode = 1
 
-[node name="Part5" type="TextureRect" parent="Frame"]
-
+[node name="Part5" type="TextureRect" parent="Frame" unique_id=259860677]
 layout_mode = 0
 offset_left = 244.0
 offset_top = 10.0
 offset_right = 254.0
 offset_bottom = 472.0
-
 mouse_filter = 2
 texture = null
 expand_mode = 1
 
-[node name="Part6" type="TextureRect" parent="Frame"]
-
+[node name="Part6" type="TextureRect" parent="Frame" unique_id=71308386]
 layout_mode = 0
-offset_left = 0.0
 offset_top = 472.0
 offset_right = 10.0
 offset_bottom = 482.0
-
 mouse_filter = 2
 texture = null
 expand_mode = 1
 
-[node name="Part7" type="TextureRect" parent="Frame"]
-
+[node name="Part7" type="TextureRect" parent="Frame" unique_id=1018713918]
 layout_mode = 0
 offset_left = 10.0
 offset_top = 472.0
 offset_right = 244.0
 offset_bottom = 482.0
-
 mouse_filter = 2
 texture = null
 expand_mode = 1
 
-[node name="Part8" type="TextureRect" parent="Frame"]
-
+[node name="Part8" type="TextureRect" parent="Frame" unique_id=99080020]
 layout_mode = 0
 offset_left = 244.0
 offset_top = 472.0
 offset_right = 254.0
 offset_bottom = 482.0
-
 mouse_filter = 2
 texture = null
 expand_mode = 1
 
-[node name="TitleBar" type="Control" parent="."]
-
-layout_mode = 0
-offset_left = 0.0
-offset_top = 0.0
+[node name="TitleBar" type="Control" parent="." unique_id=932937133]
+anchors_preset = 0
 offset_right = 254.0
 offset_bottom = 26.0
 
-mouse_filter = 0
-
-[node name="Left" type="TextureRect" parent="TitleBar"]
-
+[node name="Left" type="TextureRect" parent="TitleBar" unique_id=1235019059]
 layout_mode = 0
-offset_left = 0.0
-offset_top = 0.0
 offset_right = 98.0
 offset_bottom = 26.0
-
 mouse_filter = 2
 texture = null
 expand_mode = 1
 
-[node name="Middle" type="TextureRect" parent="TitleBar"]
-
+[node name="Middle" type="TextureRect" parent="TitleBar" unique_id=1890068522]
 layout_mode = 0
 offset_left = 98.0
-offset_top = 0.0
 offset_right = 190.0
 offset_bottom = 26.0
-
 mouse_filter = 2
 texture = null
 expand_mode = 1
 
-[node name="Right" type="TextureRect" parent="TitleBar"]
-
+[node name="Right" type="TextureRect" parent="TitleBar" unique_id=1106482877]
 layout_mode = 0
 offset_left = 190.0
-offset_top = 0.0
 offset_right = 254.0
 offset_bottom = 26.0
-
 mouse_filter = 2
 texture = null
 expand_mode = 1
 
-[node name="Title" type="Label" parent="TitleBar"]
-
+[node name="Title" type="Label" parent="TitleBar" unique_id=2046639886]
 layout_mode = 0
 offset_left = 24.0
-offset_top = 0.0
 offset_right = 224.0
 offset_bottom = 26.0
-
-mouse_filter = 2
-text = "装备栏(I)"
-theme_override_font_sizes/font_size = 12
-theme_override_colors/font_color = Color(0.85, 0.81, 0.66, 1)
-vertical_alignment = 1
-horizontal_alignment = 1
 theme_override_colors/font_color = Color(0.84, 0.9, 1, 1)
+theme_override_font_sizes/font_size = 12
+text = "装备栏(I)"
+horizontal_alignment = 1
+vertical_alignment = 1
 
-[node name="Close" type="TextureButton" parent="TitleBar"]
-
+[node name="Close" type="TextureButton" parent="TitleBar" unique_id=503540358]
 layout_mode = 0
 offset_left = 232.0
 offset_top = 7.0
 offset_right = 248.0
 offset_bottom = 21.0
-
+tooltip_text = "关闭"
 focus_mode = 0
 texture_normal = null
-texture_hover = null
 texture_pressed = null
+texture_hover = null
 ignore_texture_size = true
 stretch_mode = 4
-tooltip_text = "关闭"
 
-[node name="Tabs" type="Control" parent="."]
-
-layout_mode = 0
+[node name="Tabs" type="Control" parent="." unique_id=417458418]
+anchors_preset = 0
 offset_left = 6.0
 offset_top = 30.0
 offset_right = 248.0
 offset_bottom = 50.0
-
 mouse_filter = 2
 
-
-[node name="Tab0" type="Button" parent="Tabs"]
-
+[node name="Tab0" type="Button" parent="Tabs" unique_id=203145739]
 layout_mode = 0
-offset_left = 0.0
-offset_top = 0.0
 offset_right = 80.0
 offset_bottom = 20.0
-
 focus_mode = 0
-theme_override_font_sizes/font_size = 12
 theme_override_colors/font_color = Color(0.69, 0.65, 0.51, 1)
 theme_override_colors/font_pressed_color = Color(1, 0.89, 0.65, 1)
 theme_override_colors/font_hover_color = Color(1, 0.93, 0.75, 1)
+theme_override_font_sizes/font_size = 12
 theme_override_styles/normal = null
-theme_override_styles/hover = null
 theme_override_styles/pressed = null
+theme_override_styles/hover = null
 theme_override_styles/hover_pressed = null
-text = "物品栏"
 toggle_mode = true
+button_pressed = true
+text = "物品栏"
 
-[node name="Tab1" type="Button" parent="Tabs"]
-
+[node name="Tab1" type="Button" parent="Tabs" unique_id=372682681]
 layout_mode = 0
 offset_left = 81.0
-offset_top = 0.0
 offset_right = 161.0
 offset_bottom = 20.0
-
 focus_mode = 0
-theme_override_font_sizes/font_size = 12
 theme_override_colors/font_color = Color(0.69, 0.65, 0.51, 1)
 theme_override_colors/font_pressed_color = Color(1, 0.89, 0.65, 1)
 theme_override_colors/font_hover_color = Color(1, 0.93, 0.75, 1)
+theme_override_font_sizes/font_size = 12
 theme_override_styles/normal = null
-theme_override_styles/hover = null
 theme_override_styles/pressed = null
+theme_override_styles/hover = null
 theme_override_styles/hover_pressed = null
-text = "时装"
 toggle_mode = true
+text = "时装"
 
-[node name="Tab2" type="Button" parent="Tabs"]
-
+[node name="Tab2" type="Button" parent="Tabs" unique_id=1586786911]
 layout_mode = 0
 offset_left = 162.0
-offset_top = 0.0
 offset_right = 242.0
 offset_bottom = 20.0
-
 focus_mode = 0
-theme_override_font_sizes/font_size = 12
 theme_override_colors/font_color = Color(0.69, 0.65, 0.51, 1)
 theme_override_colors/font_pressed_color = Color(1, 0.89, 0.65, 1)
 theme_override_colors/font_hover_color = Color(1, 0.93, 0.75, 1)
+theme_override_font_sizes/font_size = 12
 theme_override_styles/normal = null
-theme_override_styles/hover = null
 theme_override_styles/pressed = null
+theme_override_styles/hover = null
 theme_override_styles/hover_pressed = null
-text = "宠物"
 toggle_mode = true
+text = "宠物"
 
-[node name="Equipment" type="Control" parent="."]
-
-layout_mode = 0
+[node name="Equipment" type="Control" parent="." unique_id=747757544]
+anchors_preset = 0
 offset_left = 4.0
 offset_top = 52.0
 offset_right = 250.0
 offset_bottom = 208.0
-
 mouse_filter = 2
-visible = true
 
-[node name="Background" type="TextureRect" parent="Equipment"]
-
+[node name="Background" type="TextureRect" parent="Equipment" unique_id=831973718]
 layout_mode = 0
-offset_left = 0.0
-offset_top = 0.0
 offset_right = 246.0
 offset_bottom = 140.0
-
 mouse_filter = 2
 texture = null
 expand_mode = 1
 
-[node name="Fashion" type="Control" parent="."]
-
-layout_mode = 0
-offset_left = 4.0
-offset_top = 52.0
-offset_right = 250.0
-offset_bottom = 208.0
-
-mouse_filter = 2
-visible = false
-
-[node name="Background" type="TextureRect" parent="Fashion"]
-
-layout_mode = 0
-offset_left = 0.0
-offset_top = 0.0
-offset_right = 246.0
-offset_bottom = 156.0
-
-mouse_filter = 2
-texture = null
-expand_mode = 1
-
-[node name="Pet" type="Control" parent="."]
-
-layout_mode = 0
-offset_left = 4.0
-offset_top = 52.0
-offset_right = 250.0
-offset_bottom = 208.0
-
-mouse_filter = 2
-visible = false
-
-[node name="Background" type="TextureRect" parent="Pet"]
-
-layout_mode = 0
-offset_left = 0.0
-offset_top = 0.0
-offset_right = 246.0
-offset_bottom = 141.0
-
-mouse_filter = 2
-texture = null
-expand_mode = 1
-
-[node name="ArmorSlots" type="TextureRect" parent="Equipment"]
-
+[node name="ArmorSlots" type="TextureRect" parent="Equipment" unique_id=1471187679]
 layout_mode = 0
 offset_left = 2.0
 offset_top = 2.0
 offset_right = 244.0
 offset_bottom = 102.0
-
 mouse_filter = 2
 texture = null
 expand_mode = 1
 
-[node name="MagicStone" type="TextureRect" parent="Equipment"]
-
+[node name="MagicStone" type="TextureRect" parent="Equipment" unique_id=2084621525]
 layout_mode = 0
 offset_left = 174.0
 offset_top = 68.0
 offset_right = 210.0
 offset_bottom = 104.0
-
 mouse_filter = 2
 texture = null
 expand_mode = 1
 
-[node name="Aura" type="TextureRect" parent="Equipment"]
-
+[node name="Aura" type="TextureRect" parent="Equipment" unique_id=412729092]
 layout_mode = 0
 offset_left = 36.0
 offset_top = 68.0
 offset_right = 72.0
 offset_bottom = 104.0
-
 mouse_filter = 2
 texture = null
 expand_mode = 1
 
-[node name="Weapon" type="Control" parent="Equipment"]
-
-layout_mode = 0
+[node name="Weapon" type="Control" parent="Equipment" unique_id=1785044290]
+anchors_preset = 0
 offset_left = 172.0
 offset_top = 2.0
 offset_right = 206.0
 offset_bottom = 35.0
-
-mouse_filter = 2
 tooltip_text = "武器（空）"
-mouse_filter = 0
 
-[node name="Icon" type="TextureRect" parent="Equipment/Weapon"]
-
+[node name="Icon" type="TextureRect" parent="Equipment/Weapon" unique_id=693546145]
 layout_mode = 0
 offset_left = 3.0
 offset_top = 2.0
 offset_right = 31.0
 offset_bottom = 30.0
-
 mouse_filter = 2
 expand_mode = 1
 
-[node name="Preview" type="Control" parent="Equipment"]
-
-layout_mode = 0
+[node name="Preview" type="Control" parent="Equipment" unique_id=2074285089]
+clip_contents = true
+anchors_preset = 0
 offset_left = 78.0
 offset_top = 5.0
 offset_right = 172.0
 offset_bottom = 117.0
-
 mouse_filter = 2
-clip_contents = true
 script = ExtResource("preview")
 
-[node name="ShowFashion" type="TextureButton" parent="Equipment"]
-
+[node name="ShowFashion" type="TextureButton" parent="Equipment" unique_id=524706099]
 layout_mode = 0
 offset_left = 81.0
 offset_top = 121.0
 offset_right = 126.0
 offset_bottom = 142.0
-
+tooltip_text = "显示／隐藏预览装扮"
 focus_mode = 0
 texture_normal = null
-texture_hover = null
 texture_pressed = null
-tooltip_text = "显示／隐藏预览装扮"
+texture_hover = null
 
-[node name="ShowWeapon" type="TextureButton" parent="Equipment"]
-
+[node name="ShowWeapon" type="TextureButton" parent="Equipment" unique_id=1373444719]
 layout_mode = 0
 offset_left = 128.0
 offset_top = 121.0
 offset_right = 173.0
 offset_bottom = 142.0
-
+tooltip_text = "显示／隐藏预览武器"
 focus_mode = 0
 texture_normal = null
-texture_hover = null
 texture_pressed = null
-tooltip_text = "显示／隐藏预览武器"
+texture_hover = null
 
-[node name="Preview" type="Control" parent="Fashion"]
+[node name="Fashion" type="Control" parent="." unique_id=992120235]
+visible = false
+anchors_preset = 0
+offset_left = 4.0
+offset_top = 52.0
+offset_right = 250.0
+offset_bottom = 208.0
+mouse_filter = 2
 
+[node name="Background" type="TextureRect" parent="Fashion" unique_id=351208048]
 layout_mode = 0
+offset_right = 246.0
+offset_bottom = 156.0
+mouse_filter = 2
+texture = null
+expand_mode = 1
+
+[node name="Preview" type="Control" parent="Fashion" unique_id=1042590310]
+clip_contents = true
+anchors_preset = 0
 offset_left = 6.0
 offset_top = 8.0
 offset_right = 134.0
 offset_bottom = 128.0
-
 mouse_filter = 2
-clip_contents = true
 script = ExtResource("preview")
 
-[node name="Slots" type="Control" parent="Fashion"]
-
-layout_mode = 0
-offset_left = 0.0
-offset_top = 0.0
+[node name="Slots" type="Control" parent="Fashion" unique_id=1999721630]
+anchors_preset = 0
 offset_right = 246.0
 offset_bottom = 156.0
-
 mouse_filter = 2
 
-
-[node name="hair" type="Control" parent="Fashion/Slots"]
-
-layout_mode = 0
+[node name="hair" type="Control" parent="Fashion/Slots" unique_id=1985543834]
+anchors_preset = 0
 offset_left = 140.0
 offset_top = 28.0
 offset_right = 172.0
 offset_bottom = 60.0
 
-mouse_filter = 2
-mouse_filter = 0
-
-[node name="Icon" type="TextureRect" parent="Fashion/Slots/hair"]
-
+[node name="Icon" type="TextureRect" parent="Fashion/Slots/hair" unique_id=471341079]
 layout_mode = 0
 offset_left = 2.0
 offset_top = 2.0
 offset_right = 30.0
 offset_bottom = 30.0
-
 mouse_filter = 2
 expand_mode = 1
 stretch_mode = 5
 
-[node name="cap" type="Control" parent="Fashion/Slots"]
-
-layout_mode = 0
+[node name="cap" type="Control" parent="Fashion/Slots" unique_id=714136017]
+anchors_preset = 0
 offset_left = 174.0
 offset_top = 28.0
 offset_right = 206.0
 offset_bottom = 60.0
 
-mouse_filter = 2
-mouse_filter = 0
-
-[node name="Icon" type="TextureRect" parent="Fashion/Slots/cap"]
-
+[node name="Icon" type="TextureRect" parent="Fashion/Slots/cap" unique_id=1531510062]
 layout_mode = 0
 offset_left = 2.0
 offset_top = 2.0
 offset_right = 30.0
 offset_bottom = 30.0
-
 mouse_filter = 2
 expand_mode = 1
 stretch_mode = 5
 
-[node name="face" type="Control" parent="Fashion/Slots"]
-
-layout_mode = 0
+[node name="face" type="Control" parent="Fashion/Slots" unique_id=1001072012]
+anchors_preset = 0
 offset_left = 208.0
 offset_top = 28.0
 offset_right = 240.0
 offset_bottom = 60.0
 
-mouse_filter = 2
-mouse_filter = 0
-
-[node name="Icon" type="TextureRect" parent="Fashion/Slots/face"]
-
+[node name="Icon" type="TextureRect" parent="Fashion/Slots/face" unique_id=156318074]
 layout_mode = 0
 offset_left = 2.0
 offset_top = 2.0
 offset_right = 30.0
 offset_bottom = 30.0
-
 mouse_filter = 2
 expand_mode = 1
 stretch_mode = 5
 
-[node name="neck" type="Control" parent="Fashion/Slots"]
-
-layout_mode = 0
+[node name="neck" type="Control" parent="Fashion/Slots" unique_id=1704417827]
+anchors_preset = 0
 offset_left = 140.0
 offset_top = 62.0
 offset_right = 172.0
 offset_bottom = 94.0
 
-mouse_filter = 2
-mouse_filter = 0
-
-[node name="Icon" type="TextureRect" parent="Fashion/Slots/neck"]
-
+[node name="Icon" type="TextureRect" parent="Fashion/Slots/neck" unique_id=1851734027]
 layout_mode = 0
 offset_left = 2.0
 offset_top = 2.0
 offset_right = 30.0
 offset_bottom = 30.0
-
 mouse_filter = 2
 expand_mode = 1
 stretch_mode = 5
 
-[node name="coat" type="Control" parent="Fashion/Slots"]
-
-layout_mode = 0
+[node name="coat" type="Control" parent="Fashion/Slots" unique_id=1986013810]
+anchors_preset = 0
 offset_left = 174.0
 offset_top = 62.0
 offset_right = 206.0
 offset_bottom = 94.0
 
-mouse_filter = 2
-mouse_filter = 0
-
-[node name="Icon" type="TextureRect" parent="Fashion/Slots/coat"]
-
+[node name="Icon" type="TextureRect" parent="Fashion/Slots/coat" unique_id=1209772967]
 layout_mode = 0
 offset_left = 2.0
 offset_top = 2.0
 offset_right = 30.0
 offset_bottom = 30.0
-
 mouse_filter = 2
 expand_mode = 1
 stretch_mode = 5
 
-[node name="skin" type="Control" parent="Fashion/Slots"]
-
-layout_mode = 0
+[node name="skin" type="Control" parent="Fashion/Slots" unique_id=345390237]
+anchors_preset = 0
 offset_left = 208.0
 offset_top = 62.0
 offset_right = 240.0
 offset_bottom = 94.0
 
-mouse_filter = 2
-mouse_filter = 0
-
-[node name="Icon" type="TextureRect" parent="Fashion/Slots/skin"]
-
+[node name="Icon" type="TextureRect" parent="Fashion/Slots/skin" unique_id=1281078032]
 layout_mode = 0
 offset_left = 2.0
 offset_top = 2.0
 offset_right = 30.0
 offset_bottom = 30.0
-
 mouse_filter = 2
 expand_mode = 1
 stretch_mode = 5
 
-[node name="belt" type="Control" parent="Fashion/Slots"]
-
-layout_mode = 0
+[node name="belt" type="Control" parent="Fashion/Slots" unique_id=1381486606]
+anchors_preset = 0
 offset_left = 140.0
 offset_top = 96.0
 offset_right = 172.0
 offset_bottom = 128.0
 
-mouse_filter = 2
-mouse_filter = 0
-
-[node name="Icon" type="TextureRect" parent="Fashion/Slots/belt"]
-
+[node name="Icon" type="TextureRect" parent="Fashion/Slots/belt" unique_id=1075785135]
 layout_mode = 0
 offset_left = 2.0
 offset_top = 2.0
 offset_right = 30.0
 offset_bottom = 30.0
-
 mouse_filter = 2
 expand_mode = 1
 stretch_mode = 5
 
-[node name="pants" type="Control" parent="Fashion/Slots"]
-
-layout_mode = 0
+[node name="pants" type="Control" parent="Fashion/Slots" unique_id=1760092507]
+anchors_preset = 0
 offset_left = 174.0
 offset_top = 96.0
 offset_right = 206.0
 offset_bottom = 128.0
 
-mouse_filter = 2
-mouse_filter = 0
-
-[node name="Icon" type="TextureRect" parent="Fashion/Slots/pants"]
-
+[node name="Icon" type="TextureRect" parent="Fashion/Slots/pants" unique_id=438453744]
 layout_mode = 0
 offset_left = 2.0
 offset_top = 2.0
 offset_right = 30.0
 offset_bottom = 30.0
-
 mouse_filter = 2
 expand_mode = 1
 stretch_mode = 5
 
-[node name="shoes" type="Control" parent="Fashion/Slots"]
-
-layout_mode = 0
+[node name="shoes" type="Control" parent="Fashion/Slots" unique_id=152535633]
+anchors_preset = 0
 offset_left = 208.0
 offset_top = 96.0
 offset_right = 240.0
 offset_bottom = 128.0
 
-mouse_filter = 2
-mouse_filter = 0
-
-[node name="Icon" type="TextureRect" parent="Fashion/Slots/shoes"]
-
+[node name="Icon" type="TextureRect" parent="Fashion/Slots/shoes" unique_id=1916985092]
 layout_mode = 0
 offset_left = 2.0
 offset_top = 2.0
 offset_right = 30.0
 offset_bottom = 30.0
-
 mouse_filter = 2
 expand_mode = 1
 stretch_mode = 5
 
-[node name="Categories" type="Control" parent="."]
+[node name="Pet" type="Control" parent="." unique_id=1322122651]
+visible = false
+anchors_preset = 0
+offset_left = 4.0
+offset_top = 52.0
+offset_right = 250.0
+offset_bottom = 208.0
+mouse_filter = 2
 
+[node name="Background" type="TextureRect" parent="Pet" unique_id=953376595]
 layout_mode = 0
+offset_right = 246.0
+offset_bottom = 141.0
+mouse_filter = 2
+texture = null
+expand_mode = 1
+
+[node name="Categories" type="Control" parent="." unique_id=1761275040]
+anchors_preset = 0
 offset_left = 6.0
 offset_top = 210.0
 offset_right = 248.0
 offset_bottom = 230.0
-
 mouse_filter = 2
 
-
-[node name="Tab0" type="Button" parent="Categories"]
-
+[node name="Tab0" type="Button" parent="Categories" unique_id=1022024655]
 layout_mode = 0
-offset_left = 0.0
-offset_top = 0.0
 offset_right = 48.0
 offset_bottom = 20.0
-
 focus_mode = 0
-theme_override_font_sizes/font_size = 12
 theme_override_colors/font_color = Color(0.69, 0.65, 0.51, 1)
 theme_override_colors/font_pressed_color = Color(1, 0.89, 0.65, 1)
 theme_override_colors/font_hover_color = Color(1, 0.93, 0.75, 1)
+theme_override_font_sizes/font_size = 12
 theme_override_styles/normal = null
-theme_override_styles/hover = null
 theme_override_styles/pressed = null
+theme_override_styles/hover = null
 theme_override_styles/hover_pressed = null
-text = "装备"
 toggle_mode = true
+button_pressed = true
+text = "装备"
 
-[node name="Tab1" type="Button" parent="Categories"]
-
+[node name="Tab1" type="Button" parent="Categories" unique_id=759492801]
 layout_mode = 0
 offset_left = 48.0
-offset_top = 0.0
 offset_right = 96.0
 offset_bottom = 20.0
-
 focus_mode = 0
-theme_override_font_sizes/font_size = 12
 theme_override_colors/font_color = Color(0.69, 0.65, 0.51, 1)
 theme_override_colors/font_pressed_color = Color(1, 0.89, 0.65, 1)
 theme_override_colors/font_hover_color = Color(1, 0.93, 0.75, 1)
+theme_override_font_sizes/font_size = 12
 theme_override_styles/normal = null
-theme_override_styles/hover = null
 theme_override_styles/pressed = null
+theme_override_styles/hover = null
 theme_override_styles/hover_pressed = null
-text = "消耗品"
 toggle_mode = true
+text = "消耗品"
 
-[node name="Tab2" type="Button" parent="Categories"]
-
+[node name="Tab2" type="Button" parent="Categories" unique_id=1564727626]
 layout_mode = 0
 offset_left = 96.0
-offset_top = 0.0
 offset_right = 144.0
 offset_bottom = 20.0
-
 focus_mode = 0
-theme_override_font_sizes/font_size = 12
 theme_override_colors/font_color = Color(0.69, 0.65, 0.51, 1)
 theme_override_colors/font_pressed_color = Color(1, 0.89, 0.65, 1)
 theme_override_colors/font_hover_color = Color(1, 0.93, 0.75, 1)
+theme_override_font_sizes/font_size = 12
 theme_override_styles/normal = null
-theme_override_styles/hover = null
 theme_override_styles/pressed = null
+theme_override_styles/hover = null
 theme_override_styles/hover_pressed = null
-text = "材料"
 toggle_mode = true
+text = "材料"
 
-[node name="Tab3" type="Button" parent="Categories"]
-
+[node name="Tab3" type="Button" parent="Categories" unique_id=2071532882]
 layout_mode = 0
 offset_left = 144.0
-offset_top = 0.0
 offset_right = 192.0
 offset_bottom = 20.0
-
 focus_mode = 0
-theme_override_font_sizes/font_size = 12
 theme_override_colors/font_color = Color(0.69, 0.65, 0.51, 1)
 theme_override_colors/font_pressed_color = Color(1, 0.89, 0.65, 1)
 theme_override_colors/font_hover_color = Color(1, 0.93, 0.75, 1)
+theme_override_font_sizes/font_size = 12
 theme_override_styles/normal = null
-theme_override_styles/hover = null
 theme_override_styles/pressed = null
+theme_override_styles/hover = null
 theme_override_styles/hover_pressed = null
-text = "副职业"
 toggle_mode = true
+text = "副职业"
 
-[node name="Tab4" type="Button" parent="Categories"]
-
+[node name="Tab4" type="Button" parent="Categories" unique_id=1283972678]
 layout_mode = 0
 offset_left = 192.0
-offset_top = 0.0
 offset_right = 240.0
 offset_bottom = 20.0
-
 focus_mode = 0
-theme_override_font_sizes/font_size = 12
 theme_override_colors/font_color = Color(0.69, 0.65, 0.51, 1)
 theme_override_colors/font_pressed_color = Color(1, 0.89, 0.65, 1)
 theme_override_colors/font_hover_color = Color(1, 0.93, 0.75, 1)
+theme_override_font_sizes/font_size = 12
 theme_override_styles/normal = null
-theme_override_styles/hover = null
 theme_override_styles/pressed = null
+theme_override_styles/hover = null
 theme_override_styles/hover_pressed = null
-text = "任务"
 toggle_mode = true
+text = "任务"
 
-[node name="BagGrid" type="GridContainer" parent="."]
-
+[node name="BagGrid" type="GridContainer" parent="." unique_id=1221427650]
 layout_mode = 0
 offset_left = 7.0
 offset_top = 254.0
 offset_right = 247.0
 offset_bottom = 434.0
-
-mouse_filter = 1
 theme_override_constants/h_separation = 0
 theme_override_constants/v_separation = 0
 columns = 8
 
-[node name="Cell00" parent="BagGrid" instance=ExtResource("slot")]
-
+[node name="Cell00" parent="BagGrid" unique_id=2121085341 instance=ExtResource("slot")]
 layout_mode = 2
 
-[node name="Cell01" parent="BagGrid" instance=ExtResource("slot")]
-
+[node name="Cell01" parent="BagGrid" unique_id=464444321 instance=ExtResource("slot")]
 layout_mode = 2
 
-[node name="Cell02" parent="BagGrid" instance=ExtResource("slot")]
-
+[node name="Cell02" parent="BagGrid" unique_id=1357440008 instance=ExtResource("slot")]
 layout_mode = 2
 
-[node name="Cell03" parent="BagGrid" instance=ExtResource("slot")]
-
+[node name="Cell03" parent="BagGrid" unique_id=216324679 instance=ExtResource("slot")]
 layout_mode = 2
 
-[node name="Cell04" parent="BagGrid" instance=ExtResource("slot")]
-
+[node name="Cell04" parent="BagGrid" unique_id=290666313 instance=ExtResource("slot")]
 layout_mode = 2
 
-[node name="Cell05" parent="BagGrid" instance=ExtResource("slot")]
-
+[node name="Cell05" parent="BagGrid" unique_id=132079318 instance=ExtResource("slot")]
 layout_mode = 2
 
-[node name="Cell06" parent="BagGrid" instance=ExtResource("slot")]
-
+[node name="Cell06" parent="BagGrid" unique_id=585605469 instance=ExtResource("slot")]
 layout_mode = 2
 
-[node name="Cell07" parent="BagGrid" instance=ExtResource("slot")]
-
+[node name="Cell07" parent="BagGrid" unique_id=194906517 instance=ExtResource("slot")]
 layout_mode = 2
 
-[node name="Cell08" parent="BagGrid" instance=ExtResource("slot")]
-
+[node name="Cell08" parent="BagGrid" unique_id=796772888 instance=ExtResource("slot")]
 layout_mode = 2
 
-[node name="Cell09" parent="BagGrid" instance=ExtResource("slot")]
-
+[node name="Cell09" parent="BagGrid" unique_id=128239849 instance=ExtResource("slot")]
 layout_mode = 2
 
-[node name="Cell10" parent="BagGrid" instance=ExtResource("slot")]
-
+[node name="Cell10" parent="BagGrid" unique_id=1490020685 instance=ExtResource("slot")]
 layout_mode = 2
 
-[node name="Cell11" parent="BagGrid" instance=ExtResource("slot")]
-
+[node name="Cell11" parent="BagGrid" unique_id=265972600 instance=ExtResource("slot")]
 layout_mode = 2
 
-[node name="Cell12" parent="BagGrid" instance=ExtResource("slot")]
-
+[node name="Cell12" parent="BagGrid" unique_id=1936682662 instance=ExtResource("slot")]
 layout_mode = 2
 
-[node name="Cell13" parent="BagGrid" instance=ExtResource("slot")]
-
+[node name="Cell13" parent="BagGrid" unique_id=1805223511 instance=ExtResource("slot")]
 layout_mode = 2
 
-[node name="Cell14" parent="BagGrid" instance=ExtResource("slot")]
-
+[node name="Cell14" parent="BagGrid" unique_id=2018018823 instance=ExtResource("slot")]
 layout_mode = 2
 
-[node name="Cell15" parent="BagGrid" instance=ExtResource("slot")]
-
+[node name="Cell15" parent="BagGrid" unique_id=1898183711 instance=ExtResource("slot")]
 layout_mode = 2
 
-[node name="Cell16" parent="BagGrid" instance=ExtResource("slot")]
-
+[node name="Cell16" parent="BagGrid" unique_id=2021346411 instance=ExtResource("slot")]
 layout_mode = 2
 
-[node name="Cell17" parent="BagGrid" instance=ExtResource("slot")]
-
+[node name="Cell17" parent="BagGrid" unique_id=1385490337 instance=ExtResource("slot")]
 layout_mode = 2
 
-[node name="Cell18" parent="BagGrid" instance=ExtResource("slot")]
-
+[node name="Cell18" parent="BagGrid" unique_id=2069937235 instance=ExtResource("slot")]
 layout_mode = 2
 
-[node name="Cell19" parent="BagGrid" instance=ExtResource("slot")]
-
+[node name="Cell19" parent="BagGrid" unique_id=227947130 instance=ExtResource("slot")]
 layout_mode = 2
 
-[node name="Cell20" parent="BagGrid" instance=ExtResource("slot")]
-
+[node name="Cell20" parent="BagGrid" unique_id=477350262 instance=ExtResource("slot")]
 layout_mode = 2
 
-[node name="Cell21" parent="BagGrid" instance=ExtResource("slot")]
-
+[node name="Cell21" parent="BagGrid" unique_id=761883890 instance=ExtResource("slot")]
 layout_mode = 2
 
-[node name="Cell22" parent="BagGrid" instance=ExtResource("slot")]
-
+[node name="Cell22" parent="BagGrid" unique_id=1852893806 instance=ExtResource("slot")]
 layout_mode = 2
 
-[node name="Cell23" parent="BagGrid" instance=ExtResource("slot")]
-
+[node name="Cell23" parent="BagGrid" unique_id=2067917069 instance=ExtResource("slot")]
 layout_mode = 2
 
-[node name="Cell24" parent="BagGrid" instance=ExtResource("slot")]
-
+[node name="Cell24" parent="BagGrid" unique_id=953794577 instance=ExtResource("slot")]
 layout_mode = 2
 
-[node name="Cell25" parent="BagGrid" instance=ExtResource("slot")]
-
+[node name="Cell25" parent="BagGrid" unique_id=397028210 instance=ExtResource("slot")]
 layout_mode = 2
 
-[node name="Cell26" parent="BagGrid" instance=ExtResource("slot")]
-
+[node name="Cell26" parent="BagGrid" unique_id=1971914343 instance=ExtResource("slot")]
 layout_mode = 2
 
-[node name="Cell27" parent="BagGrid" instance=ExtResource("slot")]
-
+[node name="Cell27" parent="BagGrid" unique_id=1699298798 instance=ExtResource("slot")]
 layout_mode = 2
 
-[node name="Cell28" parent="BagGrid" instance=ExtResource("slot")]
-
+[node name="Cell28" parent="BagGrid" unique_id=134768540 instance=ExtResource("slot")]
 layout_mode = 2
 
-[node name="Cell29" parent="BagGrid" instance=ExtResource("slot")]
-
+[node name="Cell29" parent="BagGrid" unique_id=335690207 instance=ExtResource("slot")]
 layout_mode = 2
 
-[node name="Cell30" parent="BagGrid" instance=ExtResource("slot")]
-
+[node name="Cell30" parent="BagGrid" unique_id=1484224665 instance=ExtResource("slot")]
 layout_mode = 2
 
-[node name="Cell31" parent="BagGrid" instance=ExtResource("slot")]
-
+[node name="Cell31" parent="BagGrid" unique_id=1387924773 instance=ExtResource("slot")]
 layout_mode = 2
 
-[node name="Cell32" parent="BagGrid" instance=ExtResource("slot")]
-
+[node name="Cell32" parent="BagGrid" unique_id=2030391067 instance=ExtResource("slot")]
 layout_mode = 2
 
-[node name="Cell33" parent="BagGrid" instance=ExtResource("slot")]
-
+[node name="Cell33" parent="BagGrid" unique_id=1826673565 instance=ExtResource("slot")]
 layout_mode = 2
 
-[node name="Cell34" parent="BagGrid" instance=ExtResource("slot")]
-
+[node name="Cell34" parent="BagGrid" unique_id=122381050 instance=ExtResource("slot")]
 layout_mode = 2
 
-[node name="Cell35" parent="BagGrid" instance=ExtResource("slot")]
-
+[node name="Cell35" parent="BagGrid" unique_id=1875650965 instance=ExtResource("slot")]
 layout_mode = 2
 
-[node name="Cell36" parent="BagGrid" instance=ExtResource("slot")]
-
+[node name="Cell36" parent="BagGrid" unique_id=1491891986 instance=ExtResource("slot")]
 layout_mode = 2
 
-[node name="Cell37" parent="BagGrid" instance=ExtResource("slot")]
-
+[node name="Cell37" parent="BagGrid" unique_id=2036540165 instance=ExtResource("slot")]
 layout_mode = 2
 
-[node name="Cell38" parent="BagGrid" instance=ExtResource("slot")]
-
+[node name="Cell38" parent="BagGrid" unique_id=765709113 instance=ExtResource("slot")]
 layout_mode = 2
 
-[node name="Cell39" parent="BagGrid" instance=ExtResource("slot")]
-
+[node name="Cell39" parent="BagGrid" unique_id=1686272336 instance=ExtResource("slot")]
 layout_mode = 2
 
-[node name="Cell40" parent="BagGrid" instance=ExtResource("slot")]
-
+[node name="Cell40" parent="BagGrid" unique_id=1431893535 instance=ExtResource("slot")]
 layout_mode = 2
 
-[node name="Cell41" parent="BagGrid" instance=ExtResource("slot")]
-
+[node name="Cell41" parent="BagGrid" unique_id=1121824554 instance=ExtResource("slot")]
 layout_mode = 2
 
-[node name="Cell42" parent="BagGrid" instance=ExtResource("slot")]
-
+[node name="Cell42" parent="BagGrid" unique_id=427118069 instance=ExtResource("slot")]
 layout_mode = 2
 
-[node name="Cell43" parent="BagGrid" instance=ExtResource("slot")]
-
+[node name="Cell43" parent="BagGrid" unique_id=1811794824 instance=ExtResource("slot")]
 layout_mode = 2
 
-[node name="Cell44" parent="BagGrid" instance=ExtResource("slot")]
-
+[node name="Cell44" parent="BagGrid" unique_id=1639055698 instance=ExtResource("slot")]
 layout_mode = 2
 
-[node name="Cell45" parent="BagGrid" instance=ExtResource("slot")]
-
+[node name="Cell45" parent="BagGrid" unique_id=279979344 instance=ExtResource("slot")]
 layout_mode = 2
 
-[node name="Cell46" parent="BagGrid" instance=ExtResource("slot")]
-
+[node name="Cell46" parent="BagGrid" unique_id=1943866129 instance=ExtResource("slot")]
 layout_mode = 2
 
-[node name="Cell47" parent="BagGrid" instance=ExtResource("slot")]
-
+[node name="Cell47" parent="BagGrid" unique_id=311890164 instance=ExtResource("slot")]
 layout_mode = 2
 
-[node name="Footer" type="Control" parent="."]
-
-layout_mode = 0
+[node name="Footer" type="Control" parent="." unique_id=580251342]
+anchors_preset = 0
 offset_left = 4.0
 offset_top = 438.0
 offset_right = 250.0
 offset_bottom = 504.0
-
 mouse_filter = 2
 
-
-[node name="Previous" type="Button" parent="Footer"]
-
+[node name="Previous" type="Button" parent="Footer" unique_id=1786570066]
 layout_mode = 0
-offset_left = 0.0
-offset_top = 0.0
 offset_right = 18.0
 offset_bottom = 20.0
-
 focus_mode = 0
-theme_override_font_sizes/font_size = 12
 theme_override_colors/font_color = Color(0.69, 0.65, 0.51, 1)
 theme_override_colors/font_pressed_color = Color(1, 0.89, 0.65, 1)
 theme_override_colors/font_hover_color = Color(1, 0.93, 0.75, 1)
+theme_override_font_sizes/font_size = 12
 theme_override_styles/normal = null
-theme_override_styles/hover = null
 theme_override_styles/pressed = null
+theme_override_styles/hover = null
 theme_override_styles/hover_pressed = null
+disabled = true
 text = "‹"
 
-
-[node name="Page" type="Label" parent="Footer"]
-
+[node name="Page" type="Label" parent="Footer" unique_id=1627909191]
 layout_mode = 0
 offset_left = 18.0
-offset_top = 0.0
 offset_right = 54.0
 offset_bottom = 20.0
-
-mouse_filter = 2
-text = "1/1"
-theme_override_font_sizes/font_size = 10
 theme_override_colors/font_color = Color(0.85, 0.81, 0.66, 1)
-vertical_alignment = 1
+theme_override_font_sizes/font_size = 10
+text = "1/1"
 horizontal_alignment = 1
+vertical_alignment = 1
 
-[node name="Next" type="Button" parent="Footer"]
-
+[node name="Next" type="Button" parent="Footer" unique_id=1947430718]
 layout_mode = 0
 offset_left = 54.0
-offset_top = 0.0
 offset_right = 72.0
 offset_bottom = 20.0
-
 focus_mode = 0
-theme_override_font_sizes/font_size = 12
 theme_override_colors/font_color = Color(0.69, 0.65, 0.51, 1)
 theme_override_colors/font_pressed_color = Color(1, 0.89, 0.65, 1)
 theme_override_colors/font_hover_color = Color(1, 0.93, 0.75, 1)
+theme_override_font_sizes/font_size = 12
 theme_override_styles/normal = null
-theme_override_styles/hover = null
 theme_override_styles/pressed = null
+theme_override_styles/hover = null
 theme_override_styles/hover_pressed = null
+disabled = true
 text = "›"
 
-
-[node name="WeightLabel" type="Label" parent="Footer"]
-
+[node name="WeightLabel" type="Label" parent="Footer" unique_id=804483094]
 layout_mode = 0
 offset_left = 76.0
-offset_top = 0.0
 offset_right = 104.0
 offset_bottom = 20.0
-
-mouse_filter = 2
-text = "重量"
-theme_override_font_sizes/font_size = 11
 theme_override_colors/font_color = Color(0.85, 0.81, 0.66, 1)
+theme_override_font_sizes/font_size = 11
+text = "重量"
 vertical_alignment = 1
 
-
-[node name="Weight" type="TextureRect" parent="Footer"]
-
+[node name="Weight" type="TextureRect" parent="Footer" unique_id=451545497]
 layout_mode = 0
 offset_left = 105.0
 offset_top = 5.0
 offset_right = 180.0
 offset_bottom = 15.0
-
 mouse_filter = 2
 texture = null
 expand_mode = 1
 
-[node name="Sort" type="Button" parent="Footer"]
-
+[node name="Sort" type="Button" parent="Footer" unique_id=2025008904]
 layout_mode = 0
 offset_left = 186.0
 offset_top = -1.0
 offset_right = 242.0
 offset_bottom = 23.0
-
 focus_mode = 0
-theme_override_font_sizes/font_size = 12
 theme_override_colors/font_color = Color(0.69, 0.65, 0.51, 1)
 theme_override_colors/font_pressed_color = Color(1, 0.89, 0.65, 1)
 theme_override_colors/font_hover_color = Color(1, 0.93, 0.75, 1)
+theme_override_font_sizes/font_size = 12
 theme_override_styles/normal = null
-theme_override_styles/hover = null
 theme_override_styles/pressed = null
+theme_override_styles/hover = null
 theme_override_styles/hover_pressed = null
+disabled = true
 text = "整理"
 
-
-[node name="Currency" type="TextureRect" parent="Footer"]
-
+[node name="Currency" type="TextureRect" parent="Footer" unique_id=1284349476]
 layout_mode = 0
-offset_left = 0.0
 offset_top = 23.0
 offset_right = 246.0
 offset_bottom = 66.0
-
 mouse_filter = 2
 texture = null
 expand_mode = 1
 
-[node name="Currency0" type="Label" parent="Footer"]
-
+[node name="Currency0" type="Label" parent="Footer" unique_id=1316826338]
 layout_mode = 0
 offset_left = 18.0
 offset_top = 22.0
 offset_right = 118.0
 offset_bottom = 42.0
-
-mouse_filter = 2
-text = "—"
-theme_override_font_sizes/font_size = 11
-theme_override_colors/font_color = Color(0.85, 0.81, 0.66, 1)
-vertical_alignment = 1
-horizontal_alignment = 2
 tooltip_text = "货币数据尚未接入"
+theme_override_colors/font_color = Color(0.85, 0.81, 0.66, 1)
+theme_override_font_sizes/font_size = 11
+text = "—"
+horizontal_alignment = 2
+vertical_alignment = 1
 
-[node name="Currency1" type="Label" parent="Footer"]
-
+[node name="Currency1" type="Label" parent="Footer" unique_id=1425319730]
 layout_mode = 0
 offset_left = 139.0
 offset_top = 22.0
 offset_right = 242.0
 offset_bottom = 42.0
-
-mouse_filter = 2
-text = "—"
-theme_override_font_sizes/font_size = 11
-theme_override_colors/font_color = Color(0.85, 0.81, 0.66, 1)
-vertical_alignment = 1
-horizontal_alignment = 2
 tooltip_text = "货币数据尚未接入"
+theme_override_colors/font_color = Color(0.85, 0.81, 0.66, 1)
+theme_override_font_sizes/font_size = 11
+text = "—"
+horizontal_alignment = 2
+vertical_alignment = 1
 
-[node name="Currency2" type="Label" parent="Footer"]
-
+[node name="Currency2" type="Label" parent="Footer" unique_id=586786305]
 layout_mode = 0
 offset_left = 18.0
 offset_top = 43.0
 offset_right = 118.0
 offset_bottom = 63.0
-
-mouse_filter = 2
-text = "—"
-theme_override_font_sizes/font_size = 11
-theme_override_colors/font_color = Color(0.85, 0.81, 0.66, 1)
-vertical_alignment = 1
-horizontal_alignment = 2
 tooltip_text = "货币数据尚未接入"
+theme_override_colors/font_color = Color(0.85, 0.81, 0.66, 1)
+theme_override_font_sizes/font_size = 11
+text = "—"
+horizontal_alignment = 2
+vertical_alignment = 1
 
-[node name="Currency3" type="Label" parent="Footer"]
-
+[node name="Currency3" type="Label" parent="Footer" unique_id=1914987607]
 layout_mode = 0
 offset_left = 139.0
 offset_top = 43.0
 offset_right = 242.0
 offset_bottom = 63.0
-
-mouse_filter = 2
-text = "—"
-theme_override_font_sizes/font_size = 11
-theme_override_colors/font_color = Color(0.85, 0.81, 0.66, 1)
-vertical_alignment = 1
-horizontal_alignment = 2
 tooltip_text = "货币数据尚未接入"
+theme_override_colors/font_color = Color(0.85, 0.81, 0.66, 1)
+theme_override_font_sizes/font_size = 11
+text = "—"
+horizontal_alignment = 2
+vertical_alignment = 1
 
-[node name="WeaponTabs" type="Control" parent="."]
-layout_mode = 0
+[node name="WeaponTabs" type="Control" parent="." unique_id=1997207412]
+anchors_preset = 0
 offset_left = 6.0
 offset_top = 232.0
 offset_right = 248.0
 offset_bottom = 252.0
 mouse_filter = 2
 
-[node name="Tab0" type="Button" parent="WeaponTabs"]
-
+[node name="Tab0" type="Button" parent="WeaponTabs" unique_id=1237926924]
 layout_mode = 0
-offset_left = 0.0
-offset_top = 0.0
 offset_right = 48.0
 offset_bottom = 20.0
-
 focus_mode = 0
-theme_override_font_sizes/font_size = 12
 theme_override_colors/font_color = Color(0.69, 0.65, 0.51, 1)
 theme_override_colors/font_pressed_color = Color(1, 0.89, 0.65, 1)
 theme_override_colors/font_hover_color = Color(1, 0.93, 0.75, 1)
+theme_override_font_sizes/font_size = 12
 theme_override_styles/normal = null
-theme_override_styles/hover = null
 theme_override_styles/pressed = null
+theme_override_styles/hover = null
 theme_override_styles/hover_pressed = null
-text = "短剑"
 toggle_mode = true
+text = "短剑"
 
-
-[node name="Tab1" type="Button" parent="WeaponTabs"]
-
+[node name="Tab1" type="Button" parent="WeaponTabs" unique_id=31113555]
 layout_mode = 0
 offset_left = 48.0
-offset_top = 0.0
 offset_right = 96.0
 offset_bottom = 20.0
-
 focus_mode = 0
-theme_override_font_sizes/font_size = 12
 theme_override_colors/font_color = Color(0.69, 0.65, 0.51, 1)
 theme_override_colors/font_pressed_color = Color(1, 0.89, 0.65, 1)
 theme_override_colors/font_hover_color = Color(1, 0.93, 0.75, 1)
+theme_override_font_sizes/font_size = 12
 theme_override_styles/normal = null
-theme_override_styles/hover = null
 theme_override_styles/pressed = null
+theme_override_styles/hover = null
 theme_override_styles/hover_pressed = null
-text = "太刀"
 toggle_mode = true
+text = "太刀"
 
-
-[node name="Tab2" type="Button" parent="WeaponTabs"]
-
+[node name="Tab2" type="Button" parent="WeaponTabs" unique_id=955012032]
 layout_mode = 0
 offset_left = 96.0
-offset_top = 0.0
 offset_right = 144.0
 offset_bottom = 20.0
-
 focus_mode = 0
-theme_override_font_sizes/font_size = 12
 theme_override_colors/font_color = Color(0.69, 0.65, 0.51, 1)
 theme_override_colors/font_pressed_color = Color(1, 0.89, 0.65, 1)
 theme_override_colors/font_hover_color = Color(1, 0.93, 0.75, 1)
+theme_override_font_sizes/font_size = 12
 theme_override_styles/normal = null
-theme_override_styles/hover = null
 theme_override_styles/pressed = null
+theme_override_styles/hover = null
 theme_override_styles/hover_pressed = null
-text = "钝器"
 toggle_mode = true
+text = "钝器"
 
-
-[node name="Tab3" type="Button" parent="WeaponTabs"]
-
+[node name="Tab3" type="Button" parent="WeaponTabs" unique_id=114205051]
 layout_mode = 0
 offset_left = 144.0
-offset_top = 0.0
 offset_right = 192.0
 offset_bottom = 20.0
-
 focus_mode = 0
-theme_override_font_sizes/font_size = 12
 theme_override_colors/font_color = Color(0.69, 0.65, 0.51, 1)
 theme_override_colors/font_pressed_color = Color(1, 0.89, 0.65, 1)
 theme_override_colors/font_hover_color = Color(1, 0.93, 0.75, 1)
+theme_override_font_sizes/font_size = 12
 theme_override_styles/normal = null
-theme_override_styles/hover = null
 theme_override_styles/pressed = null
+theme_override_styles/hover = null
 theme_override_styles/hover_pressed = null
-text = "巨剑"
 toggle_mode = true
+text = "巨剑"
 
-
-[node name="Tab4" type="Button" parent="WeaponTabs"]
-
+[node name="Tab4" type="Button" parent="WeaponTabs" unique_id=497210334]
 layout_mode = 0
 offset_left = 192.0
-offset_top = 0.0
 offset_right = 240.0
 offset_bottom = 20.0
-
 focus_mode = 0
-theme_override_font_sizes/font_size = 12
 theme_override_colors/font_color = Color(0.69, 0.65, 0.51, 1)
 theme_override_colors/font_pressed_color = Color(1, 0.89, 0.65, 1)
 theme_override_colors/font_hover_color = Color(1, 0.93, 0.75, 1)
+theme_override_font_sizes/font_size = 12
 theme_override_styles/normal = null
-theme_override_styles/hover = null
 theme_override_styles/pressed = null
+theme_override_styles/hover = null
 theme_override_styles/hover_pressed = null
-text = "光剑"
 toggle_mode = true
+text = "光剑"
 
-
-[node name="Presets" type="Control" parent="."]
+[node name="Presets" type="Control" parent="." unique_id=1997114361]
 visible = false
-layout_mode = 0
+anchors_preset = 0
 offset_left = 7.0
 offset_top = 232.0
 offset_right = 247.0
 offset_bottom = 434.0
 mouse_filter = 2
 
-[node name="List" type="ItemList" parent="Presets"]
+[node name="List" type="ItemList" parent="Presets" unique_id=712608048]
 layout_mode = 0
 offset_right = 240.0
 offset_bottom = 174.0
 theme_override_font_sizes/font_size = 14
 allow_reselect = true
 
-[node name="Apply" type="Button" parent="Presets"]
+[node name="Apply" type="Button" parent="Presets" unique_id=468527528]
 layout_mode = 0
 offset_left = 150.0
 offset_top = 178.0
@@ -1334,7 +1040,7 @@ offset_right = 240.0
 offset_bottom = 200.0
 theme_override_font_sizes/font_size = 12
 theme_override_styles/normal = null
-theme_override_styles/hover = null
 theme_override_styles/pressed = null
-text = "穿戴预设"
+theme_override_styles/hover = null
 disabled = true
+text = "穿戴预设"

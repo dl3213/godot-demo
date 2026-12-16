@@ -14,6 +14,7 @@ var _drag_offset := Vector2.ZERO
 @onready var _profession: Label = $Profession
 @onready var _status: Label = $Status
 @onready var _details: RichTextLabel = $Details
+@onready var _default_hint: String = $Hint.text
 
 func _ready() -> void:
 	add_to_group("skillshop_windows")
@@ -75,6 +76,8 @@ func _refresh() -> void:
 	_profession.text = "%s · 技能" % str(names[index])
 	var skills: Dictionary = _player._get_skills_json()
 	var catalog: Dictionary = _player.get_native_skill_catalog()
+	$Hint.text = _default_hint
+	$Type2.show()
 	if not catalog.is_empty():
 		_refresh_native_tree(catalog, skills)
 		return
@@ -96,6 +99,7 @@ func _refresh() -> void:
 	var layouts: Dictionary = {}
 	var indexed: Dictionary = {}
 	var occupied: Dictionary = {}
+	var stages: Dictionary = {}
 	var tail_y: float = 0.0
 	for key: String in keys:
 		var entry: Dictionary = skills[key]
@@ -117,10 +121,12 @@ func _refresh() -> void:
 		var enabled: bool = _player.is_skill_available(key)
 		if enabled:
 			enabled_count += 1
-		var texture: Texture2D = DnfRuntimeAssets.img_frame_texture(
-			str(entry.get("icon_img", "")), int(entry.get("icon_index", -1)), _player.get_script().resource_path.get_base_dir().get_file())
+		var texture := _icon_texture(key, entry)
 		var button: Button = SkillIconScene.instantiate()
 		button.configure(_player, key, texture, enabled, str(entry.get("name", "")), _disabled_icon_texture(entry) if not enabled else null)
+		if entry.get("automatic", false):
+			# 自动反击保留亮色和详情，禁止作为主动技能拖出。
+			button.set("available", false)
 		button.set_meta("skill_key", key)
 		button.pressed.connect(_select_skill.bind(key))
 		# 禁用按钮仍可悬停查看名称与说明，但不会产生拖放或施放。
@@ -142,13 +148,21 @@ func _refresh() -> void:
 			max_y = maxf(max_y, point.y + 58.0)
 			if not layout.is_empty():
 				indexed[int(layout.index)] = {"position":point, "next":layout.next}
+				if layout.has("stage"):
+					stages[point.y + 14.0] = layout.stage
+				if layout.has("caption"):
+					button.get_node("State").text = layout.caption
 		_skill_buttons.append(button)
 	_icons.custom_minimum_size = Vector2(560,maxf(354,max_y))
 	_build_native_lines(indexed)
-	for row in int(max_y / 134.0) + 1:
+	var markers := stages.duplicate()
+	if stages.is_empty():
+		for row in int(max_y / 134.0) + 1:
+			markers[row * 134] = str(row * 10)
+	for y: Variant in markers:
 		var mark := Label.new()
-		mark.text = str(row * 10)
-		mark.position = Vector2(2,row * 134)
+		mark.text = markers[y]
+		mark.position = Vector2(2, float(y))
 		mark.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		mark.add_theme_color_override("font_color",Color(0.91,0.78,0.3))
 		mark.add_theme_font_size_override("font_size",12)
@@ -157,9 +171,27 @@ func _refresh() -> void:
 	$Type2.modulate = Color.WHITE if _page_type == 1 else Color(0.6,0.6,0.6)
 	_status.text = "已接入 %d / 全部 %d" % [enabled_count, _active_skills.size()]
 	_details.text = "亮色技能可拖入底部快捷栏。\n\n灰色技能尚未接入，暂不可使用。\n\n切换转职后显示对应职业技能，快捷栏布局分别保存。"
+	if not stages.is_empty():
+		$CommonTag.hide()
+		$CommonScroll.hide()
+		$Type2.hide()
+		$Type1.text = "连招路线"
+		_status.text = "共 %d 招 · 连段 / 反击 / 超必杀 / 特技" % enabled_count
+		$Hint.text = "主动招式可拖入快捷栏 · 自动反击无需占槽 · 右键移除"
+		_details.text = "命中后，快捷栏会点亮可接续的招式。\n\n空格 鵺摘，自动反击\nJ 大蛇薙，按住蓄力\nL 无式\n普通命中可积攒能量。\n\n近身 U 釟铁，O 背负投\n地面 B 轰斧阳，H 八十八式\n空中 B 奈落落"
+		if _player.config.has("catalog"):
+			_status.text = "共 %d 招 · %s" % [enabled_count, _player.config.catalog.title]
+			$Hint.text = _player.config.catalog.hint
+			_details.text = _player.config.catalog.details
 	$SkillTreeScroll.scroll_vertical = 0
 	$CommonScroll.scroll_horizontal = 0
 	$DetailIcon.texture = null
+
+func _icon_texture(key: String, entry: Dictionary) -> Texture2D:
+	if _player.has_method("skill_icon_texture"):
+		return _player.skill_icon_texture(key)
+	return DnfRuntimeAssets.img_frame_texture(str(entry.get("icon_img", "")), int(entry.get("icon_index", -1)), _player.get_script().resource_path.get_base_dir().get_file())
+
 
 func _select_skill(key: String) -> void:
 	_selected_key = key
@@ -168,8 +200,7 @@ func _select_skill(key: String) -> void:
 func _native_button(key: String, skills: Dictionary) -> Button:
 	var entry: Dictionary = skills[key]
 	var enabled: bool = _player.is_skill_available(key)
-	var texture: Texture2D = DnfRuntimeAssets.img_frame_texture(
-		str(entry.get("icon_img", "")), int(entry.get("icon_index", -1)), _player.get_script().resource_path.get_base_dir().get_file())
+	var texture := _icon_texture(key, entry)
 	var button: Button = SkillIconScene.instantiate()
 	button.configure(_player, key, texture, enabled, str(entry.get("name", "")), _disabled_icon_texture(entry) if not enabled else null)
 	button.set_meta("skill_key", key)
@@ -235,7 +266,7 @@ func _refresh_native_tree(catalog: Dictionary, skills: Dictionary) -> void:
 
 func _describe_skill(key: String) -> void:
 	var entry: Dictionary = _player._get_skills_json().get(key, {})
-	$DetailIcon.texture = DnfRuntimeAssets.img_frame_texture(str(entry.get("icon_img", "")), int(entry.get("icon_index", -1)), _player.get_script().resource_path.get_base_dir().get_file())
+	$DetailIcon.texture = _icon_texture(key, entry)
 	var explanation := ExplanationData.skill(_player,key)
 	_details.bbcode_enabled = true
 	_details.text = str(explanation.get("title", ""))+"\n\n"+str(explanation.get("body", ""))
@@ -254,7 +285,7 @@ func _clear_hotbar() -> void:
 	_player.clear_hotbar()
 
 func _build_native_lines(indexed: Dictionary) -> void:
-	# 仅绘制源CO给出的next skill关系，不凭等级/名称创造前置连线，也不设置学习门槛。
+	# 仅绘制技能目录明确的 next 关系。归档角色用它表示连招，不设置学习门槛。
 	for number: int in indexed:
 		var first: Dictionary = indexed[number]
 		for target: float in first.next:

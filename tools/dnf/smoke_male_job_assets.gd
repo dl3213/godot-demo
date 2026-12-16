@@ -141,6 +141,17 @@ func decoder_contract() -> void:
 		"6ecdfb2c672bfa2702d4850858f00dd59b7f96a66e1c2f20224e05d1ad6e3216",
 		"9c09f3dd0074f1aeb4f0ce5d4317bdbdf87708c0c7b6992b87810e52ff030af6",
 	]
+	# Steam 4.8 的 DXT5 插值取整有变。对同一 IMG 的五张 DDS 独立解码，
+	# 与 Pillow 逐通道比对，RGB 最大差 1，alpha 完全一致。按版本核对完整摘要。
+	var engine := Engine.get_version_info()
+	if engine.major == 4 and engine.minor >= 8:
+		hashes.assign([
+			"bf736573d076ac4bd8f38e58c5fc240275f080accf412144361ee725437350b6",
+			"d15847a018f7bb9403a7ef9cf7de396053af86f79fbbf04537eb7c3918803c64",
+			"5abf4f2a6f72a4893c3b5d42fc07874755dcb17ca27c69eb1a990dd22e2057dc",
+			"93f4c8696b575f119a3e7fe71916567949ea7355cd8dd8c74f50d54630ea09e3",
+			"70922c85d452223505dc983cd598e81a02c18ddb7b170b2f333e75f8f0a6fad1",
+		])
 	var sizes: Array[Vector2i] = [Vector2i(267, 192), Vector2i(230, 170), Vector2i(230, 168), Vector2i(230, 161), Vector2i(230, 151)]
 	for i in 5:
 		var frame: Dictionary = result.frames[i]
@@ -188,6 +199,26 @@ func check_audio_lanes(skills: Dictionary, clips: Dictionary) -> void:
 					check(not overlap(voice_files(id), voice_files(str(timed.id))), "timeline/frame_audio voice duplicated " + key + " " + id)
 	print("  原生声音入口去重检查 ", checked, " 个手工帧事件")
 
+func check_source_gaps(clips: Dictionary, native: Dictionary) -> void:
+	# 缺源 ID 与真实的起手、爆炸和收招事件不能混为一项。
+	for row: Array in [["meteorswordexplosion", "0", "M_CONTROLBLADE_02"],
+			["momentaryslashex", "2", "R_DRAWING_SWORD"]]:
+		var clip: Dictionary = clips[row[0]]
+		var playable: bool = row[2] in clip.sounds.get(row[1], [])
+		var missing: bool = row[2] in clip.get("missing_sounds", {}).get(row[1], [])
+		check(playable != missing and (not playable or events.has(row[2])), "源帧音归类 " + row[2])
+	check("DARKPOWER_EXP" in clips.meteorswordexplosion.sounds["1"], "保留流星落爆炸声")
+	var draw: Dictionary = native.skills["skill/swordman/momentaryslashex.skl"]
+	check(has_cue(draw.frame_audio.momentaryslashex, "SM_BAL_SHOT", 2) and
+		has_cue(draw.frame_audio.momentaryslashex, "SWD_BAL_END", 7), "保留破空拔刀斩出刀与收招声")
+	var mage := DnfRuntimeAssets.npk(DnfRuntimeAssets._extra_pack_path("sprite_character_mage_effect_atmage_common.NPK", ROLE))
+	if mage != null:
+		var prefix := "sprite/character/swordman/effect/"
+		var blood := prefix + "bloodsword/blooda.img"
+		check(DnfRuntimeAssets._img_member(mage, blood) == (blood if mage.has(blood) else ""), "不得读取其他职业同名 blooda")
+		for path: String in [prefix + "bloodsword/bloodb.img", prefix + "hellbenter/new15.img"]:
+			check(DnfRuntimeAssets.has_img(path, ROLE) and not DnfRuntimeAssets.skill_img_input(path, ROLE).is_empty(), "保留同包准确路径 " + path)
+
 func run() -> void:
 	decoder_contract()
 	var native: Dictionary = ConfigStore.read_dict(ROOT + "native_skill_effects.json")
@@ -195,6 +226,7 @@ func run() -> void:
 	var skills: Dictionary = ConfigStore.read_dict(ROOT + ROLE + "_skills.json")
 	events = ConfigStore.read_dict("res://config/dnf_audio_map.json").get("events", {})
 	check_audio_lanes(native.get("skills", {}), body.get("anim_clips", {}))
+	check_source_gaps(body.anim_clips, native)
 	# 当前源首级；覆盖公共段、副本段、等级表冷却以及源本来就是0的资源项。
 	var references: Dictionary = {
 		"chargecrash": [70, 10.0], "hundredsword": [980, 145.0],

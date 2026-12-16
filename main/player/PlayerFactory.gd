@@ -1,19 +1,45 @@
 class_name PlayerFactory
 extends RefCounted
+const KYO := "kof97_kyo"
+const IORI := "kof97_iori"
 const THE_SON := "the_son"
+const YASUO := "yasuo"
+const YasuoArt := preload("res://main/player/Yasuo/YasuoArt.gd")
 const SON_WEAPONS: Array[StringName] = [&"bodyguard", &"dirty_hands", &"bloodline"]
 const ROSTER := "res://main/scene/CharacterSelectScene/selectable_characters.json"
+const KOF_IDS := {
+	KYO: 0, IORI: 27, "kof97_leona": 9, "kof97_athena": 12, "kof97_mai": 16,
+	"kof97_shermie": 22, "kof97_orochi_iori": 28, "kof97_orochi_leona": 29, "kof97_orochi": 30,
+}
+const KOF_PROFILE := "res://main/player/Kof97/characters/%s.json"
+const KofAssets := preload("res://main/player/Kof97/Kof97Assets.gd")
 ## 玩家实例工厂（组合工具，2026-09-02 抽取）：
 ## 收敛 Elvengard/SeriasRoom 重复的"cid→角色映射 + 实例化 + stats 补全 + 挂载"逻辑。
 ## 场景只负责：决定出生点（position）、选择挂载父节点、viewport_clamp 开关。
 
 ## 可选本机归档缺失时禁止选入正式流程，保留原存档。
 static func world_assets_ready(cid: String) -> bool:
+	if cid == YASUO:
+		return YasuoArt.ready()
 	if cid == THE_SON:
 		var entry := _the_son_entry(cid)
 		if entry.is_empty():
 			return false
 		return not _town_animations(entry).is_empty() and _preview_texture(entry.standing_art) != null
+	if cid not in KOF_IDS:
+		return true
+	var data := KofAssets.read_profile(KOF_PROFILE % cid)
+	if int(data.get("set_id", -1)) != KOF_IDS[cid] or not data.has_all(["actions", "ground_combo", "skills", "world"]):
+		return false
+	var assets := KofAssets.new()
+	if not assets.select_set(int(data.get("set_id", -1))):
+		return false
+	var required: Array = data.actions.values() + data.ground_combo + preload("res://main/player/Kof97/Kof97Skills.gd").clip_ids(data.skills)
+	for number: Variant in required:
+		var act: Dictionary = assets.acts.get(str(int(number)), {})
+		if act.is_empty() or not ResourceLoader.exists(assets.directory + str(act.sheet), "Texture2D"):
+			push_warning("缺少 %s 角色图集 ACT %03d" % [cid, int(number)])
+			return false
 	return true
 
 
@@ -269,9 +295,7 @@ static func preview_icon(data: Dictionary) -> Texture2D:
 
 
 ## 当前选中角色 cid（Global.current_character_id；无则默认男鬼剑）。
-## ⚠️ autoload 名必须**运行时解析**：`--script`/headless 上下文里，脚本会在 autoload 注册前编译，
-##    直接写 `Global.xxx` 会 `Identifier not found: Global` 整脚本编译失败（原来就是这样，
-##    导致任何 headless 门禁都无法覆盖玩家生成路径；2026-10-04 修）。
+## ⚠️ autoload 名必须运行时解析，避免 --script 在 autoload 注册前编译失败。
 static func current_cid() -> String:
 	var cid := ""
 	var loop := Engine.get_main_loop()
@@ -305,6 +329,9 @@ static func swap_player(old_player: Node, cid: String, viewport_clamp: bool = tr
 	if new_player == null:
 		return null
 	parent.add_child(new_player)
+	if cid in KOF_IDS and not str(new_player.get("error")).is_empty():
+		new_player.queue_free()
+		return null
 	if new_player.has_method("set_active"):
 		new_player.set_active(true)
 	_remember_spawned_character(new_player, cid)
@@ -322,7 +349,11 @@ static func swap_player(old_player: Node, cid: String, viewport_clamp: bool = tr
 
 ## cid → {scene, stats} 映射（默认/未知 → 男鬼剑）
 static func get_class_paths(cid: String) -> Dictionary:
+	if cid in KOF_IDS:
+		return {"scene": "res://main/player/Kof97/Kof97Player.tscn", "stats": ""}
 	match cid:
+		YASUO:
+			return {"scene":"res://main/player/Yasuo/Yasuo.tscn","stats":""}
 		THE_SON:
 			return {"scene": "res://main/player/TheSon/TheSon.tscn", "stats": ""}
 		"swordman":
@@ -358,7 +389,7 @@ static func spawn_player(cid: String, parent: Node, pos: Vector2, viewport_clamp
 
 
 static func _remember_spawned_character(player: Node, cid: String) -> void:
-	if not player.is_inside_tree() or cid not in ["swordman", "f_swordman", "f_gunner", THE_SON]:
+	if not player.is_inside_tree() or (cid not in KOF_IDS and cid not in ["swordman", "f_swordman", "f_gunner", THE_SON, YASUO]):
 		return
 	var global := player.get_tree().root.get_node_or_null("Global")
 	if global != null:
@@ -367,6 +398,9 @@ static func _remember_spawned_character(player: Node, cid: String) -> void:
 
 ## 只负责构造和配置玩家，不挂场景树；供 spawn_player/swap_player 共用。
 static func _instantiate_player(cid: String, pos: Vector2, viewport_clamp: bool) -> Node:
+	if cid == YASUO and (not YasuoArt.ready() or YasuoArt.frames() == null):
+		push_warning("亚索图集缺失，取消本次换人")
+		return null
 	var paths := get_class_paths(cid)
 	var packed := load(paths.scene) as PackedScene
 	if packed == null:
@@ -376,7 +410,10 @@ static func _instantiate_player(cid: String, pos: Vector2, viewport_clamp: bool)
 	if ci == null:
 		push_error("PlayerFactory: 实例化场景失败 " + paths.scene)
 		return null
-	if cid == THE_SON:
+	if cid in KOF_IDS:
+		ci.set("character_id", cid)
+		ci.set("profile_path", KOF_PROFILE % cid)
+	elif cid == THE_SON:
 		var entry := _the_son_entry(cid)
 		var animations := _town_animations(entry)
 		if animations.is_empty():

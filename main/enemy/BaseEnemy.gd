@@ -128,7 +128,10 @@ func _flash_hurt() -> void:
 
 
 ## 播放通用受击音效（随机取一）
-func _play_hit_sfx() -> void:
+func _play_hit_sfx(incoming: Dictionary) -> void:
+	# 原生攻击和自带命中音编号的攻击由攻击方发声，怪物自己的受击语音独立播放。
+	if bool(incoming.get("native", false)) or incoming.has("impact_sfx_id"):
+		return
 	if _hit_sfx == null or HIT_SFX_PATHS.is_empty():
 		return
 	if _hit_sfx_cache.is_empty():  # 首次预加载全部受击音（热路径不再 load）
@@ -190,7 +193,7 @@ func take_damage(amount: float, source = null) -> void:
 		return
 	var incoming: Dictionary = hurt_box.current_hit_feedback if is_instance_valid(hurt_box) else {}
 	apply_hitstop(HitFeedback.stop_ms(incoming, true, HITSTOP_VICTIM_MS))
-	if not bool(incoming.get("native", false)): _play_hit_sfx()
+	_play_hit_sfx(incoming)
 
 	_apply_health_damage(amount, source)
 	if not _dead:

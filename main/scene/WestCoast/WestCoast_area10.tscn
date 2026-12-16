@@ -1,6 +1,6 @@
-[gd_scene format=3]
+[gd_scene format=3 uid="uid://b1yt6fu4wtsuu"]
 
-[ext_resource type="Script" path="res://main/scene/WestCoast/WestCoast.gd" id="1_wc"]
+[ext_resource type="Script" uid="uid://dejmmmyk16pky" path="res://main/scene/WestCoast/WestCoast.gd" id="1_wc"]
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_4j25m"]
 size = Vector2(23, 178)
 

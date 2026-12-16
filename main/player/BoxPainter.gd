@@ -576,7 +576,7 @@ func dirs_for_weapon_item(item_id: String, animation: String = "") -> PackedStri
 	_ensure_atk()
 	var wi: Variant = _atk_data.get("weapon_item")
 	var normal: Dictionary = _atk_data.get("normal_collision", {})
-	if animation in normal.get("aliases", []):
+	if animation in normal.get("aliases", []) or animation in _atk_data.get("job_collision", {}).get("aliases", []):
 		for model: Variant in normal.get("weapon_item", {}).get(item_id, []):
 			out.append(str(model))
 		return out
@@ -780,7 +780,7 @@ func _push_groups() -> void:
 		if not Engine.is_editor_hint() and live:
 			# 与普攻共用实际HitArea；不显示未启用的抓取探测/预览盒。
 			for rect: Rect2 in active_attack_rects():
-				atk_items.append(_item(rect, Color(AUTHORITATIVE_COLOR, 0.22), AUTHORITATIVE_COLOR))
+				atk_items.append(_attack_item(rect))
 				n_atk += 1
 		else:
 			_source_attack_items(a, f, facing, delta, atk_items)
@@ -800,9 +800,7 @@ func _push_groups() -> void:
 	if enabled and show_damage_boxes:
 		var i := 0
 		for r: Rect2 in placed_damage_boxes(damage_boxes(a, f), facing, delta):
-			var col3 := fill_color
-			col3.a = minf(0.9, 0.25 + 0.2 * i)
-			dmg_items.append(_item(r, col3, outline_color))
+			dmg_items.append(_damage_item(r, i))
 			i += 1
 			n_dmg += 1
 	_push_group("damage", dmg_items)
@@ -824,6 +822,27 @@ func _source_attack_items(a: String, f: int, facing: float, delta: Vector2, item
 		var color: Color = AUTHORITATIVE_COLOR if attack_box_semantics == 0 else SEMANTIC_COLORS[clampi(attack_box_semantics - 1, 0, SEMANTIC_COLORS.size() - 1)]
 		if rect.size.x > 0.0 and rect.size.y > 0.0:
 			items.append(_item(rect, Color(color, 0.22), color))
+
+
+## 独立检视器只画本帧写入的原始盒，不推测类型语义或继承规则，也不生成物理形状。
+static func preview_boxes(group: BoxGroup, boxes: Array, frame_index: int, colors: Array[Color]) -> void:
+	var items: Array = []
+	for box: Dictionary in boxes:
+		if int(box.frame) != frame_index:
+			continue
+		var color := colors[int(box.type) % colors.size()]
+		items.append({"rect": BoxGeometryScript.preview_rect(box),
+			"fill": Color(color, 0.18), "outline": color, "width": 0.7})
+	group.set_items(items)
+
+
+## 正式角色共用攻防配色，不改变各自动画数据提供的矩形。
+func _attack_item(rect: Rect2) -> Dictionary:
+	return _item(rect, Color(AUTHORITATIVE_COLOR, 0.22), AUTHORITATIVE_COLOR)
+
+
+func _damage_item(rect: Rect2, index: int) -> Dictionary:
+	return _item(rect, Color(fill_color, minf(0.9, 0.25 + 0.2 * index)), outline_color)
 
 
 ## 一条绘制项（BoxGroup 的 items 元素）

@@ -1,6 +1,6 @@
-[gd_scene format=3]
+[gd_scene format=3 uid="uid://cefw8sfs76e7w"]
 
-[ext_resource type="Script" path="res://main/scene/Ghent/Ghent.gd" id="1_town"]
+[ext_resource type="Script" uid="uid://bupnseywxjqin" path="res://main/scene/Ghent/Ghent.gd" id="1_town"]
 [sub_resource type="CanvasItemMaterial" id="CanvasItemMaterial_h3l35"]
 blend_mode = 1
 
@@ -577,10 +577,10 @@ offset_left = -84.0
 offset_top = -151.0
 offset_right = 96.0
 offset_bottom = -128.0
-theme_override_font_sizes/font_size = 14
 theme_override_colors/font_color = Color(1, 0.92, 0.6, 1)
 theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
 theme_override_constants/outline_size = 5
+theme_override_font_sizes/font_size = 14
 text = "马琳·基希卡"
 horizontal_alignment = 1
 
@@ -677,10 +677,10 @@ offset_left = -94.5
 offset_top = -162.0
 offset_right = 85.5
 offset_bottom = -139.0
-theme_override_font_sizes/font_size = 14
 theme_override_colors/font_color = Color(1, 0.92, 0.6, 1)
 theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
 theme_override_constants/outline_size = 5
+theme_override_font_sizes/font_size = 14
 text = "沙影贝利特"
 horizontal_alignment = 1
 

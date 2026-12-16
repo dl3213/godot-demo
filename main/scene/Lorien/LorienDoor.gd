@@ -245,7 +245,6 @@ func _light_sf(d: Dir) -> SpriteFrames:
 	if _light_frames.has(d):
 		return _light_frames[d]
 	var sf := SpriteFrames.new()
-	sf.add_animation(&"default")
 	sf.set_animation_loop(&"default", true)
 	sf.set_animation_speed(&"default", 4.0)
 	for tex in LIGHT_BY_DIR[d]:

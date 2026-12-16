@@ -83,12 +83,15 @@ func has(name: String) -> bool:
 
 
 ## 读取包内某个文件的原始字节（名字大小写不敏感；缺失返回空数组）。
-func read_bytes(name: String) -> PackedByteArray:
+func read_bytes(name: String, offset: int = 0, length: int = -1) -> PackedByteArray:
 	var e: Variant = _entries.get(name.to_lower())
-	if e == null or _f == null:
+	if e == null or _f == null or offset < 0 or offset > e.y:
 		return PackedByteArray()
-	_f.seek(e.x)
-	return _f.get_buffer(e.y)
+	var available := int(e.y) - offset
+	if length > available:
+		return PackedByteArray()
+	_f.seek(e.x + offset)
+	return _f.get_buffer(available if length < 0 else length)
 
 
 ## 按后缀找一个内部名（如 "/gorecross_atk3.ogg"）；未命中返回 ""。

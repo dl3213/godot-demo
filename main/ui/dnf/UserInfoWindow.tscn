@@ -1,11 +1,10 @@
-[gd_scene format=3 uid="uid://userinfo00001"]
+[gd_scene format=3 uid="uid://bhdfkdtf60m77"]
 
-[ext_resource type="Script" path="res://main/ui/dnf/UserInfoWindow.gd" id="script"]
+[ext_resource type="Script" uid="uid://bue8imjsh1h4p" path="res://main/ui/dnf/EquipmentPreview.gd" id="preview"]
+[ext_resource type="Script" uid="uid://5ow7gnov3hvl" path="res://main/ui/dnf/UserInfoWindow.gd" id="script"]
 
-[ext_resource type="Script" path="res://main/ui/dnf/EquipmentPreview.gd" id="preview"]
-
-[node name="UserInfoWindow" type="Control"]
-
+[node name="UserInfoWindow" type="Control" unique_id=1629827410]
+texture_filter = 1
 layout_mode = 3
 anchors_preset = 8
 anchor_left = 0.5
@@ -18,275 +17,212 @@ offset_right = -126.0
 offset_bottom = 187.0
 grow_horizontal = 2
 grow_vertical = 2
-texture_filter = 1
-mouse_filter = 0
 script = ExtResource("script")
 
-[node name="Frame" type="Control" parent="."]
-
-layout_mode = 0
-offset_left = 0.0
+[node name="Frame" type="Control" parent="." unique_id=1475538926]
+anchors_preset = 0
 offset_top = 26.0
 offset_right = 274.0
 offset_bottom = 382.0
-
 mouse_filter = 2
 
-
-[node name="Part0" type="TextureRect" parent="Frame"]
-
+[node name="Part0" type="TextureRect" parent="Frame" unique_id=1016644500]
 layout_mode = 0
-offset_left = 0.0
-offset_top = 0.0
 offset_right = 10.0
 offset_bottom = 10.0
-
 mouse_filter = 2
 texture = null
 expand_mode = 1
 
-[node name="Part1" type="TextureRect" parent="Frame"]
-
+[node name="Part1" type="TextureRect" parent="Frame" unique_id=1029310863]
 layout_mode = 0
 offset_left = 10.0
-offset_top = 0.0
 offset_right = 264.0
 offset_bottom = 10.0
-
 mouse_filter = 2
 texture = null
 expand_mode = 1
 
-[node name="Part2" type="TextureRect" parent="Frame"]
-
+[node name="Part2" type="TextureRect" parent="Frame" unique_id=1789513254]
 layout_mode = 0
 offset_left = 264.0
-offset_top = 0.0
 offset_right = 274.0
 offset_bottom = 10.0
-
 mouse_filter = 2
 texture = null
 expand_mode = 1
 
-[node name="Part3" type="TextureRect" parent="Frame"]
-
+[node name="Part3" type="TextureRect" parent="Frame" unique_id=1549007754]
 layout_mode = 0
-offset_left = 0.0
 offset_top = 10.0
 offset_right = 10.0
 offset_bottom = 346.0
-
 mouse_filter = 2
 texture = null
 expand_mode = 1
 
-[node name="Part4" type="TextureRect" parent="Frame"]
-
+[node name="Part4" type="TextureRect" parent="Frame" unique_id=1349580152]
 layout_mode = 0
 offset_left = 10.0
 offset_top = 10.0
 offset_right = 264.0
 offset_bottom = 346.0
-
 mouse_filter = 2
 texture = null
 expand_mode = 1
 
-[node name="Part5" type="TextureRect" parent="Frame"]
-
+[node name="Part5" type="TextureRect" parent="Frame" unique_id=45332479]
 layout_mode = 0
 offset_left = 264.0
 offset_top = 10.0
 offset_right = 274.0
 offset_bottom = 346.0
-
 mouse_filter = 2
 texture = null
 expand_mode = 1
 
-[node name="Part6" type="TextureRect" parent="Frame"]
-
+[node name="Part6" type="TextureRect" parent="Frame" unique_id=69917839]
 layout_mode = 0
-offset_left = 0.0
 offset_top = 346.0
 offset_right = 10.0
 offset_bottom = 356.0
-
 mouse_filter = 2
 texture = null
 expand_mode = 1
 
-[node name="Part7" type="TextureRect" parent="Frame"]
-
+[node name="Part7" type="TextureRect" parent="Frame" unique_id=605868174]
 layout_mode = 0
 offset_left = 10.0
 offset_top = 346.0
 offset_right = 264.0
 offset_bottom = 356.0
-
 mouse_filter = 2
 texture = null
 expand_mode = 1
 
-[node name="Part8" type="TextureRect" parent="Frame"]
-
+[node name="Part8" type="TextureRect" parent="Frame" unique_id=1192417756]
 layout_mode = 0
 offset_left = 264.0
 offset_top = 346.0
 offset_right = 274.0
 offset_bottom = 356.0
-
 mouse_filter = 2
 texture = null
 expand_mode = 1
 
-[node name="TitleBar" type="Control" parent="."]
-
-layout_mode = 0
-offset_left = 0.0
-offset_top = 0.0
+[node name="TitleBar" type="Control" parent="." unique_id=797832155]
+anchors_preset = 0
 offset_right = 274.0
 offset_bottom = 26.0
 
-mouse_filter = 0
-
-[node name="Left" type="TextureRect" parent="TitleBar"]
-
+[node name="Left" type="TextureRect" parent="TitleBar" unique_id=1726541668]
 layout_mode = 0
-offset_left = 0.0
-offset_top = 0.0
 offset_right = 98.0
 offset_bottom = 26.0
-
 mouse_filter = 2
 texture = null
 expand_mode = 1
 
-[node name="Middle" type="TextureRect" parent="TitleBar"]
-
+[node name="Middle" type="TextureRect" parent="TitleBar" unique_id=1169727011]
 layout_mode = 0
 offset_left = 98.0
-offset_top = 0.0
 offset_right = 210.0
 offset_bottom = 26.0
-
 mouse_filter = 2
 texture = null
 expand_mode = 1
 
-[node name="Right" type="TextureRect" parent="TitleBar"]
-
+[node name="Right" type="TextureRect" parent="TitleBar" unique_id=272926848]
 layout_mode = 0
 offset_left = 210.0
-offset_top = 0.0
 offset_right = 274.0
 offset_bottom = 26.0
-
 mouse_filter = 2
 texture = null
 expand_mode = 1
 
-[node name="Title" type="Label" parent="TitleBar"]
-
+[node name="Title" type="Label" parent="TitleBar" unique_id=1485320116]
 layout_mode = 0
 offset_left = 25.0
-offset_top = 0.0
 offset_right = 245.0
 offset_bottom = 26.0
-
-mouse_filter = 2
-text = "个人信息(M)"
-theme_override_font_sizes/font_size = 12
 theme_override_colors/font_color = Color(0.84, 0.9, 1, 1)
-vertical_alignment = 1
+theme_override_font_sizes/font_size = 12
+text = "个人信息(M)"
 horizontal_alignment = 1
+vertical_alignment = 1
 
-[node name="Close" type="TextureButton" parent="TitleBar"]
-
+[node name="Close" type="TextureButton" parent="TitleBar" unique_id=792283053]
 layout_mode = 0
 offset_left = 252.0
 offset_top = 7.0
 offset_right = 268.0
 offset_bottom = 21.0
-
+tooltip_text = "关闭"
 focus_mode = 0
 texture_normal = null
-texture_hover = null
 texture_pressed = null
+texture_hover = null
 ignore_texture_size = true
 stretch_mode = 4
-tooltip_text = "关闭"
 
-[node name="Tabs" type="Control" parent="."]
-
-layout_mode = 0
+[node name="Tabs" type="Control" parent="." unique_id=1098799970]
+anchors_preset = 0
 offset_left = 8.0
 offset_top = 30.0
 offset_right = 266.0
 offset_bottom = 50.0
-
 mouse_filter = 2
 
-
-[node name="Tab0" type="Button" parent="Tabs"]
-
+[node name="Tab0" type="Button" parent="Tabs" unique_id=2050575338]
 layout_mode = 0
-offset_left = 0.0
-offset_top = 0.0
 offset_right = 44.0
 offset_bottom = 20.0
-
 focus_mode = 0
-toggle_mode = true
-theme_override_font_sizes/font_size = 11
 theme_override_colors/font_color = Color(0.7, 0.67, 0.54, 1)
 theme_override_colors/font_pressed_color = Color(1, 0.9, 0.67, 1)
 theme_override_colors/font_hover_color = Color(1, 0.93, 0.75, 1)
+theme_override_font_sizes/font_size = 11
 theme_override_styles/normal = null
-theme_override_styles/hover = null
 theme_override_styles/pressed = null
+theme_override_styles/hover = null
 theme_override_styles/hover_pressed = null
+toggle_mode = true
+button_pressed = true
 text = "角色"
 
-[node name="Tab1" type="Button" parent="Tabs"]
-
+[node name="Tab1" type="Button" parent="Tabs" unique_id=1754470010]
 layout_mode = 0
 offset_left = 44.0
-offset_top = 0.0
 offset_right = 124.0
 offset_bottom = 20.0
-
 focus_mode = 0
-toggle_mode = true
-theme_override_font_sizes/font_size = 11
 theme_override_colors/font_color = Color(0.7, 0.67, 0.54, 1)
 theme_override_colors/font_pressed_color = Color(1, 0.9, 0.67, 1)
 theme_override_colors/font_hover_color = Color(1, 0.93, 0.75, 1)
+theme_override_font_sizes/font_size = 11
 theme_override_styles/normal = null
-theme_override_styles/hover = null
 theme_override_styles/pressed = null
+theme_override_styles/hover = null
 theme_override_styles/hover_pressed = null
+toggle_mode = true
 text = "时装/宠物"
 
-[node name="Tab2" type="Button" parent="Tabs"]
-
+[node name="Tab2" type="Button" parent="Tabs" unique_id=2061313364]
 layout_mode = 0
 offset_left = 124.0
-offset_top = 0.0
 offset_right = 184.0
 offset_bottom = 20.0
-
 focus_mode = 0
-toggle_mode = true
-theme_override_font_sizes/font_size = 11
 theme_override_colors/font_color = Color(0.7, 0.67, 0.54, 1)
 theme_override_colors/font_pressed_color = Color(1, 0.9, 0.67, 1)
 theme_override_colors/font_hover_color = Color(1, 0.93, 0.75, 1)
+theme_override_font_sizes/font_size = 11
 theme_override_styles/normal = null
-theme_override_styles/hover = null
 theme_override_styles/pressed = null
+theme_override_styles/hover = null
 theme_override_styles/hover_pressed = null
+toggle_mode = true
 text = "熟练度"
 
 [node name="Awakening" type="Button" parent="Tabs"]
@@ -305,2122 +241,1539 @@ theme_override_styles/pressed = null
 theme_override_styles/hover = null
 text = "觉醒 F6"
 
-[node name="Character" type="Control" parent="."]
-
-layout_mode = 0
+[node name="Character" type="Control" parent="." unique_id=145095119]
+anchors_preset = 0
 offset_left = 4.0
 offset_top = 52.0
 offset_right = 270.0
 offset_bottom = 376.0
-
 mouse_filter = 2
-visible = true
 
-[node name="Background" type="TextureRect" parent="Character"]
-
+[node name="Background" type="TextureRect" parent="Character" unique_id=1436992380]
 layout_mode = 0
-offset_left = 0.0
-offset_top = 0.0
 offset_right = 266.0
 offset_bottom = 324.0
-
 mouse_filter = 2
 texture = null
 expand_mode = 1
 
-[node name="FashionPet" type="Control" parent="."]
-
-layout_mode = 0
-offset_left = 4.0
-offset_top = 52.0
-offset_right = 270.0
-offset_bottom = 376.0
-
-mouse_filter = 2
-visible = false
-
-[node name="Background" type="TextureRect" parent="FashionPet"]
-
-layout_mode = 0
-offset_left = 0.0
-offset_top = 0.0
-offset_right = 266.0
-offset_bottom = 297.0
-
-mouse_filter = 2
-texture = null
-expand_mode = 1
-
-[node name="Proficiency" type="Control" parent="."]
-
-layout_mode = 0
-offset_left = 4.0
-offset_top = 52.0
-offset_right = 270.0
-offset_bottom = 376.0
-
-mouse_filter = 2
-visible = false
-
-[node name="Background" type="TextureRect" parent="Proficiency"]
-
-layout_mode = 0
-offset_left = 0.0
-offset_top = 0.0
-offset_right = 266.0
-offset_bottom = 297.0
-
-mouse_filter = 2
-texture = null
-expand_mode = 1
-
-[node name="ArmorSlots" type="TextureRect" parent="Character"]
-
+[node name="ArmorSlots" type="TextureRect" parent="Character" unique_id=1445318433]
 layout_mode = 0
 offset_left = 7.0
 offset_top = 6.0
 offset_right = 258.0
 offset_bottom = 102.0
-
 mouse_filter = 2
 texture = null
 expand_mode = 1
 
-[node name="MagicStone" type="TextureRect" parent="Character"]
-
+[node name="MagicStone" type="TextureRect" parent="Character" unique_id=91759253]
 layout_mode = 0
 offset_left = 191.0
 offset_top = 70.0
 offset_right = 223.0
 offset_bottom = 102.0
-
 mouse_filter = 2
 texture = null
 expand_mode = 1
 
-[node name="Aura" type="TextureRect" parent="Character"]
-
+[node name="Aura" type="TextureRect" parent="Character" unique_id=28619736]
 layout_mode = 0
 offset_left = 39.0
 offset_top = 70.0
 offset_right = 71.0
 offset_bottom = 102.0
-
 mouse_filter = 2
 texture = null
 expand_mode = 1
 
-[node name="Weapon" type="Control" parent="Character"]
-
-layout_mode = 0
+[node name="Weapon" type="Control" parent="Character" unique_id=1990601406]
+anchors_preset = 0
 offset_left = 193.0
 offset_top = 6.0
 offset_right = 225.0
 offset_bottom = 38.0
 
-mouse_filter = 2
-mouse_filter = 0
-
-[node name="Icon" type="TextureRect" parent="Character/Weapon"]
-
+[node name="Icon" type="TextureRect" parent="Character/Weapon" unique_id=432746325]
 layout_mode = 0
 offset_left = 2.0
 offset_top = 2.0
 offset_right = 30.0
 offset_bottom = 30.0
-
 mouse_filter = 2
 expand_mode = 1
 stretch_mode = 5
 
-[node name="Preview" type="Control" parent="Character"]
-
-layout_mode = 0
+[node name="Preview" type="Control" parent="Character" unique_id=945816308]
+clip_contents = true
+anchors_preset = 0
 offset_left = 80.0
 offset_top = 2.0
 offset_right = 188.0
 offset_bottom = 80.0
-
 mouse_filter = 2
-clip_contents = true
 script = ExtResource("preview")
 
-[node name="Identity" type="Control" parent="Character"]
-
-layout_mode = 0
+[node name="Identity" type="Control" parent="Character" unique_id=1324621955]
+anchors_preset = 0
 offset_left = 72.0
 offset_top = 78.0
 offset_right = 194.0
 offset_bottom = 108.0
-
 mouse_filter = 2
 
-
-[node name="Name" type="Label" parent="Character/Identity"]
-
+[node name="Name" type="Label" parent="Character/Identity" unique_id=1527991755]
 layout_mode = 0
-offset_left = 0.0
-offset_top = 0.0
 offset_right = 122.0
 offset_bottom = 14.0
-
-mouse_filter = 2
-text = ""
-theme_override_font_sizes/font_size = 10
 theme_override_colors/font_color = Color(0.86, 0.84, 0.76, 1)
-vertical_alignment = 1
+theme_override_font_sizes/font_size = 10
 horizontal_alignment = 1
+vertical_alignment = 1
 
-[node name="Job" type="Label" parent="Character/Identity"]
-
+[node name="Job" type="Label" parent="Character/Identity" unique_id=538887516]
 layout_mode = 0
-offset_left = 0.0
 offset_top = 14.0
 offset_right = 122.0
 offset_bottom = 28.0
-
-mouse_filter = 2
-text = ""
-theme_override_font_sizes/font_size = 10
 theme_override_colors/font_color = Color(0.86, 0.84, 0.76, 1)
-vertical_alignment = 1
+theme_override_font_sizes/font_size = 10
 horizontal_alignment = 1
+vertical_alignment = 1
 
-[node name="Scroll" type="ScrollContainer" parent="Character"]
-
+[node name="Scroll" type="ScrollContainer" parent="Character" unique_id=1187758735]
 layout_mode = 0
 offset_left = 4.0
 offset_top = 114.0
 offset_right = 262.0
 offset_bottom = 258.0
-
 mouse_filter = 0
 horizontal_scroll_mode = 0
-vertical_scroll_mode = 1
 
-[node name="Rows" type="VBoxContainer" parent="Character/Scroll"]
-
+[node name="Rows" type="VBoxContainer" parent="Character/Scroll" unique_id=450945121]
 layout_mode = 2
 size_flags_horizontal = 3
 mouse_filter = 2
 theme_override_constants/separation = 0
 
-[node name="Line00" type="HBoxContainer" parent="Character/Scroll/Rows"]
-
+[node name="Line00" type="HBoxContainer" parent="Character/Scroll/Rows" unique_id=745927444]
+custom_minimum_size = Vector2(246, 16)
 layout_mode = 2
-custom_minimum_size = Vector2(246,16)
 mouse_filter = 2
 theme_override_constants/separation = 2
 
-[node name="Row_HP" type="Control" parent="Character/Scroll/Rows/Line00"]
-
+[node name="Row_HP" type="Control" parent="Character/Scroll/Rows/Line00" unique_id=2004609117]
+custom_minimum_size = Vector2(122, 16)
 layout_mode = 2
-custom_minimum_size = Vector2(122,16)
-mouse_filter = 0
 
-[node name="Icon" type="TextureRect" parent="Character/Scroll/Rows/Line00/Row_HP"]
-
+[node name="Icon" type="TextureRect" parent="Character/Scroll/Rows/Line00/Row_HP" unique_id=2081338471]
 layout_mode = 0
-offset_left = 0.0
-offset_top = 0.0
 offset_right = 15.0
 offset_bottom = 15.0
-
 mouse_filter = 2
 texture = null
 expand_mode = 1
 
-[node name="Name" type="Label" parent="Character/Scroll/Rows/Line00/Row_HP"]
-
+[node name="Name" type="Label" parent="Character/Scroll/Rows/Line00/Row_HP" unique_id=1606162417]
 layout_mode = 0
 offset_left = 18.0
-offset_top = 0.0
 offset_right = 68.0
 offset_bottom = 16.0
-
-mouse_filter = 2
+theme_override_colors/font_color = Color(0.86, 0.84, 0.76, 1)
+theme_override_font_sizes/font_size = 10
 text = "HP"
-theme_override_font_sizes/font_size = 10
-theme_override_colors/font_color = Color(0.86, 0.84, 0.76, 1)
 vertical_alignment = 1
 clip_text = true
 
-[node name="Value" type="Label" parent="Character/Scroll/Rows/Line00/Row_HP"]
-
+[node name="Value" type="Label" parent="Character/Scroll/Rows/Line00/Row_HP" unique_id=1231577646]
 layout_mode = 0
-offset_left = 68.0
-offset_top = 0.0
+offset_left = 38.0
 offset_right = 122.0
 offset_bottom = 16.0
-
-mouse_filter = 2
-text = "—"
-theme_override_font_sizes/font_size = 10
 theme_override_colors/font_color = Color(0.65, 0.9, 0.24, 1)
-vertical_alignment = 1
+theme_override_font_sizes/font_size = 10
+text = "—"
 horizontal_alignment = 2
+vertical_alignment = 1
 
-[node name="Row_MP" type="Control" parent="Character/Scroll/Rows/Line00"]
-
+[node name="Row_MP" type="Control" parent="Character/Scroll/Rows/Line00" unique_id=903672669]
+custom_minimum_size = Vector2(122, 16)
 layout_mode = 2
-custom_minimum_size = Vector2(122,16)
-mouse_filter = 0
 
-[node name="Icon" type="TextureRect" parent="Character/Scroll/Rows/Line00/Row_MP"]
-
+[node name="Icon" type="TextureRect" parent="Character/Scroll/Rows/Line00/Row_MP" unique_id=1106010016]
 layout_mode = 0
-offset_left = 0.0
-offset_top = 0.0
 offset_right = 15.0
 offset_bottom = 15.0
-
 mouse_filter = 2
 texture = null
 expand_mode = 1
 
-[node name="Name" type="Label" parent="Character/Scroll/Rows/Line00/Row_MP"]
-
+[node name="Name" type="Label" parent="Character/Scroll/Rows/Line00/Row_MP" unique_id=1040893027]
 layout_mode = 0
 offset_left = 18.0
-offset_top = 0.0
 offset_right = 68.0
 offset_bottom = 16.0
-
-mouse_filter = 2
+theme_override_colors/font_color = Color(0.86, 0.84, 0.76, 1)
+theme_override_font_sizes/font_size = 10
 text = "MP"
-theme_override_font_sizes/font_size = 10
-theme_override_colors/font_color = Color(0.86, 0.84, 0.76, 1)
 vertical_alignment = 1
 clip_text = true
 
-[node name="Value" type="Label" parent="Character/Scroll/Rows/Line00/Row_MP"]
-
+[node name="Value" type="Label" parent="Character/Scroll/Rows/Line00/Row_MP" unique_id=230039366]
 layout_mode = 0
-offset_left = 68.0
-offset_top = 0.0
+offset_left = 38.0
 offset_right = 122.0
 offset_bottom = 16.0
-
-mouse_filter = 2
-text = "—"
-theme_override_font_sizes/font_size = 10
 theme_override_colors/font_color = Color(0.65, 0.9, 0.24, 1)
-vertical_alignment = 1
+theme_override_font_sizes/font_size = 10
+text = "—"
 horizontal_alignment = 2
+vertical_alignment = 1
 
-[node name="Line01" type="HBoxContainer" parent="Character/Scroll/Rows"]
-
+[node name="Line01" type="HBoxContainer" parent="Character/Scroll/Rows" unique_id=1842364479]
+custom_minimum_size = Vector2(246, 16)
 layout_mode = 2
-custom_minimum_size = Vector2(246,16)
 mouse_filter = 2
 theme_override_constants/separation = 2
 
-[node name="Row_STR" type="Control" parent="Character/Scroll/Rows/Line01"]
-
+[node name="Row_STR" type="Control" parent="Character/Scroll/Rows/Line01" unique_id=346867620]
+custom_minimum_size = Vector2(122, 16)
 layout_mode = 2
-custom_minimum_size = Vector2(122,16)
-mouse_filter = 0
 
-[node name="Icon" type="TextureRect" parent="Character/Scroll/Rows/Line01/Row_STR"]
-
+[node name="Icon" type="TextureRect" parent="Character/Scroll/Rows/Line01/Row_STR" unique_id=617799225]
 layout_mode = 0
-offset_left = 0.0
-offset_top = 0.0
 offset_right = 15.0
 offset_bottom = 15.0
-
 mouse_filter = 2
 texture = null
 expand_mode = 1
 
-[node name="Name" type="Label" parent="Character/Scroll/Rows/Line01/Row_STR"]
-
+[node name="Name" type="Label" parent="Character/Scroll/Rows/Line01/Row_STR" unique_id=569011748]
 layout_mode = 0
 offset_left = 18.0
-offset_top = 0.0
 offset_right = 74.0
 offset_bottom = 16.0
-
-mouse_filter = 2
+theme_override_colors/font_color = Color(0.86, 0.84, 0.76, 1)
+theme_override_font_sizes/font_size = 10
 text = "力量"
-theme_override_font_sizes/font_size = 10
-theme_override_colors/font_color = Color(0.86, 0.84, 0.76, 1)
 vertical_alignment = 1
 clip_text = true
 
-[node name="Value" type="Label" parent="Character/Scroll/Rows/Line01/Row_STR"]
-
+[node name="Value" type="Label" parent="Character/Scroll/Rows/Line01/Row_STR" unique_id=1381062863]
 layout_mode = 0
 offset_left = 74.0
-offset_top = 0.0
 offset_right = 122.0
 offset_bottom = 16.0
-
-mouse_filter = 2
-text = "—"
-theme_override_font_sizes/font_size = 10
 theme_override_colors/font_color = Color(0.65, 0.9, 0.24, 1)
-vertical_alignment = 1
+theme_override_font_sizes/font_size = 10
+text = "—"
 horizontal_alignment = 2
+vertical_alignment = 1
 
-[node name="Row_INT" type="Control" parent="Character/Scroll/Rows/Line01"]
-
+[node name="Row_INT" type="Control" parent="Character/Scroll/Rows/Line01" unique_id=1464999639]
+custom_minimum_size = Vector2(122, 16)
 layout_mode = 2
-custom_minimum_size = Vector2(122,16)
-mouse_filter = 0
 
-[node name="Icon" type="TextureRect" parent="Character/Scroll/Rows/Line01/Row_INT"]
-
+[node name="Icon" type="TextureRect" parent="Character/Scroll/Rows/Line01/Row_INT" unique_id=1782962907]
 layout_mode = 0
-offset_left = 0.0
-offset_top = 0.0
 offset_right = 15.0
 offset_bottom = 15.0
-
 mouse_filter = 2
 texture = null
 expand_mode = 1
 
-[node name="Name" type="Label" parent="Character/Scroll/Rows/Line01/Row_INT"]
-
+[node name="Name" type="Label" parent="Character/Scroll/Rows/Line01/Row_INT" unique_id=1021894901]
 layout_mode = 0
 offset_left = 18.0
-offset_top = 0.0
 offset_right = 74.0
 offset_bottom = 16.0
-
-mouse_filter = 2
+theme_override_colors/font_color = Color(0.86, 0.84, 0.76, 1)
+theme_override_font_sizes/font_size = 10
 text = "智力"
-theme_override_font_sizes/font_size = 10
-theme_override_colors/font_color = Color(0.86, 0.84, 0.76, 1)
 vertical_alignment = 1
 clip_text = true
 
-[node name="Value" type="Label" parent="Character/Scroll/Rows/Line01/Row_INT"]
-
+[node name="Value" type="Label" parent="Character/Scroll/Rows/Line01/Row_INT" unique_id=1730272727]
 layout_mode = 0
 offset_left = 74.0
-offset_top = 0.0
 offset_right = 122.0
 offset_bottom = 16.0
-
-mouse_filter = 2
-text = "—"
-theme_override_font_sizes/font_size = 10
 theme_override_colors/font_color = Color(0.65, 0.9, 0.24, 1)
-vertical_alignment = 1
+theme_override_font_sizes/font_size = 10
+text = "—"
 horizontal_alignment = 2
+vertical_alignment = 1
 
-[node name="Line02" type="HBoxContainer" parent="Character/Scroll/Rows"]
-
+[node name="Line02" type="HBoxContainer" parent="Character/Scroll/Rows" unique_id=1417252054]
+custom_minimum_size = Vector2(246, 16)
 layout_mode = 2
-custom_minimum_size = Vector2(246,16)
 mouse_filter = 2
 theme_override_constants/separation = 2
 
-[node name="Row_VIT" type="Control" parent="Character/Scroll/Rows/Line02"]
-
+[node name="Row_VIT" type="Control" parent="Character/Scroll/Rows/Line02" unique_id=293486176]
+custom_minimum_size = Vector2(122, 16)
 layout_mode = 2
-custom_minimum_size = Vector2(122,16)
-mouse_filter = 0
 
-[node name="Icon" type="TextureRect" parent="Character/Scroll/Rows/Line02/Row_VIT"]
-
+[node name="Icon" type="TextureRect" parent="Character/Scroll/Rows/Line02/Row_VIT" unique_id=4709413]
 layout_mode = 0
-offset_left = 0.0
-offset_top = 0.0
 offset_right = 15.0
 offset_bottom = 15.0
-
 mouse_filter = 2
 texture = null
 expand_mode = 1
 
-[node name="Name" type="Label" parent="Character/Scroll/Rows/Line02/Row_VIT"]
-
+[node name="Name" type="Label" parent="Character/Scroll/Rows/Line02/Row_VIT" unique_id=621279695]
 layout_mode = 0
 offset_left = 18.0
-offset_top = 0.0
 offset_right = 74.0
 offset_bottom = 16.0
-
-mouse_filter = 2
+theme_override_colors/font_color = Color(0.86, 0.84, 0.76, 1)
+theme_override_font_sizes/font_size = 10
 text = "体力"
-theme_override_font_sizes/font_size = 10
-theme_override_colors/font_color = Color(0.86, 0.84, 0.76, 1)
 vertical_alignment = 1
 clip_text = true
 
-[node name="Value" type="Label" parent="Character/Scroll/Rows/Line02/Row_VIT"]
-
+[node name="Value" type="Label" parent="Character/Scroll/Rows/Line02/Row_VIT" unique_id=972130457]
 layout_mode = 0
 offset_left = 74.0
-offset_top = 0.0
 offset_right = 122.0
 offset_bottom = 16.0
-
-mouse_filter = 2
-text = "—"
-theme_override_font_sizes/font_size = 10
 theme_override_colors/font_color = Color(0.65, 0.9, 0.24, 1)
-vertical_alignment = 1
+theme_override_font_sizes/font_size = 10
+text = "—"
 horizontal_alignment = 2
+vertical_alignment = 1
 
-[node name="Row_SPR" type="Control" parent="Character/Scroll/Rows/Line02"]
-
+[node name="Row_SPR" type="Control" parent="Character/Scroll/Rows/Line02" unique_id=294114658]
+custom_minimum_size = Vector2(122, 16)
 layout_mode = 2
-custom_minimum_size = Vector2(122,16)
-mouse_filter = 0
 
-[node name="Icon" type="TextureRect" parent="Character/Scroll/Rows/Line02/Row_SPR"]
-
+[node name="Icon" type="TextureRect" parent="Character/Scroll/Rows/Line02/Row_SPR" unique_id=1421451413]
 layout_mode = 0
-offset_left = 0.0
-offset_top = 0.0
 offset_right = 15.0
 offset_bottom = 15.0
-
 mouse_filter = 2
 texture = null
 expand_mode = 1
 
-[node name="Name" type="Label" parent="Character/Scroll/Rows/Line02/Row_SPR"]
-
+[node name="Name" type="Label" parent="Character/Scroll/Rows/Line02/Row_SPR" unique_id=420883199]
 layout_mode = 0
 offset_left = 18.0
-offset_top = 0.0
 offset_right = 74.0
 offset_bottom = 16.0
-
-mouse_filter = 2
+theme_override_colors/font_color = Color(0.86, 0.84, 0.76, 1)
+theme_override_font_sizes/font_size = 10
 text = "精神"
-theme_override_font_sizes/font_size = 10
-theme_override_colors/font_color = Color(0.86, 0.84, 0.76, 1)
 vertical_alignment = 1
 clip_text = true
 
-[node name="Value" type="Label" parent="Character/Scroll/Rows/Line02/Row_SPR"]
-
+[node name="Value" type="Label" parent="Character/Scroll/Rows/Line02/Row_SPR" unique_id=723939459]
 layout_mode = 0
 offset_left = 74.0
-offset_top = 0.0
 offset_right = 122.0
 offset_bottom = 16.0
-
-mouse_filter = 2
-text = "—"
-theme_override_font_sizes/font_size = 10
 theme_override_colors/font_color = Color(0.65, 0.9, 0.24, 1)
-vertical_alignment = 1
+theme_override_font_sizes/font_size = 10
+text = "—"
 horizontal_alignment = 2
+vertical_alignment = 1
 
-[node name="Line03" type="HBoxContainer" parent="Character/Scroll/Rows"]
-
+[node name="Line03" type="HBoxContainer" parent="Character/Scroll/Rows" unique_id=73131416]
+custom_minimum_size = Vector2(246, 16)
 layout_mode = 2
-custom_minimum_size = Vector2(246,16)
 mouse_filter = 2
 theme_override_constants/separation = 2
 
-[node name="Row_PATK" type="Control" parent="Character/Scroll/Rows/Line03"]
-
+[node name="Row_PATK" type="Control" parent="Character/Scroll/Rows/Line03" unique_id=100316445]
+custom_minimum_size = Vector2(122, 16)
 layout_mode = 2
-custom_minimum_size = Vector2(122,16)
-mouse_filter = 0
 
-[node name="Icon" type="TextureRect" parent="Character/Scroll/Rows/Line03/Row_PATK"]
-
+[node name="Icon" type="TextureRect" parent="Character/Scroll/Rows/Line03/Row_PATK" unique_id=69063849]
 layout_mode = 0
-offset_left = 0.0
-offset_top = 0.0
 offset_right = 15.0
 offset_bottom = 15.0
-
 mouse_filter = 2
 texture = null
 expand_mode = 1
 
-[node name="Name" type="Label" parent="Character/Scroll/Rows/Line03/Row_PATK"]
-
+[node name="Name" type="Label" parent="Character/Scroll/Rows/Line03/Row_PATK" unique_id=1126492030]
 layout_mode = 0
 offset_left = 18.0
-offset_top = 0.0
 offset_right = 74.0
 offset_bottom = 16.0
-
-mouse_filter = 2
+theme_override_colors/font_color = Color(0.86, 0.84, 0.76, 1)
+theme_override_font_sizes/font_size = 10
 text = "物理攻击"
-theme_override_font_sizes/font_size = 10
-theme_override_colors/font_color = Color(0.86, 0.84, 0.76, 1)
 vertical_alignment = 1
 clip_text = true
 
-[node name="Value" type="Label" parent="Character/Scroll/Rows/Line03/Row_PATK"]
-
+[node name="Value" type="Label" parent="Character/Scroll/Rows/Line03/Row_PATK" unique_id=2083070175]
 layout_mode = 0
 offset_left = 74.0
-offset_top = 0.0
 offset_right = 122.0
 offset_bottom = 16.0
-
-mouse_filter = 2
-text = "—"
-theme_override_font_sizes/font_size = 10
 theme_override_colors/font_color = Color(0.65, 0.9, 0.24, 1)
-vertical_alignment = 1
+theme_override_font_sizes/font_size = 10
+text = "—"
 horizontal_alignment = 2
+vertical_alignment = 1
 
-[node name="Row_MATK" type="Control" parent="Character/Scroll/Rows/Line03"]
-
+[node name="Row_MATK" type="Control" parent="Character/Scroll/Rows/Line03" unique_id=1087934244]
+custom_minimum_size = Vector2(122, 16)
 layout_mode = 2
-custom_minimum_size = Vector2(122,16)
-mouse_filter = 0
 
-[node name="Icon" type="TextureRect" parent="Character/Scroll/Rows/Line03/Row_MATK"]
-
+[node name="Icon" type="TextureRect" parent="Character/Scroll/Rows/Line03/Row_MATK" unique_id=1221930581]
 layout_mode = 0
-offset_left = 0.0
-offset_top = 0.0
 offset_right = 15.0
 offset_bottom = 15.0
-
 mouse_filter = 2
 texture = null
 expand_mode = 1
 
-[node name="Name" type="Label" parent="Character/Scroll/Rows/Line03/Row_MATK"]
-
+[node name="Name" type="Label" parent="Character/Scroll/Rows/Line03/Row_MATK" unique_id=1653901072]
 layout_mode = 0
 offset_left = 18.0
-offset_top = 0.0
 offset_right = 74.0
 offset_bottom = 16.0
-
-mouse_filter = 2
-text = "魔法攻击"
-theme_override_font_sizes/font_size = 10
 theme_override_colors/font_color = Color(0.86, 0.84, 0.76, 1)
+theme_override_font_sizes/font_size = 10
+text = "魔法攻击"
 vertical_alignment = 1
 clip_text = true
 
-[node name="Value" type="Label" parent="Character/Scroll/Rows/Line03/Row_MATK"]
-
+[node name="Value" type="Label" parent="Character/Scroll/Rows/Line03/Row_MATK" unique_id=1949057956]
 layout_mode = 0
 offset_left = 74.0
-offset_top = 0.0
 offset_right = 122.0
 offset_bottom = 16.0
-
-mouse_filter = 2
-text = "—"
-theme_override_font_sizes/font_size = 10
 theme_override_colors/font_color = Color(0.65, 0.9, 0.24, 1)
-vertical_alignment = 1
+theme_override_font_sizes/font_size = 10
+text = "—"
 horizontal_alignment = 2
+vertical_alignment = 1
 
-[node name="Line04" type="HBoxContainer" parent="Character/Scroll/Rows"]
-
+[node name="Line04" type="HBoxContainer" parent="Character/Scroll/Rows" unique_id=2146005929]
+custom_minimum_size = Vector2(246, 16)
 layout_mode = 2
-custom_minimum_size = Vector2(246,16)
 mouse_filter = 2
 theme_override_constants/separation = 2
 
-[node name="Row_IATK" type="Control" parent="Character/Scroll/Rows/Line04"]
-
+[node name="Row_IATK" type="Control" parent="Character/Scroll/Rows/Line04" unique_id=1893007519]
+custom_minimum_size = Vector2(246, 16)
 layout_mode = 2
-custom_minimum_size = Vector2(246,16)
-mouse_filter = 0
 
-[node name="Icon" type="TextureRect" parent="Character/Scroll/Rows/Line04/Row_IATK"]
-
+[node name="Icon" type="TextureRect" parent="Character/Scroll/Rows/Line04/Row_IATK" unique_id=1548511825]
 layout_mode = 0
-offset_left = 0.0
-offset_top = 0.0
 offset_right = 15.0
 offset_bottom = 15.0
-
 mouse_filter = 2
 texture = null
 expand_mode = 1
 
-[node name="Name" type="Label" parent="Character/Scroll/Rows/Line04/Row_IATK"]
-
+[node name="Name" type="Label" parent="Character/Scroll/Rows/Line04/Row_IATK" unique_id=1109011704]
 layout_mode = 0
 offset_left = 18.0
-offset_top = 0.0
 offset_right = 198.0
 offset_bottom = 16.0
-
-mouse_filter = 2
-text = "独立攻击力(物理/魔法)"
-theme_override_font_sizes/font_size = 10
 theme_override_colors/font_color = Color(0.86, 0.84, 0.76, 1)
+theme_override_font_sizes/font_size = 10
+text = "独立攻击力(物理/魔法)"
 vertical_alignment = 1
 clip_text = true
 
-[node name="Value" type="Label" parent="Character/Scroll/Rows/Line04/Row_IATK"]
-
+[node name="Value" type="Label" parent="Character/Scroll/Rows/Line04/Row_IATK" unique_id=1762939032]
 layout_mode = 0
 offset_left = 198.0
-offset_top = 0.0
 offset_right = 246.0
 offset_bottom = 16.0
-
-mouse_filter = 2
-text = "—"
-theme_override_font_sizes/font_size = 10
 theme_override_colors/font_color = Color(0.65, 0.9, 0.24, 1)
-vertical_alignment = 1
+theme_override_font_sizes/font_size = 10
+text = "—"
 horizontal_alignment = 2
+vertical_alignment = 1
 
-[node name="Line05" type="HBoxContainer" parent="Character/Scroll/Rows"]
-
+[node name="Line05" type="HBoxContainer" parent="Character/Scroll/Rows" unique_id=777228446]
+custom_minimum_size = Vector2(246, 16)
 layout_mode = 2
-custom_minimum_size = Vector2(246,16)
 mouse_filter = 2
 theme_override_constants/separation = 2
 
-[node name="Row_PDEF" type="Control" parent="Character/Scroll/Rows/Line05"]
-
+[node name="Row_PDEF" type="Control" parent="Character/Scroll/Rows/Line05" unique_id=380537235]
+custom_minimum_size = Vector2(122, 16)
 layout_mode = 2
-custom_minimum_size = Vector2(122,16)
-mouse_filter = 0
 
-[node name="Icon" type="TextureRect" parent="Character/Scroll/Rows/Line05/Row_PDEF"]
-
+[node name="Icon" type="TextureRect" parent="Character/Scroll/Rows/Line05/Row_PDEF" unique_id=69915600]
 layout_mode = 0
-offset_left = 0.0
-offset_top = 0.0
 offset_right = 15.0
 offset_bottom = 15.0
-
 mouse_filter = 2
 texture = null
 expand_mode = 1
 
-[node name="Name" type="Label" parent="Character/Scroll/Rows/Line05/Row_PDEF"]
-
+[node name="Name" type="Label" parent="Character/Scroll/Rows/Line05/Row_PDEF" unique_id=1075193502]
 layout_mode = 0
 offset_left = 18.0
-offset_top = 0.0
 offset_right = 74.0
 offset_bottom = 16.0
-
-mouse_filter = 2
+theme_override_colors/font_color = Color(0.86, 0.84, 0.76, 1)
+theme_override_font_sizes/font_size = 10
 text = "物理防御"
-theme_override_font_sizes/font_size = 10
-theme_override_colors/font_color = Color(0.86, 0.84, 0.76, 1)
 vertical_alignment = 1
 clip_text = true
 
-[node name="Value" type="Label" parent="Character/Scroll/Rows/Line05/Row_PDEF"]
-
+[node name="Value" type="Label" parent="Character/Scroll/Rows/Line05/Row_PDEF" unique_id=1579444441]
 layout_mode = 0
 offset_left = 74.0
-offset_top = 0.0
 offset_right = 122.0
 offset_bottom = 16.0
-
-mouse_filter = 2
-text = "—"
-theme_override_font_sizes/font_size = 10
 theme_override_colors/font_color = Color(0.65, 0.9, 0.24, 1)
-vertical_alignment = 1
+theme_override_font_sizes/font_size = 10
+text = "—"
 horizontal_alignment = 2
+vertical_alignment = 1
 
-[node name="Row_MDEF" type="Control" parent="Character/Scroll/Rows/Line05"]
-
+[node name="Row_MDEF" type="Control" parent="Character/Scroll/Rows/Line05" unique_id=1641288349]
+custom_minimum_size = Vector2(122, 16)
 layout_mode = 2
-custom_minimum_size = Vector2(122,16)
-mouse_filter = 0
 
-[node name="Icon" type="TextureRect" parent="Character/Scroll/Rows/Line05/Row_MDEF"]
-
+[node name="Icon" type="TextureRect" parent="Character/Scroll/Rows/Line05/Row_MDEF" unique_id=25894830]
 layout_mode = 0
-offset_left = 0.0
-offset_top = 0.0
 offset_right = 15.0
 offset_bottom = 15.0
-
 mouse_filter = 2
 texture = null
 expand_mode = 1
 
-[node name="Name" type="Label" parent="Character/Scroll/Rows/Line05/Row_MDEF"]
-
+[node name="Name" type="Label" parent="Character/Scroll/Rows/Line05/Row_MDEF" unique_id=869874278]
 layout_mode = 0
 offset_left = 18.0
-offset_top = 0.0
 offset_right = 74.0
 offset_bottom = 16.0
-
-mouse_filter = 2
+theme_override_colors/font_color = Color(0.86, 0.84, 0.76, 1)
+theme_override_font_sizes/font_size = 10
 text = "魔法防御"
-theme_override_font_sizes/font_size = 10
-theme_override_colors/font_color = Color(0.86, 0.84, 0.76, 1)
 vertical_alignment = 1
 clip_text = true
 
-[node name="Value" type="Label" parent="Character/Scroll/Rows/Line05/Row_MDEF"]
-
+[node name="Value" type="Label" parent="Character/Scroll/Rows/Line05/Row_MDEF" unique_id=971614676]
 layout_mode = 0
 offset_left = 74.0
-offset_top = 0.0
 offset_right = 122.0
 offset_bottom = 16.0
-
-mouse_filter = 2
-text = "—"
-theme_override_font_sizes/font_size = 10
 theme_override_colors/font_color = Color(0.65, 0.9, 0.24, 1)
-vertical_alignment = 1
+theme_override_font_sizes/font_size = 10
+text = "—"
 horizontal_alignment = 2
+vertical_alignment = 1
 
-[node name="Line06" type="HBoxContainer" parent="Character/Scroll/Rows"]
-
+[node name="Line06" type="HBoxContainer" parent="Character/Scroll/Rows" unique_id=1351784597]
+custom_minimum_size = Vector2(246, 16)
 layout_mode = 2
-custom_minimum_size = Vector2(246,16)
 mouse_filter = 2
 theme_override_constants/separation = 2
 
-[node name="Row_PCRIT" type="Control" parent="Character/Scroll/Rows/Line06"]
-
+[node name="Row_PCRIT" type="Control" parent="Character/Scroll/Rows/Line06" unique_id=215047181]
+custom_minimum_size = Vector2(122, 16)
 layout_mode = 2
-custom_minimum_size = Vector2(122,16)
-mouse_filter = 0
 
-[node name="Icon" type="TextureRect" parent="Character/Scroll/Rows/Line06/Row_PCRIT"]
-
+[node name="Icon" type="TextureRect" parent="Character/Scroll/Rows/Line06/Row_PCRIT" unique_id=1085189490]
 layout_mode = 0
-offset_left = 0.0
-offset_top = 0.0
 offset_right = 15.0
 offset_bottom = 15.0
-
 mouse_filter = 2
 texture = null
 expand_mode = 1
 
-[node name="Name" type="Label" parent="Character/Scroll/Rows/Line06/Row_PCRIT"]
-
+[node name="Name" type="Label" parent="Character/Scroll/Rows/Line06/Row_PCRIT" unique_id=760892424]
 layout_mode = 0
 offset_left = 18.0
-offset_top = 0.0
 offset_right = 74.0
 offset_bottom = 16.0
-
-mouse_filter = 2
+theme_override_colors/font_color = Color(0.86, 0.84, 0.76, 1)
+theme_override_font_sizes/font_size = 10
 text = "物理暴击"
-theme_override_font_sizes/font_size = 10
-theme_override_colors/font_color = Color(0.86, 0.84, 0.76, 1)
 vertical_alignment = 1
 clip_text = true
 
-[node name="Value" type="Label" parent="Character/Scroll/Rows/Line06/Row_PCRIT"]
-
+[node name="Value" type="Label" parent="Character/Scroll/Rows/Line06/Row_PCRIT" unique_id=1938926025]
 layout_mode = 0
 offset_left = 74.0
-offset_top = 0.0
 offset_right = 122.0
 offset_bottom = 16.0
-
-mouse_filter = 2
-text = "—"
-theme_override_font_sizes/font_size = 10
 theme_override_colors/font_color = Color(0.65, 0.9, 0.24, 1)
-vertical_alignment = 1
+theme_override_font_sizes/font_size = 10
+text = "—"
 horizontal_alignment = 2
+vertical_alignment = 1
 
-[node name="Row_MCRIT" type="Control" parent="Character/Scroll/Rows/Line06"]
-
+[node name="Row_MCRIT" type="Control" parent="Character/Scroll/Rows/Line06" unique_id=176416312]
+custom_minimum_size = Vector2(122, 16)
 layout_mode = 2
-custom_minimum_size = Vector2(122,16)
-mouse_filter = 0
 
-[node name="Icon" type="TextureRect" parent="Character/Scroll/Rows/Line06/Row_MCRIT"]
-
+[node name="Icon" type="TextureRect" parent="Character/Scroll/Rows/Line06/Row_MCRIT" unique_id=899084369]
 layout_mode = 0
-offset_left = 0.0
-offset_top = 0.0
 offset_right = 15.0
 offset_bottom = 15.0
-
 mouse_filter = 2
 texture = null
 expand_mode = 1
 
-[node name="Name" type="Label" parent="Character/Scroll/Rows/Line06/Row_MCRIT"]
-
+[node name="Name" type="Label" parent="Character/Scroll/Rows/Line06/Row_MCRIT" unique_id=824117538]
 layout_mode = 0
 offset_left = 18.0
-offset_top = 0.0
 offset_right = 74.0
 offset_bottom = 16.0
-
-mouse_filter = 2
+theme_override_colors/font_color = Color(0.86, 0.84, 0.76, 1)
+theme_override_font_sizes/font_size = 10
 text = "魔法暴击"
-theme_override_font_sizes/font_size = 10
-theme_override_colors/font_color = Color(0.86, 0.84, 0.76, 1)
 vertical_alignment = 1
 clip_text = true
 
-[node name="Value" type="Label" parent="Character/Scroll/Rows/Line06/Row_MCRIT"]
-
+[node name="Value" type="Label" parent="Character/Scroll/Rows/Line06/Row_MCRIT" unique_id=1849487732]
 layout_mode = 0
 offset_left = 74.0
-offset_top = 0.0
 offset_right = 122.0
 offset_bottom = 16.0
-
-mouse_filter = 2
-text = "—"
-theme_override_font_sizes/font_size = 10
 theme_override_colors/font_color = Color(0.65, 0.9, 0.24, 1)
-vertical_alignment = 1
+theme_override_font_sizes/font_size = 10
+text = "—"
 horizontal_alignment = 2
+vertical_alignment = 1
 
-[node name="Line07" type="HBoxContainer" parent="Character/Scroll/Rows"]
-
+[node name="Line07" type="HBoxContainer" parent="Character/Scroll/Rows" unique_id=1361237188]
+custom_minimum_size = Vector2(246, 16)
 layout_mode = 2
-custom_minimum_size = Vector2(246,16)
 mouse_filter = 2
 theme_override_constants/separation = 2
 
-[node name="Row_ASPD" type="Control" parent="Character/Scroll/Rows/Line07"]
-
+[node name="Row_ASPD" type="Control" parent="Character/Scroll/Rows/Line07" unique_id=1700956987]
+custom_minimum_size = Vector2(122, 16)
 layout_mode = 2
-custom_minimum_size = Vector2(122,16)
-mouse_filter = 0
 
-[node name="Icon" type="TextureRect" parent="Character/Scroll/Rows/Line07/Row_ASPD"]
-
+[node name="Icon" type="TextureRect" parent="Character/Scroll/Rows/Line07/Row_ASPD" unique_id=22249251]
 layout_mode = 0
-offset_left = 0.0
-offset_top = 0.0
 offset_right = 15.0
 offset_bottom = 15.0
-
 mouse_filter = 2
 texture = null
 expand_mode = 1
 
-[node name="Name" type="Label" parent="Character/Scroll/Rows/Line07/Row_ASPD"]
-
+[node name="Name" type="Label" parent="Character/Scroll/Rows/Line07/Row_ASPD" unique_id=1631519140]
 layout_mode = 0
 offset_left = 18.0
-offset_top = 0.0
 offset_right = 74.0
 offset_bottom = 16.0
-
-mouse_filter = 2
+theme_override_colors/font_color = Color(0.86, 0.84, 0.76, 1)
+theme_override_font_sizes/font_size = 10
 text = "攻击速度"
-theme_override_font_sizes/font_size = 10
-theme_override_colors/font_color = Color(0.86, 0.84, 0.76, 1)
 vertical_alignment = 1
 clip_text = true
 
-[node name="Value" type="Label" parent="Character/Scroll/Rows/Line07/Row_ASPD"]
-
+[node name="Value" type="Label" parent="Character/Scroll/Rows/Line07/Row_ASPD" unique_id=2021763593]
 layout_mode = 0
 offset_left = 74.0
-offset_top = 0.0
 offset_right = 122.0
 offset_bottom = 16.0
-
-mouse_filter = 2
-text = "—"
-theme_override_font_sizes/font_size = 10
 theme_override_colors/font_color = Color(0.65, 0.9, 0.24, 1)
-vertical_alignment = 1
+theme_override_font_sizes/font_size = 10
+text = "—"
 horizontal_alignment = 2
+vertical_alignment = 1
 
-[node name="Row_CSPD" type="Control" parent="Character/Scroll/Rows/Line07"]
-
+[node name="Row_CSPD" type="Control" parent="Character/Scroll/Rows/Line07" unique_id=762597869]
+custom_minimum_size = Vector2(122, 16)
 layout_mode = 2
-custom_minimum_size = Vector2(122,16)
-mouse_filter = 0
 
-[node name="Icon" type="TextureRect" parent="Character/Scroll/Rows/Line07/Row_CSPD"]
-
+[node name="Icon" type="TextureRect" parent="Character/Scroll/Rows/Line07/Row_CSPD" unique_id=196720645]
 layout_mode = 0
-offset_left = 0.0
-offset_top = 0.0
 offset_right = 15.0
 offset_bottom = 15.0
-
 mouse_filter = 2
 texture = null
 expand_mode = 1
 
-[node name="Name" type="Label" parent="Character/Scroll/Rows/Line07/Row_CSPD"]
-
+[node name="Name" type="Label" parent="Character/Scroll/Rows/Line07/Row_CSPD" unique_id=802721980]
 layout_mode = 0
 offset_left = 18.0
-offset_top = 0.0
 offset_right = 74.0
 offset_bottom = 16.0
-
-mouse_filter = 2
+theme_override_colors/font_color = Color(0.86, 0.84, 0.76, 1)
+theme_override_font_sizes/font_size = 10
 text = "施法速度"
-theme_override_font_sizes/font_size = 10
-theme_override_colors/font_color = Color(0.86, 0.84, 0.76, 1)
 vertical_alignment = 1
 clip_text = true
 
-[node name="Value" type="Label" parent="Character/Scroll/Rows/Line07/Row_CSPD"]
-
+[node name="Value" type="Label" parent="Character/Scroll/Rows/Line07/Row_CSPD" unique_id=939880081]
 layout_mode = 0
 offset_left = 74.0
-offset_top = 0.0
 offset_right = 122.0
 offset_bottom = 16.0
-
-mouse_filter = 2
-text = "—"
-theme_override_font_sizes/font_size = 10
 theme_override_colors/font_color = Color(0.65, 0.9, 0.24, 1)
-vertical_alignment = 1
+theme_override_font_sizes/font_size = 10
+text = "—"
 horizontal_alignment = 2
+vertical_alignment = 1
 
-[node name="Line08" type="HBoxContainer" parent="Character/Scroll/Rows"]
-
+[node name="Line08" type="HBoxContainer" parent="Character/Scroll/Rows" unique_id=2116209748]
+custom_minimum_size = Vector2(246, 16)
 layout_mode = 2
-custom_minimum_size = Vector2(246,16)
 mouse_filter = 2
 theme_override_constants/separation = 2
 
-[node name="Row_MSPD" type="Control" parent="Character/Scroll/Rows/Line08"]
-
+[node name="Row_MSPD" type="Control" parent="Character/Scroll/Rows/Line08" unique_id=1371678638]
+custom_minimum_size = Vector2(122, 16)
 layout_mode = 2
-custom_minimum_size = Vector2(122,16)
-mouse_filter = 0
 
-[node name="Icon" type="TextureRect" parent="Character/Scroll/Rows/Line08/Row_MSPD"]
-
+[node name="Icon" type="TextureRect" parent="Character/Scroll/Rows/Line08/Row_MSPD" unique_id=1085048396]
 layout_mode = 0
-offset_left = 0.0
-offset_top = 0.0
 offset_right = 15.0
 offset_bottom = 15.0
-
 mouse_filter = 2
 texture = null
 expand_mode = 1
 
-[node name="Name" type="Label" parent="Character/Scroll/Rows/Line08/Row_MSPD"]
-
+[node name="Name" type="Label" parent="Character/Scroll/Rows/Line08/Row_MSPD" unique_id=2057554118]
 layout_mode = 0
 offset_left = 18.0
-offset_top = 0.0
 offset_right = 74.0
 offset_bottom = 16.0
-
-mouse_filter = 2
+theme_override_colors/font_color = Color(0.86, 0.84, 0.76, 1)
+theme_override_font_sizes/font_size = 10
 text = "移动速度"
-theme_override_font_sizes/font_size = 10
-theme_override_colors/font_color = Color(0.86, 0.84, 0.76, 1)
 vertical_alignment = 1
 clip_text = true
 
-[node name="Value" type="Label" parent="Character/Scroll/Rows/Line08/Row_MSPD"]
-
+[node name="Value" type="Label" parent="Character/Scroll/Rows/Line08/Row_MSPD" unique_id=300809208]
 layout_mode = 0
 offset_left = 74.0
-offset_top = 0.0
 offset_right = 122.0
 offset_bottom = 16.0
-
-mouse_filter = 2
-text = "—"
-theme_override_font_sizes/font_size = 10
 theme_override_colors/font_color = Color(0.65, 0.9, 0.24, 1)
-vertical_alignment = 1
+theme_override_font_sizes/font_size = 10
+text = "—"
 horizontal_alignment = 2
+vertical_alignment = 1
 
-[node name="Row_RES" type="Control" parent="Character/Scroll/Rows/Line08"]
-
+[node name="Row_RES" type="Control" parent="Character/Scroll/Rows/Line08" unique_id=1759845320]
+custom_minimum_size = Vector2(122, 16)
 layout_mode = 2
-custom_minimum_size = Vector2(122,16)
-mouse_filter = 0
 
-[node name="Icon" type="TextureRect" parent="Character/Scroll/Rows/Line08/Row_RES"]
-
+[node name="Icon" type="TextureRect" parent="Character/Scroll/Rows/Line08/Row_RES" unique_id=1309713059]
 layout_mode = 0
-offset_left = 0.0
-offset_top = 0.0
 offset_right = 15.0
 offset_bottom = 15.0
-
 mouse_filter = 2
 texture = null
 expand_mode = 1
 
-[node name="Name" type="Label" parent="Character/Scroll/Rows/Line08/Row_RES"]
-
+[node name="Name" type="Label" parent="Character/Scroll/Rows/Line08/Row_RES" unique_id=1070611250]
 layout_mode = 0
 offset_left = 18.0
-offset_top = 0.0
 offset_right = 74.0
 offset_bottom = 16.0
-
-mouse_filter = 2
+theme_override_colors/font_color = Color(0.86, 0.84, 0.76, 1)
+theme_override_font_sizes/font_size = 10
 text = "抗魔"
-theme_override_font_sizes/font_size = 10
-theme_override_colors/font_color = Color(0.86, 0.84, 0.76, 1)
 vertical_alignment = 1
 clip_text = true
 
-[node name="Value" type="Label" parent="Character/Scroll/Rows/Line08/Row_RES"]
-
+[node name="Value" type="Label" parent="Character/Scroll/Rows/Line08/Row_RES" unique_id=2067241666]
 layout_mode = 0
 offset_left = 74.0
-offset_top = 0.0
 offset_right = 122.0
 offset_bottom = 16.0
-
-mouse_filter = 2
-text = "—"
-theme_override_font_sizes/font_size = 10
 theme_override_colors/font_color = Color(0.65, 0.9, 0.24, 1)
-vertical_alignment = 1
+theme_override_font_sizes/font_size = 10
+text = "—"
 horizontal_alignment = 2
+vertical_alignment = 1
 
-[node name="Line09" type="HBoxContainer" parent="Character/Scroll/Rows"]
-
+[node name="Line09" type="HBoxContainer" parent="Character/Scroll/Rows" unique_id=1061144285]
+custom_minimum_size = Vector2(246, 16)
 layout_mode = 2
-custom_minimum_size = Vector2(246,16)
 mouse_filter = 2
 theme_override_constants/separation = 2
 
-[node name="Row_HIT" type="Control" parent="Character/Scroll/Rows/Line09"]
-
+[node name="Row_HIT" type="Control" parent="Character/Scroll/Rows/Line09" unique_id=57042380]
+custom_minimum_size = Vector2(122, 16)
 layout_mode = 2
-custom_minimum_size = Vector2(122,16)
-mouse_filter = 0
 
-[node name="Icon" type="TextureRect" parent="Character/Scroll/Rows/Line09/Row_HIT"]
-
+[node name="Icon" type="TextureRect" parent="Character/Scroll/Rows/Line09/Row_HIT" unique_id=322381818]
 layout_mode = 0
-offset_left = 0.0
-offset_top = 0.0
 offset_right = 15.0
 offset_bottom = 15.0
-
 mouse_filter = 2
 texture = null
 expand_mode = 1
 
-[node name="Name" type="Label" parent="Character/Scroll/Rows/Line09/Row_HIT"]
-
+[node name="Name" type="Label" parent="Character/Scroll/Rows/Line09/Row_HIT" unique_id=1555728500]
 layout_mode = 0
 offset_left = 18.0
-offset_top = 0.0
 offset_right = 74.0
 offset_bottom = 16.0
-
-mouse_filter = 2
+theme_override_colors/font_color = Color(0.86, 0.84, 0.76, 1)
+theme_override_font_sizes/font_size = 10
 text = "命中率"
-theme_override_font_sizes/font_size = 10
-theme_override_colors/font_color = Color(0.86, 0.84, 0.76, 1)
 vertical_alignment = 1
 clip_text = true
 
-[node name="Value" type="Label" parent="Character/Scroll/Rows/Line09/Row_HIT"]
-
+[node name="Value" type="Label" parent="Character/Scroll/Rows/Line09/Row_HIT" unique_id=1741267620]
 layout_mode = 0
 offset_left = 74.0
-offset_top = 0.0
 offset_right = 122.0
 offset_bottom = 16.0
-
-mouse_filter = 2
-text = "—"
-theme_override_font_sizes/font_size = 10
 theme_override_colors/font_color = Color(0.65, 0.9, 0.24, 1)
-vertical_alignment = 1
+theme_override_font_sizes/font_size = 10
+text = "—"
 horizontal_alignment = 2
+vertical_alignment = 1
 
-[node name="Row_EVA" type="Control" parent="Character/Scroll/Rows/Line09"]
-
+[node name="Row_EVA" type="Control" parent="Character/Scroll/Rows/Line09" unique_id=83293973]
+custom_minimum_size = Vector2(122, 16)
 layout_mode = 2
-custom_minimum_size = Vector2(122,16)
-mouse_filter = 0
 
-[node name="Icon" type="TextureRect" parent="Character/Scroll/Rows/Line09/Row_EVA"]
-
+[node name="Icon" type="TextureRect" parent="Character/Scroll/Rows/Line09/Row_EVA" unique_id=1471842806]
 layout_mode = 0
-offset_left = 0.0
-offset_top = 0.0
 offset_right = 15.0
 offset_bottom = 15.0
-
 mouse_filter = 2
 texture = null
 expand_mode = 1
 
-[node name="Name" type="Label" parent="Character/Scroll/Rows/Line09/Row_EVA"]
-
+[node name="Name" type="Label" parent="Character/Scroll/Rows/Line09/Row_EVA" unique_id=266360117]
 layout_mode = 0
 offset_left = 18.0
-offset_top = 0.0
 offset_right = 74.0
 offset_bottom = 16.0
-
-mouse_filter = 2
+theme_override_colors/font_color = Color(0.86, 0.84, 0.76, 1)
+theme_override_font_sizes/font_size = 10
 text = "回避率"
-theme_override_font_sizes/font_size = 10
-theme_override_colors/font_color = Color(0.86, 0.84, 0.76, 1)
 vertical_alignment = 1
 clip_text = true
 
-[node name="Value" type="Label" parent="Character/Scroll/Rows/Line09/Row_EVA"]
-
+[node name="Value" type="Label" parent="Character/Scroll/Rows/Line09/Row_EVA" unique_id=1541834527]
 layout_mode = 0
 offset_left = 74.0
-offset_top = 0.0
 offset_right = 122.0
 offset_bottom = 16.0
-
-mouse_filter = 2
-text = "—"
-theme_override_font_sizes/font_size = 10
 theme_override_colors/font_color = Color(0.65, 0.9, 0.24, 1)
-vertical_alignment = 1
+theme_override_font_sizes/font_size = 10
+text = "—"
 horizontal_alignment = 2
+vertical_alignment = 1
 
-[node name="Line10" type="HBoxContainer" parent="Character/Scroll/Rows"]
-
+[node name="Line10" type="HBoxContainer" parent="Character/Scroll/Rows" unique_id=796629524]
+custom_minimum_size = Vector2(246, 16)
 layout_mode = 2
-custom_minimum_size = Vector2(246,16)
 mouse_filter = 2
 theme_override_constants/separation = 2
 
-[node name="Row_HPRE" type="Control" parent="Character/Scroll/Rows/Line10"]
-
+[node name="Row_HPRE" type="Control" parent="Character/Scroll/Rows/Line10" unique_id=1655850935]
+custom_minimum_size = Vector2(122, 16)
 layout_mode = 2
-custom_minimum_size = Vector2(122,16)
-mouse_filter = 0
 
-[node name="Icon" type="TextureRect" parent="Character/Scroll/Rows/Line10/Row_HPRE"]
-
+[node name="Icon" type="TextureRect" parent="Character/Scroll/Rows/Line10/Row_HPRE" unique_id=1755872657]
 layout_mode = 0
-offset_left = 0.0
-offset_top = 0.0
 offset_right = 15.0
 offset_bottom = 15.0
-
 mouse_filter = 2
 texture = null
 expand_mode = 1
 
-[node name="Name" type="Label" parent="Character/Scroll/Rows/Line10/Row_HPRE"]
-
+[node name="Name" type="Label" parent="Character/Scroll/Rows/Line10/Row_HPRE" unique_id=1710395340]
 layout_mode = 0
 offset_left = 18.0
-offset_top = 0.0
 offset_right = 74.0
 offset_bottom = 16.0
-
-mouse_filter = 2
+theme_override_colors/font_color = Color(0.86, 0.84, 0.76, 1)
+theme_override_font_sizes/font_size = 10
 text = "HP恢复量"
-theme_override_font_sizes/font_size = 10
-theme_override_colors/font_color = Color(0.86, 0.84, 0.76, 1)
 vertical_alignment = 1
 clip_text = true
 
-[node name="Value" type="Label" parent="Character/Scroll/Rows/Line10/Row_HPRE"]
-
+[node name="Value" type="Label" parent="Character/Scroll/Rows/Line10/Row_HPRE" unique_id=1364185502]
 layout_mode = 0
 offset_left = 74.0
-offset_top = 0.0
 offset_right = 122.0
 offset_bottom = 16.0
-
-mouse_filter = 2
-text = "—"
-theme_override_font_sizes/font_size = 10
 theme_override_colors/font_color = Color(0.65, 0.9, 0.24, 1)
-vertical_alignment = 1
+theme_override_font_sizes/font_size = 10
+text = "—"
 horizontal_alignment = 2
+vertical_alignment = 1
 
-[node name="Row_MPRE" type="Control" parent="Character/Scroll/Rows/Line10"]
-
+[node name="Row_MPRE" type="Control" parent="Character/Scroll/Rows/Line10" unique_id=1090755468]
+custom_minimum_size = Vector2(122, 16)
 layout_mode = 2
-custom_minimum_size = Vector2(122,16)
-mouse_filter = 0
 
-[node name="Icon" type="TextureRect" parent="Character/Scroll/Rows/Line10/Row_MPRE"]
-
+[node name="Icon" type="TextureRect" parent="Character/Scroll/Rows/Line10/Row_MPRE" unique_id=1781482796]
 layout_mode = 0
-offset_left = 0.0
-offset_top = 0.0
 offset_right = 15.0
 offset_bottom = 15.0
-
 mouse_filter = 2
 texture = null
 expand_mode = 1
 
-[node name="Name" type="Label" parent="Character/Scroll/Rows/Line10/Row_MPRE"]
-
+[node name="Name" type="Label" parent="Character/Scroll/Rows/Line10/Row_MPRE" unique_id=1907106084]
 layout_mode = 0
 offset_left = 18.0
-offset_top = 0.0
 offset_right = 74.0
 offset_bottom = 16.0
-
-mouse_filter = 2
+theme_override_colors/font_color = Color(0.86, 0.84, 0.76, 1)
+theme_override_font_sizes/font_size = 10
 text = "MP恢复量"
-theme_override_font_sizes/font_size = 10
-theme_override_colors/font_color = Color(0.86, 0.84, 0.76, 1)
 vertical_alignment = 1
 clip_text = true
 
-[node name="Value" type="Label" parent="Character/Scroll/Rows/Line10/Row_MPRE"]
-
+[node name="Value" type="Label" parent="Character/Scroll/Rows/Line10/Row_MPRE" unique_id=526077728]
 layout_mode = 0
 offset_left = 74.0
-offset_top = 0.0
 offset_right = 122.0
 offset_bottom = 16.0
-
-mouse_filter = 2
-text = "—"
-theme_override_font_sizes/font_size = 10
 theme_override_colors/font_color = Color(0.65, 0.9, 0.24, 1)
-vertical_alignment = 1
+theme_override_font_sizes/font_size = 10
+text = "—"
 horizontal_alignment = 2
+vertical_alignment = 1
 
-[node name="Line11" type="HBoxContainer" parent="Character/Scroll/Rows"]
-
+[node name="Line11" type="HBoxContainer" parent="Character/Scroll/Rows" unique_id=921160195]
+custom_minimum_size = Vector2(246, 16)
 layout_mode = 2
-custom_minimum_size = Vector2(246,16)
 mouse_filter = 2
 theme_override_constants/separation = 2
 
-[node name="Row_STUN" type="Control" parent="Character/Scroll/Rows/Line11"]
-
+[node name="Row_STUN" type="Control" parent="Character/Scroll/Rows/Line11" unique_id=1786770605]
+custom_minimum_size = Vector2(122, 16)
 layout_mode = 2
-custom_minimum_size = Vector2(122,16)
-mouse_filter = 0
 
-[node name="Icon" type="TextureRect" parent="Character/Scroll/Rows/Line11/Row_STUN"]
-
+[node name="Icon" type="TextureRect" parent="Character/Scroll/Rows/Line11/Row_STUN" unique_id=1093226212]
 layout_mode = 0
-offset_left = 0.0
-offset_top = 0.0
 offset_right = 15.0
 offset_bottom = 15.0
-
 mouse_filter = 2
 texture = null
 expand_mode = 1
 
-[node name="Name" type="Label" parent="Character/Scroll/Rows/Line11/Row_STUN"]
-
+[node name="Name" type="Label" parent="Character/Scroll/Rows/Line11/Row_STUN" unique_id=1511586612]
 layout_mode = 0
 offset_left = 18.0
-offset_top = 0.0
 offset_right = 74.0
 offset_bottom = 16.0
-
-mouse_filter = 2
+theme_override_colors/font_color = Color(0.86, 0.84, 0.76, 1)
+theme_override_font_sizes/font_size = 10
 text = "僵直度"
-theme_override_font_sizes/font_size = 10
-theme_override_colors/font_color = Color(0.86, 0.84, 0.76, 1)
 vertical_alignment = 1
 clip_text = true
 
-[node name="Value" type="Label" parent="Character/Scroll/Rows/Line11/Row_STUN"]
-
+[node name="Value" type="Label" parent="Character/Scroll/Rows/Line11/Row_STUN" unique_id=86303020]
 layout_mode = 0
 offset_left = 74.0
-offset_top = 0.0
 offset_right = 122.0
 offset_bottom = 16.0
-
-mouse_filter = 2
-text = "—"
-theme_override_font_sizes/font_size = 10
 theme_override_colors/font_color = Color(0.65, 0.9, 0.24, 1)
-vertical_alignment = 1
+theme_override_font_sizes/font_size = 10
+text = "—"
 horizontal_alignment = 2
+vertical_alignment = 1
 
-[node name="Row_RECO" type="Control" parent="Character/Scroll/Rows/Line11"]
-
+[node name="Row_RECO" type="Control" parent="Character/Scroll/Rows/Line11" unique_id=223760667]
+custom_minimum_size = Vector2(122, 16)
 layout_mode = 2
-custom_minimum_size = Vector2(122,16)
-mouse_filter = 0
 
-[node name="Icon" type="TextureRect" parent="Character/Scroll/Rows/Line11/Row_RECO"]
-
+[node name="Icon" type="TextureRect" parent="Character/Scroll/Rows/Line11/Row_RECO" unique_id=351606990]
 layout_mode = 0
-offset_left = 0.0
-offset_top = 0.0
 offset_right = 15.0
 offset_bottom = 15.0
-
 mouse_filter = 2
 texture = null
 expand_mode = 1
 
-[node name="Name" type="Label" parent="Character/Scroll/Rows/Line11/Row_RECO"]
-
+[node name="Name" type="Label" parent="Character/Scroll/Rows/Line11/Row_RECO" unique_id=311272950]
 layout_mode = 0
 offset_left = 18.0
-offset_top = 0.0
 offset_right = 74.0
 offset_bottom = 16.0
-
-mouse_filter = 2
+theme_override_colors/font_color = Color(0.86, 0.84, 0.76, 1)
+theme_override_font_sizes/font_size = 10
 text = "硬直"
-theme_override_font_sizes/font_size = 10
-theme_override_colors/font_color = Color(0.86, 0.84, 0.76, 1)
 vertical_alignment = 1
 clip_text = true
 
-[node name="Value" type="Label" parent="Character/Scroll/Rows/Line11/Row_RECO"]
-
+[node name="Value" type="Label" parent="Character/Scroll/Rows/Line11/Row_RECO" unique_id=1375714026]
 layout_mode = 0
 offset_left = 74.0
-offset_top = 0.0
 offset_right = 122.0
 offset_bottom = 16.0
-
-mouse_filter = 2
-text = "—"
-theme_override_font_sizes/font_size = 10
 theme_override_colors/font_color = Color(0.65, 0.9, 0.24, 1)
-vertical_alignment = 1
+theme_override_font_sizes/font_size = 10
+text = "—"
 horizontal_alignment = 2
+vertical_alignment = 1
 
-[node name="Line12" type="HBoxContainer" parent="Character/Scroll/Rows"]
-
+[node name="Line12" type="HBoxContainer" parent="Character/Scroll/Rows" unique_id=1969839690]
+custom_minimum_size = Vector2(246, 16)
 layout_mode = 2
-custom_minimum_size = Vector2(246,16)
 mouse_filter = 2
 theme_override_constants/separation = 2
 
-[node name="Row_FIRE" type="Control" parent="Character/Scroll/Rows/Line12"]
-
+[node name="Row_FIRE" type="Control" parent="Character/Scroll/Rows/Line12" unique_id=197329359]
+custom_minimum_size = Vector2(122, 16)
 layout_mode = 2
-custom_minimum_size = Vector2(122,16)
-mouse_filter = 0
 
-[node name="Icon" type="TextureRect" parent="Character/Scroll/Rows/Line12/Row_FIRE"]
-
+[node name="Icon" type="TextureRect" parent="Character/Scroll/Rows/Line12/Row_FIRE" unique_id=384892322]
 layout_mode = 0
-offset_left = 0.0
-offset_top = 0.0
 offset_right = 15.0
 offset_bottom = 15.0
-
 mouse_filter = 2
 texture = null
 expand_mode = 1
 
-[node name="Name" type="Label" parent="Character/Scroll/Rows/Line12/Row_FIRE"]
-
+[node name="Name" type="Label" parent="Character/Scroll/Rows/Line12/Row_FIRE" unique_id=1556001184]
 layout_mode = 0
 offset_left = 18.0
-offset_top = 0.0
 offset_right = 74.0
 offset_bottom = 16.0
-
-mouse_filter = 2
+theme_override_colors/font_color = Color(0.86, 0.84, 0.76, 1)
+theme_override_font_sizes/font_size = 10
 text = "火属性强化"
-theme_override_font_sizes/font_size = 10
-theme_override_colors/font_color = Color(0.86, 0.84, 0.76, 1)
 vertical_alignment = 1
 clip_text = true
 
-[node name="Value" type="Label" parent="Character/Scroll/Rows/Line12/Row_FIRE"]
-
+[node name="Value" type="Label" parent="Character/Scroll/Rows/Line12/Row_FIRE" unique_id=547867921]
 layout_mode = 0
 offset_left = 74.0
-offset_top = 0.0
 offset_right = 122.0
 offset_bottom = 16.0
-
-mouse_filter = 2
-text = "—"
-theme_override_font_sizes/font_size = 10
 theme_override_colors/font_color = Color(0.65, 0.9, 0.24, 1)
-vertical_alignment = 1
+theme_override_font_sizes/font_size = 10
+text = "—"
 horizontal_alignment = 2
+vertical_alignment = 1
 
-[node name="Row_FIRER" type="Control" parent="Character/Scroll/Rows/Line12"]
-
+[node name="Row_FIRER" type="Control" parent="Character/Scroll/Rows/Line12" unique_id=899465891]
+custom_minimum_size = Vector2(122, 16)
 layout_mode = 2
-custom_minimum_size = Vector2(122,16)
-mouse_filter = 0
 
-[node name="Icon" type="TextureRect" parent="Character/Scroll/Rows/Line12/Row_FIRER"]
-
+[node name="Icon" type="TextureRect" parent="Character/Scroll/Rows/Line12/Row_FIRER" unique_id=1290875090]
 layout_mode = 0
-offset_left = 0.0
-offset_top = 0.0
 offset_right = 15.0
 offset_bottom = 15.0
-
 mouse_filter = 2
 texture = null
 expand_mode = 1
 
-[node name="Name" type="Label" parent="Character/Scroll/Rows/Line12/Row_FIRER"]
-
+[node name="Name" type="Label" parent="Character/Scroll/Rows/Line12/Row_FIRER" unique_id=284753002]
 layout_mode = 0
 offset_left = 18.0
-offset_top = 0.0
 offset_right = 74.0
 offset_bottom = 16.0
-
-mouse_filter = 2
+theme_override_colors/font_color = Color(0.86, 0.84, 0.76, 1)
+theme_override_font_sizes/font_size = 10
 text = "火属性抗性"
-theme_override_font_sizes/font_size = 10
-theme_override_colors/font_color = Color(0.86, 0.84, 0.76, 1)
 vertical_alignment = 1
 clip_text = true
 
-[node name="Value" type="Label" parent="Character/Scroll/Rows/Line12/Row_FIRER"]
-
+[node name="Value" type="Label" parent="Character/Scroll/Rows/Line12/Row_FIRER" unique_id=2056398423]
 layout_mode = 0
 offset_left = 74.0
-offset_top = 0.0
 offset_right = 122.0
 offset_bottom = 16.0
-
-mouse_filter = 2
-text = "—"
-theme_override_font_sizes/font_size = 10
 theme_override_colors/font_color = Color(0.65, 0.9, 0.24, 1)
-vertical_alignment = 1
+theme_override_font_sizes/font_size = 10
+text = "—"
 horizontal_alignment = 2
+vertical_alignment = 1
 
-[node name="Line13" type="HBoxContainer" parent="Character/Scroll/Rows"]
-
+[node name="Line13" type="HBoxContainer" parent="Character/Scroll/Rows" unique_id=876755627]
+custom_minimum_size = Vector2(246, 16)
 layout_mode = 2
-custom_minimum_size = Vector2(246,16)
 mouse_filter = 2
 theme_override_constants/separation = 2
 
-[node name="Row_ICE" type="Control" parent="Character/Scroll/Rows/Line13"]
-
+[node name="Row_ICE" type="Control" parent="Character/Scroll/Rows/Line13" unique_id=551275877]
+custom_minimum_size = Vector2(122, 16)
 layout_mode = 2
-custom_minimum_size = Vector2(122,16)
-mouse_filter = 0
 
-[node name="Icon" type="TextureRect" parent="Character/Scroll/Rows/Line13/Row_ICE"]
-
+[node name="Icon" type="TextureRect" parent="Character/Scroll/Rows/Line13/Row_ICE" unique_id=264729697]
 layout_mode = 0
-offset_left = 0.0
-offset_top = 0.0
 offset_right = 15.0
 offset_bottom = 15.0
-
 mouse_filter = 2
 texture = null
 expand_mode = 1
 
-[node name="Name" type="Label" parent="Character/Scroll/Rows/Line13/Row_ICE"]
-
+[node name="Name" type="Label" parent="Character/Scroll/Rows/Line13/Row_ICE" unique_id=1282234608]
 layout_mode = 0
 offset_left = 18.0
-offset_top = 0.0
 offset_right = 74.0
 offset_bottom = 16.0
-
-mouse_filter = 2
+theme_override_colors/font_color = Color(0.86, 0.84, 0.76, 1)
+theme_override_font_sizes/font_size = 10
 text = "冰属性强化"
-theme_override_font_sizes/font_size = 10
-theme_override_colors/font_color = Color(0.86, 0.84, 0.76, 1)
 vertical_alignment = 1
 clip_text = true
 
-[node name="Value" type="Label" parent="Character/Scroll/Rows/Line13/Row_ICE"]
-
+[node name="Value" type="Label" parent="Character/Scroll/Rows/Line13/Row_ICE" unique_id=1874629621]
 layout_mode = 0
 offset_left = 74.0
-offset_top = 0.0
 offset_right = 122.0
 offset_bottom = 16.0
-
-mouse_filter = 2
-text = "—"
-theme_override_font_sizes/font_size = 10
 theme_override_colors/font_color = Color(0.65, 0.9, 0.24, 1)
-vertical_alignment = 1
+theme_override_font_sizes/font_size = 10
+text = "—"
 horizontal_alignment = 2
+vertical_alignment = 1
 
-[node name="Row_ICER" type="Control" parent="Character/Scroll/Rows/Line13"]
-
+[node name="Row_ICER" type="Control" parent="Character/Scroll/Rows/Line13" unique_id=684828307]
+custom_minimum_size = Vector2(122, 16)
 layout_mode = 2
-custom_minimum_size = Vector2(122,16)
-mouse_filter = 0
 
-[node name="Icon" type="TextureRect" parent="Character/Scroll/Rows/Line13/Row_ICER"]
-
+[node name="Icon" type="TextureRect" parent="Character/Scroll/Rows/Line13/Row_ICER" unique_id=2073746583]
 layout_mode = 0
-offset_left = 0.0
-offset_top = 0.0
 offset_right = 15.0
 offset_bottom = 15.0
-
 mouse_filter = 2
 texture = null
 expand_mode = 1
 
-[node name="Name" type="Label" parent="Character/Scroll/Rows/Line13/Row_ICER"]
-
+[node name="Name" type="Label" parent="Character/Scroll/Rows/Line13/Row_ICER" unique_id=1326194287]
 layout_mode = 0
 offset_left = 18.0
-offset_top = 0.0
 offset_right = 74.0
 offset_bottom = 16.0
-
-mouse_filter = 2
+theme_override_colors/font_color = Color(0.86, 0.84, 0.76, 1)
+theme_override_font_sizes/font_size = 10
 text = "冰属性抗性"
-theme_override_font_sizes/font_size = 10
-theme_override_colors/font_color = Color(0.86, 0.84, 0.76, 1)
 vertical_alignment = 1
 clip_text = true
 
-[node name="Value" type="Label" parent="Character/Scroll/Rows/Line13/Row_ICER"]
-
+[node name="Value" type="Label" parent="Character/Scroll/Rows/Line13/Row_ICER" unique_id=39541132]
 layout_mode = 0
 offset_left = 74.0
-offset_top = 0.0
 offset_right = 122.0
 offset_bottom = 16.0
-
-mouse_filter = 2
-text = "—"
-theme_override_font_sizes/font_size = 10
 theme_override_colors/font_color = Color(0.65, 0.9, 0.24, 1)
-vertical_alignment = 1
+theme_override_font_sizes/font_size = 10
+text = "—"
 horizontal_alignment = 2
+vertical_alignment = 1
 
-[node name="Line14" type="HBoxContainer" parent="Character/Scroll/Rows"]
-
+[node name="Line14" type="HBoxContainer" parent="Character/Scroll/Rows" unique_id=1499528012]
+custom_minimum_size = Vector2(246, 16)
 layout_mode = 2
-custom_minimum_size = Vector2(246,16)
 mouse_filter = 2
 theme_override_constants/separation = 2
 
-[node name="Row_LIGHT" type="Control" parent="Character/Scroll/Rows/Line14"]
-
+[node name="Row_LIGHT" type="Control" parent="Character/Scroll/Rows/Line14" unique_id=17465961]
+custom_minimum_size = Vector2(122, 16)
 layout_mode = 2
-custom_minimum_size = Vector2(122,16)
-mouse_filter = 0
 
-[node name="Icon" type="TextureRect" parent="Character/Scroll/Rows/Line14/Row_LIGHT"]
-
+[node name="Icon" type="TextureRect" parent="Character/Scroll/Rows/Line14/Row_LIGHT" unique_id=362052222]
 layout_mode = 0
-offset_left = 0.0
-offset_top = 0.0
 offset_right = 15.0
 offset_bottom = 15.0
-
 mouse_filter = 2
 texture = null
 expand_mode = 1
 
-[node name="Name" type="Label" parent="Character/Scroll/Rows/Line14/Row_LIGHT"]
-
+[node name="Name" type="Label" parent="Character/Scroll/Rows/Line14/Row_LIGHT" unique_id=1895115009]
 layout_mode = 0
 offset_left = 18.0
-offset_top = 0.0
 offset_right = 74.0
 offset_bottom = 16.0
-
-mouse_filter = 2
+theme_override_colors/font_color = Color(0.86, 0.84, 0.76, 1)
+theme_override_font_sizes/font_size = 10
 text = "光属性强化"
-theme_override_font_sizes/font_size = 10
-theme_override_colors/font_color = Color(0.86, 0.84, 0.76, 1)
 vertical_alignment = 1
 clip_text = true
 
-[node name="Value" type="Label" parent="Character/Scroll/Rows/Line14/Row_LIGHT"]
-
+[node name="Value" type="Label" parent="Character/Scroll/Rows/Line14/Row_LIGHT" unique_id=719731850]
 layout_mode = 0
 offset_left = 74.0
-offset_top = 0.0
 offset_right = 122.0
 offset_bottom = 16.0
-
-mouse_filter = 2
-text = "—"
-theme_override_font_sizes/font_size = 10
 theme_override_colors/font_color = Color(0.65, 0.9, 0.24, 1)
-vertical_alignment = 1
+theme_override_font_sizes/font_size = 10
+text = "—"
 horizontal_alignment = 2
+vertical_alignment = 1
 
-[node name="Row_LIGHTR" type="Control" parent="Character/Scroll/Rows/Line14"]
-
+[node name="Row_LIGHTR" type="Control" parent="Character/Scroll/Rows/Line14" unique_id=1514335638]
+custom_minimum_size = Vector2(122, 16)
 layout_mode = 2
-custom_minimum_size = Vector2(122,16)
-mouse_filter = 0
 
-[node name="Icon" type="TextureRect" parent="Character/Scroll/Rows/Line14/Row_LIGHTR"]
-
+[node name="Icon" type="TextureRect" parent="Character/Scroll/Rows/Line14/Row_LIGHTR" unique_id=1697996800]
 layout_mode = 0
-offset_left = 0.0
-offset_top = 0.0
 offset_right = 15.0
 offset_bottom = 15.0
-
 mouse_filter = 2
 texture = null
 expand_mode = 1
 
-[node name="Name" type="Label" parent="Character/Scroll/Rows/Line14/Row_LIGHTR"]
-
+[node name="Name" type="Label" parent="Character/Scroll/Rows/Line14/Row_LIGHTR" unique_id=1816382085]
 layout_mode = 0
 offset_left = 18.0
-offset_top = 0.0
 offset_right = 74.0
 offset_bottom = 16.0
-
-mouse_filter = 2
-text = "光属性抗性"
-theme_override_font_sizes/font_size = 10
 theme_override_colors/font_color = Color(0.86, 0.84, 0.76, 1)
+theme_override_font_sizes/font_size = 10
+text = "光属性抗性"
 vertical_alignment = 1
 clip_text = true
 
-[node name="Value" type="Label" parent="Character/Scroll/Rows/Line14/Row_LIGHTR"]
-
+[node name="Value" type="Label" parent="Character/Scroll/Rows/Line14/Row_LIGHTR" unique_id=2096972252]
 layout_mode = 0
 offset_left = 74.0
-offset_top = 0.0
 offset_right = 122.0
 offset_bottom = 16.0
-
-mouse_filter = 2
-text = "—"
-theme_override_font_sizes/font_size = 10
 theme_override_colors/font_color = Color(0.65, 0.9, 0.24, 1)
-vertical_alignment = 1
+theme_override_font_sizes/font_size = 10
+text = "—"
 horizontal_alignment = 2
+vertical_alignment = 1
 
-[node name="Line15" type="HBoxContainer" parent="Character/Scroll/Rows"]
-
+[node name="Line15" type="HBoxContainer" parent="Character/Scroll/Rows" unique_id=1086587073]
+custom_minimum_size = Vector2(246, 16)
 layout_mode = 2
-custom_minimum_size = Vector2(246,16)
 mouse_filter = 2
 theme_override_constants/separation = 2
 
-[node name="Row_DARK" type="Control" parent="Character/Scroll/Rows/Line15"]
-
+[node name="Row_DARK" type="Control" parent="Character/Scroll/Rows/Line15" unique_id=1185710759]
+custom_minimum_size = Vector2(122, 16)
 layout_mode = 2
-custom_minimum_size = Vector2(122,16)
-mouse_filter = 0
 
-[node name="Icon" type="TextureRect" parent="Character/Scroll/Rows/Line15/Row_DARK"]
-
+[node name="Icon" type="TextureRect" parent="Character/Scroll/Rows/Line15/Row_DARK" unique_id=289291535]
 layout_mode = 0
-offset_left = 0.0
-offset_top = 0.0
 offset_right = 15.0
 offset_bottom = 15.0
-
 mouse_filter = 2
 texture = null
 expand_mode = 1
 
-[node name="Name" type="Label" parent="Character/Scroll/Rows/Line15/Row_DARK"]
-
+[node name="Name" type="Label" parent="Character/Scroll/Rows/Line15/Row_DARK" unique_id=104479493]
 layout_mode = 0
 offset_left = 18.0
-offset_top = 0.0
 offset_right = 74.0
 offset_bottom = 16.0
-
-mouse_filter = 2
+theme_override_colors/font_color = Color(0.86, 0.84, 0.76, 1)
+theme_override_font_sizes/font_size = 10
 text = "暗属性强化"
-theme_override_font_sizes/font_size = 10
-theme_override_colors/font_color = Color(0.86, 0.84, 0.76, 1)
 vertical_alignment = 1
 clip_text = true
 
-[node name="Value" type="Label" parent="Character/Scroll/Rows/Line15/Row_DARK"]
-
+[node name="Value" type="Label" parent="Character/Scroll/Rows/Line15/Row_DARK" unique_id=1245424895]
 layout_mode = 0
 offset_left = 74.0
-offset_top = 0.0
 offset_right = 122.0
 offset_bottom = 16.0
-
-mouse_filter = 2
-text = "—"
-theme_override_font_sizes/font_size = 10
 theme_override_colors/font_color = Color(0.65, 0.9, 0.24, 1)
-vertical_alignment = 1
+theme_override_font_sizes/font_size = 10
+text = "—"
 horizontal_alignment = 2
+vertical_alignment = 1
 
-[node name="Row_DARKR" type="Control" parent="Character/Scroll/Rows/Line15"]
-
+[node name="Row_DARKR" type="Control" parent="Character/Scroll/Rows/Line15" unique_id=249422053]
+custom_minimum_size = Vector2(122, 16)
 layout_mode = 2
-custom_minimum_size = Vector2(122,16)
-mouse_filter = 0
 
-[node name="Icon" type="TextureRect" parent="Character/Scroll/Rows/Line15/Row_DARKR"]
-
+[node name="Icon" type="TextureRect" parent="Character/Scroll/Rows/Line15/Row_DARKR" unique_id=1298356861]
 layout_mode = 0
-offset_left = 0.0
-offset_top = 0.0
 offset_right = 15.0
 offset_bottom = 15.0
-
 mouse_filter = 2
 texture = null
 expand_mode = 1
 
-[node name="Name" type="Label" parent="Character/Scroll/Rows/Line15/Row_DARKR"]
-
+[node name="Name" type="Label" parent="Character/Scroll/Rows/Line15/Row_DARKR" unique_id=826141022]
 layout_mode = 0
 offset_left = 18.0
-offset_top = 0.0
 offset_right = 74.0
 offset_bottom = 16.0
-
-mouse_filter = 2
-text = "暗属性抗性"
-theme_override_font_sizes/font_size = 10
 theme_override_colors/font_color = Color(0.86, 0.84, 0.76, 1)
+theme_override_font_sizes/font_size = 10
+text = "暗属性抗性"
 vertical_alignment = 1
 clip_text = true
 
-[node name="Value" type="Label" parent="Character/Scroll/Rows/Line15/Row_DARKR"]
-
+[node name="Value" type="Label" parent="Character/Scroll/Rows/Line15/Row_DARKR" unique_id=2100817764]
 layout_mode = 0
 offset_left = 74.0
-offset_top = 0.0
 offset_right = 122.0
 offset_bottom = 16.0
-
-mouse_filter = 2
-text = "—"
-theme_override_font_sizes/font_size = 10
 theme_override_colors/font_color = Color(0.65, 0.9, 0.24, 1)
-vertical_alignment = 1
+theme_override_font_sizes/font_size = 10
+text = "—"
 horizontal_alignment = 2
+vertical_alignment = 1
 
-[node name="Profession" type="Label" parent="Character"]
-
+[node name="Profession" type="Label" parent="Character" unique_id=2073743506]
 layout_mode = 0
 offset_left = 5.0
 offset_top = 270.0
 offset_right = 257.0
 offset_bottom = 289.0
-
-mouse_filter = 2
-text = "副职业    —"
-theme_override_font_sizes/font_size = 12
 theme_override_colors/font_color = Color(0.86, 0.84, 0.76, 1)
+theme_override_font_sizes/font_size = 12
+text = "副职业    —"
 vertical_alignment = 1
 
-
-[node name="Duel" type="Label" parent="Character"]
-
+[node name="Duel" type="Label" parent="Character" unique_id=327287298]
 layout_mode = 0
 offset_left = 5.0
 offset_top = 291.0
 offset_right = 257.0
 offset_bottom = 310.0
-
-mouse_filter = 2
-text = "决斗      —"
-theme_override_font_sizes/font_size = 12
 theme_override_colors/font_color = Color(0.86, 0.84, 0.76, 1)
+theme_override_font_sizes/font_size = 12
+text = "决斗      —"
 vertical_alignment = 1
 
-
-[node name="Record" type="Label" parent="Character"]
-
+[node name="Record" type="Label" parent="Character" unique_id=1679619646]
 layout_mode = 0
 offset_left = 130.0
 offset_top = 291.0
 offset_right = 256.0
 offset_bottom = 310.0
-
-mouse_filter = 2
-text = "—胜  —败"
-theme_override_font_sizes/font_size = 10
 theme_override_colors/font_color = Color(0.86, 0.84, 0.76, 1)
-vertical_alignment = 1
+theme_override_font_sizes/font_size = 10
+text = "—胜  —败"
 horizontal_alignment = 2
+vertical_alignment = 1
 
-[node name="Preview" type="Control" parent="FashionPet"]
+[node name="FashionPet" type="Control" parent="." unique_id=536280948]
+visible = false
+anchors_preset = 0
+offset_left = 4.0
+offset_top = 52.0
+offset_right = 270.0
+offset_bottom = 376.0
+mouse_filter = 2
 
+[node name="Background" type="TextureRect" parent="FashionPet" unique_id=863887821]
 layout_mode = 0
+offset_right = 266.0
+offset_bottom = 297.0
+mouse_filter = 2
+texture = null
+expand_mode = 1
+
+[node name="Preview" type="Control" parent="FashionPet" unique_id=1592520524]
+clip_contents = true
+anchors_preset = 0
 offset_left = 6.0
 offset_top = 5.0
 offset_right = 148.0
 offset_bottom = 132.0
-
 mouse_filter = 2
-clip_contents = true
 script = ExtResource("preview")
 
-[node name="Slots" type="Control" parent="FashionPet"]
-
-layout_mode = 0
-offset_left = 0.0
-offset_top = 0.0
+[node name="Slots" type="Control" parent="FashionPet" unique_id=1971027909]
+anchors_preset = 0
 offset_right = 266.0
 offset_bottom = 156.0
-
 mouse_filter = 2
 
-
-[node name="hair" type="Control" parent="FashionPet/Slots"]
-
-layout_mode = 0
+[node name="hair" type="Control" parent="FashionPet/Slots" unique_id=1335063914]
+anchors_preset = 0
 offset_left = 158.0
 offset_top = 26.0
 offset_right = 190.0
 offset_bottom = 58.0
 
-mouse_filter = 2
-mouse_filter = 0
-
-[node name="Icon" type="TextureRect" parent="FashionPet/Slots/hair"]
-
+[node name="Icon" type="TextureRect" parent="FashionPet/Slots/hair" unique_id=874237699]
 layout_mode = 0
 offset_left = 2.0
 offset_top = 2.0
 offset_right = 30.0
 offset_bottom = 30.0
-
 mouse_filter = 2
 expand_mode = 1
 stretch_mode = 5
 
-[node name="cap" type="Control" parent="FashionPet/Slots"]
-
-layout_mode = 0
+[node name="cap" type="Control" parent="FashionPet/Slots" unique_id=319932089]
+anchors_preset = 0
 offset_left = 192.0
 offset_top = 26.0
 offset_right = 224.0
 offset_bottom = 58.0
 
-mouse_filter = 2
-mouse_filter = 0
-
-[node name="Icon" type="TextureRect" parent="FashionPet/Slots/cap"]
-
+[node name="Icon" type="TextureRect" parent="FashionPet/Slots/cap" unique_id=365658696]
 layout_mode = 0
 offset_left = 2.0
 offset_top = 2.0
 offset_right = 30.0
 offset_bottom = 30.0
-
 mouse_filter = 2
 expand_mode = 1
 stretch_mode = 5
 
-[node name="face" type="Control" parent="FashionPet/Slots"]
-
-layout_mode = 0
+[node name="face" type="Control" parent="FashionPet/Slots" unique_id=498813998]
+anchors_preset = 0
 offset_left = 226.0
 offset_top = 26.0
 offset_right = 258.0
 offset_bottom = 58.0
 
-mouse_filter = 2
-mouse_filter = 0
-
-[node name="Icon" type="TextureRect" parent="FashionPet/Slots/face"]
-
+[node name="Icon" type="TextureRect" parent="FashionPet/Slots/face" unique_id=1493174664]
 layout_mode = 0
 offset_left = 2.0
 offset_top = 2.0
 offset_right = 30.0
 offset_bottom = 30.0
-
 mouse_filter = 2
 expand_mode = 1
 stretch_mode = 5
 
-[node name="neck" type="Control" parent="FashionPet/Slots"]
-
-layout_mode = 0
+[node name="neck" type="Control" parent="FashionPet/Slots" unique_id=1633001190]
+anchors_preset = 0
 offset_left = 158.0
 offset_top = 60.0
 offset_right = 190.0
 offset_bottom = 92.0
 
-mouse_filter = 2
-mouse_filter = 0
-
-[node name="Icon" type="TextureRect" parent="FashionPet/Slots/neck"]
-
+[node name="Icon" type="TextureRect" parent="FashionPet/Slots/neck" unique_id=1098206731]
 layout_mode = 0
 offset_left = 2.0
 offset_top = 2.0
 offset_right = 30.0
 offset_bottom = 30.0
-
 mouse_filter = 2
 expand_mode = 1
 stretch_mode = 5
 
-[node name="coat" type="Control" parent="FashionPet/Slots"]
-
-layout_mode = 0
+[node name="coat" type="Control" parent="FashionPet/Slots" unique_id=1795894349]
+anchors_preset = 0
 offset_left = 192.0
 offset_top = 60.0
 offset_right = 224.0
 offset_bottom = 92.0
 
-mouse_filter = 2
-mouse_filter = 0
-
-[node name="Icon" type="TextureRect" parent="FashionPet/Slots/coat"]
-
+[node name="Icon" type="TextureRect" parent="FashionPet/Slots/coat" unique_id=482308879]
 layout_mode = 0
 offset_left = 2.0
 offset_top = 2.0
 offset_right = 30.0
 offset_bottom = 30.0
-
 mouse_filter = 2
 expand_mode = 1
 stretch_mode = 5
 
-[node name="skin" type="Control" parent="FashionPet/Slots"]
-
-layout_mode = 0
+[node name="skin" type="Control" parent="FashionPet/Slots" unique_id=1858883100]
+anchors_preset = 0
 offset_left = 226.0
 offset_top = 60.0
 offset_right = 258.0
 offset_bottom = 92.0
 
-mouse_filter = 2
-mouse_filter = 0
-
-[node name="Icon" type="TextureRect" parent="FashionPet/Slots/skin"]
-
+[node name="Icon" type="TextureRect" parent="FashionPet/Slots/skin" unique_id=1375767408]
 layout_mode = 0
 offset_left = 2.0
 offset_top = 2.0
 offset_right = 30.0
 offset_bottom = 30.0
-
 mouse_filter = 2
 expand_mode = 1
 stretch_mode = 5
 
-[node name="belt" type="Control" parent="FashionPet/Slots"]
-
-layout_mode = 0
+[node name="belt" type="Control" parent="FashionPet/Slots" unique_id=1105214811]
+anchors_preset = 0
 offset_left = 158.0
 offset_top = 94.0
 offset_right = 190.0
 offset_bottom = 126.0
 
-mouse_filter = 2
-mouse_filter = 0
-
-[node name="Icon" type="TextureRect" parent="FashionPet/Slots/belt"]
-
+[node name="Icon" type="TextureRect" parent="FashionPet/Slots/belt" unique_id=1086720441]
 layout_mode = 0
 offset_left = 2.0
 offset_top = 2.0
 offset_right = 30.0
 offset_bottom = 30.0
-
 mouse_filter = 2
 expand_mode = 1
 stretch_mode = 5
 
-[node name="pants" type="Control" parent="FashionPet/Slots"]
-
-layout_mode = 0
+[node name="pants" type="Control" parent="FashionPet/Slots" unique_id=962003122]
+anchors_preset = 0
 offset_left = 192.0
 offset_top = 94.0
 offset_right = 224.0
 offset_bottom = 126.0
 
-mouse_filter = 2
-mouse_filter = 0
-
-[node name="Icon" type="TextureRect" parent="FashionPet/Slots/pants"]
-
+[node name="Icon" type="TextureRect" parent="FashionPet/Slots/pants" unique_id=236863099]
 layout_mode = 0
 offset_left = 2.0
 offset_top = 2.0
 offset_right = 30.0
 offset_bottom = 30.0
-
 mouse_filter = 2
 expand_mode = 1
 stretch_mode = 5
 
-[node name="shoes" type="Control" parent="FashionPet/Slots"]
-
-layout_mode = 0
+[node name="shoes" type="Control" parent="FashionPet/Slots" unique_id=1777017011]
+anchors_preset = 0
 offset_left = 226.0
 offset_top = 94.0
 offset_right = 258.0
 offset_bottom = 126.0
 
-mouse_filter = 2
-mouse_filter = 0
-
-[node name="Icon" type="TextureRect" parent="FashionPet/Slots/shoes"]
-
+[node name="Icon" type="TextureRect" parent="FashionPet/Slots/shoes" unique_id=603819570]
 layout_mode = 0
 offset_left = 2.0
 offset_top = 2.0
 offset_right = 30.0
 offset_bottom = 30.0
-
 mouse_filter = 2
 expand_mode = 1
 stretch_mode = 5
 
-[node name="PetStatus" type="Label" parent="FashionPet"]
-
+[node name="PetStatus" type="Label" parent="FashionPet" unique_id=96232165]
 layout_mode = 0
 offset_left = 45.0
 offset_top = 218.0
 offset_right = 199.0
 offset_bottom = 238.0
-
-mouse_filter = 2
-text = "未装备宠物"
-theme_override_font_sizes/font_size = 11
 theme_override_colors/font_color = Color(0.6, 0.58, 0.51, 1)
-vertical_alignment = 1
+theme_override_font_sizes/font_size = 11
+text = "未装备宠物"
 horizontal_alignment = 1
+vertical_alignment = 1
 
-[node name="Job" type="Label" parent="Proficiency"]
+[node name="Proficiency" type="Control" parent="." unique_id=1340072083]
+visible = false
+anchors_preset = 0
+offset_left = 4.0
+offset_top = 52.0
+offset_right = 270.0
+offset_bottom = 376.0
+mouse_filter = 2
 
+[node name="Background" type="TextureRect" parent="Proficiency" unique_id=1961619870]
+layout_mode = 0
+offset_right = 266.0
+offset_bottom = 297.0
+mouse_filter = 2
+texture = null
+expand_mode = 1
+
+[node name="Job" type="Label" parent="Proficiency" unique_id=1844248218]
 layout_mode = 0
 offset_left = 18.0
 offset_top = 22.0
 offset_right = 248.0
 offset_bottom = 46.0
-
-mouse_filter = 2
-text = ""
-theme_override_font_sizes/font_size = 14
 theme_override_colors/font_color = Color(0.86, 0.84, 0.76, 1)
-vertical_alignment = 1
+theme_override_font_sizes/font_size = 14
 horizontal_alignment = 1
+vertical_alignment = 1
 
-[node name="Status" type="Label" parent="Proficiency"]
-
+[node name="Status" type="Label" parent="Proficiency" unique_id=1602980770]
 layout_mode = 0
 offset_left = 18.0
 offset_top = 65.0
 offset_right = 248.0
 offset_bottom = 89.0
-
-mouse_filter = 2
-text = "熟练度尚未开放"
-theme_override_font_sizes/font_size = 12
 theme_override_colors/font_color = Color(0.6, 0.58, 0.51, 1)
-vertical_alignment = 1
+theme_override_font_sizes/font_size = 12
+text = "熟练度尚未开放"
 horizontal_alignment = 1
+vertical_alignment = 1

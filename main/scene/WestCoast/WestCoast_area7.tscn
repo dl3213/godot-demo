@@ -1,6 +1,6 @@
-[gd_scene format=3]
+[gd_scene format=3 uid="uid://crtr32ghehabk"]
 
-[ext_resource type="Script" path="res://main/scene/WestCoast/WestCoast.gd" id="1_wc"]
+[ext_resource type="Script" uid="uid://dejmmmyk16pky" path="res://main/scene/WestCoast/WestCoast.gd" id="1_wc"]
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_l0s8j"]
 size = Vector2(23, 127)
 
@@ -190,10 +190,10 @@ offset_left = -20.0
 offset_top = -26.0
 offset_right = 120.0
 offset_bottom = -3.0
-theme_override_font_sizes/font_size = 14
 theme_override_colors/font_color = Color(1, 0.92, 0.6, 1)
 theme_override_colors/font_outline_color = Color(0, 0, 0, 0.9)
 theme_override_constants/outline_size = 5
+theme_override_font_sizes/font_size = 14
 text = "占卜师希莫娜"
 horizontal_alignment = 1
 
@@ -214,10 +214,10 @@ offset_left = -11.0
 offset_top = -26.0
 offset_right = 129.0
 offset_bottom = -3.0
-theme_override_font_sizes/font_size = 14
 theme_override_colors/font_color = Color(1, 0.92, 0.6, 1)
 theme_override_colors/font_outline_color = Color(0, 0, 0, 0.9)
 theme_override_constants/outline_size = 5
+theme_override_font_sizes/font_size = 14
 text = "沉默之克雷娅"
 horizontal_alignment = 1
 

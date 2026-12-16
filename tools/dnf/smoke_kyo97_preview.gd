@@ -1,131 +1,136 @@
 extends SceneTree
-## KOF97 Kyo 预览数据门禁：加载 .tmp/kof97/out 的 atlas + JSON，验证三套动画的
-## 帧数 / 矩形 / 时长 / 锚点 / 循环规则，并模拟推进。
-## 数据由 .tmp/kof97_export.py 生成；缺失时打印 SKIP 并以 0 退出（不阻塞干净 clone 的门禁）。
-## 判据：KYO97 PREVIEW DONE fail=0。
+## 兼容原命令名。全量验证九人归档及真实场景交互，缺少本机素材时明确失败。
 
-const DATA_PATH := "res://.tmp/kof97/out/kyo97.json"
-const ATLAS_PATH := "res://.tmp/kof97/out/kyo97_atlas.png"
-
+const Assets := preload("res://main/player/Kof97/Kof97Assets.gd")
+const Playback := preload("res://main/player/Kof97/Kof97Animation.gd")
+const Preview := preload("res://main/player/Kof97/Kof97Preview.gd")
+const SCENE := preload("res://main/player/Kof97/Kof97Preview.tscn")
 var fails: int = 0
 
+
 func _initialize() -> void:
-	call_deferred("run")
+	call_deferred("_run")
 
-func check(value: bool, message: String) -> void:
-	if not value:
+
+func check(ok: bool, message: String) -> void:
+	if not ok:
 		fails += 1
-		print("FAIL ", message)
+		if fails <= 20:
+			print("FAIL ", message)
 
-func load_json() -> Variant:
-	var text: String = FileAccess.get_file_as_string(DATA_PATH)
-	if text.is_empty():
-		return null
-	return JSON.parse_string(text)
 
-func step_animation(anim: Dictionary, state: Dictionary, dt_ms: float) -> void:
-	var frames: Array = anim.get("frames", [])
-	if frames.is_empty():
-		return
-	state.elapsed_ms += dt_ms
-	while state.elapsed_ms >= float(frames[state.index].duration_ms):
-		state.elapsed_ms -= float(frames[state.index].duration_ms)
-		state.index += 1
-		if state.index >= frames.size():
-			if bool(anim.get("loop", false)):
-				state.index = 0
-			else:
-				state.index = frames.size() - 1
-				state.done = true
-				state.elapsed_ms = 0.0
-				break
+func _test_clock() -> void:
+	var clock := Playback.new()
+	var visited: Array[int] = []
+	clock.entered.connect(func(i: int, audible: bool) -> void:
+		if audible:
+			visited.append(i))
+	clock.start([{"duration_ms": 30}, {"duration_ms": 40}, {"duration_ms": 20}], true)
+	clock.advance(0.125)
+	check(visited == [0, 1, 2, 0, 1] and is_equal_approx(clock.elapsed_ms, 5.0), "循环跨帧不漏事件")
+	clock.seek(1)
+	clock.advance(1.0)
+	check(not clock.playing and visited.size() == 5, "手动定位暂停且不重放声音")
+	clock.looping = false
+	clock.speed = 0.5
+	clock.toggle()
+	clock.advance(0.120)
+	check(clock.index == 2 and clock.ended and not clock.playing, "半速播放停在末帧")
+	clock.toggle()
+	check(clock.index == 0 and clock.playing and not clock.ended, "末帧重新启动")
 
-func run() -> void:
-	if not FileAccess.file_exists(DATA_PATH) or not FileAccess.file_exists(ATLAS_PATH):
-		print("KYO97 PREVIEW SKIP (run .tmp/kof97_export.py first)")
-		quit(0)
-		return
-	var doc: Variant = load_json()
-	check(doc is Dictionary, "JSON 可解析")
-	if not (doc is Dictionary):
-		print("KYO97 PREVIEW DONE fail=", fails)
-		quit(1)
-		return
-	var data: Dictionary = doc
-	check(str(data.get("character", "")) == "Kyo Kusanagi", "角色名 = Kyo Kusanagi")
-	check(str(data.get("atlas", "")) == "kyo97_atlas.png", "atlas 文件名")
-	var atlas_size: Array = data.get("atlas_size", [])
-	check(atlas_size.size() == 2 and int(atlas_size[0]) > 0 and int(atlas_size[1]) > 0,
-		"atlas 尺寸有效")
-	var image: Image = Image.load_from_file(ProjectSettings.globalize_path(ATLAS_PATH))
-	check(image != null, "atlas PNG 可加载")
-	if image == null:
-		print("KYO97 PREVIEW DONE fail=", fails)
-		quit(1)
-		return
-	var texture: ImageTexture = ImageTexture.create_from_image(image)
-	check(texture != null, "atlas 纹理可创建")
 
-	var expected := {"idle": 16, "walk": 6, "attack": 2}
-	var animations: Dictionary = data.get("animations", {})
-	check(animations.size() == 3, "三套动画")
-	for name: String in expected.keys():
-		var anim: Dictionary = animations.get(name, {})
-		check(not anim.is_empty(), "%s 存在" % name)
-		var frames: Array = anim.get("frames", [])
-		check(frames.size() == int(expected[name]), "%s 帧数 = %d（实际 %d）" % [name, expected[name], frames.size()])
-		check(bool(anim.get("loop", false)) == (name != "attack"),
-			"%s 循环规则" % name)
-		for i in frames.size():
-			var frame: Dictionary = frames[i]
-			var rect_data: Array = frame.get("rect", [])
-			check(rect_data.size() == 4, "%s[%d] rect 四元组" % [name, i])
-			if rect_data.size() != 4:
+func _test_archive() -> void:
+	var data := Assets.new()
+	var total := 0
+	var frame_count := 0
+	var spawn_count := 0
+	var sound_count := 0
+	var loaded := 0
+	check(not data.sounds.is_empty(), "声音索引")
+	for id: int in Assets.NAMES:
+		if not data.select_set(id):
+			check(false, data.error)
+			continue
+		loaded += 1
+		check(data.ids.has(0) and data.ids.has(385), "角色 %02d 缺少基础动作或 385" % id)
+		for number: int in data.ids:
+			var texture := data.sheet(number)
+			var label := "%02d / %03d" % [id, number]
+			if not texture:
+				check(false, data.error)
 				continue
-			var rect := Rect2(float(rect_data[0]), float(rect_data[1]),
-				float(rect_data[2]), float(rect_data[3]))
-			check(rect.position.x >= 0 and rect.position.y >= 0
-				and rect.end.x <= image.get_width() and rect.end.y <= image.get_height(),
-				"%s[%d] rect 在 atlas 内" % [name, i])
-			check(float(frame.get("duration_ms", 0.0)) > 0.0, "%s[%d] 时长 >0" % [name, i])
-			var offset: Array = frame.get("offset", [])
-			check(offset.size() == 2, "%s[%d] offset 二元组" % [name, i])
-			var atlas := AtlasTexture.new()
-			atlas.atlas = texture
-			atlas.region = rect
-			check(atlas.get_size() == Vector2(rect.size.x, rect.size.y),
-				"%s[%d] AtlasTexture 区域尺寸" % [name, i])
+			total += 1
+			var act: Dictionary = data.acts[str(number)]
+			var duration := 0
+			var n := 0
+			var objects := 0
+			for f: Dictionary in act.frame_list:
+				check(int(f.index) == n, label + " 帧号连续")
+				n += 1
+				duration += int(f.duration_ms)
+				for cmd: Dictionary in f.commands:
+					if cmd.kind == "spawn":
+						objects += 1
+						check(data.describe_object(int(cmd.object)) != "未映射", label + " 对象有记录")
+				for sound: Dictionary in data.frame_sounds(f):
+					if sound.path.is_empty():
+						check(id == 29 and number in [206, 214] and int(sound.id) == 497, label + " 未知空命令")
+					else:
+						check(ResourceLoader.exists(sound.path, "AudioStream"), label + " 声音资源")
+						sound_count += 1
+			check(objects == act.spawns.size(), label + " 对象数量")
+			check(duration == int(act.duration_ms), label + " 动作总时长")
+			frame_count += n
+			spawn_count += objects
+	print("KOF97 sets=%d acts=%d frames=%d objects=%d sound_events=%d" % [
+		loaded, total, frame_count, spawn_count, sound_count])
+	check(loaded == 9 and total == 3920 and frame_count == 16773 and spawn_count == 836, "九人归档完整")
 
-	var idle: Dictionary = animations.get("idle", {})
-	var idle_frames: Array = idle.get("frames", [])
-	if not idle_frames.is_empty():
-		var state := {"index": 0, "elapsed_ms": 0.0, "done": false}
-		var total: float = 0.0
-		for frame: Dictionary in idle_frames:
-			total += float(frame.duration_ms)
-		step_animation(idle, state, total + 10.0)
-		check(not bool(state.done) and int(state.index) < idle_frames.size(),
-			"idle 循环回到帧内")
-	var attack: Dictionary = animations.get("attack", {})
-	if not attack.get("frames", []).is_empty():
-		var state2 := {"index": 0, "elapsed_ms": 0.0, "done": false}
-		var total2: float = 0.0
-		for frame: Dictionary in attack.frames:
-			total2 += float(frame.duration_ms)
-		step_animation(attack, state2, total2 + 10.0)
-		check(bool(state2.done), "attack 播完停止")
-		check(int(state2.index) == attack.frames.size() - 1, "attack 停在最后一帧")
 
-	var sprite := Sprite2D.new()
-	sprite.texture = texture
-	sprite.region_enabled = true
-	if not idle_frames.is_empty():
-		var rect_data: Array = idle_frames[0].rect
-		sprite.region_rect = Rect2(float(rect_data[0]), float(rect_data[1]),
-			float(rect_data[2]), float(rect_data[3]))
-	check(sprite.texture == texture and sprite.region_enabled, "Sprite2D 可挂 atlas")
-	root.add_child(sprite)
-	sprite.queue_free()
+func _test_scene() -> void:
+	var global := root.get_node("Global")
+	var saved := str(global.get("current_character_id"))
+	var view := SCENE.instantiate() as Preview
+	root.add_child(view)
+	view.set_process(false)
+	check(view.character.item_count == 9 and view.body.texture != null, "九人预览入口")
+	view._seek(0)
+	view._jump_to_event(0)
+	check(view.boxes.visible and view.boxes.items.size() == 2, "待机两条原始盒")
+	view._step(1)
+	check(view.boxes.items.is_empty(), "没有写入的帧不继承调试盒")
+	view.get_node("%Flip").button_pressed = true
+	check(view.origin.scale.x < 0.0 and view.boxes.get_parent() == view.body.get_parent(), "盒与精灵一起镜像")
+	view._choose_set(view.character.get_item_index(12))
+	view._filter("111")
+	view._submit("111")
+	check(int(view.act.act) == 111 and view._sound_frames[14].size() == 2, "定位雅典娜 111 同帧双音")
+	view._seek(13)
+	view._toggle()
+	view.clock.advance(float(view.clock.frames[13].duration_ms) / 1000.0 + 0.001)
+	check(view.clock.index == 14 and view.audio.playing, "推进至声音帧并启动试听")
+	view.get_node("%Sound").button_pressed = false
+	check(not view.audio.playing, "静音停止播放")
+	view._filter("385")
+	view._submit("385")
+	check(view.act.spawns.size() == 15 and view.events.item_count >= 15, "385 保留同帧重复对象")
+	view._filter("不存在")
+	view._change_action(1)
+	check(view.rows.is_empty() and int(view.act.act) == 385, "空搜索结果保留当前动作")
+	view.free()
+	check(str(global.get("current_character_id")) == saved, "不修改游戏角色")
 
-	print("KYO97 PREVIEW DONE fail=", fails)
+
+func _run() -> void:
+	_test_clock()
+	_test_archive()
+	if fails == 0:
+		await process_frame
+		_test_scene()
+		# 全量读取会拉长首帧，游戏计时器可能当帧超时。等播放器停止后给混音线程真实时间。
+		await process_frame
+		OS.delay_msec(120)
+		await process_frame
+	print("KOF97 PREVIEW DONE fail=", fails)
 	quit(0 if fails == 0 else 1)

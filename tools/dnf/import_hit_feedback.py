@@ -136,6 +136,9 @@ def read_attack_feedback(archive, path):
                 continue
             if value == '[hit info]':
                 values = [v for _, v in ts[i+1:i+5]]
+                # 轮回剑收尾等原 ATK 用两个空字符串表示未指定顿帧。沿用缺省值，保留材质与血效。
+                if values[2:] == ["", ""] and [kind for kind, _ in ts[i+3:i+5]] == [7, 7]:
+                    values[2:] = [-1, -1.0]
                 # 瞬斩初击等 ATK 的整毫秒数以浮点 1.0 保存，不截断非整数值。
                 if len(values) == 4 and isinstance(values[2], float) and values[2].is_integer():
                     values[2] = int(values[2])

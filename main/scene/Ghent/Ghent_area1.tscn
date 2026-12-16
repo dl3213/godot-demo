@@ -1,6 +1,6 @@
-[gd_scene format=3]
+[gd_scene format=3 uid="uid://c3w0on6lhm51x"]
 
-[ext_resource type="Script" path="res://main/scene/Ghent/Ghent.gd" id="1_town"]
+[ext_resource type="Script" uid="uid://bupnseywxjqin" path="res://main/scene/Ghent/Ghent.gd" id="1_town"]
 [sub_resource type="CanvasItemMaterial" id="CanvasItemMaterial_wwj3e"]
 blend_mode = 1
 
@@ -898,10 +898,10 @@ offset_left = -92.5
 offset_top = -117.0
 offset_right = 87.5
 offset_bottom = -94.0
-theme_override_font_sizes/font_size = 14
 theme_override_colors/font_color = Color(1, 0.92, 0.6, 1)
 theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
 theme_override_constants/outline_size = 5
+theme_override_font_sizes/font_size = 14
 text = "泽丁·施奈德"
 horizontal_alignment = 1
 
@@ -997,10 +997,10 @@ offset_left = -102.5
 offset_top = -141.0
 offset_right = 77.5
 offset_bottom = -118.0
-theme_override_font_sizes/font_size = 14
 theme_override_colors/font_color = Color(1, 0.92, 0.6, 1)
 theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
 theme_override_constants/outline_size = 5
+theme_override_font_sizes/font_size = 14
 text = "梅尔文·里克特"
 horizontal_alignment = 1
 

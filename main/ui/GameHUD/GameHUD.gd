@@ -178,6 +178,10 @@ func _refresh_values() -> void:
 func _set_value(label: Label, value: float, max_value: float) -> void:
 	if label == null:
 		return
+	# 资源球宽 56px。按上限位数固定字号，受击和回复时不跳变。
+	var size := 9 if max_value >= 10000.0 else (10 if max_value >= 1000.0 else 12)
+	if label.get_theme_font_size("font_size") != size:
+		label.add_theme_font_size_override("font_size", size)
 	# 城镇展示角色尚无战斗属性，不把空值显示为耗尽的资源池。
 	label.text = "%d/%d" % [roundi(value), roundi(max_value)] if max_value > 0.0 else "—"
 

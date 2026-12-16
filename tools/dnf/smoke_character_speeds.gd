@@ -168,8 +168,9 @@ func run() -> void:
 		var progress_start: float = clock.frame_progress
 		var observed: float = 0.0
 		for i in 4:
-			await process_frame
+			# process_frame 在动画更新前发出，当前 delta 对应下一次信号前推进的进度。
 			observed += clock.get_process_delta_time()
+			await process_frame
 		var frame_seconds: float = clock.sprite_frames.get_frame_duration(animation, longest) / clock.sprite_frames.get_animation_speed(animation)
 		# 女鬼首段1.8与女枪draw1.1分别有源控制，不能再用裸攻速替代当前动作实际速率。
 		var expected_progress: float = observed * clock.speed_scale / frame_seconds

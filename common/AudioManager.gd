@@ -168,9 +168,22 @@ func play_scoped_sfx(stream: AudioStream, volume_db: float = 0.0, pan: float = 0
 
 
 func stop_scoped_sfx(serial: int) -> void:
+	_stop_scoped(&"sfx", serial)
+
+
+## 角色喊声可以被自身的下一句中断，独立于 NPC 对话。
+func play_scoped_voice(stream: AudioStream, volume_db: float = 0.0, pan: float = 0.0) -> int:
+	return _play_voice(&"voice", stream, volume_db, pan, true) if stream else -1
+
+
+func stop_scoped_voice(serial: int) -> void:
+	_stop_scoped(&"voice", serial)
+
+
+func _stop_scoped(channel: StringName, serial: int) -> void:
 	if serial < 0:
 		return
-	for slot: Dictionary in _poly_pan_slots.get(&"sfx", []):
+	for slot: Dictionary in _poly_pan_slots.get(channel, []):
 		if slot.id == serial:
 			slot.player.stop()
 			return

@@ -87,6 +87,9 @@ func run() -> void:
 				await RenderingServer.frame_post_draw
 				root.get_texture().get_image().save_png("res://.tmp/npc_dialogue/menu_%s.png" % spec[1])
 			# 真正点服务菜单的对话按钮，验证CanvasLayer/_input不吞掉GUI事件。
+			# 菜单显示后容器会延迟排版，headless 也要等按钮位置稳定。
+			await process_frame
+			await process_frame
 			var talk_click := InputEventMouseButton.new()
 			talk_click.button_index = MOUSE_BUTTON_LEFT
 			talk_click.position = ui.get_node("Menu/Options/Talk").get_global_rect().get_center()
@@ -102,7 +105,8 @@ func run() -> void:
 			if int(entry.illustration.frame) >= 0:
 				check(ui.get_node("Panel/Portrait").texture != null, "native dialogue illustration resolves via exact NPC index")
 			if spec[1] == 2:
-				check(entry.illustration.frame == 1 and ui.get_node("Panel/Portrait").texture.get_size() == Vector2(213,229), "Seria uses native half-body illustration, not 64x130 avatar")
+				var portrait := ui.get_node("Panel/Portrait").texture as Texture2D
+				check(entry.illustration.frame == 1 and portrait != null and portrait.get_size() == Vector2(213,229), "Seria uses native half-body illustration, not 64x130 avatar")
 				check(ui.get_node("Panel/Portrait").position.y < 0, "illustration extends above translucent panel")
 				check(entry.dialogs[0].text.contains("賽麗亞") and entry.dialogs[0].display_text.contains("赛丽亚"), "source traditional retained with explicit simplified display")
 				check(not ui.get_node("Panel/TextScroll/Text").text.contains("賽麗亞"), "visible dialogue uses simplified text")
@@ -218,9 +222,14 @@ func run() -> void:
 		if int(slot.id) == npc_voice_id:
 			check(not slot.player.playing and slot.player.stream == null, "NPC stop releases its stream")
 	heard.clear()
-	for node: Node in root.get_node("AudioManager").find_children("*", "AudioStreamPlayer", true, false):
-		(node as AudioStreamPlayer).stop()
-		(node as AudioStreamPlayer).stream = null
-	await create_timer(0.1).timeout
+	audio_manager.stop_playlist()
+	for node: Node in audio_manager.find_children("*", "", true, false):
+		if node is AudioStreamPlayer or node is AudioStreamPlayer2D:
+			node.stop()
+			node.stream = null
+	await process_frame
+	# 固定帧率下也让音频线程释放最后一批真实流。
+	OS.delay_msec(150)
+	await process_frame
 	print("NPC INTERACTIONS DONE fail=",fails," streams=",checked)
 	call_deferred("quit",fails)

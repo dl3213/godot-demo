@@ -1,6 +1,6 @@
-[gd_scene format=3]
+[gd_scene format=3 uid="uid://t2xaxmnh57tb"]
 
-[ext_resource type="Script" path="res://main/scene/HendonMyre/HendonMyre.gd" id="1"]
+[ext_resource type="Script" uid="uid://c6kj458mpf8fh" path="res://main/scene/HendonMyre/HendonMyre.gd" id="1"]
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_7i5dd"]
 size = Vector2(157, 31)
 
@@ -90,10 +90,10 @@ offset_left = -33.0
 offset_top = -26.0
 offset_right = 107.0
 offset_bottom = -3.0
-theme_override_font_sizes/font_size = 14
 theme_override_colors/font_color = Color(1, 0.92, 0.6, 1)
 theme_override_colors/font_outline_color = Color(0, 0, 0, 0.9)
 theme_override_constants/outline_size = 5
+theme_override_font_sizes/font_size = 14
 text = "洛巴赫"
 horizontal_alignment = 1
 
@@ -115,10 +115,10 @@ offset_left = -41.5
 offset_top = -26.0
 offset_right = 98.5
 offset_bottom = -3.0
-theme_override_font_sizes/font_size = 14
 theme_override_colors/font_color = Color(1, 0.92, 0.6, 1)
 theme_override_colors/font_outline_color = Color(0, 0, 0, 0.9)
 theme_override_constants/outline_size = 5
+theme_override_font_sizes/font_size = 14
 text = "斯卡迪"
 horizontal_alignment = 1
 

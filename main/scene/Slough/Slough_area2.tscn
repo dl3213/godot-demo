@@ -1,6 +1,6 @@
-[gd_scene format=3]
+[gd_scene format=3 uid="uid://co2ubm85rvxcm"]
 
-[ext_resource type="Script" path="res://main/scene/Slough/Slough.gd" id="1_town"]
+[ext_resource type="Script" uid="uid://i06kq4qddese" path="res://main/scene/Slough/Slough.gd" id="1_town"]
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_w3vyg"]
 size = Vector2(35, 149)
 

@@ -1,6 +1,6 @@
-[gd_scene format=3]
+[gd_scene format=3 uid="uid://bv6oogdaaurbh"]
 
-[ext_resource type="Script" path="res://main/scene/Alfhlyra/Alfhlyra.gd" id="1_town"]
+[ext_resource type="Script" uid="uid://55dxk7f01pu6" path="res://main/scene/Alfhlyra/Alfhlyra.gd" id="1_town"]
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_vrqi2"]
 size = Vector2(22, 258)
 
@@ -362,10 +362,10 @@ offset_left = -96.5
 offset_top = -133.0
 offset_right = 83.5
 offset_bottom = -110.0
-theme_override_font_sizes/font_size = 14
 theme_override_colors/font_color = Color(1, 0.92, 0.6, 1)
 theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
 theme_override_constants/outline_size = 5
+theme_override_font_sizes/font_size = 14
 text = "金罐"
 horizontal_alignment = 1
 
@@ -387,10 +387,10 @@ offset_left = -94.5
 offset_top = -169.0
 offset_right = 85.5
 offset_bottom = -146.0
-theme_override_font_sizes/font_size = 14
 theme_override_colors/font_color = Color(1, 0.92, 0.6, 1)
 theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
 theme_override_constants/outline_size = 5
+theme_override_font_sizes/font_size = 14
 text = "克伦特"
 horizontal_alignment = 1
 
@@ -413,10 +413,10 @@ offset_left = -90.0
 offset_top = -205.0
 offset_right = 90.0
 offset_bottom = -182.0
-theme_override_font_sizes/font_size = 14
 theme_override_colors/font_color = Color(1, 0.92, 0.6, 1)
 theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
 theme_override_constants/outline_size = 5
+theme_override_font_sizes/font_size = 14
 text = "博肯"
 horizontal_alignment = 1
 
@@ -439,10 +439,10 @@ offset_left = -89.0
 offset_top = -178.0
 offset_right = 91.0
 offset_bottom = -155.0
-theme_override_font_sizes/font_size = 14
 theme_override_colors/font_color = Color(1, 0.92, 0.6, 1)
 theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
 theme_override_constants/outline_size = 5
+theme_override_font_sizes/font_size = 14
 text = "布莱斯"
 horizontal_alignment = 1
 
@@ -465,10 +465,10 @@ offset_left = -69.0
 offset_top = -179.0
 offset_right = 111.0
 offset_bottom = -156.0
-theme_override_font_sizes/font_size = 14
 theme_override_colors/font_color = Color(1, 0.92, 0.6, 1)
 theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
 theme_override_constants/outline_size = 5
+theme_override_font_sizes/font_size = 14
 text = "加尔"
 horizontal_alignment = 1
 

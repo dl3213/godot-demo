@@ -1,6 +1,6 @@
-[gd_scene format=3]
+[gd_scene format=3 uid="uid://d3lg073gseijj"]
 
-[ext_resource type="Script" path="res://main/scene/Alfhlyra/Alfhlyra.gd" id="1_town"]
+[ext_resource type="Script" uid="uid://55dxk7f01pu6" path="res://main/scene/Alfhlyra/Alfhlyra.gd" id="1_town"]
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_a0mmv"]
 size = Vector2(23, 126)
 

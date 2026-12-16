@@ -1,0 +1,312 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://main/scene/CharacterSelectScene/DnfSelection.gd" id="view"]
+[ext_resource type="Script" path="res://main/scene/CharacterSelectScene/SelectionBackdrop.gd" id="movie"]
+
+[sub_resource type="StyleBoxFlat" id="normal"]
+bg_color = Color(0.035, 0.13, 0.225, 1)
+border_width_left = 2
+border_width_top = 2
+border_width_right = 2
+border_width_bottom = 2
+border_color = Color(0.85, 0.68, 0.37, 1)
+corner_radius_top_left = 3
+corner_radius_top_right = 3
+corner_radius_bottom_right = 3
+corner_radius_bottom_left = 3
+shadow_color = Color(0.17, 0.55, 0.9, 0.25)
+shadow_size = 6
+
+[sub_resource type="StyleBoxFlat" id="hover"]
+bg_color = Color(0.065, 0.27, 0.46, 1)
+border_width_left = 2
+border_width_top = 2
+border_width_right = 2
+border_width_bottom = 2
+border_color = Color(1, 0.88, 0.56, 1)
+shadow_color = Color(0.23, 0.72, 1, 0.48)
+shadow_size = 8
+
+[sub_resource type="CanvasItemMaterial" id="glow"]
+blend_mode = 1
+
+[sub_resource type="StyleBoxFlat" id="extra"]
+bg_color = Color(0.03, 0.03, 0.04, 0.7)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.35, 0.35, 0.35, 1)
+expand_margin_left = -4.0
+expand_margin_top = -4.0
+expand_margin_right = -4.0
+expand_margin_bottom = -4.0
+
+[sub_resource type="StyleBoxFlat" id="extra_active"]
+bg_color = Color(0.012, 0.16, 0.25, 0.8)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0, 0.76, 1, 1)
+expand_margin_left = -4.0
+expand_margin_top = -4.0
+expand_margin_right = -4.0
+expand_margin_bottom = -4.0
+
+[sub_resource type="Theme" id="controls"]
+Button/colors/font_color = Color(0.96, 0.82, 0.54, 1)
+Button/colors/font_hover_color = Color(1, 0.96, 0.78, 1)
+Button/colors/font_pressed_color = Color(0.7, 0.85, 1, 1)
+Button/font_sizes/font_size = 16
+Label/colors/font_color = Color(0.82, 0.89, 0.97, 1)
+Label/colors/font_shadow_color = Color(0, 0, 0, 0.94)
+Label/constants/shadow_offset_y = 2
+Label/font_sizes/font_size = 16
+
+[node name="DnfSelection" type="Control"]
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -559.5
+offset_top = -300.0
+offset_right = 559.5
+offset_bottom = 300.0
+grow_horizontal = 2
+grow_vertical = 2
+theme = SubResource("controls")
+script = ExtResource("view")
+
+[node name="Backdrop" type="TextureRect" parent="."]
+layout_mode = 0
+offset_right = 800.0
+offset_bottom = 600.0
+mouse_filter = 2
+expand_mode = 1
+script = ExtResource("movie")
+
+[node name="FloorShade" type="TextureRect" parent="."]
+offset_top = 403.0
+offset_right = 800.0
+offset_bottom = 600.0
+texture = null
+mouse_filter = 2
+expand_mode = 1
+
+[node name="SideShade" type="TextureRect" parent="."]
+offset_left = 593.0
+offset_right = 1119.0
+offset_bottom = 600.0
+texture = null
+mouse_filter = 2
+expand_mode = 1
+
+[node name="Title" type="TextureRect" parent="."]
+offset_left = 422.0
+offset_top = 2.0
+offset_right = 640.0
+offset_bottom = 85.0
+mouse_filter = 2
+
+[node name="Description" type="TextureRect" parent="."]
+offset_left = 378.0
+offset_top = 80.0
+offset_right = 684.0
+offset_bottom = 150.0
+mouse_filter = 2
+
+[node name="Missing" type="Label" parent="."]
+offset_left = 285.0
+offset_top = 92.0
+offset_right = 777.0
+offset_bottom = 135.0
+mouse_filter = 2
+visible = false
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="Details" type="Control" parent="."]
+offset_left = 827.0
+offset_top = 74.0
+offset_right = 1067.0
+offset_bottom = 294.0
+mouse_filter = 2
+
+[node name="Grid" type="TextureRect" parent="Details"]
+offset_left = 31.0
+offset_top = 0.0
+offset_right = 200.0
+offset_bottom = 133.0
+mouse_filter = 2
+
+[node name="Status" type="TextureRect" parent="Details"]
+material = SubResource("glow")
+self_modulate = Color(1, 1.3, 1.45, 1)
+offset_left = 31.0
+offset_top = 0.0
+offset_right = 200.0
+offset_bottom = 133.0
+mouse_filter = 2
+
+[node name="Slots" type="TextureRect" parent="Details"]
+offset_left = 0.0
+offset_top = 139.0
+offset_right = 240.0
+offset_bottom = 207.0
+mouse_filter = 2
+
+[node name="Difficulty" type="TextureRect" parent="Details"]
+offset_left = 51.0
+offset_top = 143.0
+offset_right = 212.0
+offset_bottom = 163.0
+mouse_filter = 2
+
+[node name="WeaponIcon" type="TextureRect" parent="Details"]
+offset_left = 35.0
+offset_top = 169.0
+offset_right = 63.0
+offset_bottom = 197.0
+mouse_filter = 2
+
+[node name="Weapon" type="Label" parent="Details"]
+offset_left = 63.0
+offset_top = 167.0
+offset_right = 128.0
+offset_bottom = 199.0
+mouse_filter = 2
+theme_override_font_sizes/font_size = 12
+theme_override_colors/font_color = Color(0.93, 0.93, 0.93, 1)
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="DamageIcon" type="TextureRect" parent="Details"]
+offset_left = 136.0
+offset_top = 170.0
+offset_right = 162.0
+offset_bottom = 196.0
+mouse_filter = 2
+
+[node name="Damage" type="Label" parent="Details"]
+offset_left = 163.0
+offset_top = 167.0
+offset_right = 234.0
+offset_bottom = 199.0
+mouse_filter = 2
+theme_override_font_sizes/font_size = 12
+theme_override_colors/font_color = Color(0.93, 0.93, 0.93, 1)
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="Branches" type="HBoxContainer" parent="."]
+offset_left = 268.0
+offset_top = 400.0
+offset_right = 794.0
+offset_bottom = 450.0
+theme_override_constants/separation = 0
+alignment = 1
+
+[node name="First" type="TextureButton" parent="Branches"]
+custom_minimum_size = Vector2(78, 50)
+focus_mode = 0
+toggle_mode = true
+
+[node name="Second" type="TextureButton" parent="Branches"]
+custom_minimum_size = Vector2(78, 50)
+focus_mode = 0
+toggle_mode = true
+
+[node name="Third" type="TextureButton" parent="Branches"]
+custom_minimum_size = Vector2(78, 50)
+focus_mode = 0
+toggle_mode = true
+
+[node name="Fourth" type="TextureButton" parent="Branches"]
+custom_minimum_size = Vector2(78, 50)
+focus_mode = 0
+toggle_mode = true
+
+[node name="Extra" type="Button" parent="Branches"]
+visible = false
+custom_minimum_size = Vector2(78, 50)
+focus_mode = 0
+toggle_mode = true
+theme_override_styles/normal = SubResource("extra")
+theme_override_styles/hover = SubResource("extra_active")
+theme_override_styles/pressed = SubResource("extra_active")
+theme_override_font_sizes/font_size = 13
+theme_override_colors/font_color = Color(0.6, 0.6, 0.6, 1)
+theme_override_colors/font_pressed_color = Color(0.69, 0.91, 1, 1)
+
+[node name="Cards" type="HBoxContainer" parent="."]
+offset_left = 365.0
+offset_top = 458.0
+offset_right = 697.0
+offset_bottom = 524.0
+theme_override_constants/separation = 7
+alignment = 1
+
+[node name="Previous" type="Button" parent="Cards"]
+custom_minimum_size = Vector2(30, 0)
+focus_mode = 0
+theme_override_font_sizes/font_size = 34
+text = "‹"
+flat = true
+
+[node name="swordman" type="TextureButton" parent="Cards"]
+custom_minimum_size = Vector2(70, 66)
+focus_mode = 0
+ignore_texture_size = true
+stretch_mode = 5
+
+[node name="f_swordman" type="TextureButton" parent="Cards"]
+custom_minimum_size = Vector2(70, 66)
+focus_mode = 0
+ignore_texture_size = true
+stretch_mode = 5
+
+[node name="f_gunner" type="TextureButton" parent="Cards"]
+custom_minimum_size = Vector2(70, 66)
+focus_mode = 0
+ignore_texture_size = true
+stretch_mode = 5
+
+[node name="Next" type="Button" parent="Cards"]
+custom_minimum_size = Vector2(30, 0)
+focus_mode = 0
+theme_override_font_sizes/font_size = 34
+text = "›"
+flat = true
+
+[node name="Start" type="Button" parent="."]
+offset_left = 834.0
+offset_top = 426.0
+offset_right = 1060.0
+offset_bottom = 470.0
+focus_mode = 0
+theme_override_font_sizes/font_size = 22
+theme_override_styles/normal = SubResource("normal")
+theme_override_styles/hover = SubResource("hover")
+theme_override_styles/pressed = SubResource("normal")
+text = "进入游戏"
+
+[node name="KeyHint" type="Label" parent="."]
+offset_left = 817.0
+offset_top = 480.0
+offset_right = 1077.0
+offset_bottom = 503.0
+theme_override_colors/font_color = Color(0.58, 0.67, 0.76, 1)
+theme_override_font_sizes/font_size = 13
+text = "←  →  切换角色      Enter  确认"
+horizontal_alignment = 1
+
+[node name="Back" type="Button" parent="."]
+offset_left = 1009.0
+offset_top = 16.0
+offset_right = 1100.0
+offset_bottom = 50.0
+focus_mode = 0
+text = "↩  返回"
+flat = true

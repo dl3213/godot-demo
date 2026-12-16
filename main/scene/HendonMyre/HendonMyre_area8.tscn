@@ -1,6 +1,6 @@
-[gd_scene format=3]
+[gd_scene format=3 uid="uid://cf4wd6nmswqj7"]
 
-[ext_resource type="Script" path="res://main/scene/HendonMyre/HendonMyre.gd" id="1"]
+[ext_resource type="Script" uid="uid://c6kj458mpf8fh" path="res://main/scene/HendonMyre/HendonMyre.gd" id="1"]
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_0sysb"]
 size = Vector2(23, 112)
 

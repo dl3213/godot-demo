@@ -1,6 +1,6 @@
-[gd_scene format=3]
+[gd_scene format=3 uid="uid://b1urwldjhlc7o"]
 
-[ext_resource type="Script" path="res://main/scene/HendonMyre/HendonMyre.gd" id="1"]
+[ext_resource type="Script" uid="uid://c6kj458mpf8fh" path="res://main/scene/HendonMyre/HendonMyre.gd" id="1"]
 [sub_resource type="CanvasItemMaterial" id="CanvasItemMaterial_qb70e"]
 blend_mode = 1
 
@@ -427,10 +427,10 @@ offset_left = -18.5
 offset_top = -26.0
 offset_right = 121.5
 offset_bottom = -3.0
-theme_override_font_sizes/font_size = 14
 theme_override_colors/font_color = Color(1, 0.92, 0.6, 1)
 theme_override_colors/font_outline_color = Color(0, 0, 0, 0.9)
 theme_override_constants/outline_size = 5
+theme_override_font_sizes/font_size = 14
 text = "GCA网吧自动售货机"
 horizontal_alignment = 1
 
@@ -453,10 +453,10 @@ offset_left = -50.0
 offset_top = -26.0
 offset_right = 90.0
 offset_bottom = -3.0
-theme_override_font_sizes/font_size = 14
 theme_override_colors/font_color = Color(1, 0.92, 0.6, 1)
 theme_override_colors/font_outline_color = Color(0, 0, 0, 0.9)
 theme_override_constants/outline_size = 5
+theme_override_font_sizes/font_size = 14
 text = "奥兰奶奶"
 horizontal_alignment = 1
 
@@ -479,10 +479,10 @@ offset_left = -52.5
 offset_top = -26.0
 offset_right = 87.5
 offset_bottom = -3.0
-theme_override_font_sizes/font_size = 14
 theme_override_colors/font_color = Color(1, 0.92, 0.6, 1)
 theme_override_colors/font_outline_color = Color(0, 0, 0, 0.9)
 theme_override_constants/outline_size = 5
+theme_override_font_sizes/font_size = 14
 text = "卡妮娜"
 horizontal_alignment = 1
 
@@ -505,10 +505,10 @@ offset_left = -32.5
 offset_top = -26.0
 offset_right = 107.5
 offset_bottom = -3.0
-theme_override_font_sizes/font_size = 14
 theme_override_colors/font_color = Color(1, 0.92, 0.6, 1)
 theme_override_colors/font_outline_color = Color(0, 0, 0, 0.9)
 theme_override_constants/outline_size = 5
+theme_override_font_sizes/font_size = 14
 text = "G.S.D"
 horizontal_alignment = 1
 
@@ -531,10 +531,10 @@ offset_left = -27.0
 offset_top = -26.0
 offset_right = 113.0
 offset_bottom = -3.0
-theme_override_font_sizes/font_size = 14
 theme_override_colors/font_color = Color(1, 0.92, 0.6, 1)
 theme_override_colors/font_outline_color = Color(0, 0, 0, 0.9)
 theme_override_constants/outline_size = 5
+theme_override_font_sizes/font_size = 14
 text = "辛达"
 horizontal_alignment = 1
 

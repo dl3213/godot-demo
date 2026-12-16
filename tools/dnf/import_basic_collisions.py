@@ -72,8 +72,16 @@ def run(argv, api):
                     weapon_index.setdefault((posixpath.basename(posixpath.dirname(path)), posixpath.basename(path)), []).append(path)
             unresolved, imported = [], []
             weapons['basic_collision'] = {'aliases': aliases, 'weapon_item': items}
+            overrides, retained = importer.retained_motion_data(
+                folder/'native_basic_collision.manifest.json', body, aliases, weapons, models)
+            hashes.update(retained)
+            role_sources.update(retained)
             for alias in aliases:
                 clip = dict(body[alias])
+                if clip.get('source_client') == 'dnf90us':
+                    previous = load('native_basic_collision.manifest.json')['aliases']
+                    imported.append(next(row for row in previous if row['alias'] == alias))
+                    continue
                 source = clip.get('pvf_path', '').lower()
                 if source not in archive.index:
                     raise ValueError('基础身体缺源: ' + alias)
@@ -125,7 +133,7 @@ def run(argv, api):
                 output = b'\xef\xbb\xbf' + output
             pending[body_path] = output
             pending[weapon_path] = (json.dumps(weapons, ensure_ascii=False, separators=(',', ':')) + '\n').encode('utf8')
-            manifest = {'schema_version': 1, 'source_client': str(client),
+            manifest = {**overrides, 'schema_version': 1, 'source_client': str(client),
                         'source_pvf_sha256': pvf_hash,
                         'scope': __doc__, 'aliases': imported, 'unresolved_weapon_bindings': unresolved,
                         'files_sha256': {p: hashes[p] for p in sorted(role_sources)},

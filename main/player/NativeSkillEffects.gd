@@ -13,6 +13,13 @@ var _rear_root: Node2D
 ## 独立出生的剑气/法阵使用自己的时钟，不继承施法者后来切换的动作速度和顿帧。
 var follow_owner_clock: bool = true
 const MAX_TEXTURES: int = 512
+## 男女鬼剑在当前职业内共享更多纹理，同时限制 RGBA 字节。独立对象使用同一份计数。
+var texture_limit := MAX_TEXTURES
+var byte_limit := 0
+var texture_bytes := 0
+var cold_frames := 0
+var cache_group := -1
+var fetch_frame: Callable
 const WATERLINE := preload("res://main/player/SkillWaterline.gdshader")
 
 ## 角色初始化时预解码并创建纹理；施放中的新对象复用同一个有界缓存。
@@ -27,27 +34,68 @@ func prepare_tracks(owner_player: Node2D, definitions: Array) -> void:
 			if not img.is_empty():
 				_frame_texture(img, int(frame.get("index", 0)), int(frame.get("blend", 0)))
 
-func _frame_texture(img: String, source_index: int, blend: int) -> Dictionary:
-	var key: String = "%s|%d|%d" % [img, source_index, blend]
+static func texture_key(img: String, index: int, blend: int) -> String:
+	return "%s|%d|%d" % [img, index, blend]
+
+## 仅处理 CPU 图像；加色帧独立改写透明度，不能污染其他混合模式复用的图像。
+static func prepare_frame(metadata: Dictionary, blend: int) -> Dictionary:
+	var image: Image = metadata.get("image")
+	if image != null and blend == 2 and bool(metadata.get("luminance_alpha", false)):
+		var pixels: PackedByteArray = image.get_data()
+		for pixel in range(3, pixels.size(), 4):
+			pixels[pixel] = 255
+		image = Image.create_from_data(image.get_width(), image.get_height(), false, Image.FORMAT_RGBA8, pixels)
+	return {"image": image, "crop": Vector2(float(metadata.x), float(metadata.y))}
+
+## 仅主线程创建纹理。后台预读不得逐出已经驻留的快捷栏帧，实放缺帧才按最近使用顺序替换。
+func install_frame(key: String, prepared: Dictionary, speculative: bool) -> bool:
 	if _cache.has(key):
-		return _cache[key]
+		return true
+	var image: Image = prepared.get("image")
+	var cost := image.get_width() * image.get_height() * 4 if image != null else 0
+	while not _cache.is_empty() and (_cache.size() >= texture_limit or (byte_limit > 0 and texture_bytes + cost > byte_limit)):
+		if speculative:
+			return false
+		discard_frame(_cache.keys()[0])
+	_cache[key] = {"texture": ImageTexture.create_from_image(image) if image != null else null,
+		"crop": prepared.get("crop", Vector2.ZERO), "bytes": cost, "group": cache_group}
+	if prepared.has("missing"):
+		_cache[key]["missing"] = true
+	texture_bytes += cost
+	return true
+
+func discard_frame(key: String) -> void:
+	if _cache.has(key):
+		texture_bytes -= int(_cache[key].get("bytes", 0))
+		_cache.erase(key)
+
+func _frame_texture(img: String, source_index: int, blend: int) -> Dictionary:
+	var key := texture_key(img, source_index, blend)
+	if _cache.has(key):
+		var hit: Dictionary = _cache[key]
+		if hit.erase("missing"):
+			push_warning("原生技能特效缺帧：%s #%d" % [img, source_index])
+		if _cache.size() > MAX_TEXTURES:
+			_cache.erase(key)
+			_cache[key] = hit
+		return hit
+	var host: Node = player.get("_native_effect_player")
+	if not is_instance_valid(host) or not is_same(host.get("_cache"), _cache):
+		host = self
+	host.cold_frames += 1
+	# 换职后立刻出招时只取当前帧。独立对象和角色从同一宿主取图。
+	if host.fetch_frame.is_valid():
+		var frame: Dictionary = host.fetch_frame.call(img, source_index, blend)
+		if not frame.is_empty():
+			host.install_frame(key, frame, false)
+			return _cache[key]
 	var source: Array = DnfRuntimeAssets.img_frames_by_path(img, str(player.get("_char_name")))
+	var prepared: Dictionary = {}
 	if source_index >= 0 and source_index < source.size():
-		var metadata: Dictionary = source[source_index]
-		var image: Image = metadata.get("image")
-		# LINEARDODGE的黑底帧做RGB加法，亮度alpha不能再乘一次。
-		if image != null and blend == 2 and bool(metadata.get("luminance_alpha", false)):
-			var pixels: PackedByteArray = image.get_data()
-			for pixel in range(3, pixels.size(), 4):
-				pixels[pixel] = 255
-			image = Image.create_from_data(image.get_width(), image.get_height(), false, Image.FORMAT_RGBA8, pixels)
-		_cache[key] = {"texture": ImageTexture.create_from_image(image) if image != null else null,
-			"crop": Vector2(float(metadata.x), float(metadata.y))}
+		prepared = prepare_frame(source[source_index], blend)
 	else:
 		push_warning("原生技能特效缺帧：%s #%d" % [img, source_index])
-		_cache[key] = {"texture": null}
-	while _cache.size() > MAX_TEXTURES:
-		_cache.erase(_cache.keys()[0])
+	host.install_frame(key, prepared, false)
 	return _cache[key]
 
 func play_tracks(owner_player: Node2D, definitions: Array, append: bool = false, audio: Array = []) -> void:

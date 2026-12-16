@@ -40,6 +40,12 @@ func start_attack() -> void:
 	player._change_state(player.State.Attack1)
 
 func female() -> void:
+	var clips: Dictionary = player._anim_clips_data
+	check(PackedInt32Array(clips.Attack3.frames) == PackedInt32Array([58,59,60,61,62,63])
+		and PackedInt32Array(clips.Attack3.delay) == PackedInt32Array([50,50,50,50,50,200]), "90us 第三刀原帧与时长")
+	check(PackedInt32Array(clips.DashAttack.frames) == PackedInt32Array([31,32,33,34,35,35,174,175,176])
+		and PackedInt32Array(clips.DashAttack.delay) == PackedInt32Array([65,65,65,65,65,65,50,50,50]), "90us 冲刺攻击保留重复帧和短收势")
+	check(clips.Attack3.sounds.get("2") == ["R_SW_3ATK"] and not player._normal_presentation.voice_groups.has("Attack3"), "第三刀喊声只由原帧派发")
 	check(player._get_max_combo()==3,"female base uses three stages without inactive passives")
 	check(player._anim_clips_data.Attack1.frames.map(func(v): return int(v))==[48,49,50,51,51,52],"female original duplicate frame restored")
 	check(player._anim_clips_data.JumpAttack.frames.size()==11,"female double-cycle aerial attack restored")
@@ -91,6 +97,20 @@ func weapon_geometry(role: String) -> void:
 	for id: String in player._get_equip_db().weapon:
 		player.switch_equip_part("weapon",id)
 		var type: String = player._get_weapon_type()
+		if role == "GhostKnight_female":
+			# 90us 这两段的攻击框仅来自女鬼剑 at_ 武器层，逐件验证，不能只检查武器大类。
+			for alias: String in ["Attack3", "DashAttack"]:
+				reset()
+				player._change_state(player.State.Attack3 if alias == "Attack3" else player.State.DashAttack)
+				var active: Array[int] = []
+				for i in player.animated_sprite.sprite_frames.get_frame_count(alias):
+					player.animated_sprite.set_frame_and_progress(i, 0.0)
+					if player.box_painter.attack_active:
+						active.append(i)
+				if alias == "Attack3":
+					check(active == [3,4], "第三刀武器帧 " + id)
+				else:
+					check(active in [[1,2,3],[2,3],[2,3,6]], "前冲攻击武器帧 " + id)
 		if kinds.has(type) and id!="lswd0900": continue
 		kinds[type]=true
 		reset()
@@ -193,6 +213,7 @@ func run() -> void:
 	holder.child_entered_tree.connect(func(node: Node):
 		if node is Bullet:
 			bullets+=1
+			check(is_equal_approx(node.damage, 38.0 * 5.272), "女枪普通弹按空槽物攻与基础精通计算一次")
 			node.set_physics_process(false))
 	target=HurtBox.new()
 	target.owner_stats=BaseStats.new()
@@ -215,7 +236,11 @@ func run() -> void:
 		player.set_physics_process(false)
 		reset()
 		if role!="Gunner_female": weapon_geometry(role)
-		if role=="GhostKnight_female": await female()
+		if role=="GhostKnight_female":
+			var rates := {"Attack1":0.75,"Attack2":0.85,"Attack3":2.05,"Attack4":1.4,"DashAttack":3.0,"JumpAttack":2.5}
+			for action: String in rates:
+				check(is_equal_approx(player.normal_attack_damage(action), 47.0 * 5.272 * rates[action]), "女鬼剑地下城倍率 " + action)
+			await female()
 		if role=="Gunner_female": await gunner()
 		reset()
 		player.queue_free()

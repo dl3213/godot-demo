@@ -1,6 +1,6 @@
-[gd_scene format=3]
+[gd_scene format=3 uid="uid://lyvho0v2t27d"]
 
-[ext_resource type="Script" path="res://main/scene/HendonMyre/HendonMyre.gd" id="1"]
+[ext_resource type="Script" uid="uid://c6kj458mpf8fh" path="res://main/scene/HendonMyre/HendonMyre.gd" id="1"]
 [sub_resource type="CanvasItemMaterial" id="CanvasItemMaterial_naatp"]
 blend_mode = 1
 
@@ -208,10 +208,10 @@ offset_left = -49.0
 offset_top = -26.0
 offset_right = 91.0
 offset_bottom = -3.0
-theme_override_font_sizes/font_size = 14
 theme_override_colors/font_color = Color(1, 0.92, 0.6, 1)
 theme_override_colors/font_outline_color = Color(0, 0, 0, 0.9)
 theme_override_constants/outline_size = 5
+theme_override_font_sizes/font_size = 14
 text = "米内特"
 horizontal_alignment = 1
 
@@ -233,10 +233,10 @@ offset_left = -44.0
 offset_top = -26.0
 offset_right = 96.0
 offset_bottom = -3.0
-theme_override_font_sizes/font_size = 14
 theme_override_colors/font_color = Color(1, 0.92, 0.6, 1)
 theme_override_colors/font_outline_color = Color(0, 0, 0, 0.9)
 theme_override_constants/outline_size = 5
+theme_override_font_sizes/font_size = 14
 text = "夏洛克·戈林德"
 horizontal_alignment = 1
 

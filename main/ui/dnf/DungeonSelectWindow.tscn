@@ -1,13 +1,13 @@
-[gd_scene load_steps=2 format=3]
+[gd_scene format=3 uid="uid://dopvqqu0aaxr6"]
 
-[ext_resource type="Script" path="res://main/ui/dnf/DungeonSelectWindow.gd" id="1_script"]
-[node name="DungeonSelectWindow" type="CanvasLayer"]
+[ext_resource type="Script" uid="uid://cpnsbv2sorv8n" path="res://main/ui/dnf/DungeonSelectWindow.gd" id="1_script"]
+[node name="DungeonSelectWindow" type="CanvasLayer" unique_id=427341196]
+process_mode = 2
 layer = 10
 visible = false
-process_mode = 2
 script = ExtResource("1_script")
 
-[node name="Root" type="Control" parent="."]
+[node name="Root" type="Control" parent="." unique_id=699794194]
 layout_mode = 3
 anchors_preset = 15
 anchor_right = 1.0
@@ -16,7 +16,7 @@ grow_horizontal = 2
 grow_vertical = 2
 mouse_filter = 2
 
-[node name="Background" type="TextureRect" parent="Root"]
+[node name="Background" type="TextureRect" parent="Root" unique_id=145141382]
 layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
@@ -27,7 +27,7 @@ mouse_filter = 2
 texture = null
 expand_mode = 1
 
-[node name="TopBottomBanner" type="TextureRect" parent="Root"]
+[node name="TopBottomBanner" type="TextureRect" parent="Root" unique_id=1268264910]
 layout_mode = 0
 offset_right = 1119.0
 offset_bottom = 600.0
@@ -35,7 +35,7 @@ mouse_filter = 2
 texture = null
 expand_mode = 1
 
-[node name="BalloonRoot" type="Control" parent="Root"]
+[node name="BalloonRoot" type="Control" parent="Root" unique_id=1577996228]
 visible = false
 layout_mode = 1
 anchors_preset = 15
@@ -45,7 +45,7 @@ grow_horizontal = 2
 grow_vertical = 2
 mouse_filter = 2
 
-[node name="TitleBanner" type="TextureRect" parent="Root"]
+[node name="TitleBanner" type="TextureRect" parent="Root" unique_id=1659471912]
 layout_mode = 0
 offset_top = 250.0
 offset_right = 1119.0
@@ -54,33 +54,31 @@ mouse_filter = 2
 texture = null
 expand_mode = 1
 
-[node name="RegionN" type="Label" parent="Root"]
+[node name="RegionN" type="Label" parent="Root" unique_id=603730524]
 layout_mode = 0
 offset_left = 979.0
 offset_top = 476.0
 offset_right = 997.0
 offset_bottom = 494.0
-mouse_filter = 2
 theme_override_colors/font_color = Color(0.36, 0.85, 0.36, 1)
 theme_override_colors/font_outline_color = Color(0, 0, 0, 0.9)
 theme_override_constants/outline_size = 4
 theme_override_font_sizes/font_size = 13
 text = "N"
 
-[node name="RegionName" type="Label" parent="Root"]
+[node name="RegionName" type="Label" parent="Root" unique_id=93343384]
 layout_mode = 0
 offset_left = 1000.0
 offset_top = 476.0
 offset_right = 1119.0
 offset_bottom = 494.0
-mouse_filter = 2
 theme_override_colors/font_color = Color(1, 0.97, 0.9, 1)
 theme_override_colors/font_outline_color = Color(0, 0, 0, 0.9)
 theme_override_constants/outline_size = 4
 theme_override_font_sizes/font_size = 13
 text = "洛兰"
 
-[node name="BottomBar" type="Control" parent="Root"]
+[node name="BottomBar" type="Control" parent="Root" unique_id=1594611192]
 layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
@@ -89,7 +87,7 @@ grow_horizontal = 2
 grow_vertical = 2
 mouse_filter = 2
 
-[node name="BarBg" type="ColorRect" parent="Root/BottomBar"]
+[node name="BarBg" type="ColorRect" parent="Root/BottomBar" unique_id=1530080535]
 layout_mode = 0
 offset_top = 572.0
 offset_right = 1119.0
@@ -97,7 +95,7 @@ offset_bottom = 600.0
 mouse_filter = 2
 color = Color(0.05, 0.04, 0.03, 0.92)
 
-[node name="BarText" type="TextureRect" parent="Root/BottomBar"]
+[node name="BarText" type="TextureRect" parent="Root/BottomBar" unique_id=1421347500]
 layout_mode = 0
 offset_top = 572.0
 offset_right = 1119.0
@@ -106,7 +104,7 @@ mouse_filter = 2
 texture = null
 expand_mode = 1
 
-[node name="KeyGuide" type="TextureRect" parent="Root/BottomBar"]
+[node name="KeyGuide" type="TextureRect" parent="Root/BottomBar" unique_id=2048362965]
 layout_mode = 0
 offset_left = 280.0
 offset_top = 572.0
@@ -116,7 +114,7 @@ mouse_filter = 2
 texture = null
 expand_mode = 1
 
-[node name="QuickBtn" type="TextureButton" parent="Root/BottomBar"]
+[node name="QuickBtn" type="TextureButton" parent="Root/BottomBar" unique_id=126845345]
 layout_mode = 0
 offset_left = 699.0
 offset_top = 528.0
@@ -129,7 +127,7 @@ texture_disabled = null
 ignore_texture_size = true
 stretch_mode = 0
 
-[node name="HellBtn" type="TextureButton" parent="Root/BottomBar"]
+[node name="HellBtn" type="TextureButton" parent="Root/BottomBar" unique_id=1586128495]
 layout_mode = 0
 offset_left = 839.0
 offset_top = 541.0
@@ -142,21 +140,20 @@ texture_disabled = null
 ignore_texture_size = true
 stretch_mode = 0
 
-[node name="Label" type="Label" parent="Root/BottomBar/HellBtn"]
+[node name="Label" type="Label" parent="Root/BottomBar/HellBtn" unique_id=2113062458]
 layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
-mouse_filter = 2
 theme_override_colors/font_color = Color(0.86, 0.75, 0.47, 1)
 theme_override_font_sizes/font_size = 12
 text = "挑战深渊派对"
 horizontal_alignment = 1
 vertical_alignment = 1
 
-[node name="TownBtn" type="TextureButton" parent="Root/BottomBar"]
+[node name="TownBtn" type="TextureButton" parent="Root/BottomBar" unique_id=379838425]
 layout_mode = 0
 offset_left = 979.0
 offset_top = 541.0
@@ -169,14 +166,13 @@ texture_disabled = null
 ignore_texture_size = true
 stretch_mode = 0
 
-[node name="Label" type="Label" parent="Root/BottomBar/TownBtn"]
+[node name="Label" type="Label" parent="Root/BottomBar/TownBtn" unique_id=257266065]
 layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
-mouse_filter = 2
 theme_override_colors/font_color = Color(0.86, 0.75, 0.47, 1)
 theme_override_font_sizes/font_size = 12
 text = "返回城镇"

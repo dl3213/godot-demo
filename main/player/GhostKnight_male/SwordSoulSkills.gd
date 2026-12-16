@@ -78,12 +78,6 @@ const CC_DASH_SPEED := 700.0
 const CC_DASH_ACCEL := -1500.0
 const CC_DASH_MS := 300.0
 
-## 预热：只预解控制器接管的 6 项技能（65 轨道 / 131 帧唯一纹理）。
-## 实测冷缓存约 +0.8s 生成耗时；把 13 项全解约 +3s，性价比不足，其余技能仍按首次施放现解。
-const PREWARM_SKILLS: Array[String] = [
-	"hundredsword", "flowmindone", "flowmindtwo", "flowmind",
-	"flowmindthree", "rapidmoveslash", "backstepcutter",
-]
 const EFFECTS_PATH := "res://main/player/GhostKnight_male/native_skill_effects.json"
 const AttackObject := preload("res://main/player/GhostKnight_male/MaleNativeAttackObject.gd")
 const ATK := "passiveobject/character/swordman/attackinfo/"
@@ -1243,71 +1237,11 @@ func clear_world_objects() -> void:
 func _init(owner_player: BasePlayerCharacter) -> void:
 	super._init(owner_player)
 	_passive_rules = player._native_skill_timeline(EFFECTS_PATH).swordsoul_passives
-	_prepare_resources()
 	owner_player.tree_exiting.connect(_release_sword_array)
 	owner_player.tree_exiting.connect(stop_draw_charge_sound)
 	owner_player._attack_box_node().hit_landed.connect(_mark_mind)
 	owner_player._attack_box_node().target_multiplier = _flow_target_multiplier
 	owner_player._attack_box_node().hit_resolved.connect(_on_melee_contact)
-
-# ============================================================================
-# 预热（转职技能首次施放不现场解 IMG/音频）
-# ============================================================================
-
-func _prepare_resources() -> void:
-	var timeline: Dictionary = player._native_skill_timeline(EFFECTS_PATH)
-	var tracks: Array = []
-	var sounds: Dictionary = {DRAW_CHARGE_AUDIO: true}
-	var skills: Dictionary = timeline.get("skills", {})
-	for slug: String in PREWARM_SKILLS:
-		var node: Dictionary = skills.get(PREFIX + slug + ".skl", {})
-		if node.is_empty():
-			continue
-		_collect_tracks(node.get("animations", {}), tracks)
-		_collect_audio_events(node, sounds)
-	_collect_tracks(skills[COMBO].animations, tracks)
-	_collect_tracks(skills[COMBO].variant_animations, tracks)
-	for id: String in [BACK_CUT, COMBO, METEOR, FLASHCUT, DRAW, DRAW_EX, SWORDOFMIND, HUNDREDSWORD, CHARGECRASH, CHARGE_EX, RAPIDMOVESLASH, ILLUSION, FLOWMIND_TWO]:
-		_collect_tracks(skills.get(id, {}).get("attack_objects", {}), tracks)
-		_collect_tracks(skills.get(id, {}).get("object_tracks", {}), tracks)
-	if is_instance_valid(player._native_effect_player):
-		player._native_effect_player.call("prepare_tracks", player, tracks)
-	player._get_audio_map()
-	for id: String in sounds:
-		for event: Dictionary in player._animation_audio_events.get(id, []):
-			if bool(event.get("silent", false)):
-				continue
-			var pack: String = str(event.get("npk", ""))
-			if pack.is_empty():
-				DnfRuntimeAssets.sound_stream_any(player._sound_char_code(), str(event.file), player._char_name)
-			else:
-				DnfRuntimeAssets.packed_sound_stream(pack, str(event.file), player._char_name)
-
-func _collect_tracks(value: Variant, result: Array) -> void:
-	if value is Dictionary:
-		if value.has("ani") and value.has("frames"):
-			result.append(value)
-		else:
-			for child: Variant in value.values():
-				_collect_tracks(child, result)
-	elif value is Array:
-		for child: Variant in value:
-			_collect_tracks(child, result)
-
-func _collect_audio_events(value: Variant, result: Dictionary) -> void:
-	if value is Dictionary:
-		if value.has("id") and value.has("frame"):
-			result[str(value.id)] = true
-		else:
-			for child: Variant in value.values():
-				_collect_audio_events(child, result)
-	elif value is Array:
-		for child: Variant in value:
-			_collect_audio_events(child, result)
-
-# ============================================================================
-# 施放
-# ============================================================================
 
 func supports(skill_key: String) -> bool:
 	return SUPPORTED.has(skill_key)

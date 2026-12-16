@@ -1,20 +1,20 @@
-[gd_scene load_steps=3 format=3]
+[gd_scene format=3 uid="uid://byabcan1gufwi"]
 
-[ext_resource type="PackedScene" path="res://main/scene/Lorien/LorienDoor.tscn" id="1_base"]
+[ext_resource type="PackedScene" uid="uid://b18mi200qrmdl" path="res://main/scene/Lorien/LorienDoor.tscn" id="1_base"]
 
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_trg"]
 size = Vector2(49, 169)
 
-[node name="LorienDoorRight" type="Node2D"]
+[node name="LorienDoorRight" type="Node2D" unique_id=398648025]
 
-[node name="Door" parent="." instance=ExtResource("1_base")]
+[node name="Door" parent="." unique_id=1276732269 instance=ExtResource("1_base")]
 dir = 1
 
-[node name="Trigger" type="Area2D" parent="."]
+[node name="Trigger" type="Area2D" parent="." unique_id=1222542447]
 collision_layer = 0
 collision_mask = 0
 monitorable = false
 
-[node name="CollisionShape2D" type="CollisionShape2D" parent="Trigger"]
+[node name="CollisionShape2D" type="CollisionShape2D" parent="Trigger" unique_id=1835447908]
 position = Vector2(-10, 14.5)
 shape = SubResource("RectangleShape2D_trg")

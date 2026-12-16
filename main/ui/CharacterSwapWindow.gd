@@ -16,8 +16,8 @@ const ASSET_DIR := "res://main/scene/CharacterSelectScene/assets/"
 ## 可战斗角色经共享房间进入游戏世界。
 const PLAYABLE_TARGET_SCENE := "serias_room"
 
-const BUBBLE_SIZE := Vector2(520, 360)
-const ICON_SIZE := Vector2(72, 72)
+const BUBBLE_SIZE := Vector2(520, 456)
+const ICON_SIZE := Vector2(64, 64)
 
 ## 无图标占位边框色（与 CSS 同：normal 灰 / selected 金）
 const PH_BORDER_NORMAL := Color(0.42, 0.44, 0.5, 1.0)
@@ -30,7 +30,7 @@ var _icons: Dictionary = {}       # cid → TextureButton
 
 var _root: Control
 var _standing: TextureRect
-var _icon_row: HBoxContainer
+var _icon_row: GridContainer
 var _name_label: Label
 
 
@@ -81,7 +81,7 @@ func _build_ui() -> void:
 
 	# 中央气泡
 	_root = PanelContainer.new()
-	_root.custom_minimum_size = Vector2(BUBBLE_SIZE.x, 380)
+	_root.custom_minimum_size = BUBBLE_SIZE
 	_root.anchor_left = 0.5
 	_root.anchor_top = 0.5
 	_root.anchor_right = 0.5
@@ -127,9 +127,11 @@ func _build_ui() -> void:
 	vb.add_child(_name_label)
 
 	# 图标行
-	_icon_row = HBoxContainer.new()
-	_icon_row.alignment = BoxContainer.ALIGNMENT_CENTER
-	_icon_row.add_theme_constant_override("separation", 18)
+	_icon_row = GridContainer.new()
+	_icon_row.columns = 7 if _characters.size() > 12 else 6
+	_icon_row.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	_icon_row.add_theme_constant_override("h_separation", 6 if _icon_row.columns == 7 else 10)
+	_icon_row.add_theme_constant_override("v_separation", 8)
 	vb.add_child(_icon_row)
 
 	_build_icon_buttons()

@@ -50,6 +50,82 @@ func run() -> void:
 	var selection := load("res://main/scene/CharacterSelectScene/CharacterSelectScene.tscn").instantiate() as Control
 	scene.add_child(selection)
 	check(selection.get("_selected_id") == "f_gunner", "selection screen highlights remembered role")
+	var panel := selection.get_node("DnfSelection") as Control
+	var backdrop := panel.get_node("Backdrop") as TextureRect
+	var reader := panel.get("_reader") as DnfNpkReader
+	check(reader != null and reader.path == "res://assets/dnf90us/sprite_interface2_charactercreate.NPK", "界面包从项目内读取")
+	check(backdrop.get("asset_root") == "res://assets/dnf90us", "动态立绘从项目内读取")
+	check(panel.visible and not selection.get_node("IconColumn").visible, "DNF 与其他角色入口分开")
+	check(not panel.get_node("Start").disabled, "允许进入游戏")
+	var ids := ["swordman", "f_swordman", "f_gunner"]
+	for cid: String in ids:
+		panel.get_node("Cards/Next").pressed.emit()
+		check(selection.get("_selected_id") == cid, "向右切换 " + cid)
+		for other: String in ids:
+			check(panel.get_node("Cards/" + other).button_pressed == (cid == other), "头像互斥 " + other)
+	panel.get_node("Cards/Previous").pressed.emit()
+	selection.get_node("Roster").pressed.emit()
+	check(not panel.visible and selection.get_node("IconColumn").visible, "其他角色可进入")
+	selection.get_node("Roster").pressed.emit()
+	check(panel.visible and selection.get("_selected_id") == "f_swordman", "返回时记住浏览角色")
+	var branches := panel.get_node("Branches")
+	var description := panel.get_node("Description") as TextureRect
+	var status := panel.get_node("Details/Status") as TextureRect
+	var base_text := description.texture
+	var base_status := status.texture
+	check(base_text != null and base_status != null, "基础职业介绍和雷达图")
+	check(branches.get_node("Extra").visible, "保留刃影入口")
+	var knight := branches.get_node("Second") as TextureButton
+	knight.pressed.emit()
+	check(knight.tooltip_text == "暗殿骑士" and knight.button_pressed, "女鬼剑按选角顺序预览")
+	check(backdrop.get("_active") == "11swordmanF_2.avi", "暗殿骑士立绘")
+	check(description.texture != base_text and status.texture != base_status, "转职切换介绍和雷达图")
+	knight.pressed.emit()
+	check(description.texture == base_text and status.texture == base_status, "再次点击返回基础职业")
+	check(backdrop.get("_active") == "11swordmanF.avi", "恢复基础职业立绘")
+	check(global.current_character_id == "f_gunner", "浏览不改档")
+	if OS.get_cmdline_user_args().has("--motion"):
+		var deadline := Time.get_ticks_msec() + 12000
+		var bases := ["00SwordmanM.avi", "11swordmanF.avi", "05gunnerF.avi"]
+		while not backdrop.get("_clips").has_all(bases) and Time.get_ticks_msec() < deadline:
+			await process_frame
+		for cid: String in ids:
+			panel.get_node("Cards/" + cid).pressed.emit()
+			await process_frame
+			await process_frame
+			var tex := backdrop.texture
+			check(tex != null and tex.get_size() == Vector2(800, 600), "左侧背景 " + cid)
+			var frame: int = backdrop.get("_frame")
+			await create_timer(0.15).timeout
+			check(frame != backdrop.get("_frame"), "背景播放 " + cid)
+		# 实际跨过片尾，验证末帧没有停住。
+		var wrapped := false
+		deadline = Time.get_ticks_msec() + 4500
+		while Time.get_ticks_msec() < deadline:
+			var prev: int = backdrop.get("_frame")
+			await process_frame
+			if backdrop.get("_frame") < prev:
+				wrapped = true
+				break
+		check(wrapped, "选角视频循环")
+		for i in ids.size():
+			panel.get_node("Cards/" + ids[i]).pressed.emit()
+			check(branches.get_node("Extra").visible == (i == 1), "刃影入口仅女鬼剑显示")
+			for j in 4:
+				var button := branches.get_child(j) as TextureButton
+				button.pressed.emit()
+				var file := "%s_%d.avi" % [bases[i].get_basename(), j + 1]
+				check(backdrop.get("_active") == file and button.button_pressed, "转职预览 " + file)
+				for path: String in ["Title", "Description", "Details/Status", "Details/Difficulty", "Details/WeaponIcon", "Details/DamageIcon"]:
+					check(panel.get_node(path).texture != null, file + " " + path)
+				deadline = Time.get_ticks_msec() + 4500
+				while backdrop.get("_frame") != 29 and Time.get_ticks_msec() < deadline:
+					await process_frame
+				await create_timer(0.08).timeout
+				check(backdrop.texture != null and backdrop.get("_frame") == 29, "转职末帧定格 " + file)
+		check(panel.get_node("Details/Damage").text == "物理/魔法", "弹药专家双类型")
+		root.get_node("AudioManager").bgm_player.stop()
+		await create_timer(0.1).timeout
 	await check_the_son(selection)
 	if is_instance_valid(selection):
 		selection.queue_free()
@@ -73,8 +149,10 @@ func check_the_son(selection: Control) -> void:
 	if button.disabled:
 		return
 	var previous := PlayerFactory.current_cid()
+	selection.get_node("Roster").pressed.emit()
 	button.pressed.emit()
 	check(selection.get("_selected_id") == cid and PlayerFactory.current_cid() == previous, "浏览太子不改存档")
+	check(selection.get_node("KofCard/Title").text == "太子", "太子选角卡")
 	selection.get_node("BottomBar/StartBtn").pressed.emit()
 	await process_frame
 	await process_frame

@@ -4,6 +4,7 @@ const ACTIONS: Array[String] = [
 	"skill_q", "skill_w", "skill_e", "skill_r", "skill_t", "skill_y",
 	"skill_a", "skill_s", "skill_d", "skill_f", "skill_g", "skill_h",
 ]
+const EXTRA_ACTIONS: Array[String] = ["skill_ctrl", "skill_alt"]
 var path: String = ""
 var persistence_enabled: bool = false
 var growtype: int = 0
@@ -27,7 +28,7 @@ func get_profile(index: int, defaults: Dictionary) -> Dictionary:
 	var value: Variant = profiles.get(str(index), defaults)
 	var result: Dictionary = {}
 	if value is Dictionary:
-		for action: String in ACTIONS:
+		for action: String in ACTIONS + EXTRA_ACTIONS:
 			if value.get(action) is String:
 				result[action] = value[action]
 	return result

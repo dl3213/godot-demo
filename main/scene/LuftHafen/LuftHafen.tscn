@@ -1,6 +1,6 @@
-[gd_scene format=3]
+[gd_scene format=3 uid="uid://bsgmsflpc2ogp"]
 
-[ext_resource type="Script" path="res://main/scene/LuftHafen/LuftHafen.gd" id="1_town"]
+[ext_resource type="Script" uid="uid://cnujb2eqxc8vo" path="res://main/scene/LuftHafen/LuftHafen.gd" id="1_town"]
 [sub_resource type="CanvasItemMaterial" id="CanvasItemMaterial_62q81"]
 blend_mode = 1
 

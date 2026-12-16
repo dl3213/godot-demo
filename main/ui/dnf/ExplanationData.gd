@@ -90,11 +90,14 @@ static func skill(player: Node, key: String) -> Dictionary:
 	var name := str(first(fields,"name",entry.get("name", "")))
 	var active := str(first(fields,"type",entry.get("type", ""))) == "[active]"
 	var lines: Array[String] = []
-	lines.append("主动技能" if active else "被动技能")
-	if active:
+	var automatic := bool(entry.get("automatic", false))
+	lines.append("自动派生" if automatic else ("主动技能" if active else "被动技能"))
+	if active and not automatic:
 		var mp_cost: int = int(SkillData.effective_mp_cost(float(entry.get("mp_cost", 0))))
 		lines.append(color("MP：%d" % mp_cost, WHITE))
 		var cooldown := SkillData.effective_cooldown(float(entry.get("cooldown", 0.0)))
+		if player.has_method("skill_cooldown_seconds"):
+			cooldown = float(player.call("skill_cooldown_seconds", key))
 		lines.append(color("冷却时间：%s秒" % String.num(cooldown, 2).trim_suffix(".0"), "#f15f50"))
 		var casting: Array = fields.get("casting time", [])
 		if not casting.is_empty() and (casting[0] is float or casting[0] is int):
@@ -102,7 +105,7 @@ static func skill(player: Node, key: String) -> Dictionary:
 	var command_value: Variant = first(fields,"command key explain",entry.get("command", ""))
 	var command := "" if command_value == null else str(command_value)
 	if not command.is_empty():
-		var locked := not bool(player.call("is_skill_command_enabled",key))
+		var locked := not automatic and not bool(player.call("is_skill_command_enabled",key))
 		lines.append(color(escape(command)+("（已锁定）" if locked else ""),DIM if locked else BLUE))
 	var required: Array = fields.get("consume item", [])
 	var materials: Dictionary = database().get("required_items", {})
@@ -115,7 +118,7 @@ static func skill(player: Node, key: String) -> Dictionary:
 	var text := "" if text_value == null else str(text_value)
 	if not text.strip_edges().is_empty(): lines.append(""); lines.append(escape(text).strip_edges())
 	lines.append("")
-	lines.append(color("Lv1原始参数，未计人物修正",DIM))
+	lines.append(color(escape(str(entry.get("parameter_note", "Lv1原始参数，未计人物修正"))),DIM))
 	if not bool(player.call("is_skill_available",key)):
 		lines.append(color("尚未接入，暂不可使用",DIM))
 	return {"title":color(escape(name)+" Lv1 [lb]地下城]",GOLD),"body":"\n".join(lines),"icon":null,"kind":"skill"}

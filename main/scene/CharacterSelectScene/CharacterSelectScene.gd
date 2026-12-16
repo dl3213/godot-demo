@@ -1,15 +1,9 @@
-# ═══════════════════════════════════════════════════════════════
-# DNF 70版创建角色界面风格
-# 全屏职业立绘背景 + 左侧纵列职业图标列 + 底部游戏开始按钮
-# 素材来源: 本子包 assets/（源自70宽屏燃梦client Sprite解包，子包化 2026-09-05）
-#   frames 52/88/58 立绘, 6-8/89-91/22-24 图标, selectcharacter 64-67 游戏开始按钮
-# 立绘 1066x600 在 1119x600 视口 COVERED 居中裁切两侧各~26px
-# ═══════════════════════════════════════════════════════════════
+## 两组选角共用存档、确认与返回流程。浏览只更新本地选中项。
 extends Control
 
 
+const CHAR_CONFIG_PATH := PlayerFactory.ROSTER
 const TownScenes := preload("res://common/TownScenes.gd")
-const CHAR_CONFIG_PATH := "res://main/scene/CharacterSelectScene/selectable_characters.json"
 
 # 游戏开始按钮四态贴图路径（118x47, selectcharacter 帧 64-67）
 const BTN_START_NORMAL := "res://main/scene/CharacterSelectScene/assets/btn_start_normal.png"
@@ -30,12 +24,21 @@ var _characters: Array = []
 var _selected_id: String = ""
 var _icon_buttons: Dictionary = {}  # cid → Button
 var _loading: bool = false
+var _dnf_ids: Array[String] = []
+var _other_ids: Array[String] = []
+var _last_dnf := ""
+var _last_other := ""
 
 
 @onready var _standing_art: TextureRect = $StandingArt
-@onready var _icon_column: VBoxContainer = $IconColumn
+@onready var _icon_column: GridContainer = $IconColumn
 @onready var _start_btn: TextureButton = $BottomBar/StartBtn
 @onready var _corner_back_btn: Button = $CornerBackBtn
+@onready var _dnf: Control = $DnfSelection
+@onready var _card_defaults: Dictionary = {
+	"series": $KofCard/Series.text, "hint": $KofCard/Hint.text,
+	"path": $KofCard/Path.text, "bottom": $KofCard/Portrait.offset_bottom,
+}
 
 
 # ═══════════════════════════════════════════════════════════════
@@ -50,16 +53,16 @@ func _ready() -> void:
 	_build_icon_buttons()
 	_setup_start_button()
 	_setup_corner_back_btn()
-	# 恢复上次实际使用的角色；没有有效记录才选第一个可用角色。
-	for d in _characters:
-		if d.get("available", false):
-			_select_character(d.id)
-			break
-	for d in _characters:
-		if d.get("available", false) and d.id == Global.current_character_id:
-			_select_character(d.id)
-			_icon_buttons[d.id].set_pressed_no_signal(true)
-			break
+	$DnfSelection/Cards/Previous.pressed.connect(_step.bind(-1))
+	$DnfSelection/Cards/Next.pressed.connect(_step.bind(1))
+	$Roster.visible = not _other_ids.is_empty() and not _dnf_ids.is_empty()
+	var remembered := PlayerFactory.current_cid()
+	if remembered in _dnf_ids or remembered in _other_ids:
+		_select_character(remembered)
+	elif not _dnf_ids.is_empty():
+		_select_character(_dnf_ids[0])
+	elif not _other_ids.is_empty():
+		_select_character(_other_ids[0])
 	call_deferred("_start_bgm")
 
 
@@ -71,44 +74,70 @@ func _build_icon_buttons() -> void:
 	var group := ButtonGroup.new()
 
 	for data: Dictionary in _characters:
-		var btn := TextureButton.new()
+		var dnf: bool = data.has("selection_background")
+		var btn := $DnfSelection/Cards.get_node(str(data.id)) as TextureButton if dnf else TextureButton.new()
 		btn.toggle_mode = true
 		btn.button_group = group
 		btn.focus_mode = Control.FOCUS_NONE
-		btn.custom_minimum_size = Vector2(60, 54)
+		if not dnf:
+			btn.custom_minimum_size = Vector2(60, 54)
+			_icon_column.add_child(btn)
 		btn.tooltip_text = str(data.name)
 		btn.ignore_texture_size = true
 		btn.stretch_mode = TextureButton.STRETCH_KEEP_ASPECT_CENTERED
 
-		var tex_normal := _load_tex(data.get("icon", ""))
-		var tex_hover := _load_tex(data.get("icon_hover", ""))
-		var tex_pressed := _load_tex(data.get("icon_selected", ""))
-
-		if data.id == PlayerFactory.THE_SON and data.available:
-			tex_normal = PlayerFactory.preview_icon(data)
-			tex_hover = tex_normal
-			tex_pressed = tex_normal
-
-		# 无图标素材的角色（KOF 5 角色暂缺）：生成边框占位贴图
-		if tex_normal == null:
-			tex_normal = _make_placeholder_tex(PH_BORDER_NORMAL)
-		if tex_hover == null:
-			tex_hover = _make_placeholder_tex(PH_BORDER_HOVER)
-		if tex_pressed == null:
-			tex_pressed = _make_placeholder_tex(PH_BORDER_SELECTED)
-
-		btn.texture_normal = tex_normal if tex_normal else tex_hover
-		btn.texture_hover = tex_hover if tex_hover else tex_normal
-		btn.texture_pressed = tex_pressed if tex_pressed else btn.texture_normal
-		# 未选中角色也显示图标（disabled 仍用 normal 贴图）
-		btn.texture_disabled = btn.texture_normal
+		if dnf:
+			_dnf.setup_portrait(btn, data)
+		else:
+			_setup_other_portrait(btn, data)
 
 		btn.disabled = not data.get("available", false)
 		btn.set_meta("character_id", data.id)
 
 		btn.pressed.connect(_on_icon_pressed.bind(data.id))
-		_icon_column.add_child(btn)
+		if not btn.disabled:
+			if dnf:
+				_dnf_ids.append(data.id)
+				$DnfSelection/Backdrop.queue_clip(data.selection_background)
+			else:
+				_other_ids.append(data.id)
 		_icon_buttons[data.id] = btn
+
+
+func _setup_other_portrait(btn: TextureButton, data: Dictionary) -> void:
+	var tex_normal := _load_tex(data.get("icon", ""))
+	var tex_hover := _load_tex(data.get("icon_hover", ""))
+	var tex_pressed := _load_tex(data.get("icon_selected", ""))
+	if data.id == PlayerFactory.THE_SON and data.available:
+		tex_normal = PlayerFactory.preview_icon(data)
+	if data.id in PlayerFactory.KOF_IDS or data.id in [PlayerFactory.THE_SON,PlayerFactory.YASUO]:
+		tex_hover = tex_normal
+		tex_pressed = tex_normal
+		btn.draw.connect(_draw_portrait_border.bind(btn))
+
+	# 无图标素材的角色（KOF 5 角色暂缺）：生成边框占位贴图
+	if tex_normal == null:
+		tex_normal = _make_placeholder_tex(PH_BORDER_NORMAL)
+		btn.draw.connect(_draw_placeholder_name.bind(btn, str(data.name).get_slice(" · ", 0)))
+	if tex_hover == null:
+		tex_hover = _make_placeholder_tex(PH_BORDER_HOVER)
+	if tex_pressed == null:
+		tex_pressed = _make_placeholder_tex(PH_BORDER_SELECTED)
+
+	btn.texture_normal = tex_normal if tex_normal else tex_hover
+	btn.texture_hover = tex_hover if tex_hover else tex_normal
+	btn.texture_pressed = tex_pressed if tex_pressed else btn.texture_normal
+	# 未选中角色也显示图标（disabled 仍用 normal 贴图）
+	btn.texture_disabled = btn.texture_normal
+
+
+func _draw_portrait_border(btn: TextureButton) -> void:
+	if btn.button_pressed or btn.is_hovered():
+		btn.draw_rect(Rect2(Vector2.ZERO, btn.size), PH_BORDER_SELECTED if btn.button_pressed else PH_BORDER_HOVER, false, 2.0)
+
+
+func _draw_placeholder_name(btn: TextureButton, title: String) -> void:
+	btn.draw_string(btn.get_theme_default_font(), Vector2(0, 32), title, HORIZONTAL_ALIGNMENT_CENTER, btn.size.x, 12, Color("dddbe2"))
 
 
 func _setup_start_button() -> void:
@@ -147,8 +176,39 @@ func _on_icon_pressed(cid: String) -> void:
 	_select_character(cid)
 
 
+func _switch_roster() -> void:
+	if _dnf.visible and not _other_ids.is_empty():
+		_select_character(_last_other if not _last_other.is_empty() else _other_ids[0])
+	elif not _dnf_ids.is_empty():
+		_select_character(_last_dnf if not _last_dnf.is_empty() else _dnf_ids[0])
+
+
+func _step(direction: int) -> void:
+	var ids := _dnf_ids if _dnf.visible else _other_ids
+	if not ids.is_empty():
+		_select_character(ids[wrapi(ids.find(_selected_id) + direction, 0, ids.size())])
+
+
+func _unhandled_key_input(event: InputEvent) -> void:
+	if not event.is_pressed() or event.is_echo() or _loading:
+		return
+	match (event as InputEventKey).keycode:
+		KEY_LEFT: _step(-1)
+		KEY_RIGHT: _step(1)
+		KEY_ENTER, KEY_KP_ENTER: _on_start_pressed()
+		KEY_ESCAPE: _on_back_pressed()
+		_: return
+	get_viewport().set_input_as_handled()
+
+
 func _select_character(cid: String) -> void:
+	if _loading or not _icon_buttons.has(cid) or _icon_buttons[cid].disabled:
+		return
+	# 首次自动恢复角色时保持安静，只在手动切换时试听。
+	$KofCard/YasuoVoice.preview(cid == PlayerFactory.YASUO and not _selected_id.is_empty())
 	_selected_id = cid
+	# button_pressed 让 ButtonGroup 同步取消旧选项，键盘切换也只高亮一个头像。
+	_icon_buttons[cid].button_pressed = true
 
 	# 查找角色数据
 	var data: Dictionary = {}
@@ -159,12 +219,43 @@ func _select_character(cid: String) -> void:
 	if data.is_empty():
 		return
 
-	# 全屏立绘（1066x600，在 1119x600 视口 COVERED 居中裁切）
-	_standing_art.texture = _load_tex(data.get("standing_art", ""))
+	var dnf := cid in _dnf_ids
+	_dnf.visible = dnf
+	_icon_column.visible = not dnf
+	$BottomBar.visible = not dnf
+	$VersionLabel.visible = not dnf
+	_corner_back_btn.visible = not dnf
+	$Roster.text = "其他角色  ›" if dnf else "‹  DNF 角色"
+	$KofCard.visible = cid in PlayerFactory.KOF_IDS or cid in [PlayerFactory.THE_SON,PlayerFactory.YASUO]
+	_standing_art.texture = null
+	if dnf:
+		_last_dnf = cid
+		_dnf.show_character(data)
+	else:
+		_last_other = cid
+		$DnfSelection/Backdrop.select_clip("")
+		var art := _load_tex(data.get("standing_art", ""))
+		if $KofCard.visible:
+			var preview := cid == PlayerFactory.THE_SON
+			$KofCard/Series.text = "HOTLINE MIAMI 2" if preview else _card_defaults.series
+			$KofCard/Hint.text = "城镇换装   ·   1 太刀    2 指虎    3 双枪" if preview else _card_defaults.hint
+			$KofCard/Path.text = "方向键行走，双击左或右并按住奔跑。" if preview else _card_defaults.path
+			$KofCard/Portrait.offset_bottom = 579.0 if preview else _card_defaults.bottom
+			if cid == PlayerFactory.YASUO:
+				$KofCard/Series.text = "LEAGUE OF LEGENDS"
+				$KofCard/Hint.text = "X  四段普攻    C  跳跃    Q W E R  技能    K  指令"
+				$KofCard/Path.text = "Q 命中两次，再用 Q 或 EQ 击飞，按 R 追击。\n站立时按 1 玩笑、2 挑衅、3 吹笛、4 大笑。"
+				$KofCard/Portrait.offset_bottom = 579.0
+			$KofCard/Portrait.texture = art
+			$KofCard/Title.text = data.name
+			$KofCard/Subtitle.text = data.desc
+		else:
+			_standing_art.texture = art
 
 	# 创建按钮：仅当角色配置了目标场景时可用
 	var has_target: bool = (not data.get("target_scene", "").is_empty()) or (not data.get("scene", "").is_empty())
-	_start_btn.disabled = not has_target
+	_start_btn.disabled = not has_target or not data.get("available", false)
+	$DnfSelection/Start.disabled = _start_btn.disabled
 
 
 # ═══════════════════════════════════════════════════════════════
@@ -172,7 +263,7 @@ func _select_character(cid: String) -> void:
 # ═══════════════════════════════════════════════════════════════
 
 func _on_start_pressed() -> void:
-	if _selected_id.is_empty():
+	if _selected_id.is_empty() or _start_btn.disabled:
 		return
 
 	var data: Dictionary = {}
@@ -185,8 +276,10 @@ func _on_start_pressed() -> void:
 
 	var target_scene: String = data.get("target_scene", "")
 	var scene_path: String = data.get("scene", "")
-
 	if _selected_id == PlayerFactory.THE_SON and not PlayerFactory.world_assets_ready(_selected_id):
+		_start_btn.disabled = true
+		return
+	if _selected_id == PlayerFactory.YASUO and (not PlayerFactory.world_assets_ready(_selected_id) or PlayerFactory.YasuoArt.frames() == null):
 		_start_btn.disabled = true
 		return
 
@@ -201,6 +294,7 @@ func _on_start_pressed() -> void:
 	Global.current_character_id = _selected_id
 
 	_start_btn.disabled = true
+	$DnfSelection/Start.disabled = true
 
 	if not target_scene.is_empty():
 		_switch_by_scene_id(target_scene)
@@ -217,6 +311,7 @@ func _on_start_pressed() -> void:
 	else:
 		push_error("场景加载失败: " + scene_path)
 		_start_btn.disabled = false
+		$DnfSelection/Start.disabled = false
 		_loading = false
 
 
@@ -225,6 +320,9 @@ func _on_start_pressed() -> void:
 # ═══════════════════════════════════════════════════════════════
 
 func _on_back_pressed() -> void:
+	if _loading:
+		return
+	_loading = true
 	preload("res://main/scene/LoadingScene.gd").goto(
 		preload("res://main/scene/MainMenuScene.gd").new(),
 		"main_menu"
@@ -303,6 +401,8 @@ func _load_characters() -> void:
 static func _load_tex(path: String) -> Texture2D:
 	if path.is_empty():
 		return null
+	if ResourceLoader.exists(path, "Texture2D"):
+		return load(path) as Texture2D
 	if FileAccess.file_exists(path):
 		var img := Image.new()
 		if img.load(path) == OK:

@@ -1,6 +1,7 @@
 extends "res://main/player/NativeSkillEffects.gd"
 ## 角色动作同步层交给装备系统，短帧特效独立播放，不随技能收招清理。
 const BASE_PRESET := {"GhostKnight_male": "鬼剑士", "GhostKnight_female": "女鬼剑", "Gunner_female": "枪手"}
+var idle_clip: StringName = &""
 ## 按转职、一觉、二觉取整组。没有单独觉醒层时只换装，继续保留转职层。
 const JOBS := {
 	"GhostKnight_male": {
@@ -33,15 +34,19 @@ static func compose(role: String, db: Dictionary, job: int, stage: int) -> Dicti
 	var parts := str(JOBS[role][job][stage]).split("+")
 	var layers := {}
 	var effects := {}
+	var appearance := {"id": "", "layers": layers, "effects": effects}
 	for id: String in parts:
 		var item: Dictionary = db.get(id, {})
 		layers.merge(item.get("layers", {}))
 		effects.merge(item.get("effects", {}))
+		if item.has("preview_extent"):
+			appearance.preview_extent = item.preview_extent
 	# 合成层不写成可穿戴物品，切换武器时也不会把二觉外观存进时装预设。
-	return {"id": "", "layers": layers, "effects": effects}
+	return appearance
 
 func refresh(actor: Node2D, effects: Dictionary) -> void:
 	stop()
+	idle_clip = &""
 	if effects.is_empty():
 		return
 	follow_owner_clock = false
@@ -51,6 +56,13 @@ func refresh(actor: Node2D, effects: Dictionary) -> void:
 		var spec: Dictionary = effects[id]
 		var img := str(spec.img)
 		if spec.has("frames"):
+			# 90us 的 SwordMaster2nd_Rest.ani.als 从第 0 帧挂载整条特效，包含前后空帧。
+			var when := str(spec.get("when", ""))
+			var sync_clip := StringName(spec.get("idle_clip", ""))
+			if sync_clip != &"":
+				idle_clip = sync_clip
+			elif when == "rest":
+				sync_clip = &"Rest"
 			# 转职 ANI 坐标以脚底为原点；机械助手在角色后上方的挂点为工程映射。
 			var frames: Array = spec.frames.duplicate(true)
 			for frame: Dictionary in frames:
@@ -58,7 +70,7 @@ func refresh(actor: Node2D, effects: Dictionary) -> void:
 					frame.img = img
 			var offset := [-45, -110] if id.begins_with("mechanic") else [0, 0]
 			definitions.append({"frames": frames, "layer": spec.layer, "offset": offset,
-				"loop": spec.when != "rest", "when": spec.when, "ani": spec.ani})
+				"loop": sync_clip == &"", "when": when, "ani": spec.ani, "sync_clip": sync_clip})
 			continue
 		if id == "soulbringer":
 			_append_ghost(definitions, img)
@@ -68,7 +80,7 @@ func refresh(actor: Node2D, effects: Dictionary) -> void:
 			push_warning("职业特效缺少素材：" + img)
 			continue
 		if spec.has("when"):
-			# 女鬼剑二觉独立 IMG 没有配套 ANI，以原画布中心为锚，帧间隔、挂点为工程映射。
+			# 尚未接入配套 ANI 的独立 IMG 按原画布中心作工程映射。
 			var sequence: Array[Dictionary] = []
 			var height := float(spec.get("anchor_height", 56))
 			for i in source.size():
@@ -97,17 +109,17 @@ func update_at(time_ms: float) -> void:
 		return
 	var sprite: AnimatedSprite2D = player.get("animated_sprite")
 	var animation := sprite.animation
-	var rest_ms := 0.0
-	if animation == &"Rest":
-		# 原始女鬼剑特效与 6300ms 的 Rest 同步，切换动作后立即隐去。
-		var delays: Array = player.get("_anim_clips_data").get("Rest", {}).get("delay", [])
+	var clip_ms := 0.0
+	if animation == &"Rest" or animation == idle_clip:
+		var delays: Array = player.get("_anim_clips_data").get(animation, {}).get("delay", [])
 		if sprite.frame < delays.size():
 			for i in sprite.frame:
-				rest_ms += float(delays[i])
-			rest_ms += float(delays[sprite.frame]) * sprite.frame_progress
+				clip_ms += float(delays[i])
+			clip_ms += float(delays[sprite.frame]) * sprite.frame_progress
 	for track: Dictionary in tracks:
-		if track.definition.get("when") == "rest":
-			track.definition.start_ms = time_ms - rest_ms if animation == &"Rest" else time_ms + 1.0
+		var sync_clip: StringName = track.definition.get("sync_clip", &"")
+		if sync_clip != &"":
+			track.definition.start_ms = time_ms - clip_ms if animation == sync_clip else time_ms + 1.0
 	super.update_at(time_ms)
 	var moving := animation in [&"Move", &"Dash"]
 	for track: Dictionary in tracks:

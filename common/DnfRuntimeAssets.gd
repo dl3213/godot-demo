@@ -38,7 +38,7 @@ const MAX_NPK_READERS := 256          # NPK 读取器（含"路径不存在"的�
 const MAX_FRAMES_ENTRIES := 1200      # 解码帧组数（兜底，防大量小 IMG 撑爆 bookkeeping）
 const MAX_FRAMES_BYTES := 128 << 20   # 解码帧总字节上界（138 万像素级估算：W×H×4）
 const MAX_TEX_ENTRIES := 4000         # 帧纹理（GPU+CPU）
-const MAX_STREAM_ENTRIES := 256       # 音频流（SoundPacks 解出的 AudioStream）
+const MAX_STREAM_ENTRIES := 512       # 含音效分类查找时的空结果，男鬼剑单职业预热已超过 256 条。
 const MAX_CANVAS_ENTRIES := 64        # 敌人画布帧/合成帧组
 
 static var _frames_total := 0          # _frames_cache 当前帧总数（增量维护）
@@ -491,20 +491,63 @@ static func _extra_pack_path(pack_name: String, char_dir: String) -> String:
 	return "%s/%s" % [proj, hit2] if not hit2.is_empty() else ""
 
 
-## 单个 NPK 内解一张 IMG 的帧表：先按逻辑路径精确名，再按 `/文件名` 后缀兜底。
-## （NPK 内部名带 `sprite/` 前缀，而逻辑路径常不带 → 后缀兜底是命中的常规路径。）
+## 鬼剑士特效的追加包也含其他职业的同名 IMG。只容许 sprite/ 前缀差异，
+## 例如血气之刃的 blooda.img 绝不能取到法师 atbloodstinge 目录的同名文件。
+static func _img_member(reader: DnfNpkReader, name: String) -> String:
+	if reader.has(name):
+		return name
+	var local := name.to_lower().trim_prefix("sprite/")
+	if local.begins_with("character/swordman/effect/"):
+		var alternate := local if name.to_lower().begins_with("sprite/") else "sprite/" + local
+		return alternate if reader.has(alternate) else ""
+	return reader.find_by_suffix("/" + name.get_file())
+
+
 static func _decode_img_at(npk_path: String, name: String) -> Array:
+	var bytes := _read_img_at(npk_path, name)
+	return DnfImgDecoder.decode(bytes).get("frames", []) if not bytes.is_empty() else []
+
+
+static func _read_img_at(npk_path: String, name: String) -> PackedByteArray:
 	var reader := npk(npk_path)
 	if reader == null:
-		return []
-	var bytes := reader.read_bytes(name)
-	if bytes.is_empty():
-		var alt := reader.find_by_suffix("/" + name.get_file())
-		if not alt.is_empty():
-			bytes = reader.read_bytes(alt)
-	if bytes.is_empty():
-		return []
-	return DnfImgDecoder.decode(bytes).get("frames", [])
+		return PackedByteArray()
+	var member := _img_member(reader, name)
+	return reader.read_bytes(member) if not member.is_empty() else PackedByteArray()
+
+
+## 仅主线程访问 NPK 文件游标和共享缓存。预热任务持有独立字节或只读的已解码帧。
+## 预读不挤占常规帧缓存。解码失败时由正式读取路径继续校验后续候选。
+static func skill_img_input(img_path: String, char_dir: String, frame_index: int = -1, additive: bool = false) -> Dictionary:
+	var name := img_path.replace("\\", "/").lstrip("/")
+	var candidates := _img_candidates(img_path, char_dir)
+	var key := "imgf|%s|%s" % [str(candidates), name]
+	if _frames_cache.has(key):
+		_note_source(char_dir, str(_frames_hit.get(key, "")))
+		return {"frames": _frames_cache[key]}
+	for path: String in candidates:
+		var reader := npk(path)
+		if reader == null:
+			continue
+		var member := _img_member(reader, name)
+		if member.is_empty():
+			continue
+		# 即时施放不把整套大立绘带进主线程，索引和目标帧都限制在当前 NPK 成员内。
+		if frame_index >= 0:
+			var header := reader.read_bytes(member, 0, 32)
+			if header.size() == 32 and header.decode_u32(24) == 2 and header.slice(0, 15).get_string_from_ascii() == DnfImgDecoder.MAGIC:
+				var table := reader.read_bytes(member, 0, 32 + header.decode_u32(16))
+				var fetch := func(offset: int, length: int) -> PackedByteArray:
+					return reader.read_bytes(member, offset, length)
+				var frame := DnfImgDecoder.decode_frame(table, frame_index, additive, fetch)
+				if not frame.is_empty():
+					_note_source(char_dir, path)
+					return {"frame": frame}
+		var bytes := reader.read_bytes(member)
+		if not bytes.is_empty():
+			_note_source(char_dir, path)
+			return {"bytes": bytes}
+	return {}
 
 
 # ============================================================================
@@ -618,7 +661,7 @@ static func has_img(img_path: String, char_dir: String) -> bool:
 	var name := img_path.replace("\\", "/").trim_prefix("/")
 	for path: String in _img_candidates(img_path, char_dir):
 		var reader := npk(path)
-		if reader != null and (reader.has(name) or not reader.find_by_suffix("/" + name.get_file()).is_empty()):
+		if reader != null and not _img_member(reader, name).is_empty():
 			return true
 	return false
 

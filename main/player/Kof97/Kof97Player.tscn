@@ -1,0 +1,97 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://main/player/Kof97/Kof97Character.tscn" id="1"]
+[ext_resource type="Script" path="res://main/player/Kof97/Kof97Player.gd" id="2"]
+[ext_resource type="PackedScene" path="res://main/player/Kof97/Kof97Power.tscn" id="3"]
+[ext_resource type="Script" path="res://main/player/CharacterDebug.gd" id="4"]
+
+[sub_resource type="RectangleShape2D" id="feet"]
+size = Vector2(30, 14)
+
+[node name="Kof97Player" instance=ExtResource("1")]
+script = ExtResource("2")
+character_id = "kof97_kyo"
+ground_bounds = Rect2(0, 0, 0, 0)
+
+[node name="BodyShape" parent="." index="0"]
+shape = SubResource("feet")
+
+[node name="Shadow" parent="." index="1"]
+scale = Vector2(0.5, 0.5)
+
+[node name="VisualRoot" parent="." index="2"]
+scale = Vector2(1, 1)
+
+[node name="DebugInfo" type="Label" parent="."]
+z_index = 200
+offset_left = -300.0
+offset_top = -30.0
+offset_right = -45.0
+offset_bottom = 30.0
+mouse_filter = 2
+script = ExtResource("4")
+
+[node name="NameTag" type="Label" parent="."]
+z_index = 210
+offset_left = -80.0
+offset_top = -158.0
+offset_right = 80.0
+offset_bottom = -136.0
+mouse_filter = 2
+theme_override_colors/font_color = Color(1, 0.92, 0.6, 1)
+theme_override_colors/font_outline_color = Color(0, 0, 0, 0.9)
+theme_override_constants/outline_size = 6
+theme_override_font_sizes/font_size = 15
+horizontal_alignment = 1
+
+[node name="AnimBarBg" type="ColorRect" parent="."]
+visible = false
+z_index = 210
+offset_left = -60.0
+offset_top = -168.0
+offset_right = 60.0
+offset_bottom = -162.0
+mouse_filter = 2
+color = Color(0, 0, 0, 0.55)
+
+[node name="AnimBarFill" type="ColorRect" parent="."]
+visible = false
+z_index = 210
+offset_left = -60.0
+offset_top = -168.0
+offset_right = 60.0
+offset_bottom = -162.0
+mouse_filter = 2
+color = Color(1, 0.92, 0.6, 0.95)
+
+[node name="AnimName" type="Label" parent="."]
+visible = false
+z_index = 210
+offset_left = -60.0
+offset_top = -184.0
+offset_right = 60.0
+offset_bottom = -168.0
+mouse_filter = 2
+theme_override_colors/font_color = Color(1, 0.92, 0.6, 1)
+theme_override_colors/font_outline_color = Color(0, 0, 0, 0.9)
+theme_override_constants/outline_size = 4
+theme_override_font_sizes/font_size = 10
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="EquipmentUI" type="CanvasLayer" parent="."]
+layer = 110
+
+[node name="Meter" type="CanvasLayer" parent="."]
+layer = 2
+
+[node name="Power" parent="Meter" instance=ExtResource("3")]
+anchors_preset = 7
+anchor_left = 0.5
+anchor_top = 1.0
+anchor_right = 0.5
+anchor_bottom = 1.0
+offset_left = -196.0
+offset_top = -92.0
+offset_right = 196.0
+offset_bottom = -56.0

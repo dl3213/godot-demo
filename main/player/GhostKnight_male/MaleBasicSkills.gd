@@ -35,7 +35,7 @@ func _init(owner_player: BasePlayerCharacter) -> void:
 	_prepare_impact_resources()
 
 func _prepare_impact_resources() -> void:
-	# 特效生成/落地关键帧不能第一次解整张IMG；加载玩家时完成，仍只读项目NPK。
+	# 特效生成/落地关键帧不能第一次解整张IMG；加载玩家时完成，仅读取当前配置的 NPK 来源。
 	var timeline: Dictionary = player._native_skill_timeline("res://main/player/GhostKnight_male/native_skill_effects.json")
 	var definitions: Array = []
 	var sounds: Dictionary = {}

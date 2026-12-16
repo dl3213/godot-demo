@@ -3,6 +3,9 @@ extends BasePlayerCharacter
 ## 三个 DNF 角色共用觉醒、换装、预览和个人穿戴恢复。技能与战斗状态仍由各角色管理。
 const JobAppearance := preload("res://main/player/JobAppearance.gd")
 var _job_effects: JobAppearance
+var _awakening: Dictionary = {}
+const CutinLayer := preload("res://main/player/AwakeningCutin.gd")
+var _cutin: CutinLayer
 var _personal_equipment: Dictionary = {}
 var _stage_preset: String = ""
 ## 仅保留最近三套的已解码纹理，随玩家释放。不缓存手动换上的散件和武器。
@@ -73,13 +76,34 @@ func _refresh_job_effects() -> void:
 	if Engine.is_editor_hint() or not has_node("Equipment"):
 		return
 	var effects: Dictionary = _equipment_config.get("growtype", {}).get("effects", {})
+	var was_idle := job_idle_animation() != &""
 	if not is_instance_valid(_job_effects):
 		if effects.is_empty():
+			if was_idle:
+				_play_job_idle(&"Stay")
 			return
 		_job_effects = JobAppearance.new()
 		_job_effects.name = "JobEffects"
 		$Equipment.add_child(_job_effects)
 	_job_effects.refresh(self, effects)
+	# 专用 Rest 已包含起始站立、亮剑、收手和间歇。直接替换当前实例的站立动画，
+	# 让移动、攻击结束后也从原始第 0 帧开始，保持 Stay 作为装备定位基准。
+	var idle := _job_effects.idle_clip
+	if idle == &"" or not animated_sprite.sprite_frames.has_animation(idle):
+		idle = StringName(_default_anim)
+	if _state_animations.get("Stay") != idle:
+		_state_animations = _state_animations.duplicate()
+		_state_animations["Stay"] = str(idle)
+	if current_state == State.Stay and (was_idle or animated_sprite.animation == &"Stay") and animated_sprite.animation != idle:
+		_play_job_idle(idle)
+
+func job_idle_animation() -> StringName:
+	if current_state != State.Stay or not is_instance_valid(animated_sprite):
+		return &""
+	var animation := animated_sprite.animation
+	if animation == &"Rest" or (is_instance_valid(_job_effects) and animation == _job_effects.idle_clip):
+		return animation
+	return &""
 
 func append_job_preview_layers(layers: Array[Dictionary]) -> void:
 	if is_instance_valid(_job_effects):
@@ -166,26 +190,45 @@ func _setup() -> void:
 	super._setup()
 	if not Engine.is_editor_hint():
 		_refresh_job_effects()
-		if _char_name in ["GhostKnight_female", "Gunner_female"]:
-			animated_sprite.animation_looped.connect(_on_job_idle_loop)
+		animated_sprite.animation_looped.connect(_on_job_idle_loop)
+		_cutin = get_node("AwakeningCutin")
+		_awakening = _native_skill_timeline("res://main/player/%s/native_awakening.json" % _char_name).skills
+		skill_used.connect(_show_awakening)
+
+func _show_awakening(key: String) -> void:
+	if not _awakening.has(key):
+		return
+	# 魔狱血刹的召剑和终结共用技能键，终结不重复播一觉。
+	if key == "skill/swordman/hellbenter.skl" and current_skill_data != null and current_skill_data.animation_names.has("hellbenterfinish") and current_skill_data.animation_names.size() == 1:
+		return
+	_cutin.play(self, _awakening[key])
+
+func _change_state(state: State) -> void:
+	if state in [State.Damage1, State.Down, State.Dead] and is_instance_valid(_cutin):
+		_cutin.stop()
+	super._change_state(state)
 
 func set_growtype(idx: int) -> void:
 	var previous := growtype_index
 	super.set_growtype(idx)
 	if previous != growtype_index:
+		if is_instance_valid(_cutin):
+			_cutin.stop()
 		_refresh_job_appearance()
 		_refresh_name_tag()
 
-## 仅在站立状态交替播放原始 Stay 和 Rest，输入或受击照常随时切走。
-## 休闲动作的进入间隔是工程选择，动作内各帧仍由角色时钟控制。
+## 只切动画，不进入施法或攻击状态。进入间隔是工程映射，输入或受击照常切走。
 func _on_job_idle_loop() -> void:
-	if current_state != State.Stay or not animated_sprite.sprite_frames.has_animation("Rest"):
+	if current_state != State.Stay or not animated_sprite.sprite_frames.has_animation(&"Rest"):
 		return
-	if animated_sprite.animation == &"Rest":
-		animated_sprite.play(&"Stay")
-	elif animated_sprite.animation == &"Stay" and growtype_index > 0:
-		animated_sprite.play(&"Rest")
-	else:
-		return
+	var animation := animated_sprite.animation
+	if animation == &"Stay" and JobAppearance.supports(_char_name, growtype_index):
+		_play_job_idle(&"Rest")
+	elif animation == &"Rest" and (_char_name != "GhostKnight_male" or growtype_index == 0):
+		# 男鬼剑保持垂剑站立，避免 720ms 的战斗站姿和 1050ms 的休闲姿势频繁跳切。
+		_play_job_idle(&"Stay")
+
+func _play_job_idle(clip: StringName) -> void:
+	animated_sprite.play(clip)
 	_body_clock.restart(animated_sprite)
 	_sync_equipment_frame()

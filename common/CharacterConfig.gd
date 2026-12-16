@@ -1,6 +1,7 @@
 class_name CharacterConfig
 extends RefCounted
 const DnfSpeed := preload("res://common/DnfSpeed.gd")
+const DnfBaseAttributes := preload("res://common/DnfBaseAttributes.gd")
 
 ## 角色 JSON 配置工具：将嵌套 JSON 配置展平为 _apply_config 兼容的平铺字典。
 ## 组合思维：职业子类不再各自复制"读 JSON → BOM 剥离 → config 节 → 根级注入"，
@@ -57,6 +58,9 @@ static func to_flat(cfg: Dictionary) -> Dictionary:
 	r["passive_levels"] = cfg.get("passive_levels", {}).duplicate(true)
 	# PVF 原始属性层（chr_attributes.initial_value）：玩家属性 API 的数据源，UI 经 API 读取
 	r["chr_attributes"] = cfg.get("chr_attributes", {})
+	var base: Dictionary = cfg.get("unadvanced_base", {})
+	r["unadvanced_profile"] = DnfBaseAttributes.build(r["chr_attributes"], base)
+	r["unadvanced_base"] = base
 
 	# 原始CHR保留原生单位；原生运动公式统一在DnfSpeed，controller只存输入/后跳工程参数。
 	var p: Dictionary = cfg.get("controller", {})

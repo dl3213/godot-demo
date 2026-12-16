@@ -77,6 +77,22 @@ static func damage_rects(boxes: Array) -> Array[Rect2]:
 	return out
 
 
+## KOF 检视器读取导出清单中的本地矩形，朝向由父节点统一处理。
+static func preview_rect(box: Dictionary) -> Rect2:
+	var r: Array = box.get("rect", [])
+	if r.size() != 4:
+		return Rect2()
+	return Rect2(r[0], r[1], r[2], r[3])
+
+
+## 正式场景的工程适配：保留原始上沿与横向范围，下沿延伸至矮小敌人的受击高度。
+## 训练场不传入该参数，起跳仍由父级整体抬高。
+static func ground_reach(rect: Rect2, bottom: float) -> Rect2:
+	if rect.has_area() and rect.end.y < bottom:
+		rect.size.y = bottom - rect.position.y
+	return rect
+
+
 ## 一帧多盒 → 并集矩形（接受 Rect2 数组；空 → 空 Rect2）
 static func union_rects(rects: Array) -> Rect2:
 	var out := Rect2()

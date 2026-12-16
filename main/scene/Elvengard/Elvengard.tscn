@@ -1,6 +1,6 @@
-[gd_scene format=3]
+[gd_scene format=3 uid="uid://bb1pffwiefgst"]
 
-[ext_resource type="Script" path="res://main/scene/Elvengard/Elvengard.gd" id="1_town"]
+[ext_resource type="Script" uid="uid://cckqj4iw2bge7" path="res://main/scene/Elvengard/Elvengard.gd" id="1_town"]
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_mcnqi"]
 size = Vector2(29, 141)
 
@@ -255,10 +255,10 @@ offset_left = -96.5
 offset_top = -133.0
 offset_right = 83.5
 offset_bottom = -110.0
-theme_override_font_sizes/font_size = 14
 theme_override_colors/font_color = Color(1, 0.92, 0.6, 1)
 theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
 theme_override_constants/outline_size = 5
+theme_override_font_sizes/font_size = 14
 text = "土罐"
 horizontal_alignment = 1
 
@@ -280,10 +280,10 @@ offset_left = -102.5
 offset_top = -151.0
 offset_right = 77.5
 offset_bottom = -128.0
-theme_override_font_sizes/font_size = 14
 theme_override_colors/font_color = Color(1, 0.92, 0.6, 1)
 theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
 theme_override_constants/outline_size = 5
+theme_override_font_sizes/font_size = 14
 text = "铁匠·林纳斯"
 horizontal_alignment = 1
 

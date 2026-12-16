@@ -1,7 +1,7 @@
-[gd_scene format=3]
+[gd_scene format=3 uid="uid://cx2vrvyqiaggc"]
 
-[ext_resource type="Script" path="res://main/player/k9999/k9999.gd" id="1_mai"]
-[ext_resource type="Script" uid="uid://djh1dehpdbis3" path="res://main/player/ClsnBox.gd" id="2_clsn"]
+[ext_resource type="Script" uid="uid://cqf5vibu0edi5" path="res://main/player/k9999/k9999.gd" id="1_mai"]
+[ext_resource type="Script" uid="uid://bfos1ktnatwwg" path="res://main/player/ClsnBox.gd" id="2_clsn"]
 [node name="K9999" type="Node2D" unique_id=1016307309]
 script = ExtResource("1_mai")
 
@@ -15,7 +15,6 @@ centered = false
 visible = false
 sprite_frames = null
 animation = &"0000_Stand"
-frame = 0
 centered = false
 
 [node name="hitbox" type="Node2D" parent="." unique_id=543269481]
@@ -25,6 +24,4 @@ script = ExtResource("2_clsn")
 offset_left = 12.0
 offset_top = 10.0
 theme_override_font_sizes/font_size = 15
-text = "[MUGEN] k9999  状态 0 (Stand)  帧 0/10  总 170
-Z轻拳 X重拳 A轻脚 S重脚 C必杀（连按出第2段）
-←→走 空格暂停 F盒"
+text = "[MUGEN] k9999 编辑器预览 (171 动画)"

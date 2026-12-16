@@ -1,6 +1,6 @@
-[gd_scene format=3]
+[gd_scene format=3 uid="uid://bfgk6h04lwui7"]
 
-[ext_resource type="Script" path="res://main/scene/GuildAgit/GuildAgit.gd" id="1_town"]
+[ext_resource type="Script" uid="uid://c7vd3ceeenm3v" path="res://main/scene/GuildAgit/GuildAgit.gd" id="1_town"]
 [sub_resource type="CanvasItemMaterial" id="CanvasItemMaterial_8342g"]
 blend_mode = 1
 
@@ -890,10 +890,10 @@ offset_left = -100.0
 offset_top = -83.0
 offset_right = 80.0
 offset_bottom = -60.0
-theme_override_font_sizes/font_size = 14
 theme_override_colors/font_color = Color(1, 0.92, 0.6, 1)
 theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
 theme_override_constants/outline_size = 5
+theme_override_font_sizes/font_size = 14
 text = "仓库"
 horizontal_alignment = 1
 
@@ -1278,10 +1278,10 @@ offset_left = -84.0
 offset_top = -142.0
 offset_right = 96.0
 offset_bottom = -119.0
-theme_override_font_sizes/font_size = 14
 theme_override_colors/font_color = Color(1, 0.92, 0.6, 1)
 theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
 theme_override_constants/outline_size = 5
+theme_override_font_sizes/font_size = 14
 text = "白银守护石"
 horizontal_alignment = 1
 
@@ -1667,10 +1667,10 @@ offset_left = -90.5
 offset_top = -171.0
 offset_right = 89.5
 offset_bottom = -148.0
-theme_override_font_sizes/font_size = 14
 theme_override_colors/font_color = Color(1, 0.92, 0.6, 1)
 theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
 theme_override_constants/outline_size = 5
+theme_override_font_sizes/font_size = 14
 text = "铂金守护石"
 horizontal_alignment = 1
 
@@ -2056,10 +2056,10 @@ offset_left = -92.5
 offset_top = -209.0
 offset_right = 87.5
 offset_bottom = -186.0
-theme_override_font_sizes/font_size = 14
 theme_override_colors/font_color = Color(1, 0.92, 0.6, 1)
 theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
 theme_override_constants/outline_size = 5
+theme_override_font_sizes/font_size = 14
 text = "精致守护石"
 horizontal_alignment = 1
 
@@ -2445,10 +2445,10 @@ offset_left = -89.5
 offset_top = -207.0
 offset_right = 90.5
 offset_bottom = -184.0
-theme_override_font_sizes/font_size = 14
 theme_override_colors/font_color = Color(1, 0.92, 0.6, 1)
 theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
 theme_override_constants/outline_size = 5
+theme_override_font_sizes/font_size = 14
 text = "耀眼守护石"
 horizontal_alignment = 1
 
@@ -2834,10 +2834,10 @@ offset_left = -93.0
 offset_top = -258.0
 offset_right = 87.0
 offset_bottom = -235.0
-theme_override_font_sizes/font_size = 14
 theme_override_colors/font_color = Color(1, 0.92, 0.6, 1)
 theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
 theme_override_constants/outline_size = 5
+theme_override_font_sizes/font_size = 14
 text = "无瑕守护石"
 horizontal_alignment = 1
 
@@ -3150,10 +3150,10 @@ offset_left = -124.5
 offset_top = -176.0
 offset_right = 55.5
 offset_bottom = -153.0
-theme_override_font_sizes/font_size = 14
 theme_override_colors/font_color = Color(1, 0.92, 0.6, 1)
 theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
 theme_override_constants/outline_size = 5
+theme_override_font_sizes/font_size = 14
 text = "守护精灵"
 horizontal_alignment = 1
 

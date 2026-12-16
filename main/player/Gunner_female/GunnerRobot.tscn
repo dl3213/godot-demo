@@ -1,6 +1,6 @@
-[gd_scene load_steps=2 format=3]
+[gd_scene format=3 uid="uid://u5phncpr30me"]
 
-[ext_resource type="Script" path="res://main/player/Gunner_female/GunnerRobot.gd" id="1"]
+[ext_resource type="Script" uid="uid://cvqb4x4qb1yk" path="res://main/player/Gunner_female/GunnerRobot.gd" id="1"]
 
-[node name="RX78" type="Node2D"]
+[node name="RX78" type="Node2D" unique_id=2038989907]
 script = ExtResource("1")

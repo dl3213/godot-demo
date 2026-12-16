@@ -18,7 +18,6 @@ var _pulse := 0.0
 var _buffs: RefCounted
 var _shade: Polygon2D
 var _ring: Node2D
-var _banner: Node2D
 var _screen: Node2D
 var _shards: Node2D
 var _flash := false
@@ -46,8 +45,6 @@ func activate() -> void:
 	_ring.modulate.a = 0.56
 	_ring.top_level = false
 	_ring.position = Vector2.DOWN * 47
-	_banner = spawn_skill_object(data.cutin, _top() + Vector2.DOWN * player.get_viewport_rect().size.y)
-	_banner.set_process(false)
 	player._emit_skill_audio_id("A_DARK")
 
 func _top() -> Vector2:
@@ -140,9 +137,6 @@ func tick(delta: float) -> void:
 	var remaining := float(data.row[13]) - age_ms
 	var top := _top()
 	_shade.global_position = top
-	if is_instance_valid(_banner) and not _banner.is_queued_for_deletion():
-		_banner.global_position = top + Vector2.DOWN * player.get_viewport_rect().size.y
-		_banner.call("update_at", age_ms)
 	if remaining <= 3000.0:
 		if not is_instance_valid(_screen):
 			_open_eyes(top)
@@ -210,7 +204,7 @@ func _break_glass(top: Vector2) -> void:
 
 func _close() -> void:
 	enabled = false
-	for node in [_shade, _ring, _banner, _screen, _shards]:
+	for node in [_shade, _ring, _screen, _shards]:
 		if is_instance_valid(node):
 			node.queue_free()
 	_screen = null

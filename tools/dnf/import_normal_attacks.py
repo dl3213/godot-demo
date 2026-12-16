@@ -82,10 +82,19 @@ def run(argv, api):
                     elif tag == 'layer variation' and active: models += [v.lower() for v in values if isinstance(v,str)]
                 items[ident] = list(dict.fromkeys(models))
             weapons['normal_collision']={'aliases':list(sources),'weapon_item':items}
+            models = sorted({m for vv in items.values() for m in vv})
+            overrides, retained = imp.retained_motion_data(
+                folder/'native_normal_attack.manifest.json', cfg['anim_clips'], sources, weapons, models)
+            hashes.update(retained)
             unresolved=[]
             for alias,p in sources.items():
-                fs=ani(p)
                 clip=cfg['anim_clips'].get(alias,{}).copy()
+                if clip.get('source_client') == 'dnf90us':
+                    sources[alias] = clip['pvf_path']
+                    for sounds in clip.get('sounds', {}).values():
+                        ids.update(sounds)
+                    continue
+                fs=ani(p)
                 clip.update(dir='basic/'+posixpath.basename(p)[:-4],pvf_path=p,source_sha256=hashes[p],
                     start=min(f['param'] for f in fs),count=len(fs),fps=1.0,loop=False,
                     frames=[f['param'] for f in fs],delay=[f['delay'] if f['delay'] is not None else 100 for f in fs],
@@ -98,7 +107,7 @@ def run(argv, api):
                     clip['image_rate_frames']=[[f['rx'],f['ry']] for f in fs]
                 seq=[f['param'] for f in fs]
                 weapon_count=0
-                for model in sorted({m for vv in items.values() for m in vv}):
+                for model in models:
                     matches=weapon_index.get((model,posixpath.basename(p)),[])
                     if len(matches)!=1 or [f['param'] for f in ani(matches[0])] != seq:
                         weapons['weapon_dir'].get(model,{}).pop(alias,None)
@@ -141,12 +150,17 @@ def run(argv, api):
                     'Air input/phase adapter and sliding displacement use project state/2D movement; not full original state6 or XYZ.']
             for value in normal['swing_groups'].values():ids.update(value)
             for value in normal['hit_groups'].values():ids.update(value if isinstance(value,list) else [value])
+            # 已由原帧派发的喊声不能在起手时再播一遍。
+            for alias, voice in list(normal['voice_groups'].items()):
+                clip = cfg['anim_clips'][alias]
+                if clip.get('source_client') == 'dnf90us' and any(voice in row for row in clip['sounds'].values()):
+                    del normal['voice_groups'][alias]
             ids.update(normal['voice_groups'].values())
             for ident in sorted(ids): audio_text=imp.replace_field(audio_text,['events'],ident,audio(ident))
             text=imp.replace_field(text,[],'native_normal_presentation',normal)
             pending[role_path]=text
             pending[weapon_path]=json.dumps(weapons,ensure_ascii=False,separators=(',',':'))+'\n'
-            pending[folder/'native_normal_attack.manifest.json']=json.dumps({'source_client':str(client),
+            pending[folder/'native_normal_attack.manifest.json']=json.dumps({**overrides,'source_client':str(client),
                 'pvf_sha256':hashlib.sha256((client/'Script.pvf').read_bytes()).hexdigest(),'files_sha256':hashes,
                 'audio_xml_sha256':hashlib.sha256((client/'audio.xml').read_bytes()).hexdigest(),
                 'aliases':sources,'weapon_items':items,'unresolved_weapon_bindings':unresolved,'controller':normal},ensure_ascii=False,indent=2)+'\n'
