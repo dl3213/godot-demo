@@ -252,7 +252,7 @@ def pack_files(path):
     return (name for name, _, _ in pack_entries(path))
 
 
-def run(argv, api, role=ROLE):
+def run(argv, api, role=ROLE, sword_buffs=False):
     # 两个女职业共用 PVF/ALS、NPK 校验和回写，职业分支只提供动作、对象与事件。
     gunner = role == "Gunner_female"
     handling = role == "GhostKnight_male"
@@ -261,6 +261,8 @@ def run(argv, api, role=ROLE):
     if handling:
         body_dir = "character/swordman/animation/"
     voice_dir = "sounds/char/" + character + ("_m" if handling else "_f")
+    if sword_buffs:
+        voice_dir = "sounds/char/swordman"
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--write", action="store_true")
     args = parser.parse_args(argv)
@@ -275,6 +277,8 @@ def run(argv, api, role=ROLE):
     manifest = folder / "native_job_skills.manifest.json"
     if handling:
         manifest = folder / "native_handling_sword.manifest.json"
+    if sword_buffs:
+        manifest = folder / "native_swordsoul_buffs.manifest.json"
     feedback = root / "config/dnf_hit_feedback.json"
     feedback_text = feedback.read_text(encoding="utf-8-sig")
     feedback_data = json.loads(feedback_text)
@@ -375,7 +379,7 @@ def run(argv, api, role=ROLE):
                 raise ValueError("台词内容已变化，需重新试听 " + path)
             confirmed_voices[ident] = dict(pack=pack, path=path, sha256=digest)
             event.update(channel="voice", npk=pack)
-        elif path.startswith(voice_dir + "/") and ident not in PINNED_EVENTS and not PINNED_EVENTS.intersection(seen):
+        elif not sword_buffs and path.startswith(voice_dir + "/") and ident not in PINNED_EVENTS and not PINNED_EVENTS.intersection(seen):
             if path not in sound_files:
                 issues.add("声音包:" + path)
                 return []
@@ -1302,7 +1306,10 @@ def run(argv, api, role=ROLE):
         print(slug, entry["name"], len(visual), body_hits, len(objects), ",".join(sorted(channels)), " ".join(sorted(events)))
 
     try:
-        if handling:
+        if sword_buffs:
+            from import_swordsoul_buffs import import_buffs
+            import_buffs(archive, read, tree, skills, timeline, report, sound, tracks, adaptations)
+        elif handling:
             from import_handling_sword import import_handling
             import_handling(archive, read, skills, timeline, report, import_body, bind_attack, attached, tracks, attack)
         elif gunner:
@@ -1341,7 +1348,7 @@ def run(argv, api, role=ROLE):
                          evidence="身体/武器/对象逐帧 ANI 与 ALS，职业阶段、额外挂接和离体出生时序为工程映射",
                          files_sha256=dict(sorted(hashes.items())))
     print("装备武器模型", len(equipped_models), {k: sum(item[k] for item in weapon_audit.values())
-                                            for k in next(iter(weapon_audit.values()))})
+                                            for k in next(iter(weapon_audit.values()), {})})
     print("范围", len(report), "动作", len(aliases), "音频 ID", len(ids), "问题", len(issues))
     for issue in sorted(issues):
         print("WARN", issue)
@@ -1352,7 +1359,13 @@ def run(argv, api, role=ROLE):
         weapon: json.dumps(weapons, ensure_ascii=False, separators=(",", ":")),
         manifest: json.dumps(manifest_data, ensure_ascii=False, indent=1),
     }
-    if handling:
+    if sword_buffs:
+        updated.pop(body)
+        updated.pop(weapon)
+        updated[effects] = original[effects]
+        for key in report:
+            updated[effects] = importer.replace_field(updated[effects], ["skills"], key, timeline["skills"][key])
+    elif handling:
         # 只写剑魂二觉，不动其他转职的旧时间线、武器表或用户摆位。
         key = "skill/swordman/swordman_handlingsword.skl"
         updated.pop(weapon)

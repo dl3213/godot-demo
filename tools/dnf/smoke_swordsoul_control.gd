@@ -402,7 +402,7 @@ func check_meteor_events(holder: Node2D) -> void:
 	check(target._dead and status.active.is_empty() and not target.is_stunned(), "出血致死清理所有异常")
 	target.free()
 
-func check_flow_targets(holder: Node2D, tp: int) -> void:
+func check_flow_targets(holder: Node2D, tp: int, powered: bool = false) -> void:
 	reset()
 	var original: Dictionary = player.config.passive_levels
 	player.config.passive_levels = original.duplicate()
@@ -423,15 +423,25 @@ func check_flow_targets(holder: Node2D, tp: int) -> void:
 	actors[0].apply_stun(22, 3000, null)
 	await physics_frame
 	await process_frame
+	if powered:
+		cast("flowmind")
+		advance(0.5, 60)
+		cast("flowmindpowerup")
+		advance(0.35, 60)
+		check(player.get("_buffs").has("flowmindpowerup"), "实际蓄气后再打双靶")
 	cast("flowmindone")
 	for i in 65:
 		advance(1.0 / 60.0, 60)
 		clear_player_hitstop()
 	for i in 2:
 		var expected := player.stats.attack * 0.7 * (1.0 + 0.1 * tp) * (1.2 + 0.03 * tp if i == 0 else 1.0)
+		if powered:
+			expected *= 1.3
 		check(hits[i].size() == 4, "流心刺双靶各四击 " + str(hits))
 		for value: float in hits[i]:
 			check(is_equal_approx(value, expected), "异常状态增伤按目标独立结算 " + str(hits))
+	if powered:
+		player.get("_buffs").remove("flowmindpowerup")
 	var info := {"skill_key": PREFIX + "flowmindthree.skl", "weapon":"hsword"}
 	actors[0].airborne_height = 25.0
 	check(is_equal_approx(control.call("_flow_target_multiplier", actors[0].hurt_box, info), 2.2)
@@ -553,6 +563,75 @@ func check_back_cut(holder: Node2D) -> void:
 	player.config.passive_levels = previous
 	player.switch_equip_part("weapon", "101040374")
 
+func check_sword_buffs(fps: int) -> void:
+	reset()
+	var buffs: RefCounted = player.get("_buffs")
+	var basic: RefCounted = player.get("_basic_skills")
+	var power := PREFIX + "flowmindpowerup.skl"
+	var attack := player.stats.attack
+	var crit := float(player.get_attrs().get("physical critical hit", 0))
+	var guard_data: Dictionary = {"victim_stop_ms":0}
+	check(not player.is_skill_hotbar_enabled(power), "架势外禁狂")
+	cast("flowmindpowerup")
+	check(not player.skill_playing and not buffs.has("flowmindpowerup"), "拒绝裸放流心狂")
+	cast("flowmind")
+	advance(0.5, fps)
+	check(player.is_skill_hotbar_enabled(power), "流心开放狂")
+	cast("flowmindpowerup")
+	advance(0.29, fps)
+	check(phase_name() == "POWER_CHARGE" and not buffs.has("flowmindpowerup"), "流心狂蓄气中")
+	player._change_state(player.State.Stay)
+	check(not buffs.has("flowmindpowerup"), "打断不加增益")
+	reset()
+	cast("flowmind")
+	cast("flowmindpowerup")
+	advance(1.0, fps)
+	check(buffs.has("flowmindpowerup") and is_inf(buffs.remaining_ms("flowmindpowerup")) and not player.skill_playing, "起手预输入后蓄满收招")
+	for slug: String in ["flowmindone","flowmindtwo","flowmindthree"]:
+		check(is_equal_approx(control.flow_power(PREFIX+slug+".skl"), 1.3), "流心分支增伤 "+slug)
+	check(control.flow_power(PREFIX+"rapidmoveslash.skl") == 1.0, "狂不增幅猛龙")
+	reset()
+	cast("overdrive")
+	advance(0.05, fps)
+	check(not buffs.has("overdrive") and basic.active, "破极读条中")
+	player._change_state(player.State.Stay)
+	check(not buffs.has("overdrive") and player.stats.attack == attack, "破极打断不生效")
+	for i in 2:
+		reset()
+		voice_count = 0
+		cast("overdrive")
+		advance(1.8, fps)
+		check(voice_count > 0 and not player.skill_playing, "破极人声及收招")
+		check(buffs.remaining_ms("overdrive") > 598000 and player.stats.attack == attack+67.0, "破极刷新不叠加")
+		check(is_equal_approx(float(player.get_attrs()["physical critical hit"]),crit+7.6), "破极物暴增加7.6")
+	reset()
+	cast("autoguard")
+	advance(2.0, fps)
+	check(not player.skill_playing and buffs.remaining_ms("autoguard") > 118000, "自动格挡持续120秒")
+	check(basic.auto_guard_damage(100.0, {"backstrike_side":1.0}, 0) == 100.0, "背击不能触发")
+	check(basic.auto_guard_damage(100.0, guard_data, 5) == 100.0, "5%概率上界")
+	check(is_equal_approx(basic.auto_guard_damage(100.0, guard_data, 4), 60.0), "正面触发格挡")
+	check(is_equal_approx(basic.auto_guard_damage(100.0, {"visual":{"attack_type":"[magic]"}}),85.0), "魔法减伤15%")
+	var hp := player.stats.hp
+	player._on_damage_received(10.0,Vector2.ZERO,guard_data)
+	check(basic.automatic_guarding() and is_equal_approx(hp-player.stats.hp,6.0), "格挡减伤且无硬直打断")
+	clear_player_hitstop()
+	advance(0.3, fps)
+	check(not basic.automatic_guarding() and not player.skill_playing, "自动格挡及时解锁")
+	buffs.tick(120.0)
+	check(not buffs.has("autoguard") and buffs.has("overdrive"), "格挡独立到期")
+	buffs.tick(600.0)
+	check(player.stats.attack == attack and buffs.has("flowmindpowerup"), "破极到期还原，狂常驻")
+	reset()
+	cast("overdrive")
+	advance(1.8, fps)
+	player.set_growtype(2)
+	check(buffs.active_entries().is_empty() and player.stats.attack == attack, "换职清理剑魂增益")
+	player.set_growtype(1)
+	player.stats.hp = hp
+	reset()
+	print("SWORD BUFFS fps=",fps," fail=",fails)
+
 func run() -> void:
 	var bus: Node = root.get_node("EventBus")
 	bus.connect("voice_play_stream", func(_stream: AudioStream, _volume: float, _pan: float) -> void:
@@ -596,7 +675,9 @@ func run() -> void:
 	check_meteor_events(holder)
 	await check_flow_targets(holder, 0)
 	await check_flow_targets(holder, 5)
+	await check_flow_targets(holder, 5, true)
 	for fps: int in [30, 60, 144]:
+		check_sword_buffs(fps)
 		for direction: float in [-1.0, 1.0]:
 			check_charge_ex(fps, direction, false)
 			check_charge_ex(fps, direction, true)

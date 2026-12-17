@@ -38,6 +38,7 @@ func _ready() -> void:
 	if not Engine.is_editor_hint():
 		_buffs = Buffs.new(self)
 		_basic_skills = BasicSkills.new(self)
+		_basic_skills.bind_sword_buffs(_buffs)
 		_swordsoul = SwordSoulSkills.new(self)
 		_handling = Handling.new(self, _buffs, _native_skill_timeline(SwordSoulSkills.EFFECTS_PATH).skills[Handling.KEY])
 		_berserker = BerserkerSkills.new(self)
@@ -137,6 +138,8 @@ func _can_start_active_skill(skill_key: String, cancel_attack: bool) -> bool:
 	return super._can_start_active_skill(skill_key, cancel_attack)
 
 func is_skill_hotbar_enabled(skill_key: String) -> bool:
+	if skill_key == SwordSoulSkills.POWER:
+		return _swordsoul != null and _swordsoul.in_flow_stance() and is_skill_available(skill_key)
 	if skill_key == SwordSoulSkills.BACK_CUT:
 		return _can_start_active_skill(skill_key, false) and is_skill_available(skill_key)
 	if _asura != null and not _asura.ready_for(skill_key):
@@ -455,6 +458,8 @@ func _normal_attack_uses_segment_ledger(anim_name: String) -> bool:
 		or (_frenzy_normal != null and not _frenzy_normal.stage_of(anim_name).is_empty()))
 
 func _has_skill_super_armor() -> bool:
+	if _basic_skills != null and _basic_skills.automatic_guarding() and is_zero_approx(_backstrike_side):
+		return true
 	return _swordsoul != null and (_swordsoul.flow_armor_active() or _swordsoul.meteor_active())
 
 func skill_camera_offset_x() -> float:
@@ -467,6 +472,8 @@ func _consume_damage_protection() -> bool:
 
 func get_attrs() -> Dictionary:
 	var attrs := super.get_attrs()
+	if _basic_skills != null:
+		_basic_skills.apply_sword_attrs(attrs)
 	if _berserker != null:
 		_berserker.apply_buff_attrs(attrs)
 	if _soulbender != null:
@@ -483,6 +490,8 @@ func _on_damage_received(damage: float, knockback: Vector2, incoming: Dictionary
 	if current_state != State.Damage1:
 		_backstrike_side = float(incoming.get("backstrike_side", 0.0)) if growtype_index == 1 else 0.0
 	if _basic_skills != null:
+		if growtype_index == 1:
+			damage = _basic_skills.auto_guard_damage(damage, incoming)
 		_basic_skills.guard_contact()
 	var old_hp: float = stats.hp
 	if _soulbender != null and damage > 0.0 and current_state not in [State.Damage1, State.Dead]:

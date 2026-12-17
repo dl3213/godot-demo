@@ -44,6 +44,43 @@ func check_default_slots(player: Node, hud: Node, role: String, job: int) -> voi
 		check(layout.get(action) == key and cell.get("skill_key") == key, role + " 快捷栏 " + action + " " + key)
 		check(cell.get_node("Icon").texture != null, role + " 快捷栏图标 " + action)
 
+const SP_COUNTS := {"GhostKnight_male":[18,48,48,43,40,43],"GhostKnight_female":[10,39,37,31,35,36],"Gunner_female":[17,44,40,40,46,42]}
+const TP_COUNTS := {"GhostKnight_male":[13,22,22,21,22,23],"GhostKnight_female":[10,22,22,21,23,20],"Gunner_female":[12,20,20,21,24,21]}
+
+func check_source_tree(player: Node, catalog: Dictionary, skills: Dictionary, role: String) -> void:
+	var fifth: String = {"GhostKnight_male":"剑影","GhostKnight_female":"刃影","Gunner_female":"协战师"}[role]
+	check(catalog.native_professions.size() == 6 and catalog.native_professions[5] == fifth, role + " 第五转职")
+	var seen: Dictionary = {}
+	for page: String in ["sp", "tp"]:
+		var jobs: Dictionary = catalog.pages[page].jobs
+		var counts: Array = SP_COUNTS[role] if page == "sp" else TP_COUNTS[role]
+		check(jobs.size() == 6 and jobs["5"].native_job == "extype" and jobs["0"].native_job == "none", role + " 六组独立")
+		for index in 6:
+			var nodes: Array = jobs[str(index)].nodes
+			check(nodes.size() == counts[index], role + " " + page + " 节点数 " + str(index))
+			for node: Dictionary in nodes:
+				var key: String = node.skill_key
+				if not seen.has(key):
+					seen[key] = []
+				if index not in seen[key]:
+					seen[key].append(index)
+	for key: String in seen:
+		var owners: Array = catalog.skills[key].professions
+		check(owners.size() == seen[key].size(), "职业数 " + key)
+		for owner: float in owners:
+			check(int(owner) in seen[key], "节点归属 " + key)
+		var entry: Dictionary = skills[key]
+		check(entry.catalog_source.pvf_path == key and entry.catalog_source.pvf_sha256 == catalog.source.pvf_sha256, "目录来源 " + key)
+		if role != "GhostKnight_female" and seen[key] == [5]:
+			check(not player.is_skill_available(key) and not player.assign_hotbar_skill("skill_h",key) and not player.try_cast_skill_key(key), "未开放职业不能施放 " + key)
+	if role == "GhostKnight_male":
+		check(not catalog.skills.has("skill/swordman/stateofinvisiblesword.skl"), "旧树无形剑意已退役")
+	elif role == "Gunner_female":
+		check(not catalog.skills.has("skill/atgunner/magicalchangeex.skl"), "旧树魔攻转换已退役")
+		check(player.is_skill_implemented("skill/atgunner/atdustshoot.skl"), "烟尘弹接入公共技能")
+	else:
+		check(not catalog.skills.has("skill/atswordman/armormasteryleathervb.skl"), "旧布甲节点已退役")
+
 func check_native_page(window: Control, catalog: Dictionary, page: String, job: int, role: String) -> void:
 	var expected: Dictionary = {}
 	var edges: int = 0
@@ -51,9 +88,9 @@ func check_native_page(window: Control, catalog: Dictionary, page: String, job: 
 		expected[str(record.skill_key)] = record
 		edges += record.next.size()
 	var actual: int = 0
+	var positions: Dictionary = {}
 	for button: Button in window.get("_skill_buttons"):
 		var key: String = str(button.get_meta("skill_key"))
-		check(key not in catalog.get("excluded_swordghost", []), "native page has no excluded icon")
 		if not button.has_meta("native_index"):
 			check(page == "sp" and button.get_parent().name == "CommonSkills", "only generic SP skills occupy header")
 			continue
@@ -63,7 +100,13 @@ func check_native_page(window: Control, catalog: Dictionary, page: String, job: 
 			continue
 		var record: Dictionary = expected[key]
 		check(int(button.get_meta("native_index")) == int(record.index), "native skill index " + key)
-		check(button.position == Vector2(40+record.position[0],record.position[1]), "native skill coordinate " + key)
+		var at: Array = record.position
+		if role == "Gunner_female" and page == "sp" and job == 1 and int(record.index) == 23:
+			check(at[0] == 0 and at[1] == 201, "保留女漫游源重叠坐标")
+			at = [94, 201]
+		check(button.position == Vector2(40+at[0],at[1]), "native skill coordinate " + key)
+		check(not positions.has(button.position), "技能图标不重叠 " + key)
+		positions[button.position] = key
 	check(actual == expected.size(), "complete active and passive native tree")
 	# 刷新后的旧连线已排队释放，不能计入当前树。
 	var actual_edges: int = 0
@@ -287,6 +330,7 @@ func run() -> void:
 		var implemented: Array[String] = []
 		var skills: Dictionary = player.call("_get_skills_json")
 		var native: Dictionary = player.get_native_skill_catalog()
+		check_source_tree(player, native, skills, role)
 		check_awakening(player, role)
 		if role == "GhostKnight_male":
 			check(player._get_growtype_names() == ["鬼剑士","剑魂","鬼泣","狂战士","阿修罗"], "male exposes only base and four professions")
@@ -302,11 +346,13 @@ func run() -> void:
 			check(native.common.size() == 13, "female keeps thirteen source generic skills")
 		else:
 			check(player._get_growtype_names() == ["神枪手","漫游枪手","枪炮师","机械师","弹药专家"], "gunner retains base and four professions")
+			player.set_growtype(5)
+			check(player.growtype_index == 0, "协战师未开放时回到基础职业")
 			check(native.common.size() == 11, "gunner has all eleven current generic skills")
 		for key: String in skills:
 			if player.is_skill_implemented(key):
 				implemented.append(key)
-		check(implemented.size() == {"GhostKnight_male":94,"GhostKnight_female":109,"Gunner_female":91}[role], role + " actual connected skill count " + str(implemented.size()))
+		check(implemented.size() == {"GhostKnight_male":97,"GhostKnight_female":109,"Gunner_female":92}[role], role + " actual connected skill count " + str(implemented.size()))
 		if role == "GhostKnight_male":
 			check("skill/swordman/backstepcutter.skl" in implemented, "剑魂后跳斩进入可用技能目录")
 			for slug: String in ["sacrifice", "swordman_sacrifice", "reckless", "diehard", "defaneblood"]:
@@ -319,8 +365,12 @@ func run() -> void:
 			var buttons: Array = window.get("_skill_buttons")
 			var expected: int = 0
 			if not native.is_empty():
-				var sp_counts: Dictionary = {"GhostKnight_male":[18,49,48,42,38],"GhostKnight_female":[10,39,36,31,35,37],"Gunner_female":[16,42,38,38,45]}
-				expected = native.common.size() + int(sp_counts[role][job])
+				if role == "Gunner_female":
+					check(player.is_skill_available("skill/atgunner/atdustshoot.skl"), "烟尘弹在所有开放职业可用")
+				elif role == "GhostKnight_male":
+					for slug: String in ["overdrive","autoguard","flowmindpowerup"]:
+						check(player.is_skill_available("skill/swordman/"+slug+".skl") == (job == 1), "剑魂专属增益 "+slug)
+				expected = native.common.size() + int(SP_COUNTS[role][job])
 				check_native_page(window,native,"sp",job,role)
 				if role == "Gunner_female":
 					var common_keys: Array[String] = []
@@ -330,10 +380,9 @@ func run() -> void:
 					for stem: String in ["basicattackup","backstep","quickstanding","jumppowerup","magicalattackup","superarmoroncast","throwmastery","physicalcriticalhitup","magicalcriticalhitup","physicalbackattackcritical","magicalbackattackcritical"]:
 						expected_common.append("skill/atgunner/"+stem+".skl")
 					check(common_keys == expected_common, "gunner active and passive generic skills appear together for job " + str(job))
-				for excluded: String in native.get("excluded_swordghost", []):
-					check(not player.is_skill_available(excluded), "SwordGhost is unavailable " + excluded)
-					check(not player.assign_hotbar_skill("skill_h",excluded), "SwordGhost cannot be assigned")
-					check(not player.try_cast_skill_key(excluded), "SwordGhost cannot be cast")
+				if role == "GhostKnight_male":
+					check(player.is_skill_available("skill/swordman/gorecross.skl"), "全职业开放十字斩")
+					check(player.is_skill_available("skill/swordman/moonlightslash.skl"), "全职业开放月光斩")
 				if role == "GhostKnight_female":
 					for stem: String in ["license","professional","trace","doubleshot","daybreak","rustynail"]:
 						var key: String = "skill/atswordman/" + stem + ".skl"
@@ -363,13 +412,13 @@ func run() -> void:
 			# 被动条目同样按职业显示，全部未接入时不能冒充已学被动。
 			window.get_node("Type2").pressed.emit()
 			if not native.is_empty():
-				var tp_counts: Dictionary = {"GhostKnight_male":[13,22,22,21,22],"GhostKnight_female":[10,20,21,19,21,20],"Gunner_female":[10,18,18,19,23]}
-				var tp_count: int = int(tp_counts[role][job])
+				var tp_count: int = int(TP_COUNTS[role][job])
 				check(window.get("_skill_buttons").size() == tp_count, "native TP count " + str(job))
 				check_native_page(window,native,"tp",job,role)
 			for button: Button in window.get("_skill_buttons"):
 				var key: String = str(button.get_meta("skill_key"))
 				check(skills[key].get("type", "") == "[passive]" and button.disabled, "passive page is filtered and disabled")
+				check(button.get_node("Icon").texture != null, "TP 图标 " + key)
 			window.get_node("Type1").pressed.emit()
 			if DisplayServer.get_name() != "headless" and (not native.is_empty() or job in [0,1]):
 				await RenderingServer.frame_post_draw
@@ -383,7 +432,7 @@ func run() -> void:
 		if role == "GhostKnight_male":
 			for button: Button in window.get("_skill_buttons"):
 				if button.get_meta("skill_key") == "skill/swordman/upperslash.skl":
-					check(button.position == Vector2(134,0), "upper slash uses native profession tree coordinate")
+					check(button.position == Vector2(275,0), "upper slash uses native profession tree coordinate")
 		var source_button: Button = null
 		for candidate: Button in window.get("_skill_buttons"):
 			if not candidate.disabled:

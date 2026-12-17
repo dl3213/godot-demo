@@ -97,10 +97,66 @@ func _collect_audio_events(value: Variant, result: Dictionary) -> void:
 		for child: Variant in value:
 			_collect_audio_events(child, result)
 
-func supports(skill_key: String) -> bool:
-	return skill_key == PREFIX+"gorecross.skl" or bool(player._get_skills_json().get(skill_key, {}).get("native_basic_presentation", false))
+const AUTO_GUARD := PREFIX + "autoguard.skl"
+const OVERDRIVE := PREFIX + "overdrive.skl"
+const Buffs := preload("res://main/player/SkillBuffs.gd")
+var _sword_buffs: Buffs
+var _overdrive_attack := 0.0
+var _automatic_guard := false
 
-func begin(skill: SkillData, mastery_level: int = 0) -> bool:
+func bind_sword_buffs(buffs: Buffs) -> void:
+	_sword_buffs = buffs
+	buffs.removed.connect(_remove_sword_buff)
+
+func _remove_sword_buff(id: String) -> void:
+	if id == "overdrive":
+		player.stats.attack -= _overdrive_attack
+		_overdrive_attack = 0.0
+
+func _sword_levels(id: String) -> Array:
+	var path: String = player._get_skills_json()[id].effect.native_timeline
+	return player._native_skill_timeline(path).skills[id].basic_runtime.source.level_one
+
+func _complete_sword_buff() -> void:
+	var row: Array = runtime.source.level_one
+	if key == OVERDRIVE:
+		# 刷新会先同步移除旧值，不能把增益后的攻击当作新基准。
+		_sword_buffs.apply("overdrive", float(row[0]), 1.0, 0.0, key)
+		_overdrive_attack = float(row[2])
+		player.stats.attack += _overdrive_attack
+	elif key == AUTO_GUARD:
+		_sword_buffs.apply("autoguard", float(row[1]), 1.0, 0.0, key)
+
+func apply_sword_attrs(attrs: Dictionary) -> void:
+	if _sword_buffs != null and _sword_buffs.has("overdrive"):
+		attrs["panel physical attack"] = float(attrs.get("panel physical attack", 0.0)) + _overdrive_attack
+		attrs["physical critical hit"] = float(attrs.get("physical critical hit", 0.0)) + float(_sword_levels(OVERDRIVE)[3]) * 0.1
+
+func automatic_guarding() -> bool:
+	return active and _automatic_guard
+
+func auto_guard_damage(damage: float, incoming: Dictionary, roll: int = -1) -> float:
+	if damage <= 0.0 or not is_zero_approx(float(incoming.get("backstrike_side", 0.0))):
+		return damage
+	if not automatic_guarding():
+		if active or not _sword_buffs.has("autoguard") or player.current_state not in [player.State.Stay, player.State.Move]:
+			return damage
+		var guard := PREFIX + "guard.skl"
+		if not player.is_skill_available(guard):
+			return damage
+		if (randi_range(0, 99) if roll < 0 else roll) >= int(_sword_levels(AUTO_GUARD)[0]):
+			return damage
+		# 被动触发复用格挡姿势和受击轨道，不再次扣费或改变手动格挡冷却。
+		begin(player._build_skill_data(guard), 0, true)
+		if not automatic_guarding():
+			return damage
+	var magic: bool = incoming.get("visual", {}).get("attack_type") == "[magic]"
+	return damage * (1.0 - float(runtime.source.level_one[3 if magic else 2]) * 0.01)
+
+func supports(skill_key: String) -> bool:
+	return skill_key in [AUTO_GUARD, OVERDRIVE, PREFIX+"gorecross.skl"] or bool(player._get_skills_json().get(skill_key, {}).get("native_basic_presentation", false))
+
+func begin(skill: SkillData, mastery_level: int = 0, automatic: bool = false) -> bool:
 	if skill == null or not supports(skill.skill_id):
 		return false
 	if active:
@@ -124,12 +180,13 @@ func begin(skill: SkillData, mastery_level: int = 0) -> bool:
 			return true
 	elif state not in [player.State.Stay, player.State.Move] and not cancel_attack:
 		return true
-	if not _resource_error(skill).is_empty():
+	if not automatic and not _resource_error(skill).is_empty():
 		return true
 	if cancel_attack:
 		player._cancel_normal_attack()
-	if not _check_and_pay(skill):
+	if not automatic and not _check_and_pay(skill):
 		return true
+	_automatic_guard = automatic
 	definition = data
 	runtime = behavior
 	stage_ms = 0.0
@@ -165,7 +222,8 @@ func begin(skill: SkillData, mastery_level: int = 0) -> bool:
 	_play_stage(false)
 	if handler in ["buff", "khazan"]:
 		player._buff_cast_indicator.begin(key)
-	player.skill_used.emit(key)
+	if not automatic:
+		player.skill_used.emit(key)
 	return true
 
 func release(skill_key: String) -> void:
@@ -236,6 +294,11 @@ func process(delta: float) -> bool:
 		finish()
 		return true
 	if handler in ["guard", "crouch"]:
+		if _automatic_guard:
+			# 用格挡本级的击退时间作为自动持防窗口，避免依赖 X 是否按住。
+			if elapsed_ms >= float(runtime.source.level_one[1]):
+				finish()
+			return true
 		var min_ms: float = float(runtime.source.static_data[0]) if handler == "crouch" else 0.0
 		var max_ms: float = float(runtime.source.level_one[0]) if handler == "crouch" else INF
 		if (released or not Input.is_action_pressed(hold_action)) and elapsed_ms >= min_ms or elapsed_ms >= max_ms:
@@ -247,6 +310,8 @@ func process(delta: float) -> bool:
 		player._advance_body_animation(delta)
 		if elapsed_ms >= cast_ms:
 			player._buff_cast_indicator.complete()
+			if runtime.has("sword_buff"):
+				_complete_sword_buff()
 			stage = 1
 			_play_stage()
 		return true

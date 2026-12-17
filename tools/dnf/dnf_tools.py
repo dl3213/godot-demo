@@ -4359,8 +4359,28 @@ class ImportBackstepTool:
         print('BACKSTEP IMPORT DONE write=', args.write)
 
 
+def _simplified_converter():
+    """将客户端繁体文本转为项目简体显示。"""
+    import ctypes
+    mapper = ctypes.WinDLL('kernel32', use_last_error=True).LCMapStringEx
+    mapper.argtypes = [ctypes.c_wchar_p, ctypes.c_uint, ctypes.c_wchar_p, ctypes.c_int,
+                       ctypes.c_wchar_p, ctypes.c_int, ctypes.c_void_p, ctypes.c_void_p, ctypes.c_ssize_t]
+    mapper.restype = ctypes.c_int
+    def simplified(text):
+        if not text:
+            return text
+        size = mapper('zh-CN', 0x02000000, text, -1, None, 0, None, None, 0)
+        if not size:
+            raise ctypes.WinError(ctypes.get_last_error())
+        buffer = ctypes.create_unicode_buffer(size)
+        if not mapper('zh-CN', 0x02000000, text, -1, buffer, size, None, None, 0):
+            raise ctypes.WinError(ctypes.get_last_error())
+        return buffer.value
+    return simplified
+
+
 class ImportSkillCatalogTool:
-    """86技能目录：原生转职适用范围及亮/灰图标；不改技能动作和战斗配置。"""
+    """从神迹新生同步三角色技能目录和六组 SP/TP 树。"""
 
     @staticmethod
     def tree_layout(archive, stem, page='sp'):
@@ -4382,7 +4402,10 @@ class ImportSkillCatalogTool:
             elif key == 'next skill' and item is not None:
                 item['next'].append(int(values[0]))
             elif key == '/skill info' and item is not None:
-                layouts.setdefault(item['index'], {})[str(group)] = item
+                members = layouts.setdefault(item['index'], {})
+                if str(group) in members:
+                    raise ValueError(f"同组重复技能 {path} {group} {item['index']}")
+                members[str(group)] = item
                 item = None
         # 职业列表是原生5字节token的索引→相对SKL路径，不能用feature_skill_index代替。
         data = archive.read('skill/' + stem + 'skill.lst')
@@ -4400,68 +4423,192 @@ class ImportSkillCatalogTool:
                 number = None
         return path, hashlib.sha256(raw).hexdigest(), layouts, names
 
+    COMMON = ['basicattackup', 'backstep', 'cancelbackstep', 'quickstanding',
+              'jumppowerup', 'magicalattackup', 'superarmoroncast', 'throwmastery',
+              'cancelthrowitem', 'physicalcriticalhitup', 'magicalcriticalhitup',
+              'physicalbackattackcritical', 'magicalbackattackcritical']
+    # CO 六组顺序由当前 CHR 和原生职业名交叉核定。只把可玩前缀交给职业选择与存档。
+    GROUPS = {
+        'GhostKnight_male': (['none', 'weaponmaster', 'soulbringer', 'berserker', 'asura', 'extype'],
+                             ['鬼剑士', '剑魂', '鬼泣', '狂战士', '阿修罗', '剑影'], 5),
+        'GhostKnight_female': (['none', 'elementalmaster', 'summoner', 'battlemage', 'witch', 'extype'],
+                               ['鬼剑士', '驭剑士', '流浪武士', '契魔者', '暗殿骑士', '刃影'], 6),
+        'Gunner_female': (['none', 'ranger', 'launcher', 'mechanic', 'spitfire', 'extype'],
+                          ['神枪手', '漫游枪手', '枪炮师', '机械师', '弹药专家', '协战师'], 5),
+    }
+    ROLE = None
+
     @staticmethod
-    def run(argv):
+    def _nodes(layouts, reverse, group):
+        nodes = []
+        for number, groups in layouts.items():
+            if group not in groups:
+                continue
+            if number not in reverse:
+                raise ValueError(f'CO 技能编号 {number} 未在职业 LST 中找到')
+            nodes.append(dict(groups[group], skill_key=reverse[number]))
+        present = {node['index'] for node in nodes}
+        reserved = {tuple(node['position']) for node in nodes}
+        used = set()
+        for node in nodes:
+            if not set(node['next']) <= present:
+                raise ValueError('技能连线指向当前组之外 ' + node['skill_key'])
+            x, y = node['position']
+            if (x, y) in used:
+                # 女漫游 42 和 23 同占 (0,201)。只调整项目显示，避开该行所有原生节点。
+                free = [i for i in range(0, 471, 47) if (i, y) not in reserved and (i, y) not in used]
+                if not free:
+                    raise ValueError('技能重叠且该行无空位 ' + node['skill_key'])
+                x = min(free, key=lambda i: abs(i - x))
+                node['display_position'] = [x, y]
+            used.add((x, y))
+        return nodes
+
+    @classmethod
+    def _build(cls, archive, role, source, labels):
+        simplified = _simplified_converter()
         import hashlib
-        from pathlib import Path
-        ap = argparse.ArgumentParser(description=ImportSkillCatalogTool.__doc__)
+        chr_path = ImportChrAttributesTool.CHARS[role]
+        stem = Path(chr_path).stem
+        folder = Path(PROJ_ROOT) / 'main/player' / role
+        catalog = folder / (role + '_skills.json')
+        tree = folder / (role + '_skill_tree.json')
+        before = catalog.read_bytes()
+        skills = json.loads(before.decode('utf-8-sig'))
+        chr_raw = archive.read(chr_path)
+        names = next(v for tag, v in archive.sections(chr_raw, 'cp950') if tag == 'growtype name')
+        groups, professions, playable = cls.GROUPS[role]
+        if [simplified(name) for name in names] != professions:
+            raise ValueError('先核对角色转职顺序 ' + role + str(names))
+        result = {
+            'schema_version': 2, 'professions': professions[:playable], 'native_professions': professions,
+            'source': dict(source, chr_path=chr_path, chr_sha256=hashlib.sha256(chr_raw).hexdigest(),
+                           lst_sha256=hashlib.sha256(archive.read('skill/' + stem + 'skill.lst')).hexdigest()),
+            'common': [], 'pages': {}, 'skills': {},
+        }
+        lookup = {}
+        for page in ('sp', 'tp'):
+            path, sha, layouts, numbers = cls.tree_layout(archive, stem, page)
+            actual = [v[1] for tag, v in archive.sections(archive.read(path), 'cp950') if tag == 'character job']
+            if actual != groups:
+                raise ValueError('CO 职业顺序变化 ' + path + str(actual))
+            reverse = {n: k for k, n in numbers.items()}
+            if len(reverse) != len(numbers):
+                raise ValueError('同一职业的技能编号冲突 ' + stem)
+            jobs = {}
+            for job, group in enumerate(groups):
+                nodes = cls._nodes(layouts, reverse, str(job))
+                jobs[str(job)] = dict(native_job=group, nodes=nodes)
+                for node in nodes:
+                    key = node['skill_key']
+                    record = result['skills'].setdefault(key, dict(professions=[]))
+                    if job not in record['professions']:
+                        record['professions'].append(job)
+                    # 同一键可能同时出现在 SP 和 TP（剑影鬼夜）。旧目录单页字段优先记 SP。
+                    lookup.setdefault(key, (path, sha, layouts[node['index']]))
+            result['pages'][page] = dict(source_path=path, sha256=sha, jobs=jobs)
+        for name in cls.COMMON:
+            key = 'skill/' + stem + '/' + name + '.skl'
+            if key in numbers:
+                result['common'].append(dict(skill_key=key, index=numbers[key]))
+                result['skills'][key] = dict(professions=list(range(len(groups))))
+        new_keys = result['skills'].keys() - skills.keys()
+        old = json.loads(tree.read_text(encoding='utf-8-sig'))['skills'] if tree.exists() else {}
+        retired = old.keys() - result['skills'].keys()
+        # 仅移除旧树归属，保留历史条目、用户配置及与树无关的技能。
+        for key in retired:
+            if key in skills:
+                skills[key].update(growtype=[], skill_tree={})
+        for key, record in result['skills'].items():
+            raw = archive.read(key)
+            fields = {}
+            # 有些名字位于决斗场段之后。目录只取首次出现的元数据，不用后段覆盖地下城数值。
+            for tag, values in archive.sections(raw, 'cp950'):
+                fields.setdefault(tag, values)
+            kind = fields['type'][0]
+            icon = fields['icon']
+            if len(icon) != 4 or kind not in ('[active]', '[passive]'):
+                raise ValueError('无法识别技能类型或图标 ' + key)
+            name = simplified(cls._label(archive, labels, fields['name']))
+            if not name:
+                raise ValueError('缺少技能名称 ' + key)
+            if key in new_keys:
+                skills[key] = dict(name=name, type=kind, animation=[],
+                                   required_level=fields.get('required level', [0])[0],
+                                   maximum_level=fields.get('maximum level', [0])[0])
+            entry = skills[key]
+            if entry['type'] != kind:
+                raise ValueError('主动/被动类型已经改变，需复核实现 ' + key)
+            if key in new_keys or key in ('skill/atswordman/armormasteryleather.skl',
+                                           'skill/atswordman/armormasterycloth.skl',
+                                           'skill/atgunner/armormasteryplate.skl'):
+                entry['name'] = name
+                for tag in ('explain', 'basic explain'):
+                    value = cls._label(archive, labels, fields.get(tag, []))
+                    if value:
+                        entry[tag.replace(' ', '_')] = simplified(value)
+            record['awakening_stages'] = fields.get('skill fitness second growtype', [])
+            page = result['pages']['sp']
+            path, sha, layout = lookup.get(key, (page['source_path'], page['sha256'], {}))
+            entry.update(growtype=record['professions'], growtype_max_level=fields.get('growtype maximum level', []),
+                         icon_img=icon[0], icon_index=icon[1], icon_disabled_img=icon[2], icon_disabled_index=icon[3],
+                         skill_tree=layout,
+                         catalog_source=dict(pvf_path=key, sha256=hashlib.sha256(raw).hexdigest(),
+                                             pvf_sha256=source['pvf_sha256'], fitness_growtype=fields.get('skill fitness growtype', []),
+                                             fitness_second_growtype=record['awakening_stages'],
+                                             second_max_level=fields.get('second growtype maximum level', []),
+                                             tree_path=path, tree_sha256=sha))
+        print(role, 'SP/TP', *[[len(v['nodes']) for v in p['jobs'].values()] for p in result['pages'].values()],
+              '通用', len(result['common']), '新增目录', len(new_keys), '退出树', sorted(retired))
+        data = json.dumps(skills, ensure_ascii=False, indent=1)
+        if before.endswith(b'\n'):
+            data += '\n'
+        return {catalog: data.encode('utf-8-sig' if before.startswith(b'\xef\xbb\xbf') else 'utf-8'),
+                tree: (json.dumps(result, ensure_ascii=False, indent=2) + '\n').encode('utf-8')}
+
+    @staticmethod
+    def _label(archive, labels, values):
+        if not values:
+            return ''
+        if isinstance(values[0], str):
+            return values[0]
+        if len(values) != 2 or values[0] != 12:
+            return ''
+        start, end = struct.unpack_from('<II', archive.strings, 4 + 4 * values[1])
+        token = archive.strings[4+start:4+end].decode('cp950')
+        return labels.get(token, '')
+
+    @classmethod
+    def run(cls, argv):
+        import hashlib
+        ap = argparse.ArgumentParser(description=cls.__doc__)
         ap.add_argument('--client-root', required=True)
         ap.add_argument('--write', action='store_true')
         args = ap.parse_args(argv)
         root = Path(args.client_root).resolve()
-        if root != CLIENT_ROOT.resolve():
-            raise ValueError('技能目录仅核对86幻境，不回查已结束阶段')
-        pvf_hash = hashlib.sha256((root / 'Script.pvf').read_bytes()).hexdigest()
-        archive = ImportChrAttributesTool.Archive(root / 'Script.pvf')
-        pending = []
+        cfg = json.loads((Path(PROJ_ROOT) / 'config/skill_asset_source.json').read_text(encoding='utf-8-sig'))
+        if cfg['npk_source'] != 'client' or root != Path(cfg['client_root']).resolve() or root != CLIENT_ROOT.resolve():
+            raise ValueError('仅允许当前配置的神迹新生客户端')
+        pvf = root / 'Script.pvf'
+        with pvf.open('rb') as stream:
+            digest = hashlib.file_digest(stream, 'sha256').hexdigest()
+        archive = ImportChrAttributesTool.Archive(pvf)
+        outputs = {}
         try:
-            for role in THREE_CHARACTERS:
-                stem = Path(ImportChrAttributesTool.CHARS[role]).stem
-                tree_path, tree_hash, layouts, numbers = ImportSkillCatalogTool.tree_layout(archive, stem)
-                path = Path(PROJ_ROOT) / 'main/player' / role / (role + '_skills.json')
-                before = path.read_bytes()
-                text = before.decode('utf-8-sig')
-                original = json.loads(text)
-                for key, entry in original.items():
-                    raw = archive.read(key)
-                    sections = dict(archive.sections(raw, 'cp950'))
-                    primary = sections.get('skill fitness growtype', [])
-                    second = sections.get('skill fitness second growtype', [])
-                    maximum = sections.get('growtype maximum level', [])
-                    second_max = sections.get('second growtype maximum level', [])
-                    # fitness可能宽泛列出0..5，不能把它单独当职业归属（女鬼暗帝条目会漏进基础职业）。
-                    # 上限表的正值仅识别所属职业，不执行其技能等级/人物等级上限；二觉每职业两个槽。
-                    eligible = set([i for i, n in enumerate(maximum) if n > 0]
-                                   + [i // 2 for i, n in enumerate(second_max) if n > 0])
-                    fitness = set(int(x) for x in primary + second)
-                    owners = sorted(eligible.intersection(fitness) if fitness else eligible)
-                    icon = sections.get('icon', [])
-                    if len(icon) != 4 or not isinstance(icon[0], str):
-                        raise ValueError('图标结构未核定: ' + key)
-                    fields = {'growtype': owners, 'growtype_max_level': maximum,
-                              'icon_img': icon[0], 'icon_index': int(icon[1]),
-                              'icon_disabled_img': icon[2], 'icon_disabled_index': int(icon[3]),
-                              'skill_tree': layouts.get(numbers.get(key), {}),
-                              'catalog_source': {'pvf_path': key, 'sha256': hashlib.sha256(raw).hexdigest(),
-                                  'pvf_sha256': pvf_hash, 'fitness_growtype': primary,
-                                  'fitness_second_growtype': second, 'second_max_level': second_max,
-                                  'tree_path': tree_path, 'tree_sha256': tree_hash}}
-                    for field, value in fields.items():
-                        text = ImportChrAttributesTool.replace_field(text, [key], field, value)
-                final = json.loads(text)
-                changed_fields = set(fields)
-                assert {k: {n: v for n, v in e.items() if n not in changed_fields} for k, e in final.items()} == {
-                    k: {n: v for n, v in e.items() if n not in changed_fields} for k, e in original.items()}
-                after = (b'\xef\xbb\xbf' if before.startswith(b'\xef\xbb\xbf') else b'') + text.encode('utf-8')
-                pending.append((path, before, after))
-                print(role, 'catalog entries=', len(original))
+            strings = archive.read('skill/skill.kor.str')
+            labels = dict(line.split('>', 1) for line in strings.decode('cp950').splitlines() if '>' in line)
+            source = dict(client_root=cfg['client_root'], pvf_sha256=digest,
+                          labels_sha256=hashlib.sha256(strings).hexdigest())
+            for role in [cls.ROLE] if cls.ROLE else THREE_CHARACTERS:
+                outputs.update(cls._build(archive, role, source, labels))
         finally:
             archive.file.close()
-        if args.write:
-            for path, before, after in pending:
-                if before != after:
-                    path.write_bytes(after)
-        print('SKILL CATALOG IMPORT DONE write=', args.write)
+        # 所有角色校验完成后再写，保持相同输入重复执行时无差异。
+        for path, data in outputs.items():
+            if not path.exists() or path.read_bytes() != data:
+                print('写入' if args.write else '预览', path.name)
+                if args.write:
+                    path.write_bytes(data)
 
 
 class ImportMaleBasicAssetsTool:
@@ -7453,193 +7600,16 @@ class ImportMaleBasicPresentationTool:
               'audio=',len(sound_ids),'packages=',len(selected),'missing=',missing,'write=',args.write)
 
 
-class ImportMaleSkillTreeTool:
-    """86男鬼原生SP/TP树：去剑影、保留基础及四转职，职业由显式树成员确定。"""
-    COMMON = ['basicattackup', 'backstep', 'cancelbackstep', 'quickstanding',
-              'jumppowerup', 'magicalattackup', 'superarmoroncast', 'throwmastery',
-              'cancelthrowitem', 'physicalcriticalhitup', 'magicalcriticalhitup',
-              'physicalbackattackcritical', 'magicalbackattackcritical']
-    SHADOW_ALIASES = ['armormasteryleather', 'moonspiritslashex', 'spiritcrossslashex',
-                      'oneslashvsex', 'ghostpierceex', 'spinningslashvsex', 'speedslashvsex',
-                      'spiritmoveex', 'ghostdecollationex', 'whiteghostslashex']
+class ImportMaleSkillTreeTool(ImportSkillCatalogTool):
     ROLE = 'GhostKnight_male'
-    STEM = 'swordman'
-    PROFESSIONS = ['鬼剑士', '剑魂', '鬼泣', '狂战士', '阿修罗']
-    GROUPS = ['none', 'weaponmaster', 'soulbringer', 'berserker', 'asura']
-    EXCLUDED_DIR = '/swordghost/'
-
-    @classmethod
-    def run(cls, argv):
-        import hashlib
-        from pathlib import Path
-        ap = argparse.ArgumentParser(description=cls.__doc__)
-        ap.add_argument('--client-root', required=True)
-        ap.add_argument('--write', action='store_true')
-        args = ap.parse_args(argv)
-        client = Path(args.client_root).resolve()
-        if client != CLIENT_ROOT.resolve():
-            raise ValueError('只允许本轮86幻境源')
-        folder = Path(PROJ_ROOT) / 'main/player' / cls.ROLE
-        source_skills = json.loads((folder / (cls.ROLE + '_skills.json')).read_text(encoding='utf-8-sig'))
-        aliases = {'skill/' + cls.STEM + '/' + name + '.skl' for name in cls.SHADOW_ALIASES}
-        excluded = sorted(key for key in source_skills if (cls.EXCLUDED_DIR and cls.EXCLUDED_DIR in key) or key in aliases)
-        result = {'schema_version': 1, 'professions': cls.PROFESSIONS,
-                  'source': {'client_root': str(client), 'pvf_sha256': hashlib.sha256((client / 'Script.pvf').read_bytes()).hexdigest()},
-                  **({'excluded_swordghost': excluded} if cls.EXCLUDED_DIR else {}),
-                  'common': [], 'pages': {}, 'skills': {}}
-        archive = ImportChrAttributesTool.Archive(client / 'Script.pvf')
-        try:
-            for page in ['sp', 'tp']:
-                path, sha, layouts, numbers = ImportSkillCatalogTool.tree_layout(archive, cls.STEM, page)
-                reverse = {number: key for key, number in numbers.items()}
-                expected_groups = cls.GROUPS
-                actual_groups = [v[1] for k, v in archive.sections(archive.read(path), 'cp950') if k == 'character job']
-                if actual_groups != expected_groups:
-                    raise ValueError('原生职业组改变，不能依次猜映射: ' + str(actual_groups))
-                groups = {}
-                for job, native_name in enumerate(expected_groups):
-                    nodes = []
-                    for number, jobs in layouts.items():
-                        if str(job) not in jobs:
-                            continue
-                        key = reverse[number]
-                        if key in excluded:
-                            continue
-                        if key not in source_skills:
-                            raise ValueError('未导入的原生技能: ' + key)
-                        record = dict(jobs[str(job)], skill_key=key)
-                        nodes.append(record)
-                        info = result['skills'].setdefault(key, {'professions': [], 'awakening_stages': []})
-                        if job not in info['professions']:
-                            info['professions'].append(job)
-                        sections = dict(archive.sections(archive.read(key), 'cp950'))
-                        info['awakening_stages'] = sections.get('skill fitness second growtype', [])
-                    present = {n['index'] for n in nodes}
-                    for node in nodes:
-                        node['next'] = [n for n in node['next'] if n in present]
-                    groups[str(job)] = {'native_job': native_name, 'nodes': nodes}
-                result['pages'][page] = {'source_path': path, 'sha256': sha, 'jobs': groups}
-                if page == 'sp':
-                    for name in cls.COMMON:
-                        key = 'skill/' + cls.STEM + '/' + name + '.skl'
-                        if key not in numbers:
-                            continue  # 旧SKL文件可能留在PVF但已不在原生技能列表，不伪造技能索引。
-                        result['common'].append({'skill_key': key, 'index': numbers[key]})
-                        result['skills'][key] = {'professions': list(range(len(cls.PROFESSIONS))), 'awakening_stages': []}
-        finally:
-            archive.file.close()
-        assert not set(result['skills']).intersection(excluded)
-        text = json.dumps(result, ensure_ascii=False, indent=2) + '\n'
-        destination = folder / (cls.ROLE + '_skill_tree.json')
-        if args.write and (not destination.exists() or destination.read_bytes() != text.encode('utf-8')):
-            destination.write_bytes(text.encode('utf-8'))
-        for page, info in result['pages'].items():
-            print(page, [(job, len(data['nodes'])) for job, data in info['jobs'].items()])
-        print(cls.ROLE, 'NATIVE TREE DONE excluded=', len(excluded), 'common=', len(result['common']), 'write=', args.write)
 
 
-class ImportGunnerSkillTreeTool(ImportMaleSkillTreeTool):
-    """86女枪完整通用栏与原生SP/TP树，不将主动/被动分到两棵树。"""
+class ImportGunnerSkillTreeTool(ImportSkillCatalogTool):
     ROLE = 'Gunner_female'
-    STEM = 'atgunner'
-    PROFESSIONS = ['神枪手', '漫游枪手', '枪炮师', '机械师', '弹药专家']
-    GROUPS = ['none', 'ranger', 'launcher', 'mechanic', 'spitfire']
-    SHADOW_ALIASES = []
-    EXCLUDED_DIR = ''
 
 
-class ImportFemaleSkillTreeTool:
-    """86女鬼SP/TP树：原none组显式映射刃影5，基础只保留已交叉核对的公共技能。"""
-    GROUPS = ['none', 'elementalmaster', 'summoner', 'battlemage', 'witch']
-    PROFESSIONS = ['鬼剑士', '驭剑士', '流浪武士', '契魔者', '暗殿骑士', '刃影']
-
-    @staticmethod
-    def run(argv):
-        import copy
-        import hashlib
-        from pathlib import Path
-        ap = argparse.ArgumentParser(description=ImportFemaleSkillTreeTool.__doc__)
-        ap.add_argument('--client-root', required=True)
-        ap.add_argument('--write', action='store_true')
-        args = ap.parse_args(argv)
-        client = Path(args.client_root).resolve()
-        if client != CLIENT_ROOT.resolve():
-            raise ValueError('只允许本轮86幻境源')
-        folder = Path(PROJ_ROOT) / 'main/player/GhostKnight_female'
-        skills = json.loads((folder / 'GhostKnight_female_skills.json').read_text(encoding='utf-8-sig'))
-        archive = ImportChrAttributesTool.Archive(client / 'Script.pvf')
-        result = {'schema_version': 1, 'professions': ImportFemaleSkillTreeTool.PROFESSIONS,
-                  'source': {'client_root': str(client), 'pvf_sha256': hashlib.sha256((client / 'Script.pvf').read_bytes()).hexdigest()},
-                  'native_group_to_profession': {'0': 5, '1': 1, '2': 2, '3': 3, '4': 4},
-                  'common': [], 'pages': {}, 'skills': {}}
-        try:
-            chr_path = 'character/swordman/atswordman.chr'
-            result['source']['chr_path'] = chr_path
-            result['source']['chr_sha256'] = hashlib.sha256(archive.read(chr_path)).hexdigest()
-            base_stems = set()
-            for page in ['sp', 'tp']:
-                path, sha, layouts, numbers = ImportSkillCatalogTool.tree_layout(archive, 'atswordman', page)
-                reverse = {v: k for k, v in numbers.items()}
-                groups = [v[1] for k, v in archive.sections(archive.read(path), 'cp950') if k == 'character job']
-                if groups != ImportFemaleSkillTreeTool.GROUPS:
-                    raise ValueError('女鬼原生职业组改变，不能猜映射: ' + str(groups))
-                if page == 'sp':
-                    # 该改版把none整树改成刃影；基础取原四职业共同节点，再验SKL明确适用全部六槽。
-                    base_indices = {i for i, jobs in layouts.items() if all(str(j) in jobs for j in range(5))}
-                    for index in base_indices:
-                        fields = dict(archive.sections(archive.read(reverse[index]), 'cp950'))
-                        if fields.get('skill fitness growtype') != list(range(6)):
-                            raise ValueError('基础公共技能语义改变: ' + reverse[index])
-                    base_stems = {Path(reverse[i]).stem for i in base_indices}
-                    result['base_projection'] = {'rule': 'five_source_groups_intersection_and_skl_all_six',
-                                                 'sp_indices': sorted(base_indices)}
-                else:
-                    base_indices = {i for i, jobs in layouts.items() if '0' in jobs and
-                                    (Path(reverse[i]).stem.removesuffix('ex') in base_stems or
-                                     Path(reverse[i]).stem == 'basicattackupex')}
-                    result['base_projection']['tp_indices'] = sorted(base_indices)
-                display = {}
-                for job in range(6):
-                    source_group = '0' if job in (0, 5) else str(job)
-                    nodes = []
-                    for index, jobs in layouts.items():
-                        if source_group not in jobs or (job == 0 and index not in base_indices):
-                            continue
-                        key = reverse[index]
-                        if key not in skills:
-                            raise ValueError('未导入的女鬼原生技能: ' + key)
-                        record = copy.deepcopy(jobs[source_group])
-                        record['skill_key'] = key
-                        nodes.append(record)
-                        fields = dict(archive.sections(archive.read(key), 'cp950'))
-                        info = result['skills'].setdefault(key, {'professions': [], 'awakening_stages': [],
-                                                                'source_sha256': hashlib.sha256(archive.read(key)).hexdigest()})
-                        if job not in info['professions']:
-                            info['professions'].append(job)
-                        info['awakening_stages'] = fields.get('skill fitness second growtype', [])
-                    present = {n['index'] for n in nodes}
-                    for node in nodes:
-                        node['next'] = [i for i in node['next'] if i in present]
-                    display[str(job)] = {'native_job': groups[int(source_group)], 'source_group': int(source_group),
-                                         'base_projection': job == 0, 'nodes': nodes}
-                result['pages'][page] = {'source_path': path, 'sha256': sha, 'jobs': display}
-                if page == 'sp':
-                    for stem in ImportMaleSkillTreeTool.COMMON:
-                        key = 'skill/atswordman/' + stem + '.skl'
-                        if key not in numbers:
-                            continue
-                        result['common'].append({'skill_key': key, 'index': numbers[key]})
-                        result['skills'][key] = {'professions': list(range(6)), 'awakening_stages': [],
-                                                'source_sha256': hashlib.sha256(archive.read(key)).hexdigest()}
-        finally:
-            archive.file.close()
-        text = json.dumps(result, ensure_ascii=False, indent=2) + '\n'
-        path = folder / 'GhostKnight_female_skill_tree.json'
-        if args.write and (not path.exists() or path.read_bytes() != text.encode('utf-8')):
-            path.write_bytes(text.encode('utf-8'))
-        for page, info in result['pages'].items():
-            print(page, [(job, len(data['nodes'])) for job, data in info['jobs'].items()])
-        print('FEMALE NATIVE TREE DONE common=', len(result['common']), 'write=', args.write)
+class ImportFemaleSkillTreeTool(ImportSkillCatalogTool):
+    ROLE = 'GhostKnight_female'
 
 
 class ImportNpcInteractionsTool:
@@ -7650,22 +7620,7 @@ class ImportNpcInteractionsTool:
         import hashlib
         import shutil
         import xml.etree.ElementTree as ET
-        import ctypes
-        # 原NPC文件使用台湾繁体；保留原文，另存简体显示文本，不伪称另有简体PVF。
-        mapper = ctypes.WinDLL('kernel32', use_last_error=True).LCMapStringEx
-        mapper.argtypes = [ctypes.c_wchar_p, ctypes.c_uint, ctypes.c_wchar_p, ctypes.c_int,
-                           ctypes.c_wchar_p, ctypes.c_int, ctypes.c_void_p, ctypes.c_void_p, ctypes.c_ssize_t]
-        mapper.restype = ctypes.c_int
-        def simplified(text):
-            if not text:
-                return text
-            size = mapper('zh-CN', 0x02000000, text, -1, None, 0, None, None, 0)
-            if not size:
-                raise ctypes.WinError(ctypes.get_last_error())
-            buffer = ctypes.create_unicode_buffer(size)
-            if not mapper('zh-CN', 0x02000000, text, -1, buffer, size, None, None, 0):
-                raise ctypes.WinError(ctypes.get_last_error())
-            return buffer.value
+        simplified = _simplified_converter()
         client = CLIENT_ROOT
         project = Path(PROJ_ROOT)
         archive = ImportChrAttributesTool.Archive(client / 'Script.pvf')
@@ -7942,6 +7897,14 @@ class ImportAwakeningCutinsTool:
     def run(argv):
         from import_awakening_cutins import run
         run(argv, globals())
+
+
+class ImportSwordSoulBuffsTool:
+    """剑魂自动格挡、破极兵刃与流心狂。"""
+    @staticmethod
+    def run(argv):
+        from import_female_jobs import run
+        run(argv, globals(), "GhostKnight_male", sword_buffs=True)
 
 
 class ImportHandlingSwordTool:
@@ -8327,6 +8290,7 @@ SUBCOMMANDS = {
     "import-male-frenzy-normal": ImportMaleFrenzyNormalTool,
     "import-awakening-cutins": ImportAwakeningCutinsTool,
     "import-handling-sword": ImportHandlingSwordTool,
+    "import-swordsoul-buffs": ImportSwordSoulBuffsTool,
     "import-gunner-job-skills": ImportGunnerJobSkillsTool,
     "import-female-job-skills": ImportFemaleJobSkillsTool,
     "repair-male-job-effects": RepairMaleJobEffectsTool,
@@ -8417,18 +8381,19 @@ EPILOG = """子命令分组与参数速查（来源: tools/dnf/ 20 个 Python �
                                             仅恢复三角色原始Jump帧/阶段；保留其余配置
     import-backstep --client-root <86目录> [--write]
                                             后跳静态力/原始身体帧，移除固定距离等旧标尺
-    import-skill-catalog --client-root <86目录> [--write]
-                                            SKL来源、图标及旧角色目录；男鬼职业以独立原生树覆盖
-    import-male-skill-tree --client-root <86目录> [--write]
-                                            男鬼基础+四转职完整SP/TP树，剔除剑影，觉醒阶段单列
+    import-skill-catalog --client-root <神迹新生DNF目录> [--write]
+                                            三角色技能目录与六组 SP/TP 树
+    import-male-skill-tree --client-root <神迹新生DNF目录> [--write]
+                                            男鬼剑目录和技能树，剑影暂不开放
     import-awakening-cutins [--write]      从当前客户端导入三角色觉醒立绘
     import-handling-sword [--write]        导入剑魂万剑归宗的御剑、追击与终结
+    import-swordsoul-buffs [--write]       导入剑魂自动格挡、破极兵刃和流心狂
     import-gunner-job-skills [--write]      导入女枪四转职主动技能、召唤对象和音频
     import-female-job-skills [--write]      导入女鬼剑五转职主动技能的动作、判定、特效及音频
-    import-female-skill-tree --client-root <86目录> [--write]
-                                            女鬼保留刃影为第五转职，原生none显式映射5，基础单独投影
-    import-gunner-skill-tree --client-root <86目录> [--write]
-                                            女枪完整11项通用栏及基础/四转职SP/TP原生树
+    import-female-skill-tree --client-root <神迹新生DNF目录> [--write]
+                                            女鬼剑目录和技能树，刃影对应 extype
+    import-gunner-skill-tree --client-root <神迹新生DNF目录> [--write]
+                                            女枪目录和技能树，协战师暂不开放
     import-male-basic-assets --client-root <86目录> [--write] [--include-weapon-boxes]
                                             男鬼20条基础身体，默认不写武器盒，保留穿戴及其他动作
     import-male-basic-presentation --client-root <86目录> [--write]

@@ -236,7 +236,9 @@ func _refresh_native_tree(catalog: Dictionary, skills: Dictionary) -> void:
 		_common.add_child(_native_button(str(record.skill_key),skills))
 	for record: Dictionary in nodes:
 		var button: Button = _native_button(str(record.skill_key),skills)
-		var point := Vector2(40.0 + float(record.position[0]),float(record.position[1]))
+		# 同一页有重叠节点时使用导入器计算的空位，连线也随按钮移动。
+		var pos: Array = record.get("display_position", record.position)
+		var point := Vector2(40.0 + float(pos[0]), float(pos[1]))
 		_icons.add_child(button)
 		button.position = point
 		button.set_meta("native_index",int(record.index))

@@ -44,6 +44,11 @@ func run() -> void:
 	root.get_node("EventBus").sfx_play_stream.connect(func(stream: AudioStream, _v: float, _p: float) -> void:
 		if stream != null: sfx += 1)
 	var count := 0
+	if not args.has("--only") or args.has("atdustshoot"):
+		for job in [0,1,2,3,4]:
+			actor.set_growtype(job)
+			await cast("skill/atgunner/atdustshoot.skl","atdustshoot")
+			count += 1
 	for job in [1,2,3,4]:
 		actor.set_growtype(job)
 		var warm := actor._skill_warmup
@@ -87,6 +92,8 @@ func cast(key: String,slug: String) -> void:
 	actor.animated_sprite.flip_h = left
 	actor.playable.facing_right = not left
 	var distance := -95.0 if slug == "turningshoot" else 95.0
+	if slug == "atdustshoot":
+		distance = 165.0 # 排除贴身起手推击，只计地面 131/1 的攻击。
 	dummy.position = actor.position + Vector2(distance * actor._facing_sign(), 1600 if miss else 47)
 	await physics_frame
 	await process_frame
@@ -142,6 +149,9 @@ func cast(key: String,slug: String) -> void:
 	check(stages.size() == data.animations.size(),"动作段 "+slug+" "+str(stages.size()))
 	var harmless := data.has("buff") or slug in ["bulletguard","robotsexplosion"]
 	check(hits == 0 if miss or harmless else hits > 0,"命中 "+slug)
+	if slug == "atdustshoot":
+		check(hits == (0 if miss else 6), "烟尘弹地面六击 "+str(hits))
+		check(fx and voice > 0 and sfx > 0 and stages.size() == 2, "烟尘弹身体、语音及枪声")
 	if slug == "twingunblade":
 		check(hits == (0 if miss else 20) and fx, "双枪极舞刃连击与演出")
 	if cycling:

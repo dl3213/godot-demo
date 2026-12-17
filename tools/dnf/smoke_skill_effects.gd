@@ -273,7 +273,18 @@ func run() -> void:
 				player.get("stats").hp = player.get("stats").hp_max * 0.2
 			if key == "skill/swordman/backstepcutter.skl":
 				player.call("_start_backstep")
+			if key == "skill/swordman/flowmindpowerup.skl":
+				player.call("try_cast_skill_key", "skill/swordman/flowmind.skl")
+				player.call("_on_anim_finished", player.State.SkillActive)
 			player.call("_try_cast_skill", skill)
+			if key in ["skill/swordman/overdrive.skl", "skill/swordman/autoguard.skl"]:
+				var basic: RefCounted = player.get("_basic_skills")
+				check(player.current_skill_data == skill and basic.active, "剑魂增益起手 " + key)
+				basic.call("process", 2.0)
+				check(player.get("_buffs").has(key.get_file().get_basename()) and basic.stage == 1, "剑魂增益完成 " + key)
+				player.call("_change_state", player.State.Stay)
+				casts += 1
+				continue
 			if key == "skill/atswordman/dualweapon.skl":
 				var controller: RefCounted = player.get("_job_skills")
 				check(not player.skill_playing and controller.get("buffs").has("dualweapon"), "两仪功瞬发切换")

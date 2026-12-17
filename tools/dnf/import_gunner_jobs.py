@@ -32,9 +32,10 @@ JOBS = {
             freezebullet=[36], flashmine=[34], crossshoot=[35], flamebullet=[36], armorbullet=[36],
             chargebuster=[100,101], c4remote=[47,48], napalmbomb=[17,18], empstorm=["command1","command2"],
             flashmineex=[34], c4remoteex=[47,96]),
+    0: dict(atdustshoot=[150,149]),  # 公共技能复用离体对象和音频管线，不改变四转职独占招式范围。
 }
 MELEE = {46:5,50:7,48:6,68:10,69:11,70:12,71:13,88:18,89:19,91:20,92:20,93:21,
-         94:22,97:24,98:25,116:26,117:27,118:28,119:29,120:30,124:33}
+         94:22,97:24,98:25,116:26,117:27,118:28,119:29,120:30,124:33,150:34}
 VOICES = dict(turningshoot="R_FG_HSHOT", airraid="FG_AIRRAID", airraidex="R_FG_SONIC_SPIKE",
               revolvercriticaldamageup="R_FG_DB_REVOLVER", walkshoot="R_FG_MVSHOT",
               doublegunhawk="FG_DGUNHAWK_FIRST", steyrheavyrifle="FG_STEYR", cannonball="FG_CANNONBALL_GET",
@@ -70,7 +71,11 @@ def import_jobs(archive, read, tree, skills, timeline, clips, bindings, report, 
     for job, plan in JOBS.items():
         expected = {Path(k).stem for k, v in tree["skills"].items()
                     if v["professions"] == [job] and skills[k]["type"] == "[active]"}
-        if expected != plan.keys():
+        if job == 0:
+            shared = tree["skills"]["skill/atgunner/atdustshoot.skl"]["professions"]
+            if shared != list(range(6)):
+                raise ValueError("烟尘弹公共归属改变")
+        elif expected != plan.keys():
             raise ValueError("女枪技能树范围变化 " + str(expected ^ plan.keys()))
         for slug, indices in plan.items():
             key = "skill/atgunner/"+slug+".skl"
@@ -154,7 +159,35 @@ def import_jobs(archive, read, tree, skills, timeline, clips, bindings, report, 
             def bullet(i, ms, slot=0, atk=None, **opts):
                 files, atks = get_paths("upbulletrevolver")
                 return object_at(i,files[slot],atk or atks[0],ms,x=42,life=480,speed=1400,z=65,**opts)
-            if slug in ("headshot","turningshoot"):
+            if slug == "atdustshoot":
+                # 131/1 主判定与 131/0 曳光分开。六次脉冲复用 22002 管线的攻击参数，避免双计伤害。
+                script = read("sqr/character/atgunner/atdustshoot/atdustshoot.nut")
+                dispatch = read("sqr/common_object/share_obj/atgunner/setcustomdata.nut")
+                read("sqr/common_object/share_obj/atgunner/else.nut")
+                read("character/gunner/particle/dustshoot.ptl")
+                read(PO+"downbulletrevolver.obj")
+                if b"24376, 0, 165" not in script or b"sq_GetCustomAttackInfo(obj, 39)" not in dispatch:
+                    raise ValueError("烟尘弹对象编号或攻击索引改变")
+                folder = "passiveobject/new_character/gunner/animation/dustshoot/"
+                box = folder+"dummyattackbox.ani"
+                count = int(native["static_data"][10])
+                life = sum(f["delay"] for f in frames(box)) - 60
+                fire = clips[phases[1]]
+                flags = [j for j,f in enumerate(frames(fire["pvf_path"])) if 10001 in f["flags"]]
+                if 2*len(flags) != count or int(native["static_data"][11]) != 100:
+                    raise ValueError("烟尘弹射击次数或范围改变")
+                object_at(1,box,EX+extra[39].lower(),x=165,life=life,step=life/count,
+                          max_pulses=count,damage_multipliers=[native["level_one"][0]/100.0])
+                # 投影到二维平面，按 FLAG 成对出弹，固定两条散射轨迹；弹痕不参与攻击。
+                for j in flags:
+                    ms = sum(fire["delay"][:j])
+                    for dx in (95,145):
+                        obj = object_at(1,folder+"dustshot_projectile_trs.ani",None,ms,130,100,z=60)
+                        obj["motion_velocity"] = [dx*10,600]
+                        object_at(1,folder+"dustshot_tan_mark.ani",None,ms+100,130+dx,400)
+                native["dust_flags"] = flags
+                native["evidence"] = "普通分支。24376/131、ATK 39、FLAG 10001；弹道及地面脉冲为工程映射"
+            elif slug in ("headshot","turningshoot"):
                 bullet(0,70)
                 if slug == "turningshoot":
                     body_fx(0,"headshotup")

@@ -11,6 +11,7 @@ extends "res://main/player/SkillControllerBase.gd"
 
 const PREFIX := "skill/swordman/"
 const FLOWMIND := PREFIX + "flowmind.skl"
+const POWER := PREFIX + "flowmindpowerup.skl"
 const FLOWMIND_ONE := PREFIX + "flowmindone.skl"
 const FLOWMIND_TWO := PREFIX + "flowmindtwo.skl"
 const FLOWMIND_THREE := PREFIX + "flowmindthree.skl"
@@ -35,7 +36,7 @@ const MELEE_SKILLS: Array[String] = [
 ]
 
 const SUPPORTED: Array[String] = [
-	FLOWMIND, FLOWMIND_ONE, FLOWMIND_TWO, FLOWMIND_THREE, HUNDREDSWORD,
+	FLOWMIND, FLOWMIND_ONE, FLOWMIND_TWO, FLOWMIND_THREE, POWER, HUNDREDSWORD,
 	RAPIDMOVESLASH, SWORDOFMIND, CHARGECRASH, BACK_CUT,
 ]
 const BRANCHES: Array[String] = [FLOWMIND_ONE, FLOWMIND_TWO, FLOWMIND_THREE]
@@ -123,6 +124,7 @@ var _meteor_focus := 0.0
 var _meteor_power := 1.0
 
 enum Phase {
+	POWER_CHARGE,
 	STANCE_START,
 	STANCE,
 	ONE,
@@ -339,6 +341,8 @@ func _flow_target_multiplier(target: HurtBox, feedback: Dictionary) -> float:
 func _on_melee_contact(target: Node, _damage: float, feedback: Dictionary) -> void:
 	if not target is HurtBox or not target.get_parent() is BaseEnemy:
 		return
+	if flow_power(str(feedback.get("skill_key", ""))) > 1.0:
+		spawn_skill_object(_timeline(POWER).contact_animations.flow, target.global_position, player._facing_sign())
 	if feedback.get("skill_key") == CHARGE_EX and feedback.get("animation") == "chargecrashexshoulder":
 		_try_charge_stun(target, randi_range(0, 999))
 	elif feedback.get("skill_key") == FLOWMIND_ONE and feedback.get("animation") == "flowmindone" and feedback.get("weapon") == "club":
@@ -1249,6 +1253,12 @@ func supports(skill_key: String) -> bool:
 func in_flow_stance() -> bool:
 	return active and phase in [Phase.STANCE_START, Phase.STANCE]
 
+func flow_power(id: String) -> float:
+	var index := BRANCHES.find(id)
+	if index < 0 or not player.get("_buffs").has("flowmindpowerup"):
+		return 1.0
+	return 1.0 + float(_timeline(POWER).dungeon.level_one[index]) * 0.01
+
 func can_back_cut() -> bool:
 	return not active and player.growtype_index == 1 and player.current_state == player.State.Backstep \
 		and player.is_backstepping and player.is_jumping and not player.skill_playing
@@ -1284,6 +1294,8 @@ func _back_cut_shock(frame: int) -> void:
 func begin(skill: SkillData) -> bool:
 	if skill == null or not supports(skill.skill_id):
 		return false
+	if skill.skill_id == POWER and not in_flow_stance():
+		return true
 	if skill.skill_id == BACK_CUT:
 		if can_back_cut() and _check_and_pay(skill):
 			_start_back_cut(skill)
@@ -1300,7 +1312,7 @@ func begin(skill: SkillData) -> bool:
 		if phase == Phase.STANCE and skill.skill_id == FLOWMIND:
 			finish()
 			return true
-		if in_flow_stance() and BRANCHES.has(skill.skill_id):
+		if in_flow_stance() and (BRANCHES.has(skill.skill_id) or skill.skill_id == POWER):
 			if phase == Phase.STANCE_START:
 				if _pending_branch.is_empty():
 					_pending_branch = skill.skill_id
@@ -1353,6 +1365,8 @@ func _mind_charge_anim() -> String:
 	return "swordofmindchargeattract" if _charge_weapon == "ssword" else "swordofmindcharge"
 
 func _initial_phase(skill_key: String) -> int:
+	if skill_key == POWER:
+		return Phase.POWER_CHARGE
 	match skill_key:
 		FLOWMIND: return Phase.STANCE_START
 		FLOWMIND_ONE: return Phase.ONE
@@ -1424,7 +1438,7 @@ func _set_phase_queue(target: int) -> void:
 	var names: Array = []
 	match target:
 		Phase.STANCE_START: names = ["flowmindstart"]
-		Phase.STANCE: names = ["flowmindstay"]
+		Phase.STANCE, Phase.POWER_CHARGE: names = ["flowmindstay"]
 		Phase.ONE: names = ["flowmindone"]
 		Phase.ONE_ADD: names = ["flowmindoneadd"]
 		Phase.TWO_JUMP: names = ["flowmindtwojump"]
@@ -1653,6 +1667,9 @@ func stage_attack(anim: String, frame: int) -> String:
 
 ## 工程映射：以项目基础攻击为首级第一列。只强化对应技能列，独立被动、下捶和追加斩不继承。
 func _strike_multiplier(id: String, anim: String) -> float:
+	return flow_power(id) * _base_strike_multiplier(id, anim)
+
+func _base_strike_multiplier(id: String, anim: String) -> float:
 	match id:
 		BACK_CUT:
 			return float(_timeline(BACK_CUT).dungeon.power_pct) * 0.01
@@ -1826,7 +1843,7 @@ func _advance_air(delta: float) -> void:
 			var leap := _timeline(FLOWMIND_TWO)
 			var shock: Dictionary = leap.attack_objects.club.duplicate(true)
 			var power: Array = leap.dungeon.levels[0]
-			shock.damage_multipliers = [_tp_attack(FLOWMIND_TWO) * float(power[3]) / float(power[0])]
+			shock.damage_multipliers = [flow_power(FLOWMIND_TWO) * _tp_attack(FLOWMIND_TWO) * float(power[3]) / float(power[0])]
 			_spawn(shock, ATK + "flowmindtwobluntsub.atk",
 				player.global_position, player._facing_sign())
 
@@ -1871,6 +1888,7 @@ func _advance_dash(delta: float) -> void:
 func phase_name() -> String:
 	match phase:
 		Phase.BACK_CUT: return "BACK_CUT"
+		Phase.POWER_CHARGE: return "POWER_CHARGE"
 		Phase.STANCE_START: return "STANCE_START"
 		Phase.STANCE: return "STANCE"
 		Phase.ONE: return "ONE"
@@ -1908,6 +1926,15 @@ func process(delta: float) -> bool:
 	elapsed_ms += dt_ms
 	var armed: bool = Engine.get_process_frames() > _armed_frame
 	match phase:
+		Phase.POWER_CHARGE:
+			var data := _timeline(POWER)
+			if elapsed_ms + 0.0001 >= float(data.dungeon.static_data[0]):
+				# 地下城上限为 0（无限），不使用决斗场的 10 秒。
+				var duration := float(data.dungeon.static_data[1])
+				player.get("_buffs").apply("flowmindpowerup", duration, 1.0, 0.0, POWER, duration == 0.0)
+				spawn_skill_object(data.complete, player.global_position, player._facing_sign())
+				finish()
+			return true
 		Phase.STANCE_START:
 			# 训练场约 200ms 已可接 C/Z。工程映射为起手期保留首个分支，出招时才校验并结算。
 			if armed and _pending_branch.is_empty():
@@ -2013,6 +2040,8 @@ func process(delta: float) -> bool:
 			return true
 
 func _stance_input() -> String:
+	if player.is_skill_command_enabled() and Input.is_action_just_pressed("skill_space"):
+		return POWER
 	if Input.is_action_just_pressed("attack"):
 		return FLOWMIND_ONE
 	if Input.is_action_just_pressed("jump"):
